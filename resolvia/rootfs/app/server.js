@@ -1328,7 +1328,7 @@ async function handleTools(req, res) {
   try {
     await ha.whenReady();
     const texto = await ferramentas.chamar(nome, body.argumentos, { pessoa, anexo: body.anexo && typeof body.anexo === "object" ? body.anexo : null });
-    correria.used(cliente, nome);
+    if (nome !== "agora") correria.used(cliente, nome); // 2.105.0: the Agora of the CorrerIA asks every minute: not a use
     if (ferramentas.lista().some((t) => t.nome === nome && t.grava)) log.info(`CorrerIA: ${cliente}${pessoa && pessoa.nome ? ` (${String(pessoa.nome).slice(0, 40)})` : ""} ${nome} → ${texto.split("\n")[0].slice(0, 160)}`);
     return sendJson(res, 200, { texto });
   } catch (err) {

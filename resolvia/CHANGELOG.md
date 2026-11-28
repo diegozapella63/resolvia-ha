@@ -1,5 +1,9 @@
 # Mudanças
 
+## 2.105.0
+
+- **No Agora do CorrerIA** (1.52.0 ou mais novo): o ResolvIA aparece em **Hoje nos apps**. Com os prazos ligados, mostra as tarefas atrasadas (em vermelho) e as que vencem hoje; sem os prazos, quantas tarefas cada lista tem pendentes. As rotinas e manutenções que vêm do CronologIA ficam de fora, porque o CronologIA já mostra as dele.
+
 ## 2.104.0
 
 - **Sem o Controlar prazos, nenhuma data**: no Comece por aqui, nas listas e no Buscar, a data de um item não aparece mais (antes, uma etiqueta cinza de «só informação»).

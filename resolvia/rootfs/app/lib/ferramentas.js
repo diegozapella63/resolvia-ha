@@ -25,6 +25,7 @@ const fold = (s) =>
     .trim();
 const line = (v, max = 255) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 const json = (v) => JSON.stringify(v);
+const AGORA_MAX = 8; // 2.105.0: the lines of the tool agora
 // the CronologIA marks the tasks it keeps here with "[cr:<tag>]" in the notes (points.js on the screen)
 const MARK = /\s*\[cr:[0-9a-f]{8}\]/g;
 const stripMark = (s) => String(s || "").replace(MARK, "").trim();
@@ -291,6 +292,15 @@ export function toolList(on) {
       entrada: obj({}),
       grava: true,
     },
+    {
+      nome: "agora",
+      titulo: "O que vale agora",
+      descricao: on.due
+        ? "Em poucas linhas, as tarefas atrasadas e as que vencem hoje, as atrasadas primeiro. Para os ids e os detalhes, use resolvia_resumo."
+        : "Em poucas linhas, quantas tarefas cada lista tem pendentes. Para os ids e os detalhes, use resolvia_resumo.",
+      entrada: obj({}),
+      grava: false,
+    },
   );
   return tools.map((t) => ({ ...t, apaga: !!t.apaga }));
 }
@@ -390,6 +400,7 @@ export class Ferramentas {
       editar_lista: () => this.editarLista(a, on),
       ler_arquivo: () => this.lerArquivo(a, anexo),
       alterar_tarefas: () => this.alterarVarias(a, on),
+      agora: () => this.agora(on),
     }[String(nome || "")];
     if (!run) throw new FerramentaDesconhecida(nome);
     return run();
@@ -879,6 +890,32 @@ export class Ferramentas {
   }
 
   // ---------------------------------------------------------------- reading
+
+  /**
+   * 2.105.0 (o dono, no CorrerIA: "colocar algumas coisas do tipo agora com os dados da tela cheia, para que o correria vire
+   * uma centralzinha de infos"): o que vale agora, em linhas curtas, para o Agora do CorrerIA: {linhas: [{texto, detalhe?,
+   * tom?: atrasado|hoje}], total}. Com os prazos, as atrasadas e as de hoje (o horário primeiro); sem eles, quantas cada
+   * lista tem pendentes. As que vêm do CronologIA ficam de fora (ele diz as dele).
+   */
+  async agora(on) {
+    const now = this.now();
+    const itens = [];
+    for (const l of (await this.lists()).filter((x) => !x.hidden && !x.unavailable)) {
+      const pending = (await this.items(l)).filter((i) => i.status !== "completed" && String(i.summary).trim() && !this.c.placar.mirrored(l.id, i.uid));
+      if (!on.due || !l.due) {
+        if (!on.due && pending.length) itens.push({ o: 2, at: 0, l: { texto: line(l.name, 90), detalhe: pending.length === 1 ? "1 pendente" : `${pending.length} pendentes` } });
+        continue;
+      }
+      for (const i of pending) {
+        const d = i.due ? dueText(i.due, now.getTime()) : null;
+        if (!d || !(d.late || d.days === 0)) continue;
+        const quando = d.text.charAt(0).toLowerCase() + d.text.slice(1);
+        itens.push({ o: d.late ? 0 : 1, at: Date.parse(i.due.length > 10 ? i.due : `${i.due}T00:00:00`), l: { texto: line(i.summary, 90), detalhe: `${quando} · ${line(l.name, 40)}`, tom: d.late ? "atrasado" : "hoje" } });
+      }
+    }
+    itens.sort((a, b) => a.o - b.o || a.at - b.at);
+    return json({ linhas: itens.slice(0, AGORA_MAX).map((x) => x.l), total: itens.length });
+  }
 
   async resumo(on, pessoa) {
     const now = this.now();
