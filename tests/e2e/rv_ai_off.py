@@ -58,7 +58,7 @@ async def main():
         await pg.locator("input[aria-label='Usar IA']").uncheck()
         await wait_for(lambda: stored()["prefs"]["app"].get("ai_off") is True, "Usar IA off saved")
         txt = await pg.locator("#leitura-ia").inner_text()
-        check("Desligado" in txt and await pg.locator("#leitura-ia select").count() == 0, "off: AI panel shows only the switch")
+        check("A IA do Home Assistant lê fotos e mensagens" in txt and "Desligado" not in txt and await pg.locator("#leitura-ia select").count() == 0, "off: AI panel shows only the switch")
         await pg.screenshot(path=f"{SP}/shots/rva-off.png")
         check(extract() == (409, "ai_off"), "off: the server refuses to read with AI")
         await pg.locator(".tab.fab").click(); await pg.wait_for_timeout(500)

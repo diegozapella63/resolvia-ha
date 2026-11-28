@@ -99,11 +99,12 @@ async def main():
             await qf.locator("input[aria-label='Serviços externos']").evaluate("(x) => x.click()"); await pg.wait_for_timeout(900)
             after = (await qf.locator(".hint").inner_text()).strip()
             heads = [t.strip() for t in await a.locator(".panel .mais-head h2").all_inner_texts()]
-            await qf.screenshot(path=f"{SP}/shots/rvx-option-{'off' if after == 'Desligado.' else 'on'}.png")
+            ligado = await qf.locator("input[role=switch]").is_checked()
+            await qf.screenshot(path=f"{SP}/shots/rvx-option-{'on' if ligado else 'off'}.png")
             return before, after, heads
         before, after, heads = await ext_switch()
         check(heads[:3] == ["Prazos", "Exibição", "Quem faz"], f"Opções: Quem faz after Exibição ({heads})")
-        check(before == "Quem faz em cada tarefa: vocês ou alguém de fora." and after == "Desligado.", f"Serviços externos: on by default, then off ({before} / {after})")
+        check(before == after == "Quem faz em cada tarefa: vocês ou alguém de fora.", f"Serviços externos: the same sentence on and off ({before} / {after})")
         await wait_for(lambda: stored()["prefs"]["app"].get("ext_off") is True, "off: saved")
         await a.evaluate("(el) => el._go('/lista/todo.casa')"); await pg.wait_for_timeout(700)
         portao = lambda: a.locator(".page .item", has_text="Consertar o portão").first

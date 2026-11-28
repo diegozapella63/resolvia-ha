@@ -9,7 +9,7 @@ const icon = (name, cls = "") =>
   html`<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${unsafeSVG(ICONS[name] || ICONS["list-checks"])}</svg>`;
 
 const size = (n) => (n > 1048576 ? `${(n / 1048576).toFixed(1).replace(".", ",")} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
-const WHY = { "antes-de-importar": "antes de importar", "antes-de-restaurar": "antes de restaurar", "antes-de-apagar": "antes de apagar" };
+const WHY = { "antes-de-importar": "antes de importar", "antes-de-restaurar": "antes de restaurar", "antes-de-apagar": "antes de começar do zero" };
 
 export const DataMixin = (Base) =>
   class extends Base {
@@ -123,7 +123,7 @@ export const DataMixin = (Base) =>
     _confirmErase() {
       this._openSheet("confirm", {
         title: "Começar do zero?",
-        text: "Apaga as repetições, os pontos, os cômodos, os equipamentos e quem faz de cada tarefa. Os itens das listas e os ajustes continuam. Antes, o app guarda uma cópia em Versões anteriores.",
+        text: "Apaga os itens das listas ligadas aqui e o que o app guarda deles: repetições, pontos, cômodos, equipamentos e quem faz. As configurações continuam. Antes, o app guarda uma cópia em Versões anteriores, e restaurar traz os itens de volta.",
         label: "Apagar tudo",
         run: async () => {
           this._closeSheet();
@@ -152,20 +152,53 @@ export const DataMixin = (Base) =>
     _confirmRestoreVersion(v) {
       this._openSheet("confirm", {
         title: "Restaurar esta versão?",
-        text: `Os ajustes do app e as tarefas que se repetem voltam a ser os de ${this._dateTime(v.when)}. Os itens das listas não mudam. Antes, o app guarda uma cópia do que existe hoje.`,
+        text: v.items != null
+          ? `Os ajustes do app e as tarefas que se repetem voltam a ser os de ${this._dateTime(v.when)}, e os itens pendentes que faltarem voltam para as listas, sem duplicar. Antes, o app guarda uma cópia do que existe hoje.`
+          : `Os ajustes do app e as tarefas que se repetem voltam a ser os de ${this._dateTime(v.when)}. Os itens das listas não mudam. Antes, o app guarda uma cópia do que existe hoje.`,
         label: "Restaurar",
         run: async () => {
           this._closeSheet();
           try {
-            await this._data().restoreVersion(v.name);
+            const n = await this._data().restoreVersion(v.name);
             await this._loadPrefs();
             this._haptic("success");
-            this._showToast("Versão restaurada");
+            this._showToast(v.items != null ? this._restoredText(n, "Versão restaurada") : "Versão restaurada");
           } catch (err) {
             this._showToast(err.message);
           }
         },
       });
+    }
+
+    /** 2.107.0 (PADROES.md: "o restaurar backup deve estar dentro de um botão de backups, igual o ver versões"): the backups in a window. */
+    async _openBackups() {
+      this._openSheet("backups", {});
+      await this._loadBackups();
+      if (this._sheet === "backups") this.requestUpdate();
+    }
+
+    _renderBackups() {
+      const b = this._backups;
+      return html`
+        <div class="sheet-head">
+          <h3 class="display">${icon("archive", "sh-ic")}Backups</h3>
+          <button class="icon-btn" @click=${() => this._closeSheet()} aria-label="Fechar">${icon("x")}</button>
+        </div>
+        ${!b
+          ? html`<div class="imp-loading"><span class="spin">${icon("loader-circle")}</span><span>Carregando…</span></div>`
+          : b.available === false
+            ? html`<div class="imp-error">${icon("circle-alert")}<span>A pasta share não está disponível para o app.</span></div>`
+            : !b.backups || !b.backups.length
+              ? html`<p class="sheet-note top">Ainda não há backups.</p>`
+              : html`<div class="data-list">
+                  ${b.backups.slice(0, 10).map(
+                    (x) => html`<div class="data-item">
+                      <div><b>${this._dateTime(x.date)}</b><span title=${x.name}>${size(x.size)} · ${x.name}</span></div>
+                      <button class="btn outline sm" @click=${() => this._confirmRestoreBackup(x)}>${icon("archive-restore")}Restaurar</button>
+                    </div>`,
+                  )}
+                </div>`}
+      `;
     }
 
     _renderVersions() {
@@ -184,7 +217,7 @@ export const DataMixin = (Base) =>
               : html`<div class="data-list">
                   ${f.list.map(
                     (v) => html`<div class="data-item">
-                      <div><b>${this._dateTime(v.when)}</b><span>${plural(v.lists, "lista personalizada", "listas personalizadas")} · ${plural(v.rules, "repetição", "repetições")} · ${WHY[v.reason] || "automática"}</span></div>
+                      <div><b>${this._dateTime(v.when)}</b><span>${v.items != null ? `${plural(v.items, "item", "itens")} · ` : ""}${plural(v.lists, "lista personalizada", "listas personalizadas")} · ${plural(v.rules, "repetição", "repetições")} · ${WHY[v.reason] || "automática"}</span></div>
                       <button class="btn outline sm" @click=${() => this._confirmRestoreVersion(v)}>${icon("archive-restore")}Restaurar</button>
                     </div>`,
                   )}
@@ -214,20 +247,11 @@ export const DataMixin = (Base) =>
         </div>
         <div class="panel">
           ${this._secHead("archive", "Backup na pasta share", html`Cópia completa em <code>share/resolvia</code>. Os backups do Home Assistant também incluem o ResolvIA.`)}
-          <div class="btn-row sec-actions">
+          <div class="btn-row sec-actions two">
             <button class="btn primary sm" ?disabled=${this._dataBusy === "backup" || (b && b.available === false)} @click=${() => this._createBackup()}>${icon("archive")}${this._dataBusy === "backup" ? "Criando…" : "Criar backup"}</button>
+            <button class="btn outline sm" @click=${() => this._openBackups()}>${icon("archive-restore")}Ver backups</button>
           </div>
           ${b && b.available === false ? html`<p class="data-note">A pasta share não está disponível para o app.</p>` : nothing}
-          ${b && b.backups && b.backups.length
-            ? html`<div class="data-list">
-                ${b.backups.slice(0, 8).map(
-                  (x) => html`<div class="data-item">
-                    <div><b>${this._dateTime(x.date)}</b><span title=${x.name}>${size(x.size)} · ${x.name}</span></div>
-                    <button class="btn outline sm" @click=${() => this._confirmRestoreBackup(x)}>${icon("archive-restore")}Restaurar</button>
-                  </div>`,
-                )}
-              </div>`
-            : nothing}
         </div>
         <div class="panel">
           ${this._secHead("upload", "Importar", "Um .zip ou .json exportado pelo ResolvIA, sem duplicar.")}
@@ -241,7 +265,7 @@ export const DataMixin = (Base) =>
           ${this._secHead("database", "Onde ficam os dados", html`Os itens ficam nas listas do Home Assistant; os ajustes, em <code>/data/resolvia.json</code>, no backup do Home Assistant.`)}
         </div>
         <div class="panel" id="zerar">
-          ${this._secHead("trash", "Começar do zero", "Apaga as repetições, os pontos, os cômodos, os equipamentos e quem faz. Os itens das listas e os ajustes continuam. Uma cópia fica em Versões anteriores.")}
+          ${this._secHead("trash", "Começar do zero", "Apaga tudo, menos as configurações: os itens das listas ligadas aqui, as repetições, os pontos, os cômodos, os equipamentos e quem faz. Uma cópia fica em Versões anteriores, e restaurar traz os itens de volta.")}
           <div class="btn-row sec-actions"><button class="btn danger sm" @click=${() => this._confirmErase()}>${icon("trash")}Apagar tudo</button></div>
         </div>
         <input id="rv-data-import" class="sr" type="file" accept=".zip,.json,application/zip,application/json" tabindex="-1" aria-hidden="true" @change=${(e) => this._onDataImport(e)} />

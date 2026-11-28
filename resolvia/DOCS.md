@@ -186,12 +186,12 @@ No CronologIA 1.10.0 ou mais novo, **Mais › Integrações › Tarefas do Resol
 - Tocar na tarefa mostra o nome, a data, os pontos (quando valem: **Recompensas** e placar ligados) e as notas, só para ver: o nome, a data, as notas e os pontos se mudam no CronologIA, que reescreve a tarefa. **Apagar** tira da lista até a próxima data.
 - Nas notas vai uma marcação técnica, `[cr:…]`, que liga a tarefa à do CronologIA. O app a esconde.
 
-## CorrerIA (WhatsApp, Claude e Gemini)
+## CorrerIA (WhatsApp e qualquer IA com MCP)
 
-O **CorrerIA** é o app da CorrerIA Code que junta os apps da casa no WhatsApp, no Claude e no Gemini. Com ele, dá para perguntar "o que está atrasado?", pedir "põe leite e café na lista de compras" ou "marca lavar o carro como feito, fui eu" sem abrir o ResolvIA.
+O **CorrerIA** é o app da CorrerIA Code que junta os apps da casa no WhatsApp e em qualquer IA com MCP (Claude, ChatGPT, Gemini e outras). Com ele, dá para perguntar "o que está atrasado?", pedir "põe leite e café na lista de compras" ou "marca lavar o carro como feito, fui eu" sem abrir o ResolvIA.
 
-1. Aqui, em **Mais › Configurações › Integrações › CorrerIA**, ligue **Usar com o CorrerIA** (começa desligado; não precisa do **Usar IA**, porque quem pensa é a IA do CorrerIA, o Claude ou o Gemini).
-2. No app **CorrerIA**, no mesmo Home Assistant, conecte o **WhatsApp** (o número da casa) e, se quiser, o **Claude** ou o **Gemini** (cada pessoa aprova no painel do Home Assistant). O manual do CorrerIA explica cada um.
+1. Aqui, em **Mais › Configurações › Integrações › CorrerIA**, ligue **Usar com o CorrerIA** (começa desligado; não precisa do **Usar IA**, porque quem pensa é a IA do CorrerIA ou a IA conectada a ele).
+2. No app **CorrerIA**, no mesmo Home Assistant, conecte o **WhatsApp** (o número da casa) e, se quiser, uma IA com MCP, como o Claude, o ChatGPT ou o Gemini (cada pessoa aprova no painel do Home Assistant). O manual do CorrerIA explica cada um.
 
 Pelo CorrerIA dá para:
 
@@ -259,7 +259,7 @@ Em **Mais › Configurações › Dados**:
   - **Planilha (CSV)**: uma linha por item, com lista, situação, prazo, notas, repetição e pontos. Separada por ponto e vírgula, abre direto no Excel.
   - **Dados completos (JSON)**: o mesmo conteúdo do `resolvia.json` do ZIP.
   - **Tudo (ZIP)**: `resolvia.json` com todas as listas e itens (prazo, notas, concluídos) e os ajustes do app (com repetições, pontos, cômodos, equipamentos e quem faz), `resolvia.csv` para o Excel, uma pasta `listas` com um arquivo de texto por lista (marcado `[x]` quando concluído) e um `LEIA-ME.txt`.
-- **Backup na pasta share**: grava o ZIP em `share/resolvia`, que você acessa pela rede (Samba) ou pelo File editor. Os últimos backups aparecem logo abaixo, com **Restaurar**.
+- **Backup na pasta share**: grava o ZIP em `share/resolvia`, que você acessa pela rede (Samba) ou pelo File editor. **Ver backups** abre a janela com os últimos 10, cada um com **Restaurar**.
 - **Importar backup ou JSON**: escolha um .zip ou .json exportado pelo ResolvIA.
   - Os ajustes do app (nomes, cores, ícones, listas ocultas, tarefas que se repetem, pontos, cômodos, equipamentos e quem faz) passam a ser os do arquivo.
   - Os itens **pendentes** que não estiverem nas listas voltam, com prazo e notas, sem duplicar o que já existe (compara pelo nome). Os concluídos ficam só no arquivo.
@@ -267,7 +267,7 @@ Em **Mais › Configurações › Dados**:
   - Lista que não aceita itens novos (ou só aceita prazo sem horário) recebe o que for possível.
 - **Versões anteriores**: uma cópia dos ajustes e das repetições a cada 10 minutos de uso e antes de importar, restaurar ou começar do zero. Ficam as 3 mais recentes. **Restaurar** volta os ajustes e as repetições; os itens das listas não mudam.
 - **Onde ficam os dados**: veja acima.
-- **Começar do zero**: **Apagar tudo** apaga o que o app guarda das tarefas: as repetições, os pontos, os cômodos, os equipamentos e quem faz. Os itens das listas (no Home Assistant) e os ajustes (nomes, cores, ícones, opções) continuam. Antes, o app guarda uma cópia em **Versões anteriores**.
+- **Começar do zero**: **Apagar tudo** apaga tudo, menos as configurações (nomes, cores, ícones e opções): os itens das listas ligadas aqui, no Home Assistant, e o que o app guarda deles (repetições, pontos, cômodos, equipamentos e quem faz). As listas deixadas de fora e as rotinas que o CronologIA põe nas listas ficam. Antes, o app guarda uma cópia em **Versões anteriores** com os itens; restaurar essa cópia põe de volta os pendentes.
 
 ## Memória da IA
 

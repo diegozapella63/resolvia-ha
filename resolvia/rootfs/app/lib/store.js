@@ -334,14 +334,16 @@ export class Store {
 
   /**
    * Mais › Configurações › Dados › Começar do zero: what the app keeps of the tasks goes (repetitions, points, rooms,
-   * equipment and who does it); the settings stay (lists and app), and the items are in Home Assistant. A copy first,
-   * in /data/versoes. Returns how many of each went.
+   * equipment and who does it); the settings stay (lists and app). A copy first, in /data/versoes; 2.107.0 (PADROES.md:
+   * "começar do zero é começar do zero mesmo, fora as configurações"): `extra` goes into that copy too (the lists with
+   * their items, which the server then takes out of Home Assistant), so restoring it brings them back. Returns how many
+   * of each went.
    */
-  erase() {
+  erase(extra = null) {
     const count = (o) => Object.values(o || {}).reduce((n, m) => n + (m && typeof m === "object" ? Object.keys(m).length : 0), 0);
     const out = { rules: Object.keys(this.data.rules).length, points: count(this.data.points), rooms: count(this.data.rooms), equips: count(this.data.equips), ext: count(this.data.ext), dues: count(this.data.dues) };
     if (this.timer) this.flush({ version: false });
-    this.version("antes-de-apagar", true);
+    this.version("antes-de-apagar", true, extra);
     this.data = { ...this.data, rules: {}, points: {}, rooms: {}, equips: {}, ext: {}, dues: {}, photos: {} };
     this.flush({ version: false });
     return out;
@@ -360,8 +362,8 @@ export class Store {
     }
   }
 
-  /** Copies the file as it is now to /data/versoes (at most every 10 min unless forced). */
-  version(reason = "auto", force = false) {
+  /** Copies the file as it is now to /data/versoes (at most every 10 min unless forced); `extra` is added to the copy. */
+  version(reason = "auto", force = false, extra = null) {
     if (!force && Date.now() - this.lastVersion < VERSION_EVERY) return null;
     if (!fs.existsSync(this.file)) return null;
     try {
@@ -372,7 +374,8 @@ export class Store {
         at = new Date(at.getTime() + 1);
         name = `resolvia-${stamp(at)}-${reason}.json`;
       }
-      fs.copyFileSync(this.file, path.join(this.versionsDir, name));
+      if (extra) fs.writeFileSync(path.join(this.versionsDir, name), JSON.stringify({ ...JSON.parse(fs.readFileSync(this.file, "utf8")), ...extra }), { mode: 0o600 });
+      else fs.copyFileSync(this.file, path.join(this.versionsDir, name));
       this.lastVersion = Date.now();
       this.trimVersions();
       return name;

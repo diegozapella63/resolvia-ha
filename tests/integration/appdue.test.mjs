@@ -106,6 +106,7 @@ describe("Prazo no ResolvIA: the lists that take no date", () => {
     assert.equal((await waitFor(() => byName("Detergente"), { what: "after the restart" })).due, "2026-12-10");
     const out = await c.call("resolvia/data/erase", { confirm: true });
     assert.equal(out.dues, 2, "Sabão em pó and Detergente");
-    assert.equal((await byName("Detergente")).due, undefined);
+    // 2.107.0: Começar do zero takes the items out too
+    await waitFor(async () => !(await byName("Detergente")), { what: "the item gone with its deadline" });
   });
 });

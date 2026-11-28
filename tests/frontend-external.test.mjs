@@ -103,7 +103,7 @@ describe("external: Mais › Configurações › Opções › Quem faz › Servi
     const p = panel();
     p._app_ = { ext_off: true };
     assert.equal(p._extOn(), false);
-    assert.equal(text(p._renderExternalOption(sw)), "Quem faz Serviços externos Desligado.");
+    assert.equal(text(p._renderExternalOption(sw)), "Quem faz Serviços externos Quem faz em cada tarefa: vocês ou alguém de fora.");
     assert.equal(p._externalOf("todo.casa", "Trocar resistência"), null);
     assert.equal(p._externalText("todo.casa", "Trocar resistência"), "");
     assert.equal(text(p._renderExternalTag("todo.casa", { summary: "Trocar resistência" })), "");

@@ -317,8 +317,9 @@ export const RoomsMixin = (Base) =>
       const nr = (r.comodos || []).length;
       const ne = (r.itens || []).length;
       const ICON = { "Usar cômodos": "house", "Usar equipamentos": "cpu", "Usar bens": "car" };
-      const sw = (label, value, hint, change, off = "Desligado.", locked = false) => html`<div class="row switch-row">
-        <div class="grow"><div class="label">${icon(ICON[label], "lbl-ic")}${label}</div><div class="hint" style="white-space:normal">${value ? hint : off}</div></div>
+      // 2.107.0 (PADROES.md: embaixo de uma chave, o que o recurso faz; nunca «Desligado»)
+      const sw = (label, value, hint, change, off = "", locked = false) => html`<div class="row switch-row">
+        <div class="grow"><div class="label">${icon(ICON[label], "lbl-ic")}${label}</div><div class="hint" style="white-space:normal">${off || hint}</div></div>
         <label class="switch"><input type="checkbox" role="switch" .checked=${value} ?disabled=${locked} @change=${(e) => change(e.target.checked)} aria-label=${label} /><span class="track"></span></label>
       </div>`;
       // 2.79.0, Usar bens: only when the InventarIA uses bens (its Usar bens); 2.102.0 (o dono: "se eu não quero usar

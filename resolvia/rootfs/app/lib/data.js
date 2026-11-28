@@ -203,7 +203,10 @@ export function listVersions(dir) {
       const d = JSON.parse(fs.readFileSync(path.join(dir, name), "utf8"));
       const [, ymd, hms, ms, reason] = m;
       const at = new Date(+ymd.slice(0, 4), +ymd.slice(4, 6) - 1, +ymd.slice(6, 8), +hms.slice(0, 2), +hms.slice(2, 4), +hms.slice(4, 6), +(ms || 0)).getTime();
-      out.push({ name, when: at, reason: reason || "auto", lists: Object.keys((d.prefs && d.prefs.lists) || {}).length, rules: Object.keys(d.rules || {}).length });
+      const v = { name, when: at, reason: reason || "auto", lists: Object.keys((d.prefs && d.prefs.lists) || {}).length, rules: Object.keys(d.rules || {}).length };
+      // 2.107.0: the copy of before Começar do zero has the items of the lists (restoring brings the pending ones back)
+      if (Array.isArray(d.lists)) v.items = d.lists.reduce((n, l) => n + (Array.isArray(l && l.items) ? l.items.filter((i) => i && i.status !== "completed").length : 0), 0);
+      out.push(v);
     } catch (e) {
       /* skip broken file */
     }

@@ -275,7 +275,24 @@ describe("data panel: Mais › Configurações › Dados", () => {
     await p._loadBackups();
     const t = text(p._renderDataPanel());
     assert.match(t, /Planilha \(CSV\).*Baixar CSV.*Baixar JSON.*Baixar ZIP/);
-    assert.match(t, /01\/11\/2026 às 09:05 2,3 MB · resolvia-2026-11-01\.zip Restaurar 30\/10\/2026 às 22:00 1 KB · pequeno\.zip Restaurar/);
+    // 2.107.0 (PADROES.md): the backups in a window, Ver backups
+    assert.match(t, /Criar backup Ver backups Importar/);
+    assert.doesNotMatch(t, /pequeno\.zip/);
+    click(p._renderDataPanel(), /Ver backups/);
+    assert.equal(p._sheet, "backups");
+    await p._openBackups();
+    const w = text(p._renderBackups());
+    assert.match(w, /^Backups 01\/11\/2026 às 09:05 2,3 MB · resolvia-2026-11-01\.zip Restaurar 30\/10\/2026 às 22:00 1 KB · pequeno\.zip Restaurar$/);
+    controls(p._renderBackups()).filter((c) => c.text === "Restaurar")[1].on.click();
+    assert.equal(p._form.title, "Restaurar este backup?");
+    assert.match(p._form.text, /30\/10\/2026 às 22:00/, "the one tapped");
+    const none = P(api({ backups: async () => ({ available: true, backups: [] }) }));
+    await none._openBackups();
+    assert.match(text(none._renderBackups()), /Ainda não há backups\./);
+    none._backups = null;
+    assert.match(text(none._renderBackups()), /Carregando…/);
+    none._backups = { available: false, backups: [] };
+    assert.match(text(none._renderBackups()), /A pasta share não está disponível/);
     assert.match(t, /Escolher arquivo.*Ver versões/);
     assert.deepEqual([...render(p._renderDataPanel()).html.matchAll(/href="([^"]+)"/g)].map((m) => m[1]), ["/api/export/csv", "/api/export/json", "/api/export/zip"]);
   });
@@ -383,7 +400,7 @@ describe("data panel: Mais › Configurações › Dados", () => {
     const t = text(P()._renderDataPanel());
     const at = ["Exportar", "Backup na pasta share", "Importar", "Versões anteriores", "Onde ficam os dados", "Começar do zero"].map((h) => t.indexOf(h));
     assert.ok(at.every((x, i) => x >= 0 && (i === 0 || x > at[i - 1])), `in order (${at})`);
-    assert.match(t, /Começar do zero Apaga as repetições, os pontos, os cômodos, os equipamentos e quem faz\. Os itens das listas e os ajustes continuam\. Uma cópia fica em Versões anteriores\. Apagar tudo$/);
+    assert.match(t, /Começar do zero Apaga tudo, menos as configurações: os itens das listas ligadas aqui, as repetições, os pontos, os cômodos, os equipamentos e quem faz\. Uma cópia fica em Versões anteriores, e restaurar traz os itens de volta\. Apagar tudo$/);
     // 2.79.0: the common sentences like the other apps
     assert.match(t, /Backup na pasta share Cópia completa em share\/resolvia\. Os backups do Home Assistant também incluem o ResolvIA\./);
     assert.match(t, /antes de importar, restaurar ou começar do zero\. Ficam as 3 mais recentes\./);
@@ -395,7 +412,7 @@ describe("data panel: Mais › Configurações › Dados", () => {
     click(p._renderDataPanel(), /Apagar tudo/);
     assert.equal(p._sheet, "confirm");
     assert.equal(p._form.title, "Começar do zero?");
-    assert.match(p._form.text, /Os itens das listas e os ajustes continuam\. Antes, o app guarda uma cópia em Versões anteriores\./);
+    assert.match(p._form.text, /^Apaga os itens das listas ligadas aqui .* As configurações continuam\. Antes, o app guarda uma cópia em Versões anteriores, e restaurar traz os itens de volta\.$/);
     assert.equal(p._form.label, "Apagar tudo");
     assert.equal(erased, 0, "nothing before confirming");
     await p._form.run();
@@ -406,9 +423,11 @@ describe("data panel: Mais › Configurações › Dados", () => {
     assert.equal(q.toasts.at(-1), "Não consegui apagar. sem disco");
   });
   it("a version kept before erasing says so", async () => {
-    const p = P(api({ versions: async () => [{ name: "v", when: local(2026, 11, 2, 8, 0).getTime(), lists: 1, rules: 0, reason: "antes-de-apagar" }] }));
+    const p = P(api({ versions: async () => [{ name: "v", when: local(2026, 11, 2, 8, 0).getTime(), lists: 1, rules: 0, items: 3, reason: "antes-de-apagar" }] }));
     await p._openVersions();
-    assert.match(text(p._renderVersions()), /antes de apagar/);
+    assert.match(text(p._renderVersions()), /3 itens · 1 lista personalizada · 0 repetições · antes de começar do zero/);
+    click(p._renderVersions(), /Restaurar/);
+    assert.match(p._form.text, /os itens pendentes que faltarem voltam para as listas/, "2.107.0: the copy brings the items back");
   });
   it("the list of versions arriving after the sheet closed is dropped", async () => {
     let done;

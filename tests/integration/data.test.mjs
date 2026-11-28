@@ -187,8 +187,8 @@ describe("versions (Versões anteriores)", () => {
   });
 });
 
-describe("Começar do zero (2.53.0)", () => {
-  it("the data of the tasks go, the settings and the items stay, with a copy in Versões anteriores that brings them back", async () => {
+describe("Começar do zero (2.53.0; 2.107.0: os itens também)", () => {
+  it("the data of the tasks and the items of the lists that are on go, the settings stay, with a copy that brings them back", async () => {
     // besides what the family set (points, room, equipment and the repetition of Passar pano), who does another one
     await c.call("resolvia/external/set", { entity_id: CASA, summary: "Trocar filtro do ar", value: "Técnico" });
     const sub = await c.subscribe("resolvia/recurring/subscribe");
@@ -199,10 +199,13 @@ describe("Começar do zero (2.53.0)", () => {
     assert.deepEqual((await c.call("resolvia/external/get")).ext, {});
     await waitFor(() => sub.events.length && sub.events.at(-1).rules.length === 0, { what: "the screens see no repetitions" });
     assert.deepEqual(await c.call("resolvia/prefs/get"), before.prefs, "the settings stay");
-    assert.equal((await items(c, CASA)).length, before.items, "the items stay in Home Assistant");
+    assert.ok(before.items > 0 && out.items >= before.items, `the items go too (${out.items})`);
+    await waitFor(async () => (await items(c, CASA)).length === 0, { what: "the list of the house empty" });
     const v = (await c.call("resolvia/versions/list"))[0];
     assert.equal(v.reason, "antes-de-apagar");
-    await c.call("resolvia/versions/restore", { name: v.name });
+    assert.ok(v.items > 0, "the copy has the pending items");
+    const back = await c.call("resolvia/versions/restore", { name: v.name });
+    assert.equal(back.added, v.items, "restoring brings the pending items back");
     assert.equal((await c.call("resolvia/external/get")).ext[CASA]["trocar filtro do ar"], "Técnico", "the copy brings them back");
   });
 });

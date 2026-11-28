@@ -53,10 +53,10 @@ async def main():
             sw = row.locator("input[role=switch]")
             if k == 0:
                 check(await row.count() == 1 and not await sw.is_checked(), f"{tag}: Avisar o que vence hoje, off by default")
-                check("Desligado." in await row.inner_text(), f"{tag}: Desligado.")
+                check("Cada pessoa recebe no celular o que vence hoje" in await row.inner_text(), f"{tag}: what it does")
                 await sw.evaluate("(x) => x.click()"); await pg.wait_for_timeout(900)
                 check(app_prefs().get("due_alert") is True, f"{tag}: saved")
-                check("Cada pessoa recebe as listas dela e as de todos." in await row.inner_text(), f"{tag}: the line when on")
+                check("Cada pessoa recebe no celular o que vence hoje, das listas dela e das de todos." in await row.inner_text(), f"{tag}: the same line when on")
             check(await sw.is_checked(), f"{tag}: on")
             check(await prazos.locator(".pick.phone").count() == 0, f"{tag}: no phones to pick")
             who = [" ".join(t.split()) for t in await prazos.locator(".due-who .dw").all_inner_texts()]
@@ -142,7 +142,7 @@ async def main():
         await sheet.locator(".icon-btn[aria-label='Fechar']").click(); await pg.wait_for_timeout(300)
         await a.evaluate("(el) => el._go('/config/opcoes')"); await pg.wait_for_timeout(700)
         linha = a.locator(".row", has_text="De quem é")
-        check(" ".join((await linha.locator(".grow").inner_text()).split()) == "De quem é Desligado." and not await linha.locator("input[role=switch]").is_checked()
+        check(" ".join((await linha.locator(".grow").inner_text()).split()) == "De quem é Cada lista pode ser de uma pessoa." and not await linha.locator("input[role=switch]").is_checked()
               and await linha.locator(".label svg").count() == 1, "Opções › Exibição › De quem é: off from the start, with its icon")
         await linha.locator(".switch").click(); await pg.wait_for_timeout(700)
         check(" ".join((await linha.locator(".grow").inner_text()).split()) == "De quem é Cada lista pode ser de uma pessoa." and json.load(open(f"{DATA}/resolvia.json"))["prefs"]["app"].get("owners_on") is True,

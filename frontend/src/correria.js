@@ -44,9 +44,9 @@ export const CorreriaMixin = (Base) =>
       const on = this._app("correria_on", false) === true;
       const used = lastUse(this._correria && this._correria.ultimo);
       return html`<div class="panel" id="correria">
-        ${this._secHead("zap", "CorrerIA", "O CorrerIA junta os apps da casa no WhatsApp, no Claude e no Gemini.")}
+        ${this._secHead("zap", "CorrerIA", "O CorrerIA junta os apps da casa no WhatsApp e em qualquer IA com MCP.")}
         <div class="row switch-row">
-          <div class="grow"><div class="label">${icon("zap", "lbl-ic")}Usar com o CorrerIA</div><div class="hint" style="white-space:normal">${on ? "Ligado: pelo WhatsApp, o Claude e o Gemini leem e mudam as suas listas." : "Desligado."}</div></div>
+          <div class="grow"><div class="label">${icon("zap", "lbl-ic")}Usar com o CorrerIA</div><div class="hint" style="white-space:normal">Pelo WhatsApp e por qualquer IA com MCP, ler e mudar as suas listas.</div></div>
           <label class="switch"><input type="checkbox" role="switch" .checked=${on} @change=${(e) => this._setCorreria(e.target.checked)} aria-label="Usar com o CorrerIA" /><span class="track"></span></label>
         </div>
         ${on

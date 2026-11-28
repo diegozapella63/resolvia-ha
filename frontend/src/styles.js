@@ -2232,10 +2232,11 @@ export const styles = css`
   .btn.outline {
     border: 1.5px solid var(--rv-line-strong);
   }
+  /* PADROES.md: Apagar sempre em vermelho, o contorno e o texto */
   .btn.danger {
     flex: none;
     color: var(--rv-late);
-    border: 1.5px solid var(--rv-line-strong);
+    border: 1.5px solid color-mix(in srgb, var(--rv-late) 55%, transparent);
   }
   .menu-row {
     display: flex;
@@ -3491,6 +3492,16 @@ export const styles = css`
   #dados .sec-actions .btn.danger {
     color: var(--rv-late);
     border-color: color-mix(in srgb, var(--rv-late) 55%, transparent);
+  }
+  /* 2.107.0: Criar backup and Ver backups side by side, dividing the line on the phone */
+  #dados .sec-actions.two .btn {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  @media (min-width: 1000px) {
+    #dados .sec-actions.two .btn {
+      flex: none;
+    }
   }
   /* Sensores no Home Assistant: the entities, one per line */
   .sensor-list {

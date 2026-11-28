@@ -171,7 +171,7 @@ async def main():
             await pg.go_back(); await pg.wait_for_timeout(600)
             return on, hint, after
         on, hint, after = await notes_switch()
-        check(on and hint == "Campo de notas em cada item." and after == "Desligado.", f"Opções › Exibição › Notas: on by default, then off ({hint} / {after})")
+        check(on and hint == after == "Um campo de notas em cada item.", f"Opções › Exibição › Notas: on by default, then off, the same sentence ({hint} / {after})")
         check(json.load(open(f"{DATA}/resolvia.json"))["prefs"]["app"].get("notes_off") is True, "Notas off: saved")
         check(await pg.locator(".detail-head h1").inner_text() == "Casa", "back in Casa")
         await pg.locator(".tab.fab").click(); await pg.wait_for_timeout(400)
@@ -186,7 +186,7 @@ async def main():
         await pg.locator(".sheet .icon-btn[aria-label='Fechar']").click(); await pg.wait_for_timeout(300)
         check(await row("Comprar pilhas AA").locator(".it-desc").inner_text() == "Duracell, 4 unidades", "Notas off: the notes still show in the list")
         on, hint, after = await notes_switch()
-        check(not on and after == "Campo de notas em cada item." and "notes_off" not in json.load(open(f"{DATA}/resolvia.json"))["prefs"]["app"], "Notas on again: saved")
+        check(not on and after == "Um campo de notas em cada item." and "notes_off" not in json.load(open(f"{DATA}/resolvia.json"))["prefs"]["app"], "Notas on again: saved")
         await pg.locator(".tab.fab").click(); await pg.wait_for_timeout(400)
         check("Notas" in [t.strip() for t in await flabels()], f"Notas on: Novo item has Notas again ({await flabels()})")
         await pg.locator(".sheet .icon-btn[aria-label='Fechar']").click(); await pg.wait_for_timeout(300)

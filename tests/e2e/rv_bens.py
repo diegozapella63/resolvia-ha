@@ -109,7 +109,7 @@ async def main():
         await card.locator(".row.switch-row").nth(2).locator(".switch").click(); await pg.wait_for_timeout(1800)
         check(stored()["prefs"]["app"].get("bens_on") is None and [c["id"] for c in presence()["comodos"]["lista"]] == ["cozinha", "sala"]
               and [e["id"] for e in presence()["equipamentos"]["lista"]] == ["coz-001", "sal-001"], f"off: kept, and the area and its items leave the file of the CronologIA ({presence()['comodos']['lista']})")
-        check(" ".join((await card.locator(".row.switch-row").nth(2).locator(".grow").inner_text()).split()) == "Usar bens Desligado." and "Bens" not in await card.locator(".ai-state").inner_text(), "off: Desligado, and Bens out of the rooms read")
+        check(" ".join((await card.locator(".row.switch-row").nth(2).locator(".grow").inner_text()).split()) == "Usar bens Uma tarefa pode ser de um bem, como a casa ou o carro." and "Bens" not in await card.locator(".ai-state").inner_text(), "off: Desligado, and Bens out of the rooms read")
         await a.evaluate("(el) => el._openAdd('todo.casa')"); await pg.wait_for_timeout(500)
         labels = [t.strip() for t in await sheet.locator(".flabel").all_inner_texts()]
         check(await sheet.locator(".seg.where").count() == 0 and "Cômodo" in labels and "Equipamento" in labels and await a.evaluate(PICKS) == ["Todos", "Cozinha", "Sala"], f"off: no Nenhum | Casa | Bens; the rooms and the equipment as before ({labels})")

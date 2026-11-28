@@ -1,5 +1,13 @@
 # Mudanças
 
+## 2.107.0
+
+- **Começar do zero** agora começa do zero de verdade: apaga os itens das listas ligadas aqui, além das repetições, dos pontos, dos cômodos, dos equipamentos e de quem faz. Só as configurações ficam. A cópia em **Versões anteriores** guarda os itens, e restaurá-la põe os pendentes de volta.
+- **Backup na pasta share**: ao lado do **Criar backup**, o **Ver backups** abre a janela com os backups e o **Restaurar** de cada um.
+- Os botões que apagam são sempre vermelhos, também na confirmação.
+- Embaixo de cada chave, a frase diz o que o recurso faz, em vez de «Desligado».
+- O CorrerIA aparece como o que ele é: os apps no WhatsApp e em qualquer IA com MCP.
+
 ## 2.106.0
 
 - **Agora**: o cartão **Compras** saiu. Uma lista de compras é uma lista como as outras: os itens dela entram no **Comece por aqui** do mesmo jeito, e a IA não os trata mais à parte.

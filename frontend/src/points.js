@@ -188,7 +188,7 @@ export const PointsMixin = (Base) =>
               ? n
                 ? `${plural(n, "tarefa vale", "tarefas valem")} pontos.`
                 : "Abra um item e escolha “Pontos para quem concluir”."
-              : "Desligado."}</div>
+              : "Cada tarefa pode valer pontos para quem concluir."}</div>
           </div>
           <label class="switch"><input type="checkbox" role="switch" .checked=${on} @change=${(e) => this._setPointsOn(e.target.checked)} aria-label="Usar recompensas" /><span class="track"></span></label>
         </div>`;

@@ -3611,9 +3611,7 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
               <div class="row switch-row">
                 <div class="grow">
                   <div class="label">${icon("repeat", "lbl-ic")}Repetir depois de concluir</div>
-                  <div class="hint" style="white-space:normal">${on
-                    ? "O item volta sozinho N dias depois de feito."
-                    : "Desligado."}</div>
+                  <div class="hint" style="white-space:normal">O item volta sozinho N dias depois de feito.</div>
                 </div>
                 <label class="switch"><input type="checkbox" role="switch" .checked=${on} @change=${(e) => this._toggleRepeat(e)} aria-label="Repetir depois de concluir" /><span class="track"></span></label>
               </div>
@@ -3697,11 +3695,11 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
             ${sw(this._app("show_done", false), "Concluídos abertos", (e) => this._saveAppPrefs({ show_done: e.target.checked }))}
           </div>
           <div class="row">
-            <div class="grow"><div class="label">${icon("notebook-pen", "lbl-ic")}Notas</div><div class="hint" style="white-space:normal">${this._notesOn() ? "Campo de notas em cada item." : "Desligado."}</div></div>
+            <div class="grow"><div class="label">${icon("notebook-pen", "lbl-ic")}Notas</div><div class="hint" style="white-space:normal">Um campo de notas em cada item.</div></div>
             ${sw(this._notesOn(), "Notas", (e) => this._saveAppPrefs({ notes_off: e.target.checked ? null : true }))}
           </div>
           <div class="row">
-            <div class="grow"><div class="label">${icon("user-round", "lbl-ic")}De quem é</div><div class="hint" style="white-space:normal">${this._ownersOn() ? "Cada lista pode ser de uma pessoa." : "Desligado."}</div></div>
+            <div class="grow"><div class="label">${icon("user-round", "lbl-ic")}De quem é</div><div class="hint" style="white-space:normal">Cada lista pode ser de uma pessoa.</div></div>
             ${sw(this._ownersOn(), "De quem é", (e) => this._saveAppPrefs({ owners_on: e.target.checked ? true : false }))}
           </div>
         </div>
@@ -3771,7 +3769,7 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
     const without = (people || []).filter((p) => isOn(p) && !p.phone).map((p) => p.name);
     const why = !people ? "" : !me ? "Você não é uma pessoa da casa no Home Assistant." : !me.phone ? "Sem celular ligado a você no Home Assistant." : "";
     return html`<div class="row">
-        <div class="grow"><div class="label">${icon("bell", "lbl-ic")}Avisar o que vence hoje</div><div class="hint" style="white-space:normal">${on ? "Cada pessoa recebe as listas dela e as de todos." : "Desligado."}</div></div>
+        <div class="grow"><div class="label">${icon("bell", "lbl-ic")}Avisar o que vence hoje</div><div class="hint" style="white-space:normal">Cada pessoa recebe no celular o que vence hoje, das listas dela e das de todos.</div></div>
         ${sw(on, "Avisar o que vence hoje", (e) => this._saveAppPrefs({ due_alert: e.target.checked ? true : null }))}
       </div>
       ${on
@@ -3871,7 +3869,7 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
     return html`<div class="panel" id="sensores">
       ${this._secHead("activity", "Sensores no Home Assistant", "Para usar em painéis e automações do Home Assistant.")}
       <div class="row switch-row">
-        <div class="grow"><div class="label">${icon("activity", "lbl-ic")}Criar sensores</div><div class="hint" style="white-space:normal">${on ? "Ligado." : "Desligado: nenhum sensor no Home Assistant."}</div></div>
+        <div class="grow"><div class="label">${icon("activity", "lbl-ic")}Criar sensores</div><div class="hint" style="white-space:normal">O que está atrasado, o que vence hoje e as compras viram sensores no Home Assistant.</div></div>
         <label class="switch"><input type="checkbox" role="switch" .checked=${on} @change=${(e) => this._saveAppPrefs({ sensors_on: e.target.checked ? true : null })} aria-label="Criar sensores" /><span class="track"></span></label>
       </div>
       ${on
@@ -3891,9 +3889,7 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
     if (!this.hass.resolvia) return nothing;
     const on = this._aiOn();
     const sw = html`<div class="row switch-row">
-        <div class="grow"><div class="label">${icon("sparkles", "lbl-ic")}Usar IA</div><div class="hint" style="white-space:normal">${on
-          ? "Ligado."
-          : "Desligado: sem leitura por IA, sem Falar."}</div></div>
+        <div class="grow"><div class="label">${icon("sparkles", "lbl-ic")}Usar IA</div><div class="hint" style="white-space:normal">A IA do Home Assistant lê fotos e mensagens, escolhe o Comece por aqui e conversa com você.</div></div>
         <label class="switch"><input type="checkbox" role="switch" .checked=${on} @change=${(e) => this._saveAppPrefs({ ai_off: e.target.checked ? null : true })} aria-label="Usar IA" /><span class="track"></span></label>
       </div>`;
     if (!on) {
@@ -3962,6 +3958,7 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
     else if (this._sheet === "listmenu") body = this._renderListMenu();
     else if (this._sheet === "customize") body = this._renderCustomize();
     else if (this._sheet === "confirm") body = this._renderConfirm();
+    else if (this._sheet === "backups") body = this._renderBackups();
     else if (this._sheet === "import") body = this._renderImportSheet();
     else if (this._sheet === "versions") body = this._renderVersions();
     else if (this._sheet === "who") body = this._renderWhoSheet();
@@ -4490,7 +4487,7 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
       <p class="confirm-text">${f.text}</p>
       <div class="sheet-actions">
         <button class="btn outline" @click=${() => this._closeSheet()}>${icon("x")}Cancelar</button>
-        <button class="btn primary" @click=${() => f.run()}>${icon(ic)}${f.label}</button>
+        <button class="btn ${/^Apagar/.test(f.label) ? "danger" : "primary"}" @click=${() => f.run()}>${icon(ic)}${f.label}</button>
       </div>
     `;
   }

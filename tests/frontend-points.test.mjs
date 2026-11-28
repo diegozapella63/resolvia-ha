@@ -202,10 +202,10 @@ describe("points: on the screen", () => {
 
 describe("points: Mais › Configurações › Integrações › Recompensas", () => {
   it("nothing loaded: nothing", () => assert.equal(text(panel(null)._renderRewardsPanel()), ""));
-  it("off: Desligado, and the switch turns it on", async () => {
+  it("off: what it does (2.107.0: never Desligado), and the switch turns it on", async () => {
     const p = panel(pts({ on: false }), { "resolvia/points/get": pts() });
     const v = p._renderRewardsPanel();
-    assert.match(text(v), /Usar recompensas Desligado\./);
+    assert.match(text(v), /Usar recompensas Cada tarefa pode valer pontos para quem concluir\./);
     assert.doesNotMatch(text(v), /Conectado/);
     await fire(v, "Usar recompensas", "change", { target: { checked: true } });
     assert.deepEqual(p.prefs, [{ points_on: true }]);

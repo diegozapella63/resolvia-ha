@@ -394,6 +394,32 @@ function applyApp(raw) {
   return prefs;
 }
 
+/** Começar do zero (2.107.0): the lists that are on here (not left out, not unavailable), with their items. */
+async function eraseLists() {
+  return (await restore.lists()).filter((l) => {
+    const st = todoStates.get(l.entity_id);
+    return !(store.prefs.lists[l.entity_id] || {}).hidden && st && st.state !== "unavailable" && st.state !== "unknown";
+  });
+}
+
+/** Takes the items out of those lists (the ones the CronologIA put there stay: they are its routines). Returns how many. */
+async function eraseItems(lists) {
+  let n = 0;
+  for (const l of lists) {
+    const st = todoStates.get(l.entity_id);
+    if (!(Number((st && st.attributes && st.attributes.supported_features) || 0) & 2)) continue; // REMOVE_TODO_ITEM
+    const uids = l.items.filter((i) => i.uid && !placar.mirrored(l.entity_id, i.uid)).map((i) => i.uid);
+    if (!uids.length) continue;
+    try {
+      await ha.send({ type: "call_service", domain: "todo", service: "remove_item", service_data: { item: uids }, target: { entity_id: l.entity_id } });
+      n += uids.length;
+    } catch (err) {
+      log.warn(`Começar do zero: não consegui apagar os itens de ${l.entity_id}: ${err.message}`);
+    }
+  }
+  return n;
+}
+
 async function makeBackup() {
   await ha.whenReady();
   const snap = snapshot(store, await restore.lists(), VERSION);
@@ -960,13 +986,22 @@ class Session {
 
       case "resolvia/versions/restore": {
         const raw = readVersion(store.versionsDir, String(msg.name || ""));
-        return this.result(id, await restoreAll(raw, "antes-de-restaurar", { items: false }));
+        // 2.107.0: the copy of before Começar do zero has the items too (the pending ones come back to the lists)
+        if (Array.isArray(raw.lists)) await ha.whenReady();
+        return this.result(id, await restoreAll(raw, "antes-de-restaurar", { items: Array.isArray(raw.lists) }));
       }
 
-      // Começar do zero: the data of the tasks go, the settings and the items stay (a copy in Versões anteriores)
+      // Começar do zero (2.107.0, PADROES.md: "começar do zero é começar do zero mesmo, fora as configurações"): the data
+      // of the tasks and the items of the lists that are on here go; the settings stay. The copy in Versões anteriores
+      // keeps the items, and restoring it brings the pending ones back.
       case "resolvia/data/erase": {
-        const out = store.erase();
-        log.info(`Começar do zero: ${out.rules} repetições, ${out.points} pontos, ${out.rooms} cômodos, ${out.equips} equipamentos e ${out.ext} serviços externos apagados`);
+        await ha.whenReady();
+        const lists = await eraseLists();
+        const out = store.erase({ lists: snapshot(store, lists, VERSION).lists });
+        out.items = await eraseItems(lists);
+        lastSuggest = null;
+        saveSuggest();
+        log.info(`Começar do zero: ${out.items} itens, ${out.rules} repetições, ${out.points} pontos, ${out.rooms} cômodos, ${out.equips} equipamentos e ${out.ext} serviços externos apagados`);
         recurring.emit("change");
         publishPresence();
         return this.result(id, out);
