@@ -79,6 +79,9 @@ async def main():
         for lab in ("Mostrar no início", "Prazos"):
             n = await sheet.locator(".row .label", has_text=lab).locator("svg.lbl-ic").count()
             check(n == 1, f"{lab} has its icon, like the other options")
+        # 2.103.0 (o PADROES.md, Itens dentro de um campo): the options in the recessed box, a line between them
+        box = await sheet.locator(".opt-rows").evaluate("(e) => { const s = getComputedStyle(e); const rows = [...e.querySelectorAll(':scope > .row')]; return [parseFloat(s.borderTopWidth), parseFloat(s.marginLeft), rows.length, rows.slice(1).every((r) => parseFloat(getComputedStyle(r).borderTopWidth) === 1)]; }")
+        check(box[0] == 1 and box[1] == 26 and box[2] >= 2 and box[3], f"Opções: the items in the recessed box ({box})")
         await sheet.get_by_label("Sem cor", exact=True).click()
         await sheet.get_by_label("Sem ícone", exact=True).click(); await pg.wait_for_timeout(200)
         check(await sheet.locator(".sw.on").get_attribute("aria-label") == "Sem cor", "Sem cor is checked")

@@ -421,6 +421,12 @@ export const styles = css`
   }
   /* 2.102.0 (o dono: "se um item ao clicar nele abre outra tela, tem aquela linha", como no Android): numa linha que abre
      outra tela e também tem a chave, a linha fina em pé entre o que abre e a chave */
+  .nova-fim {
+    margin-top: 12px;
+  }
+  .nova-fim .btn {
+    flex: 1;
+  }
   .abre-sep {
     flex: none;
     align-self: center;
@@ -3340,9 +3346,21 @@ export const styles = css`
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 6.6em), 1fr));
   }
   /* 2.80.0: Personalizar › Opções: as chaves com a letra dos títulos de cima (Cor, Ícone) */
+  /* 2.103.0 (o PADROES.md, Itens dentro de um campo; o dono escolheu o quadro recuado): os itens das Opções num quadro,
+     recuado até depois do ícone do título, com a linha fina entre eles */
+  .sheet .opt-rows {
+    margin-left: 26px;
+    padding: 2px 12px;
+    border: 1px solid var(--rv-line);
+    border-radius: 14px;
+    background: var(--rv-surface-2);
+  }
   .sheet .opt-rows .row {
     padding: 8px 0;
     border: 0;
+  }
+  .sheet .opt-rows .row + .row {
+    border-top: 1px solid var(--rv-line);
   }
   .sheet .opt-rows .row .label {
     font-size: 14px;

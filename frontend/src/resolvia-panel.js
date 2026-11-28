@@ -2207,6 +2207,28 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
     `;
   }
 
+  /** 2.103.0 (o dono: "faz no mesmo padrão da ronda que lá embaixo tem um botão de adicionar"): no fim da lista das listas,
+   *  o Nova lista (só para administradores: a lista é uma integração do Home Assistant, que pede o nome). */
+  _canNewList() {
+    return !!(this.hass.user && this.hass.user.is_admin);
+  }
+
+  _newList() {
+    this._openInHA("/config/integrations/dashboard/add?domain=local_todo");
+  }
+
+  _renderNewList() {
+    if (!this._canNewList()) return nothing;
+    return html`<div class="btn-row sec-actions nova-fim"><button class="btn outline" @click=${() => this._newList()}>${icon("list-plus")}Nova lista</button></div>`;
+  }
+
+  /** O Adicionar do meio (e o da barra lateral): o app sabe onde está; em Mais › Listas, uma lista nova (o dono: "se estou na
+   *  tela de lista e clico no adicionar principal ele deve funcionar também"); no resto, um item. */
+  _addHere(view) {
+    if (view.name === "listas" && this._canNewList()) return this._newList();
+    return this._openAdd(view.name === "list" ? view.id : null);
+  }
+
   _renderNav(view) {
     const lateCount = this._dueOn() ? this._visible().reduce((n, l) => n + l.late + l.today, 0) : 0;
     const cur = view.name === "list" ? "lists" : IN_MORE.includes(view.name) ? "more" : view.name;
@@ -2220,7 +2242,7 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
       <nav>
         <div class="tabs">
           ${tab("home", "", "Agora", "clock", lateCount)} ${tab("search", "/buscar", "Buscar", "search")}
-          <button class="tab fab" @click=${() => this._openAdd(view.name === "list" ? view.id : null)} aria-label="Adicionar item">
+          <button class="tab fab" @click=${() => this._addHere(view)} aria-label=${view.name === "listas" && this._canNewList() ? "Nova lista" : "Adicionar item"}>
             <span class="pill">${icon("plus")}</span>
           </button>
           ${tab("lists", "/minhas-listas", "Listas", "list-checks")} ${tab("more", "/mais", "Mais", "ellipsis")}
@@ -2376,11 +2398,7 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
               })}
               </div>
             `}
-        ${this.hass.user && this.hass.user.is_admin
-          ? html`<button class="pick ghost" style="margin:4px auto 0;display:flex" @click=${() => this._openInHA("/config/integrations/dashboard/add?domain=local_todo")}>
-              ${icon("list-plus")}<span>Nova lista</span>
-            </button>`
-          : nothing}
+        ${this._renderNewList()}
       </section>
     `;
   }
@@ -2530,7 +2548,7 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
 
   _listGroupOps() {
     return [
-      ["prazo", "Prazo", "calendar-days"],
+      ...(this._dueOn() ? [["prazo", "Prazo", "calendar-days"]] : []),
       ...(this._rooms && this._rooms.encontrado && this._roomsOn() ? [["comodo", "Cômodo", "door-open"]] : []),
       ...(this._extOn() ? [["quem", "Quem faz", "hard-hat"]] : []),
     ];
@@ -2539,13 +2557,16 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
   /** The grouping chosen for the lists (Prazo to begin with); "" with a single item (no groups). */
   _listGroupNow(rows = null) {
     if (rows && rows.length < 2) return "";
+    const ops = this._listGroupOps();
+    if (!ops.length) return ""; // 2.103.0: sem o Controlar prazos e sem os outros: a lista sem grupos, na ordem dela
     const v = store.get(LISTA_AGRUPAR_KEY, "prazo") || "prazo";
-    return this._listGroupOps().some(([k]) => k === v) ? v : "prazo";
+    return ops.some(([k]) => k === v) ? v : ops[0][0];
   }
 
   _renderListAgrupar(l, rows) {
-    if (rows.length < 2) return nothing;
     const ops = this._listGroupOps();
+    // 2.103.0 (o dono: "não faz sentido mostrar o agrupar por se só tem 1"): com uma escolha só, sem o bloco (os grupos ficam)
+    if (rows.length < 2 || ops.length < 2) return nothing;
     const cur = this._listGroupNow(rows);
     const shut = store.get(LISTA_AGRUPAR_FECHADO_KEY, false) === true;
     const nome = (ops.find(([k]) => k === cur) || ops[0])[1];
@@ -2959,7 +2980,8 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
    */
   _searchGroupNow() {
     const k = this._searchGroup ?? store.get(AGRUPAR_KEY, "lista");
-    if (k === "prazo") return "prazo";
+    // 2.103.0 (o dono: "se eu nem controlo prazos não pode aparecer as opções de prazo no buscar, agrupar"): sem o Controlar prazos, sem o Prazo
+    if (k === "prazo" && this._dueOn()) return "prazo";
     return k === "comodo" && this._roomsOn() && this._rooms && this._rooms.encontrado ? "comodo" : "lista";
   }
 
@@ -2979,6 +3001,8 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
     // 2.94.0 (o dono: "Agrupar ficou bom, mas tirar dos Filtros, deixar separado e com opção de retrair"): um bloco dele,
     // embaixo dos Filtros, que fecha e abre pelo título como eles (o aparelho lembra); fechado, o escolhido ao lado
     const nome = { lista: "Lista", prazo: "Prazo", comodo: "Cômodo" }[cur];
+    const due = this._dueOn();
+    if (!due && !rooms) return nothing; // a Lista sozinha: sem o Agrupar por (o PADROES.md: só com duas escolhas ou mais)
     return html`<button type="button" class="filters-label agrupar-l" id="agrupar-por" aria-expanded=${this._agruparShut ? "false" : "true"} @click=${() => {
         this._haptic("light");
         this._agruparShut = !this._agruparShut;
@@ -2986,7 +3010,7 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
         this.requestUpdate();
       }}>${icon("layers", "lbl-ic")}Agrupar por${this._agruparShut ? html`<span class="filters-val">· ${nome}</span>` : nothing}</button>
       <div class="incluir ${this._agruparShut ? "shut" : ""}">
-        <div class="seg agrupar-seg" role="radiogroup" aria-labelledby="agrupar-por" style="--n:${rooms ? 3 : 2}">${op("lista", "list-checks", "Lista")}${op("prazo", "calendar-days", "Prazo")}${rooms ? op("comodo", "door-open", "Cômodo") : nothing}</div>
+        <div class="seg agrupar-seg" role="radiogroup" aria-labelledby="agrupar-por" style="--n:${1 + (due ? 1 : 0) + (rooms ? 1 : 0)}">${op("lista", "list-checks", "Lista")}${due ? op("prazo", "calendar-days", "Prazo") : nothing}${rooms ? op("comodo", "door-open", "Cômodo") : nothing}</div>
       </div>`;
   }
 
@@ -3559,15 +3583,11 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
           <p class="panel-lead">Toque numa lista para personalizar.</p>
           ${this._L.length ? repeat(this._L.filter((l) => !l.hidden), (l) => l.id, row) : html`<div class="row"><div class="hint">Nenhuma lista encontrada.</div></div>`}
           ${this._renderFold("mais-listas", off, row)}
+          ${this._renderNewList()}
         </div>
 
         ${this.hass.user && this.hass.user.is_admin
           ? html`<div class="panel">
-              <button class="row" @click=${() => this._openInHA("/config/integrations/dashboard/add?domain=local_todo")}>
-                <span class="tile" style=${colorVars(this._accent(), this._dark)}>${icon("list-plus")}</span>
-                <span class="grow"><div class="label">Criar nova lista</div><div class="hint">Lista de tarefas local do Home Assistant</div></span>
-                ${icon("chevron-right")}
-              </button>
               <button class="row" @click=${() => this._openInHA("/todo")}>
                 <span class="tile" style=${colorVars(colorById("grafite"), this._dark)}>${icon("external-link")}</span>
                 <span class="grow"><div class="label">Abrir listas padrão do HA</div><div class="hint">A tela original de tarefas</div></span>
@@ -4411,14 +4431,14 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
       <div class="field" data-f="opcoes">
         <span class="flabel">${icon("sliders-horizontal", "lbl-ic")}Opções</span>
         <div class="opt-rows">
-      <div class="row" style="border:0;padding-top:0">
+      <div class="row">
         <div class="grow"><div class="label">${icon("eye", "lbl-ic")}Mostrar no início</div></div>
         <label class="switch"><input type="checkbox" role="switch" .checked=${!f.hidden} @change=${(e) => this._setForm({ hidden: !e.target.checked })} aria-label="Mostrar no início" /><span class="track"></span></label>
       </div>
       ${!this._dueOn()
         ? nothing
         : l.canDue
-        ? html`<div class="row" style="border:0;padding-top:0">
+        ? html`<div class="row">
             <div class="grow">
               <div class="label">${icon("calendar-clock", "lbl-ic")}Prazos</div>
               <div class="hint" style="white-space:normal">${f.deadlines ? "Vencidos ficam vermelhos e aparecem em Agora." : "Datas só como informação."}</div>

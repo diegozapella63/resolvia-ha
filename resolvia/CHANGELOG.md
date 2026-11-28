@@ -1,5 +1,12 @@
 # Mudanças
 
+## 2.103.0
+
+- **Nova lista no fim da lista**, em Mais › Listas e na aba Listas (como o Nova ronda do CorrerIA); e o **+ do meio**, em Mais › Listas, também cria uma lista.
+- **Sem o Controlar prazos, nada de prazo**: o Prazo sai do Agrupar por da lista e do Buscar (e a lista fica sem grupos quando não sobra outra escolha).
+- O **Agrupar por** só aparece com duas escolhas ou mais.
+- Em **Personalizar › Opções**, as opções ficam num quadro recuado, com a linha entre elas.
+
 ## 2.102.0
 
 - **Usar bens sozinho**: em Integrações › InventarIA, o Usar bens agora liga mesmo sem os cômodos e os equipamentos. Só com ele, o item tem **Onde: Nenhum ou Bens** e, em Bens, você escolhe o bem (a casa, o carro).

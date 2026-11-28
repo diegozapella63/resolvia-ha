@@ -83,6 +83,17 @@ async def main():
             await pg.evaluate("() => localStorage.setItem('resolvia-lista-agrupar', '\"\"')")
             await a.evaluate("(el) => el.requestUpdate()"); await pg.wait_for_timeout(300)
             check(await a.locator(".agrupar-seg button[aria-checked=true]").inner_text() == "Prazo", f"{w}: o Nenhum de antes vira o Prazo")
+            # 2.103.0 (o dono: "não faz sentido mostrar o agrupar por se só tem 1"): só com o Prazo, sem o bloco; os grupos ficam
+            await a.evaluate("(el) => { el._listGroupOps = () => [['prazo', 'Prazo', 'calendar']]; el.requestUpdate(); }"); await pg.wait_for_timeout(300)
+            check(await a.locator("#lista-agrupar").count() == 0 and await a.locator(".list-grp").count() > 0, f"{w}: uma escolha só: sem o Agrupar por, com os grupos do Prazo")
+            # 2.103.0 (o dono: "se eu nem controlo prazos não pode aparecer as opções de prazo"): sem o Controlar prazos, nada de Prazo
+            await a.evaluate("(el) => { delete el._listGroupOps; el._dueOn = () => false; el.requestUpdate(); }"); await pg.wait_for_timeout(300)
+            ops = [t.strip() for t in await a.locator("#lista-agrupar + .incluir .agrupar-seg button").all_inner_texts()] if await a.locator("#lista-agrupar").count() else []
+            gs = [g[0] for g in await a.evaluate(GRUPOS)]
+            check("Prazo" not in ops and not any(g in PRAZOS for g in gs), f"{w}: sem prazos, sem o Prazo ({ops}, {gs})")
+            await a.evaluate("(el, p) => el._go(p)", "/buscar"); await pg.wait_for_timeout(500)
+            bops = [t.strip() for t in await a.locator("#agrupar-por + .incluir .agrupar-seg button").all_inner_texts()] if await a.locator("#agrupar-por").count() else []
+            check("Prazo" not in bops, f"{w}: nem no Buscar ({bops})")
             await ctx.close()
         check(not errs, f"sem erros na tela ({errs[:2]})")
         await b.close()

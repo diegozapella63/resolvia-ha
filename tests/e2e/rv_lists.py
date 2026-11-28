@@ -1,4 +1,4 @@
-# ResolvIA Mais › Listas and ⋯ of a list: name, color and icon (Personalizar, Padrão), hide and show, Criar nova lista and the links to Home Assistant, a list created or removed in Home Assistant, Opções › Exibição.
+# ResolvIA Mais › Listas and ⋯ of a list: name, color and icon (Personalizar, Padrão), hide and show, Nova lista and the links to Home Assistant, a list created or removed in Home Assistant, Opções › Exibição.
 import os as _os
 CRONOLOGIA = _os.environ.get("E2E_CRONOLOGIA", "")
 RESOLVIA = _os.environ.get("E2E_RESOLVIA", "")
@@ -156,13 +156,24 @@ async def main():
 
         # ---- Criar nova lista and the links to Home Assistant (outside it: the page goes there)
         await mais_listas()
+        # 2.103.0: Nova lista at the end of the lists, like the Nova ronda of the CorrerIA; the other card keeps the link
         rows = [t.split("\n")[0] for t in await pg.locator("main .page .panel").nth(1).locator(".row .label").all_inner_texts()]
-        check(rows == ["Criar nova lista", "Abrir listas padrão do HA"], f"Criar nova lista and the standard screen ({rows})")
-        await pg.locator(".row", has_text="Criar nova lista").click()
+        check(rows == ["Abrir listas padrão do HA"], f"the standard screen ({rows})")
+        nova = pg.locator("main .page .panel.lists-panel .nova-fim .btn", has_text="Nova lista")
+        check(await nova.count() == 1, "Nova lista at the end of the lists")
+        await nova.click()
         await pg.wait_for_url("**/config/integrations/dashboard/add?domain=local_todo", timeout=5000)
-        check(pg.url.endswith("/config/integrations/dashboard/add?domain=local_todo"), f"Criar nova lista: Home Assistant's Lista de tarefas local ({pg.url})")
+        check(pg.url.endswith("/config/integrations/dashboard/add?domain=local_todo"), f"Nova lista: Home Assistant's Lista de tarefas local ({pg.url})")
+        # the + of the middle, on Mais › Listas, makes a list too
         await pg.goto(LISTAS); await pg.wait_for_timeout(1200)
-        await pg.locator(".pick", has_text="Nova lista").click()
+        await mais_listas()
+        fab = pg.locator("nav .tab.fab")
+        check(await fab.get_attribute("aria-label") == "Nova lista", "the + of the middle says Nova lista there")
+        await fab.click()
+        await pg.wait_for_url("**/add?domain=local_todo", timeout=5000)
+        check(pg.url.endswith("/config/integrations/dashboard/add?domain=local_todo"), "and makes a list")
+        await pg.goto(LISTAS); await pg.wait_for_timeout(1200)
+        await pg.locator(".nova-fim .btn", has_text="Nova lista").click()
         await pg.wait_for_url("**/add?domain=local_todo", timeout=5000)
         check(pg.url.endswith("/config/integrations/dashboard/add?domain=local_todo"), "the home's Nova lista goes there too")
         await pg.goto(LISTAS); await pg.wait_for_timeout(1200)
@@ -183,7 +194,7 @@ async def main():
         fr = pg.frames[1]
         await fr.locator(".tab", has_text="Mais").click(); await pg.wait_for_timeout(400)
         await fr.locator(".more-row", has_text="Listas").click(); await pg.wait_for_timeout(400)
-        await fr.locator(".row", has_text="Criar nova lista").click(); await pg.wait_for_timeout(400)
+        await fr.locator(".nova-fim .btn", has_text="Nova lista").click(); await pg.wait_for_timeout(400)
         moves = await pg.evaluate("() => window.__moves")
         check(moves == ["/config/integrations/dashboard/add?domain=local_todo"] and pg.url.endswith("/config/integrations/dashboard/add?domain=local_todo") and len(pg.frames) == 2, f"inside Home Assistant: its own navigation, the app stays ({moves})")
         await pg.goto(LISTAS); await pg.wait_for_timeout(1200)
