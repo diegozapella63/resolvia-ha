@@ -70,7 +70,7 @@ async def main():
             check(g and all(h["role"] == "button" for h in g), f"{scheme}: the charts fold too ({[h['t'] for h in g]})")
 
             # ---- the icons of the Novo item window
-            await go("/listas"); await pg.wait_for_timeout(300)
+            await go("/"); await pg.wait_for_timeout(300)  # 2.103.0: na tela Listas, o + cria uma lista (abre o Home Assistant)
             await a.locator("nav .tab.fab").click(); await pg.wait_for_timeout(600)
             labs = await a.evaluate("(el) => [...el.renderRoot.querySelectorAll('.sheet .field > .flabel')].map((l) => [l.textContent.trim(), !!l.querySelector(':scope > svg.lbl-ic')])")
             check(labs and all(x[1] for x in labs), f"{scheme}: every label of the window with its icon ({labs})")

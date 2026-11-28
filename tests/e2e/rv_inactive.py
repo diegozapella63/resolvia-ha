@@ -46,8 +46,9 @@ async def main():
         check(await head.count() == 1 and "Inativas" in await head.inner_text(), "Inativas at the end")
         n_off = len(off0) + 1
         check(await head.locator(".count").inner_text() == f"({n_off})" and (await head.locator(".label").inner_text()).strip() == f"Inativas ({n_off})", f"with how many, Inativas (n) ({await head.locator('.label').inner_text()})")
-        last = await panel.evaluate("(p) => { const kids = [...p.children]; return kids[kids.length - 1].className; }")
-        check("inact-head" in last, f"folded: Inativas is the last thing ({last})")
+        # 2.103.0: só o Nova lista (o padrão da família: a Nova coisa no fim da lista) vem depois das Inativas
+        last = await panel.evaluate("(p) => { const kids = [...p.children].filter((k) => !k.classList.contains('nova-fim')); return kids[kids.length - 1].className; }")
+        check("inact-head" in last, f"folded: Inativas is the last thing of the list ({last})")
         # 2.77.1: the thin line of the other apps (as Ocultos (n) in the CronologIA): the arrow before the name, no tile
         look = await head.evaluate("(h) => { const r = h.getBoundingClientRect(), i = h.querySelector('svg').getBoundingClientRect(), l = h.querySelector('.label').getBoundingClientRect(); return { h: Math.round(r.height), first: h.firstElementChild.tagName.toLowerCase(), before: i.right <= l.left + 1, tile: !!h.querySelector('.tile'), svgs: h.querySelectorAll('svg').length, size: getComputedStyle(h).fontSize, d: h.querySelector('svg').innerHTML }; }")
         check(look["first"] == "svg" and look["before"] and look["svgs"] == 1 and not look["tile"], f"thin line: the arrow before the name, no tile ({look})")
