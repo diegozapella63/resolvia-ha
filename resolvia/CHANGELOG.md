@@ -1,5 +1,9 @@
 # Mudanças
 
+## 2.101.0
+
+- **Mais coisas da tela pela IA do CorrerIA** (no WhatsApp, no Claude, no Gemini e na Conversa de lá): ver e mudar as **opções** do app (controlar prazos, pontos, repetição, cômodos, equipamentos, bens, de quem é, serviços externos, notas, concluídos abertos, sensores e o **aviso do que vence hoje**, com o horário e quem recebe), pedir um **Comece por aqui** novo, **tirar fotos** de uma tarefa, **apagar todas as repetições** e **fazer um backup**. Ex.: "manda o aviso dos prazos às 7 e meia só para mim", "o que eu faço agora? escolhe de novo".
+
 ## 2.100.0
 
 - **Pelo CorrerIA**: os números do **Relatório** ("quantas pendências tem cada lista?"): as pendentes, as atrasadas, por lista, por prazo e por cômodo.

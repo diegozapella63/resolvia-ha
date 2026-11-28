@@ -183,8 +183,8 @@ export function toolList(on) {
   tools.push({
     nome: "comece_por_aqui",
     titulo: "Comece por aqui",
-    descricao: "As tarefas que a IA do ResolvIA escolheu para começar agora (o Comece por aqui do Agora), com o porquê de cada uma e quando escolheu. Use para \"o que eu faço agora?\".",
-    entrada: obj({}),
+    descricao: "As tarefas que a IA do ResolvIA escolheu para começar agora (o Comece por aqui do Agora), com o porquê de cada uma e quando escolheu. Use para \"o que eu faço agora?\". Com de_novo true, pede à IA para escolher de novo agora, com as pendentes de hoje (gasta uma chamada da IA).",
+    entrada: obj({ de_novo: { type: "boolean" } }),
     grava: false,
   });
   tools.push(
@@ -231,6 +231,67 @@ export function toolList(on) {
     entrada: obj({ lista: LISTA }),
     grava: false,
   });
+  // 2.101.0 (a auditoria da tela contra as ferramentas; o dono: "Segue"): o que só a tela fazia
+  tools.push(
+    {
+      nome: "opcoes",
+      titulo: "Opções do app",
+      descricao: "As opções de agora do ResolvIA (Mais › Configurações): controlar prazos, pontos, repetição, cômodos, equipamentos, bens, de quem é, serviços externos, notas, a exibição, os sensores e o aviso do que vence hoje (com quem recebe). Mude com resolvia_mudar_opcoes.",
+      entrada: obj({}),
+      grava: false,
+    },
+    {
+      nome: "mudar_opcoes",
+      titulo: "Mudar opções",
+      descricao:
+        "Muda opções de Mais › Configurações (só o que for mandado): controlar_prazos, pontos (o placar do CronologIA), repeticao (Repetir depois de concluir), comodos e equipamentos (do InventarIA), bens, de_quem_e, servicos_externos, notas, concluidos_abertos, agrupar_por_dispositivo, sensores, e o aviso do que vence hoje: avisar_vencimentos, horario_aviso (HH:MM, de meia em meia hora) e aviso_para (as pessoas; vazia: todas).",
+      entrada: obj({
+        controlar_prazos: { type: "boolean" },
+        pontos: { type: "boolean" },
+        repeticao: { type: "boolean" },
+        comodos: { type: "boolean" },
+        equipamentos: { type: "boolean" },
+        bens: { type: "boolean" },
+        de_quem_e: { type: "boolean" },
+        servicos_externos: { type: "boolean" },
+        notas: { type: "boolean" },
+        concluidos_abertos: { type: "boolean" },
+        agrupar_por_dispositivo: { type: "boolean" },
+        sensores: { type: "boolean" },
+        avisar_vencimentos: { type: "boolean" },
+        horario_aviso: { type: "string", description: "HH:MM" },
+        aviso_para: { type: "array", items: { type: "string" }, description: "Os nomes das pessoas da casa; vazia: todas." },
+      }),
+      grava: true,
+    },
+    {
+      nome: "tirar_fotos",
+      titulo: "Tirar fotos de uma tarefa",
+      descricao: "Tira fotos de uma tarefa: as de número tal (1 é a primeira, como em resolvia_tarefas conta) ou todas. Uma foto que nenhuma tarefa usa mais é apagada.",
+      entrada: obj({ id: ID, lista: LISTA, quais: { type: "array", items: { type: "integer", minimum: 1 }, description: "Os números das fotos." }, todas: { type: "boolean" } }, ["id"]),
+      grava: true,
+      apaga: true,
+    },
+    ...(on.repeat
+      ? [
+          {
+            nome: "apagar_repeticoes",
+            titulo: "Apagar todas as repetições",
+            descricao: "Apaga todas as regras de Repetir depois de concluir (como o Apagar todas de Mais › Configurações › Opções). As tarefas ficam; só não voltam mais sozinhas. Para uma só, use resolvia_editar_tarefa com repetir_dias 0.",
+            entrada: obj({}),
+            grava: true,
+            apaga: true,
+          },
+        ]
+      : []),
+    {
+      nome: "fazer_backup",
+      titulo: "Fazer backup",
+      descricao: "Salva um backup do ResolvIA (as listas, as tarefas, as fotos e as regras) na pasta share do Home Assistant (o Backup de Mais › Configurações › Dados). Restaurar, importar e começar do zero, só pela tela.",
+      entrada: obj({}),
+      grava: true,
+    },
+  );
   return tools.map((t) => ({ ...t, apaga: !!t.apaga }));
 }
 
@@ -319,7 +380,12 @@ export class Ferramentas {
       concluir_tarefa: () => this.concluir(a, on, pessoa),
       apagar_tarefa: () => this.apagar(a),
       anexar_foto: () => this.anexarFoto(a, anexo),
-      comece_por_aqui: () => this.comece(),
+      comece_por_aqui: () => this.comece(a, on),
+      opcoes: () => this.opcoes(on),
+      mudar_opcoes: () => this.mudarOpcoes(a),
+      tirar_fotos: () => this.tirarFotos(a),
+      apagar_repeticoes: () => this.apagarRepeticoes(on),
+      fazer_backup: () => this.fazerBackup(),
       nova_lista: () => this.novaLista(a),
       editar_lista: () => this.editarLista(a, on),
       ler_arquivo: () => this.lerArquivo(a, anexo),
@@ -353,7 +419,18 @@ export class Ferramentas {
 
   // ---------------------------------------------------------------- 2.91.0: Comece por aqui e as listas
 
-  async comece() {
+  async comece(a = {}, on = {}) {
+    // 2.101.0: de_novo pede à IA de novo, com as pendentes como a tela manda (o _askAi do suggest.js)
+    if (a.de_novo === true) {
+      if (!this.c.runSuggest) throw err("O Comece por aqui não está disponível agora.");
+      const itens = await this.itensParaSugerir(on);
+      if (!itens.length) return "Nenhuma tarefa pendente nas listas ativas: nada para escolher.";
+      try {
+        await this.c.runSuggest(itens);
+      } catch (e) {
+        throw err(`A IA do ResolvIA não escolheu agora: ${line(e.message, 200)}`);
+      }
+    }
     const s = this.c.suggest ? this.c.suggest() : null;
     if (!s || !s.picks || !s.picks.length) return "A IA ainda não escolheu por onde começar: abra o Agora no ResolvIA (o Comece por aqui pede à IA).";
     const lists = await this.lists();
@@ -369,6 +446,152 @@ export class Ferramentas {
     const dia = ymd(quando) === ymd(this.now()) ? `hoje às ${pad(quando.getHours())}:${pad(quando.getMinutes())}` : `em ${pad(quando.getDate())}/${pad(quando.getMonth() + 1)}`;
     if (!out.length) return `As tarefas que a IA escolheu (${dia}) já foram feitas. Abra o Agora no ResolvIA para ela escolher de novo.`;
     return [`Comece por aqui (escolhidas pela IA ${dia}):`, ...out].join("\n");
+  }
+
+  /** 2.101.0: as pendentes das listas ativas, com o que a IA do Comece por aqui leva (o _askAi do suggest.js). */
+  async itensParaSugerir(on) {
+    const now = this.now();
+    const ages = this.c.ages ? this.c.ages() : {};
+    const st = this.c.store;
+    const out = [];
+    const dia = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    for (const l of (await this.lists()).filter((x) => !x.hidden && !x.unavailable && x.features & F.UPDATE)) {
+      for (const i of await this.items(l)) {
+        if (i.status === "completed" || !i.uid || !String(i.summary || "").trim()) continue;
+        const due = dueParts(i.due);
+        const dueDay = due ? new Date(`${due.date}T00:00:00`) : null;
+        const desde = !l.due && dueDay; // numa lista sem prazos, a data é "desde quando"
+        const visto = Number((ages[l.id] || {})[i.uid]) || 0;
+        const dias = desde ? Math.max(0, Math.round((dia(now) - dueDay.getTime()) / 86400000)) : visto ? Math.max(0, Math.floor((now.getTime() - visto) / 86400000)) : null;
+        const rule = on.repeat ? this.ruleOf(l.id, i) : null;
+        const ext = on.ext ? st.externalFor(l.id, i.summary) : null;
+        out.push({
+          key: `${l.id}|${i.uid}`,
+          lista: l.name,
+          texto: stripMark(i.summary),
+          dias,
+          pontos: on.points ? st.pointsFor(l.id, i.summary) || 0 : 0,
+          repete: rule ? rule.days : 0,
+          compras: !!l.compras,
+          comodo: on.rooms ? st.roomsFor(l.id, i.summary).map((id) => this.c.inventario.nameOf(id)).filter(Boolean).join(", ") : "",
+          equipamento: on.equips ? st.equipsFor(l.id, i.summary).map((id) => (this.c.inventario.state.itens.find((x) => x.id === id) || {}).nome).filter(Boolean).join(", ") : "",
+          externo: ext === true ? "sim" : ext || "",
+          prazo: l.due && dueDay ? Math.round((dueDay.getTime() - dia(now)) / 86400000) : null,
+        });
+        if (out.length >= 150) return out;
+      }
+    }
+    return out;
+  }
+
+  // ---------------------------------------------------------------- 2.101.0: as opções, as fotos, as repetições e o backup
+
+  async pessoasDaCasa() {
+    return this.c.recipients ? await this.c.recipients() : [];
+  }
+
+  async opcoes(on = {}) {
+    const app = this.c.prefs ? this.c.prefs() : {};
+    const pessoas = await this.pessoasDaCasa();
+    const para = Array.isArray(app.due_alert_people) ? app.due_alert_people.map((id) => (pessoas.find((p) => p.id === id) || { name: id }).name) : "todas";
+    return json({
+      controlar_prazos: app.due_off !== true,
+      pontos: !!app.points_on,
+      repeticao: !!on.repeat,
+      comodos: !!app.rooms_on,
+      equipamentos: !!app.equips_on,
+      bens: app.bens_on === true,
+      de_quem_e: !!app.owners_on,
+      servicos_externos: app.ext_off !== true,
+      notas: app.notes_off !== true,
+      concluidos_abertos: !!app.show_done,
+      agrupar_por_dispositivo: app.group_by_device !== false,
+      sensores: app.sensors_on === true,
+      usar_ia: !app.ai_off,
+      aviso_do_que_vence_hoje: { ligado: app.due_alert === true, horario: app.due_alert_time || "08:00", para },
+      pessoas: pessoas.map((p) => p.name),
+    });
+  }
+
+  async mudarOpcoes(a) {
+    const CH = [
+      ["controlar_prazos", "due_off", (v) => (v ? null : true), "controlar prazos"],
+      ["pontos", "points_on", (v) => v, "pontos"],
+      ["repeticao", "repeat_on", (v) => v, "Repetir depois de concluir"],
+      ["comodos", "rooms_on", (v) => v, "cômodos"],
+      ["equipamentos", "equips_on", (v) => v, "equipamentos"],
+      ["bens", "bens_on", (v) => v, "bens"],
+      ["de_quem_e", "owners_on", (v) => v, "De quem é"],
+      ["servicos_externos", "ext_off", (v) => (v ? null : true), "serviços externos"],
+      ["notas", "notes_off", (v) => (v ? null : true), "notas"],
+      ["concluidos_abertos", "show_done", (v) => v, "concluídos abertos"],
+      ["agrupar_por_dispositivo", "group_by_device", (v) => v, "agrupar por dispositivo"],
+      ["sensores", "sensors_on", (v) => v, "sensores no Home Assistant"],
+      ["avisar_vencimentos", "due_alert", (v) => v, "aviso do que vence hoje"],
+    ];
+    const p = {};
+    const mud = [];
+    for (const [k, key, val, rot] of CH) {
+      if (a[k] === undefined) continue;
+      if (typeof a[k] !== "boolean") throw err(`${k}: true ou false.`);
+      p[key] = val(a[k]);
+      mud.push(`${rot} ${a[k] ? "ligado" : "desligado"}`);
+    }
+    if ((a.comodos === false || a.equipamentos === false) && a.bens === true) throw err("bens vale com os cômodos ou os equipamentos ligados.");
+    if (a.horario_aviso !== undefined) {
+      const h = line(a.horario_aviso, 5);
+      if (!/^([01]\d|2[0-3]):(00|30)$/.test(h)) throw err("horario_aviso: HH:MM, de meia em meia hora (como 07:30).");
+      p.due_alert_time = h;
+      mud.push(`aviso às ${h}`);
+    }
+    if (a.aviso_para !== undefined) {
+      if (!Array.isArray(a.aviso_para)) throw err("aviso_para: a lista das pessoas (vazia: todas).");
+      const pessoas = await this.pessoasDaCasa();
+      const ids = [];
+      for (const v of a.aviso_para) {
+        const n = fold(v);
+        const pe = pessoas.find((x) => fold(x.name) === n) || pessoas.find((x) => n && fold(x.name).split(" ")[0] === n);
+        if (!pe) throw err(`aviso_para: ${line(v, 40) || "(vazio)"} não é uma pessoa da casa. As pessoas: ${pessoas.map((x) => x.name).join(", ") || "nenhuma"}.`);
+        if (!ids.includes(pe.id)) ids.push(pe.id);
+      }
+      p.due_alert_people = ids.length ? ids : null;
+      mud.push(ids.length ? `o aviso vai para ${ids.map((id) => pessoas.find((x) => x.id === id).name).join(", ")}` : "o aviso vai para todas as pessoas");
+    }
+    if (!mud.length) throw err("Nada a mudar: mande ao menos uma opção. As de agora estão em resolvia_opcoes.");
+    this.c.setApp(p);
+    return `Opções mudadas: ${mud.join("; ")}.`;
+  }
+
+  async tirarFotos(a) {
+    const lists = await this.lists();
+    const { list, item } = await this.findTask(lists, a);
+    const cur = this.c.store.photosFor(list.id, item.summary);
+    if (!cur.length) throw err(`${item.summary} não tem fotos.`);
+    let fica;
+    if (a.todas === true) fica = [];
+    else {
+      const quais = Array.isArray(a.quais) ? [...new Set(a.quais.map((n) => Math.round(Number(n))))] : [];
+      if (!quais.length) throw err(`Diga quais (os números, de 1 a ${cur.length}) ou todas true.`);
+      const fora = quais.find((n) => !(n >= 1 && n <= cur.length));
+      if (fora !== undefined) throw err(`${item.summary} tem ${cur.length === 1 ? "1 foto" : `${cur.length} fotos`}: a ${fora} não existe.`);
+      fica = cur.filter((_, k) => !quais.includes(k + 1));
+    }
+    this.c.setPhotos(list.id, item.summary, fica);
+    this.c.changed();
+    const tiradas = cur.length - fica.length;
+    return `${tiradas === 1 ? "1 foto tirada" : `${tiradas} fotos tiradas`} de ${item.summary} (${list.name})${fica.length ? `; ${fica.length === 1 ? "fica 1" : `ficam ${fica.length}`}` : ""}.`;
+  }
+
+  async apagarRepeticoes(on) {
+    if (!on.repeat) throw err("Repetir depois de concluir está desligado no ResolvIA.");
+    const n = this.c.clearRules();
+    return n ? `${n === 1 ? "1 repetição apagada" : `${n} repetições apagadas`}: as tarefas ficam, só não voltam mais sozinhas.` : "Não havia repetições.";
+  }
+
+  async fazerBackup() {
+    if (!this.c.backup) throw err("O backup não está disponível agora.");
+    const out = await this.c.backup();
+    return `Backup salvo em ${out.folder}/${out.name}.`;
   }
 
   async novaLista(a) {

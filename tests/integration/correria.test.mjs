@@ -80,7 +80,7 @@ describe("CorrerIA on", () => {
     const body = await res.json();
     assert.equal(body.versao, APP_VERSION);
     assert.match(body.instrucoes, /^ResolvIA: .*resolvia_resumo/);
-    assert.deepEqual(body.ferramentas.map((t) => t.nome), ["resumo", "tarefas", "pontos", "criar_tarefa", "editar_tarefa", "concluir_tarefa", "apagar_tarefa", "anexar_foto", "ler_arquivo", "comece_por_aqui", "nova_lista", "editar_lista", "alterar_tarefas", "relatorio"]);
+    assert.deepEqual(body.ferramentas.map((t) => t.nome), ["resumo", "tarefas", "pontos", "criar_tarefa", "editar_tarefa", "concluir_tarefa", "apagar_tarefa", "anexar_foto", "ler_arquivo", "comece_por_aqui", "nova_lista", "editar_lista", "alterar_tarefas", "relatorio", "opcoes", "mudar_opcoes", "tirar_fotos", "fazer_backup"]);
     assert.ok(body.ferramentas.every((t) => t.titulo && t.descricao && t.entrada.type === "object" && typeof t.grava === "boolean" && typeof t.apaga === "boolean"));
     assert.equal((await list("errada")).status, 401);
     assert.equal((await fetch(`${stack.appUrl}${ROUTE}`)).status, 401);
@@ -193,6 +193,24 @@ describe("CorrerIA on", () => {
     assert.deepEqual(await call("", {}, { raw: "{não é json" }), { status: 400, body: { erro: "JSON inválido." } });
     assert.deepEqual(await call("", {}, { raw: "null" }), { status: 400, body: { erro: "JSON inválido." } });
     assert.match(await rawPost(stack, ROUTE, 23 * 1024 * 1024, auth()), /^HTTP 413 \{"erro":"Pedido grande demais."\}$/);
+  });
+
+  it("2.101.0: opcoes, mudar_opcoes, tirar_fotos, apagar_repeticoes, fazer_backup and comece_por_aqui de_novo by the route", async () => {
+    const op = JSON.parse(await ok("opcoes"));
+    assert.equal(op.concluidos_abertos, false);
+    assert.equal(await ok("mudar_opcoes", { concluidos_abertos: true }), "Opções mudadas: concluídos abertos ligado.");
+    assert.equal((await c.call("resolvia/prefs/get")).app.show_done, true, "saved as the screen does");
+    await ok("mudar_opcoes", { concluidos_abertos: false });
+    const jpg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(400, 5), Buffer.from([0xff, 0xd9])]);
+    const alvo = JSON.parse(await ok("tarefas", {})).tarefas[0];
+    const res = await fetch(`${stack.appUrl}${ROUTE}`, { method: "POST", headers: { ...auth(), "content-type": "application/json" }, body: JSON.stringify({ nome: "anexar_foto", argumentos: { id: alvo.id }, anexo: { tipo: "image/jpeg", nome: "f.jpg", b64: jpg.toString("base64") } }) });
+    assert.equal(res.status, 200);
+    assert.match(await ok("tirar_fotos", { id: alvo.id, todas: true }), /^1 foto tirada de /);
+    assert.equal(JSON.parse(await ok("tarefas", {})).tarefas.find((t) => t.id === alvo.id).fotos, undefined);
+    assert.match(await ok("apagar_repeticoes"), /^(Não havia repetições\.|\d+ repetiç)/);
+    assert.match(await ok("fazer_backup"), /^Backup salvo em share\/resolvia\/resolvia-.+\.zip\.$/);
+    const r = await call("comece_por_aqui", { de_novo: true });
+    assert.ok(r.status === 200 || (r.status === 400 && /A IA do ResolvIA não escolheu agora/.test(r.body.erro)), JSON.stringify(r));
   });
 
   it("the card knows who used it last", async () => {

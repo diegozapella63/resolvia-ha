@@ -50,7 +50,7 @@ function baseLists() {
 }
 
 /** The tools over lists in memory. opts: {on, lists, placar (the file of the CronologIA), mangle (add_item keeps another name), broken (a list id whose items fail)}. */
-function setup({ on = ON, lists = baseLists(), placar = null, mangle = false, broken = null, users = { "person.ana": "u-ana" }, comodos = null, suggest = null, idades = {} } = {}) {
+function setup({ on = ON, lists = baseLists(), placar = null, mangle = false, broken = null, users = { "person.ana": "u-ana" }, comodos = null, suggest = null, idades = {}, extras = {} } = {}) {
   const dir = tmpDir();
   const log = fakeLog();
   const store = new Store(path.join(dir, "data"), log);
@@ -150,6 +150,7 @@ function setup({ on = ON, lists = baseLists(), placar = null, mangle = false, br
     },
     addPhoto: (jpg) => (fotos.push(jpg), `${String(fotos.length).padStart(16, "0")}.jpg`),
     now: () => NOW.getTime(),
+    ...extras,
   });
   const run = async (nome, args, opts) => tools.chamar(nome, args, opts);
   const read = async (nome, args, opts) => JSON.parse(await run(nome, args, opts));
@@ -170,15 +171,15 @@ const PLACAR = { placar: { ativo: true, periodo: "quinzena", participantes: ["An
 describe("ferramentas: the list", () => {
   it("everything on: 8 tools, the reads first, apagar marked", () => {
     const t = toolList(ON);
-    assert.deepEqual(t.map((x) => x.nome), ["resumo", "tarefas", "repeticoes", "pontos", "criar_tarefa", "editar_tarefa", "concluir_tarefa", "apagar_tarefa", "anexar_foto", "ler_arquivo", "comece_por_aqui", "nova_lista", "editar_lista", "alterar_tarefas", "relatorio"]);
+    assert.deepEqual(t.map((x) => x.nome), ["resumo", "tarefas", "repeticoes", "pontos", "criar_tarefa", "editar_tarefa", "concluir_tarefa", "apagar_tarefa", "anexar_foto", "ler_arquivo", "comece_por_aqui", "nova_lista", "editar_lista", "alterar_tarefas", "relatorio", "opcoes", "mudar_opcoes", "tirar_fotos", "apagar_repeticoes", "fazer_backup"]);
     for (const x of t) {
       assert.match(x.nome, /^[a-z0-9_]{1,40}$/);
       assert.ok(x.titulo && x.descricao);
       assert.equal(x.entrada.type, "object");
       assert.equal(x.entrada.additionalProperties, false);
       assert.equal(typeof x.grava, "boolean");
-      assert.equal(x.apaga, x.nome === "apagar_tarefa");
-      assert.equal(x.grava, !["resumo", "tarefas", "repeticoes", "pontos", "ler_arquivo", "comece_por_aqui", "relatorio"].includes(x.nome));
+      assert.equal(x.apaga, ["apagar_tarefa", "tirar_fotos", "apagar_repeticoes"].includes(x.nome));
+      assert.equal(x.grava, !["resumo", "tarefas", "repeticoes", "pontos", "ler_arquivo", "comece_por_aqui", "relatorio", "opcoes"].includes(x.nome));
     }
     assert.deepEqual(Object.keys(t[4].entrada.properties), ["lista", "texto", "prazo", "horario", "notas", "repetir_dias", "pontos", "comodos", "equipamentos", "externo"]);
     assert.deepEqual(t[4].entrada.required, ["lista", "texto"]);
@@ -188,12 +189,12 @@ describe("ferramentas: the list", () => {
   });
   it("only what is on: no points, no repetition, no rooms", () => {
     const t = toolList(OFF);
-    assert.deepEqual(t.map((x) => x.nome), ["resumo", "tarefas", "criar_tarefa", "editar_tarefa", "concluir_tarefa", "apagar_tarefa", "anexar_foto", "ler_arquivo", "comece_por_aqui", "nova_lista", "editar_lista", "alterar_tarefas", "relatorio"]);
+    assert.deepEqual(t.map((x) => x.nome), ["resumo", "tarefas", "criar_tarefa", "editar_tarefa", "concluir_tarefa", "apagar_tarefa", "anexar_foto", "ler_arquivo", "comece_por_aqui", "nova_lista", "editar_lista", "alterar_tarefas", "relatorio", "opcoes", "mudar_opcoes", "tirar_fotos", "fazer_backup"]);
     assert.deepEqual(Object.keys(t[2].entrada.properties), ["lista", "texto", "notas"]);
     assert.deepEqual(Object.keys(t[3].entrada.properties), ["id", "lista", "texto", "notas", "mover_para"]);
     assert.deepEqual(Object.keys(t[4].entrada.properties), ["id", "lista", "concluida"]);
     assert.deepEqual(Object.keys(t[1].entrada.properties), ["lista", "busca", "situacao", "na_lista_ha_dias", "limite"]);
-    assert.equal(setup({ on: OFF }).tools.lista().length, 13);
+    assert.equal(setup({ on: OFF }).tools.lista().length, 17);
     assert.deepEqual(Object.keys(t[10].entrada.properties), ["lista", "nome", "cor", "ativa"], "sem De quem é: sem de_quem");
     assert.ok("de_quem" in toolList({ ...OFF, owners: true })[10].entrada.properties);
   });
@@ -791,5 +792,82 @@ describe("ferramentas: 2.100.0, relatorio (os números do Relatório de pendênc
     const off = await setup({ on: OFF }).read("relatorio", {});
     assert.ok(!("atrasadas" in off) && !("por_prazo" in off) && !("por_comodo" in off) && off.pendentes > 0);
     await s.fails("relatorio", { lista: "Não existe" }, /./);
+  });
+});
+
+// 2.101.0: a auditoria da tela contra as ferramentas
+describe("2.101.0: what only the screen did", () => {
+  const PESSOAS = [
+    { id: "person.ana", name: "Ana Souza" },
+    { id: "person.beto", name: "Beto" },
+  ];
+  it("opcoes e mudar_opcoes, pelo caminho da tela", async () => {
+    const app = { points_on: true, rooms_on: true, due_alert: true, due_alert_time: "07:30", due_alert_people: ["person.beto"] };
+    const vistos = [];
+    const s = setup({ extras: { prefs: () => app, recipients: async () => PESSOAS, setApp: (p) => (vistos.push(p), Object.assign(app, p)) } });
+    let r = await s.read("opcoes");
+    assert.deepEqual(r, { controlar_prazos: true, pontos: true, repeticao: true, comodos: true, equipamentos: false, bens: false, de_quem_e: false, servicos_externos: true, notas: true, concluidos_abertos: false, agrupar_por_dispositivo: true, sensores: false, usar_ia: true, aviso_do_que_vence_hoje: { ligado: true, horario: "07:30", para: ["Beto"] }, pessoas: ["Ana Souza", "Beto"] });
+    const t = await s.run("mudar_opcoes", { controlar_prazos: false, servicos_externos: false, notas: false, concluidos_abertos: true, horario_aviso: "21:00", aviso_para: ["ana", "Beto", "ana souza"] });
+    assert.equal(t, "Opções mudadas: controlar prazos desligado; serviços externos desligado; notas desligado; concluídos abertos ligado; aviso às 21:00; o aviso vai para Ana Souza, Beto.");
+    assert.deepEqual(vistos[0], { due_off: true, ext_off: true, notes_off: true, show_done: true, due_alert_time: "21:00", due_alert_people: ["person.ana", "person.beto"] });
+    assert.equal(await s.run("mudar_opcoes", { controlar_prazos: true, aviso_para: [] }), "Opções mudadas: controlar prazos ligado; o aviso vai para todas as pessoas.");
+    assert.deepEqual(vistos[1], { due_off: null, due_alert_people: null });
+    r = await s.read("opcoes");
+    assert.equal(r.aviso_do_que_vence_hoje.para, "todas");
+    await s.fails("mudar_opcoes", {}, /Nada a mudar/);
+    await s.fails("mudar_opcoes", { pontos: "sim" }, /pontos: true ou false/);
+    await s.fails("mudar_opcoes", { horario_aviso: "21:15" }, /de meia em meia hora/);
+    await s.fails("mudar_opcoes", { aviso_para: ["Caio"] }, /Caio não é uma pessoa da casa\. As pessoas: Ana Souza, Beto/);
+    await s.fails("mudar_opcoes", { aviso_para: "Ana" }, /a lista das pessoas/);
+    await s.fails("mudar_opcoes", { comodos: false, bens: true }, /bens vale com/);
+  });
+  it("comece_por_aqui de_novo: as pendentes vão para a IA como a tela manda", async () => {
+    let foi = null;
+    const ref = { s: null };
+    const s = setup({
+      idades: { "todo.casa": { u5: NOW.getTime() - 10 * 86400000 } },
+      extras: {
+        runSuggest: async (itens) => {
+          foi = itens;
+          ref.s = { at: NOW.getTime(), picks: [{ key: "todo.casa|u5", motivo: "Está parada há dias." }] };
+          return ref.s;
+        },
+        suggest: () => ref.s,
+      },
+    });
+    s.store.setPoints("todo.casa", "Passar pano", 3);
+    s.store.setExternal("todo.casa", "Limpar a calha", "Calheiro");
+    const t = await s.run("comece_por_aqui", { de_novo: true });
+    assert.match(t, /^Comece por aqui \(escolhidas pela IA hoje às 10:00\):\n- Passar pano \(Casa; id todo\.casa:u5\): Está parada há dias\.$/);
+    const por = Object.fromEntries(foi.map((i) => [i.key, i]));
+    assert.deepEqual(por["todo.casa|u5"], { key: "todo.casa|u5", lista: "Casa", texto: "Passar pano", dias: 10, pontos: 3, repete: 0, compras: false, comodo: "", equipamento: "", externo: "", prazo: null });
+    assert.equal(por["todo.casa|u1"].prazo, -1, "atrasada desde ontem");
+    assert.equal(por["todo.casa|u4"].externo, "Calheiro");
+    assert.equal(por["todo.problemas|p1"].dias, 7, "numa lista sem prazos, a data é desde quando");
+    assert.equal(por["todo.problemas|p1"].prazo, null);
+    assert.ok(!por["todo.casa|u6"] && !por["todo.velha|v1"] && !por["todo.avisos|a1"], "sem as concluídas, as ocultas e as que não mudam");
+    const semIa = setup({ extras: { runSuggest: async () => { throw new Error("a IA está desligada no ResolvIA."); } } });
+    await semIa.fails("comece_por_aqui", { de_novo: true }, /A IA do ResolvIA não escolheu agora: a IA está desligada/);
+    await setup().fails("comece_por_aqui", { de_novo: true }, /não está disponível/);
+    const vazia = setup({ lists: [{ id: "todo.x", name: "X", features: ALL, items: [] }], extras: { runSuggest: async () => ({}) } });
+    assert.match(await vazia.run("comece_por_aqui", { de_novo: true }), /Nenhuma tarefa pendente/);
+  });
+  it("tirar_fotos, apagar_repeticoes e fazer_backup", async () => {
+    const setPhotos = [];
+    let backup = null;
+    const s = setup({ extras: { setPhotos: (l, summary, files) => (setPhotos.push([l, summary, files]), s2.store.setPhotos(l, summary, files)), clearRules: () => 2, backup: async () => backup || { folder: "share/resolvia", name: "resolvia-1.zip" } } });
+    const s2 = s;
+    s.store.setPhotos("todo.casa", "Passar pano", ["aaaaaaaaaaaaaaaa.jpg", "bbbbbbbbbbbbbbbb.jpg", "cccccccccccccccc.jpg"]);
+    assert.equal(await s.run("tirar_fotos", { id: "todo.casa:u5", quais: [1, 3] }), "2 fotos tiradas de Passar pano (Casa); fica 1.");
+    assert.deepEqual(setPhotos[0], ["todo.casa", "Passar pano", ["bbbbbbbbbbbbbbbb.jpg"]]);
+    await s.fails("tirar_fotos", { id: "todo.casa:u5", quais: [2] }, /tem 1 foto: a 2 não existe/);
+    await s.fails("tirar_fotos", { id: "todo.casa:u5" }, /Diga quais \(os números, de 1 a 1\)/);
+    assert.equal(await s.run("tirar_fotos", { id: "Passar pano", todas: true }), "1 foto tirada de Passar pano (Casa).");
+    await s.fails("tirar_fotos", { id: "todo.casa:u5", todas: true }, /não tem fotos/);
+    assert.equal(await s.run("apagar_repeticoes", {}), "2 repetições apagadas: as tarefas ficam, só não voltam mais sozinhas.");
+    await setup({ on: { ...ON, repeat: false }, extras: { clearRules: () => 0 } }).fails("apagar_repeticoes", {}, /desligado/);
+    assert.equal(await setup({ extras: { clearRules: () => 0 } }).run("apagar_repeticoes", {}), "Não havia repetições.");
+    assert.equal(await s.run("fazer_backup", {}), "Backup salvo em share/resolvia/resolvia-1.zip.");
+    await setup().fails("fazer_backup", {}, /não está disponível/);
   });
 });

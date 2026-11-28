@@ -200,7 +200,9 @@ Pelo CorrerIA dá para:
 - criar tarefas (várias de uma vez, uma por linha) com prazo, horário, notas, repetição, pontos, cômodos, equipamentos e quem faz, conforme o que a lista aceita e o que está ligado no app;
 - editar, mover para outra lista, concluir e desfazer, e apagar (apagar tira também a repetição);
 - mudar várias tarefas de uma vez (o prazo, os cômodos, os equipamentos, quem faz ou a lista), como o Alterar do Selecionar;
-- ver o **Comece por aqui** do Agora (as tarefas que a IA escolheu, com o porquê);
+- ver o **Comece por aqui** do Agora (as tarefas que a IA escolheu, com o porquê) ou pedir para a IA escolher de novo;
+- ver e mudar as **opções** (controlar prazos, pontos, repetição, cômodos, equipamentos, bens, de quem é, serviços externos, notas, a exibição, os sensores e o aviso do que vence hoje, com o horário e quem recebe);
+- tirar fotos de uma tarefa, apagar todas as repetições e **fazer um backup** na pasta share;
 - criar uma **lista** nova (uma Lista de tarefas local no Home Assistant, com a cor) e **personalizar** uma lista (o nome no app, a cor, de quem é e se fica ativa).
 
 Ao concluir uma tarefa que vale pontos, eles vão para quem está falando (a pessoa do Home Assistant ligada ao placar do CronologIA) ou para quem a pessoa disser; sem saber quem foi, o CorrerIA pergunta. As manutenções e rotinas do CronologIA se concluem por aqui, mas se editam lá.

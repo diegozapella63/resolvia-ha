@@ -320,13 +320,19 @@ const correria = new Correria({
   url: process.env.RESOLVIA_URL_INTERNA || "",
 });
 /** The lists for the tools, in the order of the app, with the names and what each one takes. */
+/** 2.101.0: a list of shopping, as the screen sees it (the icon chosen, or the one the name gives: guessIcon of util.js). */
+function isShoppingList(id, look, prefs) {
+  if (prefs.icon) return prefs.icon === "shopping-cart";
+  return /shopping|compra|mercado|supermerc|feira/.test(`${(look && look.name) || ""} ${(look && look.group) || ""} ${id}`.toLowerCase());
+}
+
 async function toolLists() {
   const looks = await lookOfLists();
   const dueOn = store.prefs.app.due_off !== true;
   const rows = [...todoStates].map(([id, st]) => {
     const prefs = store.prefs.lists[id] || {};
     const features = Number(st.attributes.supported_features) || 0;
-    return { id, name: looks.get(id).name, features, hidden: !!prefs.hidden, owner: ownerOf(prefs), unavailable: st.state === "unavailable" || st.state === "unknown", due: dueOn && !datesInfo(prefs, features) };
+    return { id, name: looks.get(id).name, features, hidden: !!prefs.hidden, owner: ownerOf(prefs), unavailable: st.state === "unavailable" || st.state === "unknown", compras: isShoppingList(id, looks.get(id), prefs), due: dueOn && !datesInfo(prefs, features) };
   });
   const order = [...looks.keys()];
   return rows.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
@@ -360,6 +366,55 @@ async function userOf(pessoa) {
   const st = (await ha.send({ type: "get_states" })).find((s) => s.entity_id === id);
   return (st && st.attributes.user_id) || null;
 }
+/** Mais › Configurações (and the tools of the CorrerIA, 2.101.0): the settings saved, with what each one sets going. */
+function applyApp(raw) {
+  const prefs = store.setAppPrefs(raw);
+  const p = raw || {};
+  if ("points_on" in p || "due_off" in p) publishPresence();
+  if ("rooms_on" in p || "equips_on" in p || "bens_on" in p) inventario.refresh().then(() => publishPresence()).catch(() => {});
+  if ("owners_on" in p) publishPresence();
+  // Sensores no Home Assistant: on creates the sensor now, off removes it
+  if ("sensors_on" in p) {
+    (store.prefs.app.sensors_on === true ? usage.publish() : usage.remove()).catch(() => {});
+    (store.prefs.app.sensors_on === true ? taskSensors.publish() : taskSensors.remove()).catch(() => {});
+  }
+  // Controlar prazos or a list hidden/shown: the sensors follow
+  if ("due_off" in p) taskSensors.schedule();
+  if ("repeat_on" in p) {
+    // back on: completed items with a rule start counting now; off: nothing comes back
+    for (const [eid, items] of recurring.items) recurring.process(eid, items);
+    publishPresence();
+  }
+  // CorrerIA: on writes share/resolvia/correria.json, off removes it (and the key stops working)
+  if ("correria_on" in p) correria.publish();
+  return prefs;
+}
+
+async function makeBackup() {
+  await ha.whenReady();
+  const snap = snapshot(store, await restore.lists(), VERSION);
+  const out = backups.save(backupZip(snap, VERSION, photoFiles()));
+  log.info(`Backup criado em ${out.folder}/${out.name} (${snap.lists.length} listas)`);
+  return out;
+}
+
+/** Comece por aqui: the AI picks where to start (the screen and, 2.101.0, the CorrerIA); one at a time. */
+function runSuggest(items) {
+  if (!suggestRun) {
+    suggestRun = ai
+      .suggest(items)
+      .then((out) => {
+        lastSuggest = { at: Date.now(), picks: out.picks, provider: out.provider };
+        saveSuggest();
+        return lastSuggest;
+      })
+      .finally(() => {
+        suggestRun = null;
+      });
+  }
+  return suggestRun;
+}
+
 const ferramentas = new Ferramentas({
   // 2.87.0: the reading of a photo or a PDF by the AI of this app (the same of Fotos e mensagens), for resolvia_ler_arquivo
   ler: async ({ text, images, lists }) => {
@@ -384,6 +439,22 @@ const ferramentas = new Ferramentas({
   on: () => ({ due: store.prefs.app.due_off !== true, repeat: repeatOn(), points: !!store.prefs.app.points_on, rooms: roomsOn(), equips: equipsOn(), ext: store.prefs.app.ext_off !== true, owners: ownersOn() }),
   // 2.91.0: o Comece por aqui (a última escolha da IA) e uma lista nova no Home Assistant, para as ferramentas do CorrerIA
   suggest: () => lastSuggest,
+  // 2.101.0: o que só a tela fazia: o Comece por aqui de novo, as opções, tirar fotos, as repetições e o backup
+  runSuggest: (items) => {
+    if (store.prefs.app.ai_off) throw new Error("a IA está desligada no ResolvIA (Mais › Configurações › Integrações › Usar IA).");
+    return runSuggest(items);
+  },
+  setApp: (p) => applyApp(p),
+  prefs: () => store.prefs.app,
+  recipients: () => dueAlert.recipients(),
+  setPhotos: (listId, summary, files) => sweepPhotos(store.setPhotos(listId, summary, files, null)),
+  clearRules: () => {
+    const n = recurring.clearAll();
+    log.info(`Repetições apagadas: ${n}`);
+    publishPresence();
+    return n;
+  },
+  backup: () => makeBackup(),
   ages: () => ages.all(), // 2.99.0: há quanto tempo cada pendente está na lista (na_lista_ha_dias)
   createList,
   userOf,
@@ -742,19 +813,7 @@ class Session {
 
       case "resolvia/ai/suggest": {
         if (store.prefs.app.ai_off) return this.error(id, "ai_off", "A IA está desligada em Mais › Configurações › Integrações");
-        if (!suggestRun) {
-          suggestRun = ai
-            .suggest(msg.items)
-            .then((out) => {
-              lastSuggest = { at: Date.now(), picks: out.picks, provider: out.provider };
-              saveSuggest();
-              return lastSuggest;
-            })
-            .finally(() => {
-              suggestRun = null;
-            });
-        }
-        return this.result(id, await suggestRun);
+        return this.result(id, await runSuggest(msg.items));
       }
 
       // Conversa (the chat beside the microphone): one turn -> {reply, actions, provider}
@@ -807,27 +866,8 @@ class Session {
         taskSensors.schedule();
         return this.result(id, prefs);
       }
-      case "resolvia/prefs/set_app": {
-        const prefs = store.setAppPrefs(msg.prefs);
-        if ("points_on" in (msg.prefs || {}) || "due_off" in (msg.prefs || {})) publishPresence();
-        if ("rooms_on" in (msg.prefs || {}) || "equips_on" in (msg.prefs || {}) || "bens_on" in (msg.prefs || {})) inventario.refresh().then(() => publishPresence()).catch(() => {});
-        if ("owners_on" in (msg.prefs || {})) publishPresence();
-        // Sensores no Home Assistant: on creates the sensor now, off removes it
-        if ("sensors_on" in (msg.prefs || {})) {
-          (store.prefs.app.sensors_on === true ? usage.publish() : usage.remove()).catch(() => {});
-          (store.prefs.app.sensors_on === true ? taskSensors.publish() : taskSensors.remove()).catch(() => {});
-        }
-        // Controlar prazos or a list hidden/shown: the sensors follow
-        if ("due_off" in (msg.prefs || {})) taskSensors.schedule();
-        if ("repeat_on" in (msg.prefs || {})) {
-          // back on: completed items with a rule start counting now; off: nothing comes back
-          for (const [eid, items] of recurring.items) recurring.process(eid, items);
-          publishPresence();
-        }
-        // CorrerIA: on writes share/resolvia/correria.json, off removes it (and the key stops working)
-        if ("correria_on" in (msg.prefs || {})) correria.publish();
-        return this.result(id, prefs);
-      }
+      case "resolvia/prefs/set_app":
+        return this.result(id, applyApp(msg.prefs));
 
       // Mais › Configurações › Integrações › Memória da IA: uma memória só, da casa, de todos os apps (lib/memoria-ia.js)
       case "resolvia/memoria_ia/get":
@@ -931,13 +971,8 @@ class Session {
       case "resolvia/backups/list":
         return this.result(id, backups.list());
 
-      case "resolvia/backups/create": {
-        await ha.whenReady();
-        const snap = snapshot(store, await restore.lists(), VERSION);
-        const out = backups.save(backupZip(snap, VERSION, photoFiles()));
-        log.info(`Backup criado em ${out.folder}/${out.name} (${snap.lists.length} listas)`);
-        return this.result(id, out);
-      }
+      case "resolvia/backups/create":
+        return this.result(id, await makeBackup());
 
       case "resolvia/backups/restore": {
         await ha.whenReady();
