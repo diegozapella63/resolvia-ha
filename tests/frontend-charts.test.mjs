@@ -218,6 +218,14 @@ describe("charts: the screen", () => {
     assert.deepEqual(sections(new Panel(LISTS(), { rooms: ROOMS_STATE({ itens: [], comodos: [] }) })), ["Por lista", "Por prazo"], "on, but nothing came from the InventarIA");
   });
 
+  it("2.104.0: only Usar bens (without the equipments): Por bens", () => {
+    const p = new Panel(LISTS(), { rooms: ROOMS_STATE({ on: false, equips_on: false, bens_on: true }), due: false });
+    assert.deepEqual(sections(p), ["Por lista", "Por bens"]);
+    assert.match(text(p._renderCharts()), /Por bens Geladeira 2 Ar-condicionado 1 Sem bem: 4$/);
+    const q = new Panel([list("todo.casa", [item("a")])], { rooms: ROOMS_STATE({ on: false, equips_on: false, bens_on: true, emap: {} }), due: false });
+    assert.match(text(q._renderCharts()), /Por bens Nenhuma pendência com bem\.$/);
+  });
+
   it("a room on with nothing in it: a short line", () => {
     const p = new Panel([list("todo.casa", [item("a")])], { rooms: ROOMS_STATE({ map: {}, emap: {} }), due: false });
     const t = text(p._renderCharts());

@@ -1,5 +1,11 @@
 # Mudanças
 
+## 2.104.0
+
+- **Sem o Controlar prazos, nenhuma data**: no Comece por aqui, nas listas e no Buscar, a data de um item não aparece mais (antes, uma etiqueta cinza de «só informação»).
+- **Por bens** nos Gráficos e no Relatório quando só o Usar bens está ligado (antes dizia «Por equipamento»).
+- **Mais › Listas** sem o «Toque numa lista para personalizar»: a linha em pé ao lado da chave já mostra que o nome abre.
+
 ## 2.103.0
 
 - **Nova lista no fim da lista**, em Mais › Listas e na aba Listas (como o Nova ronda do CorrerIA); e o **+ do meio**, em Mais › Listas, também cria uma lista.

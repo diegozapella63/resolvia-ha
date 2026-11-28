@@ -1292,6 +1292,7 @@ async function handleReport(url, res, pdf = false) {
     };
   };
   const rep = pendencias({ lists, items: recurring.items, pick: url.searchParams.get("lista") || "", now: Date.now(), extra });
+  rep.soBens = bensOn() && !equipsOn(); // 2.104.0: Por bens no lugar de Por equipamento
   if (pdf) {
     // Baixar PDF: the app Home Assistant on the phone downloads it and opens it (to print or share)
     const file = reportPdf(rep, { cor: url.searchParams.get("cor") });

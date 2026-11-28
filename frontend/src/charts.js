@@ -269,7 +269,11 @@ export const ChartsMixin = (Base) =>
           ? html`<div class="g-grid">
               ${this._gLists(s.lists)}
               ${s.rooms ? this._gPlaces("rooms", "door-open", "Por cômodo", s.rooms, ["Sem cômodo", "Nenhuma pendência com cômodo.", ["cômodo", "cômodos"]]) : nothing}
-              ${s.equips ? this._gPlaces("equips", "package", "Por equipamento", s.equips, ["Sem equipamento", "Nenhuma pendência com equipamento.", ["equipamento", "equipamentos"]]) : nothing}
+              ${s.equips
+                ? this._soBens()
+                  ? this._gPlaces("equips", "car", "Por bens", s.equips, ["Sem bem", "Nenhuma pendência com bem.", ["bem", "bens"]])
+                  : this._gPlaces("equips", "package", "Por equipamento", s.equips, ["Sem equipamento", "Nenhuma pendência com equipamento.", ["equipamento", "equipamentos"]])
+                : nothing}
               ${s.due ? this._gDue(s.due) : nothing}
               ${s.ext ? this._gWho(s.ext) : nothing}
             </div>`

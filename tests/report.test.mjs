@@ -170,7 +170,13 @@ describe("Gráficos no relatório (2.47.0)", () => {
     assert.deepEqual(g.rooms.rows.map((x) => [x.name, x.n]), [["Cozinha", 2], ["Área", 1]]);
     assert.deepEqual([g.rooms.none, g.rooms.noneLabel], [3, "Sem cômodo"]);
     assert.deepEqual(g.equips.rows.map((x) => [x.name, x.n]), [["Geladeira", 1]]);
+    assert.equal(g.equips.title, "Por equipamento");
     assert.deepEqual(g.who.rows.map((x) => [x.key, x.n, x.sub || ""]), [["house", 2, ""], ["ext", 3, "Encanador +1"]]);
+    // 2.104.0: só com o Usar bens, os itens são bens
+    const rep = pendencias({ lists: LISTS, items: ITEMS, now: NOW, extra: EXTRA });
+    rep.soBens = true;
+    const b = graficos(rep).equips;
+    assert.deepEqual([b.title, b.noneLabel, b.unit], ["Por bens", "Sem bem", ["bem", "bens"]]);
   });
   it("many lists: the first six and +N", () => {
     const lists = Array.from({ length: 9 }, (_, k) => ({ id: `todo.l${k}`, name: `L${k}`, hidden: false, due: false, color: "#62B5FF" }));

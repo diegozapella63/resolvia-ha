@@ -2785,7 +2785,9 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
 
   _renderItem(l, item, opts = {}) {
     const done = isDone(item);
-    const due = !done && dueInfo(item.due);
+    // 2.104.0 (o dono: "não faz sentido mostrar o prazo ali se está desmarcado o controle de prazos"): sem o Controlar prazos,
+    // a data não aparece em lugar nenhum (antes, uma etiqueta cinza «só informação»)
+    const due = !done && this._dueOn() && dueInfo(item.due);
     const canUpdate = has(l.features, F.UPDATE);
     const rule = this._ruleFor(l.id, item);
     const rep = rule
@@ -3580,7 +3582,6 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
     `;
     return html`
         <div class="panel lists-panel">
-          <p class="panel-lead">Toque numa lista para personalizar.</p>
           ${this._L.length ? repeat(this._L.filter((l) => !l.hidden), (l) => l.id, row) : html`<div class="row"><div class="hint">Nenhuma lista encontrada.</div></div>`}
           ${this._renderFold("mais-listas", off, row)}
           ${this._renderNewList()}
