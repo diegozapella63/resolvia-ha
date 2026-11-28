@@ -3460,11 +3460,6 @@ export const styles = css`
     background: rgba(0, 0, 0, 0.6);
     color: #fff;
   }
-  /* 2.80.0: Agora › Compras: os itens no cartão, embaixo do nome da lista */
-  .shop-more {
-    width: 100%;
-    justify-content: center;
-  }
   .row.inact .label {
     color: var(--rv-text-2);
   }

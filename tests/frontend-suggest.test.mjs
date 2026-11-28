@@ -92,12 +92,13 @@ describe("suggest: which lists count", () => {
     assert.deepEqual([s.pending, s.lists], [1, 1]);
     assert.deepEqual(s.top.map((r) => r.i.summary), ["x"]);
   });
-  it("shopping lists go apart, the fullest first, with the oldest item", () => {
+  it("2.106.0: a shopping list is a list like the others (the owner: \"para o resolvia a lista de compras é só uma lista normal\")", () => {
     const p = new Panel([list("todo.mercado", ["leite", "ovos", "pão"], { icon: "shopping-cart" }), list("todo.feira", ["alface"], { icon: "shopping-cart" }), list("todo.casa", ["varrer"])]);
     p._ages = { "todo.mercado": { "todo.mercado-0": ago(20), "todo.mercado-1": ago(2) } };
     const s = p._suggestions();
-    assert.deepEqual(s.shopping.map((x) => [x.l.id, x.n, x.oldest]), [["todo.mercado", 3, 20], ["todo.feira", 1, null]]);
-    assert.deepEqual(s.top.map((r) => r.i.summary), ["varrer"]);
+    assert.equal(s.shopping, undefined);
+    assert.deepEqual(s.top.map((r) => r.i.summary).sort(), ["alface", "leite", "ovos", "pão", "varrer"]);
+    assert.equal(s.top[0].i.summary, "alface", "the last of its list first, as in any list");
     assert.equal(s.pending, 5);
   });
 });
@@ -151,8 +152,8 @@ describe("suggest: the AI", () => {
     const m = p.hass.calls[0];
     assert.equal(m.type, "resolvia/ai/suggest");
     assert.deepEqual(m.items, [
-      { key: "todo.casa|todo.casa-0", lista: "casa", texto: "Trocar lâmpada", dias: 10, pontos: 0, repete: 30, compras: false, comodo: "", equipamento: "", externo: "Eletricista", prazo: null },
-      { key: "todo.mercado|todo.mercado-0", lista: "mercado", texto: "leite", dias: null, pontos: 0, repete: 0, compras: true, comodo: "", equipamento: "", externo: "", prazo: null },
+      { key: "todo.casa|todo.casa-0", lista: "casa", texto: "Trocar lâmpada", dias: 10, pontos: 0, repete: 30, comodo: "", equipamento: "", externo: "Eletricista", prazo: null },
+      { key: "todo.mercado|todo.mercado-0", lista: "mercado", texto: "leite", dias: null, pontos: 0, repete: 0, comodo: "", equipamento: "", externo: "", prazo: null },
     ]);
     assert.deepEqual([p._aiBusy, p._aiAsking, p.haptics], [false, false, ["light"]]);
     assert.deepEqual(p._aiRows().map((r) => [r.i.summary, r.why, r.ai]), [["Trocar lâmpada", "Rápido", true]]);
@@ -222,15 +223,14 @@ describe("suggest: the page", () => {
     assert.equal(text(new Panel([list("todo.a", [])])._renderSuggest()), "Agora Folha 0");
     assert.equal(text(new Panel([])._renderSuggest()), "Agora Nada pendente Tudo em dia");
   });
-  it("Comece por aqui with the reasons, and Compras with the oldest item; a shopping list opens", () => {
+  it("Comece por aqui with the reasons; no card Compras (2.106.0): the shopping items there like the others", () => {
     const p = new Panel([list("todo.casa", ["Varrer", "Lavar"]), list("todo.mercado", ["leite", "ovos"], { icon: "shopping-cart" }), list("todo.feira", ["alface"], { icon: "shopping-cart" })]);
     p._ages = { "todo.mercado": { "todo.mercado-0": ago(15) } };
     const v = p._renderSuggest();
     const t = text(v);
-    assert.match(t, /^Agora Folha 5 Comece por aqui 2 Varrer \(Faltam 2 para zerar a lista\) Lavar \(Faltam 2 para zerar a lista\)/);
-    assert.match(t, /Compras 3 mercado O mais antigo está há 2 semanas 2 leite \(\) ovos \(\) feira 1 alface \(\) Ordem dos cards$/, "2.80.0: the items right in the card");
-    click(v, /^feira/);
-    assert.equal(p.went, "/lista/todo.feira");
+    assert.match(t, /^Agora Folha 5 Comece por aqui 5 leite \(Na lista há 2 semanas · Faltam 2 para zerar a lista\)/);
+    assert.match(t, /alface \(É o último da lista\)/);
+    assert.doesNotMatch(t, /Compras/);
     assert.doesNotMatch(t, /Sugerir com IA/, "AI off: no button");
   });
   const dated = () => {
@@ -258,8 +258,8 @@ describe("suggest: the page", () => {
   });
   it("2.60.0: nowOrder: every card, without repeats or unknowns; one missing goes after the one before it by default", () => {
     assert.deepEqual(nowOrder(null), NOW_CARDS);
-    assert.deepEqual(nowOrder(["shopping", "x", "shopping", "late"]), ["shopping", "late", "today", "start", "tomorrow", "week", "later", "coming"]);
-    assert.deepEqual(nowOrder(["coming", "start"]), ["late", "today", "coming", "shopping", "start", "tomorrow", "week", "later"]);
+    assert.deepEqual(nowOrder(["shopping", "x", "late", "late"]), ["late", "today", "start", "tomorrow", "week", "later", "coming"], "2.106.0: the Compras of before goes away");
+    assert.deepEqual(nowOrder(["coming", "start"]), ["late", "today", "coming", "start", "tomorrow", "week", "later"]);
   });
   it("2.60.0: Ordem dos cards: each person their order; Subir, Descer and Voltar à ordem de sempre", () => {
     const p = dated();
@@ -270,11 +270,11 @@ describe("suggest: the page", () => {
     assert.equal(p._sheet, "cards");
     let sheet = p._renderCardsSheet();
     let t = text(sheet);
-    assert.match(t, /^Ordem dos cards A ordem da Agora, só para você\. Atrasados Hoje Sem nada agora Comece por aqui Amanhã Sem nada agora Próximos 7 dias Mais adiante Sem nada agora Voltam sozinhas Compras Sem nada agora$/);
+    assert.match(t, /^Ordem dos cards A ordem da Agora, só para você\. Atrasados Hoje Sem nada agora Comece por aqui Amanhã Sem nada agora Próximos 7 dias Mais adiante Sem nada agora Voltam sozinhas$/);
     assert.match(controls(sheet).find((c) => c.aria === "Subir Atrasados").attrs, /disabled/, "the first can't go up");
-    assert.match(controls(sheet).find((c) => c.aria === "Descer Compras").attrs, /disabled/, "the last can't go down");
+    assert.match(controls(sheet).find((c) => c.aria === "Descer Voltam sozinhas").attrs, /disabled/, "the last can't go down");
     click(sheet, "Subir Comece por aqui");
-    assert.deepEqual(p.prefs.at(-1), { now_order: { "u-ana": ["late", "start", "today", "tomorrow", "week", "later", "coming", "shopping"] } });
+    assert.deepEqual(p.prefs.at(-1), { now_order: { "u-ana": ["late", "start", "today", "tomorrow", "week", "later", "coming"] } });
     click(p._renderCardsSheet(), "Descer Atrasados");
     assert.deepEqual(p._nowOrder().slice(0, 3), ["start", "late", "today"]);
     assert.match(text(p._renderSuggest()), /^Agora .* Comece por aqui 2 .* Atrasados 1 Próximos 7 dias 1 Voltam sozinhas 1 Ordem dos cards$/);
@@ -287,13 +287,22 @@ describe("suggest: the page", () => {
     assert.deepEqual(p.prefs.at(-1), { now_order: null });
     assert.doesNotMatch(text(p._renderCardsSheet()), /Voltar à ordem de sempre/);
   });
-  it("2.60.0: Ordem dos cards with Controlar prazos off: the cards of the deadlines say so", () => {
+  it("2.106.0: Ordem dos cards with Controlar prazos off: only the cards that are on (the owner: \"se tá desligado, ocultar\")", () => {
     const p = new Panel([list("todo.casa", ["Varrer"])]);
     p._app_.due_off = true;
+    p.hass.user = { id: "u-ana", name: "Ana" };
     p._renderSuggest();
+    const sheet = p._renderCardsSheet();
+    assert.equal(text(sheet), "Ordem dos cards A ordem da Agora, só para você. Comece por aqui");
+    assert.match(controls(sheet).find((c) => c.aria === "Descer Comece por aqui").attrs, /disabled/);
+    // the repetition off: no Voltam sozinhas; with the deadlines on, a move skips the hidden one
+    p._app_.due_off = false;
+    p._repeatOn = () => false;
     const t = text(p._renderCardsSheet());
-    assert.match(t, /Atrasados Controlar prazos desligado Hoje Controlar prazos desligado Comece por aqui Amanhã/);
-    assert.match(t, /Voltam sozinhas Controlar prazos desligado Compras Sem nada agora$/);
+    assert.doesNotMatch(t, /Voltam sozinhas/);
+    assert.match(t, /Mais adiante Sem nada agora$/);
+    p._moveNowCard("start", "late");
+    assert.deepEqual(p._nowOrder().slice(0, 3), ["start", "today", "late"]);
   });
   it("with the AI on: Sugerir com IA (off while the AI isn't ready, saying why)", () => {
     const p = new Panel([list("todo.casa", ["Varrer"])]);

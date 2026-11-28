@@ -483,7 +483,6 @@ export class Ferramentas {
           dias,
           pontos: on.points ? st.pointsFor(l.id, i.summary) || 0 : 0,
           repete: rule ? rule.days : 0,
-          compras: !!l.compras,
           comodo: on.rooms ? st.roomsFor(l.id, i.summary).map((id) => this.c.inventario.nameOf(id)).filter(Boolean).join(", ") : "",
           equipamento: on.equips ? st.equipsFor(l.id, i.summary).map((id) => (this.c.inventario.state.itens.find((x) => x.id === id) || {}).nome).filter(Boolean).join(", ") : "",
           externo: ext === true ? "sim" : ext || "",
@@ -903,14 +902,14 @@ export class Ferramentas {
     for (const l of (await this.lists()).filter((x) => !x.hidden && !x.unavailable)) {
       const pending = (await this.items(l)).filter((i) => i.status !== "completed" && String(i.summary).trim() && !this.c.placar.mirrored(l.id, i.uid));
       if (!on.due || !l.due) {
-        if (!on.due && pending.length) itens.push({ o: 2, at: 0, l: { texto: line(l.name, 90), detalhe: pending.length === 1 ? "1 pendente" : `${pending.length} pendentes` } });
+        if (!on.due && pending.length) itens.push({ o: 2, at: 0, l: { texto: line(l.name, 90), detalhe: pending.length === 1 ? "1 pendente" : `${pending.length} pendentes`, tipo: "lista" } });
         continue;
       }
       for (const i of pending) {
         const d = i.due ? dueText(i.due, now.getTime()) : null;
         if (!d || !(d.late || d.days === 0)) continue;
         const quando = d.text.charAt(0).toLowerCase() + d.text.slice(1);
-        itens.push({ o: d.late ? 0 : 1, at: Date.parse(i.due.length > 10 ? i.due : `${i.due}T00:00:00`), l: { texto: line(i.summary, 90), detalhe: `${quando} · ${line(l.name, 40)}`, tom: d.late ? "atrasado" : "hoje" } });
+        itens.push({ o: d.late ? 0 : 1, at: Date.parse(i.due.length > 10 ? i.due : `${i.due}T00:00:00`), l: { texto: line(i.summary, 90), detalhe: `${quando} · ${line(l.name, 40)}`, tom: d.late ? "atrasado" : "hoje", tipo: "tarefa" } });
       }
     }
     itens.sort((a, b) => a.o - b.o || a.at - b.at);

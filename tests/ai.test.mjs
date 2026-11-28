@@ -193,7 +193,7 @@ describe("cleanItemsWithLists", () => {
 });
 
 describe("cleanSuggestItems", () => {
-  const ok = { key: "todo.casa|u1", lista: "Casa", texto: "Varrer", dias: 3, pontos: 10, repete: 7, compras: false, comodo: "Sala", equipamento: "Aspirador (Sala)", externo: "Diarista", prazo: 2 };
+  const ok = { key: "todo.casa|u1", lista: "Casa", texto: "Varrer", dias: 3, pontos: 10, repete: 7, comodo: "Sala", equipamento: "Aspirador (Sala)", externo: "Diarista", prazo: 2 };
 
   it("keeps the known fields of a valid item", () => {
     assert.deepEqual(cleanSuggestItems([ok]), [ok]);
@@ -238,11 +238,11 @@ describe("cleanSuggestItems", () => {
     assert.equal(cleanSuggestItems([{ ...ok, texto: "t".repeat(200) }])[0].texto.length, 140);
   });
 
-  it("clamps the numbers and only accepts compras === true", () => {
-    const [i] = cleanSuggestItems([{ ...ok, dias: 99999.4, pontos: 5000, repete: 999, compras: "true" }]);
-    assert.deepEqual([i.dias, i.pontos, i.repete, i.compras], [9999, 999, 365, false]);
-    const [j] = cleanSuggestItems([{ ...ok, dias: -1, pontos: -5, repete: "7", compras: true, comodo: undefined, equipamento: null }]);
-    assert.deepEqual([j.dias, j.pontos, j.repete, j.compras, j.comodo, j.equipamento], [null, 0, 0, true, "", ""]);
+  it("clamps the numbers; a shopping list is a list like the others (2.106.0: no compras)", () => {
+    const [i] = cleanSuggestItems([{ ...ok, dias: 99999.4, pontos: 5000, repete: 999, compras: true }]);
+    assert.deepEqual([i.dias, i.pontos, i.repete, "compras" in i], [9999, 999, 365, false]);
+    const [j] = cleanSuggestItems([{ ...ok, dias: -1, pontos: -5, repete: "7", comodo: undefined, equipamento: null }]);
+    assert.deepEqual([j.dias, j.pontos, j.repete, j.comodo, j.equipamento], [null, 0, 0, "", ""]);
     assert.equal(cleanSuggestItems([{ ...ok, dias: 2.6 }])[0].dias, 3);
   });
 
@@ -272,7 +272,7 @@ describe("suggestInstructions", () => {
     assert.deepEqual(rows, [
       "1 | Casa | Varrer a sala | entrou hoje | 10 pontos | repete a cada 7 dias | cômodo: Sala",
       "2 | Casa | Trocar o filtro | 1 dia na lista | equipamento: Ar-condicionado (Quarto)",
-      "3 | Mercado (compras) | Leite | 12 dias na lista",
+      "3 | Mercado | Leite | 12 dias na lista",
       "4 | Casa | Pintar a porta | idade desconhecida",
     ]);
   });
@@ -651,7 +651,7 @@ describe("AI.suggest", () => {
     const d = serviceCall(ha).service_data;
     assert.equal(d.task_name, "ResolvIA: sugerir");
     assert.deepEqual(Object.keys(d.structure), ["items"]);
-    assert.match(d.instructions, /3 \| Mercado \(compras\) \| Leite \| idade desconhecida/);
+    assert.match(d.instructions, /3 \| Mercado \| Leite \| idade desconhecida/);
   });
 
   it("Serviços externos off: the AI is not told who from outside does a task (Sugerir com IA and Conversa)", async () => {

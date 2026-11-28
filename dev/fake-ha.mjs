@@ -226,8 +226,8 @@ function fakeAI(msg) {
   console.log("fake AI call", JSON.stringify({ entity_id: d.entity_id, files }));
   let items;
   if (d.task_name === "ResolvIA: sugerir") {
-    // Sugestões › Pedir à IA: the first 3 items that aren't shopping, with a reason
-    const rows = ((d.instructions || "").split('"""')[1] || "").split("\n").filter((r) => /^\d+ \|/.test(r) && !r.includes("(compras)"));
+    // Sugestões › Pedir à IA: the first 3 items, with a reason (2.106.0: a shopping list is a list like the others)
+    const rows = ((d.instructions || "").split('"""')[1] || "").split("\n").filter((r) => /^\d+ \|/.test(r));
     items = rows.slice(0, 3).map((r, k) => `${r.split(" | ")[0]} | Motivo de teste ${k + 1}`);
     if (process.env.FAKE_AI_SUGGEST_BAD) items = ["não sei"];
   } else if (files.length) {

@@ -136,12 +136,12 @@ describe("with the fake AI", () => {
   describe("suggestions", () => {
     let first;
 
-    it("the AI picks what to do now; shopping is left out; the reasons come back by item", async () => {
+    it("the AI picks what to do now; a shopping list is a list like the others (2.106.0); the reasons come back by item", async () => {
       first = await c.call("resolvia/ai/suggest", { items: SUGGEST_ITEMS });
       assert.deepEqual(first.picks, [
         { key: `${CASA}|u8`, motivo: "Motivo de teste 1" },
-        { key: `${CASA}|u9`, motivo: "Motivo de teste 2" },
-        { key: `${CASA}|u10`, motivo: "Motivo de teste 3" },
+        { key: `${SHOP}|u1`, motivo: "Motivo de teste 2" },
+        { key: `${CASA}|u9`, motivo: "Motivo de teste 3" },
       ]);
       assert.equal(first.provider, "Google AI Task");
       assert.ok(Math.abs(Date.now() - first.at) < 60_000);

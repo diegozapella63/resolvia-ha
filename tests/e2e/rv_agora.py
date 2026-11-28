@@ -79,9 +79,10 @@ async def main():
         await btn.click(); await pg.wait_for_timeout(400)
         sheet = a.locator(".sheet")
         rows = [" ".join(t.split()) for t in await sheet.locator(".nc-row").all_inner_texts()]
-        check(rows[0] == "Atrasados" and rows[2] == "Comece por aqui" and len(rows) == 8, f"every card in the sheet ({rows})")
+        check(rows[0] == "Atrasados" and rows[2] == "Comece por aqui" and len(rows) in (6, 7) and not any(r.startswith("Compras") for r in rows), f"every card in the sheet, no Compras (2.106.0) ({rows})")
         check("Sem nada agora" in " ".join(rows), "the ones with nothing now say so")
-        check(await sheet.get_by_role("button", name="Subir Atrasados").is_disabled() and await sheet.get_by_role("button", name="Descer Compras").is_disabled(), "the first can't go up, the last can't go down")
+        ultimo = rows[-1].split(" Sem")[0]
+        check(await sheet.get_by_role("button", name="Subir Atrasados").is_disabled() and await sheet.get_by_role("button", name=f"Descer {ultimo}").is_disabled(), "the first can't go up, the last can't go down")
         await pg.screenshot(path=f"{SP}/shots/rvag-ordem-390.png")
         await sheet.get_by_role("button", name="Subir Comece por aqui").click(); await pg.wait_for_timeout(300)
         await sheet.get_by_role("button", name="Subir Comece por aqui").click(); await pg.wait_for_timeout(300)

@@ -27,8 +27,6 @@ export function ageText(days) {
   return plural(Math.floor(days / 365), "ano", "anos");
 }
 
-const isShopping = (l) => l.icon === "shopping-cart";
-
 /** The groups of what is due, each a card of Agora with its icon (the first one that fits takes the task). */
 export const DUE_GROUPS = [
   { id: "late", title: "Atrasados", icon: "triangle-alert", test: (d) => d.overdue },
@@ -41,9 +39,10 @@ export const DUE_GROUPS = [
 // Agora › Ordem dos cards (2.60.0): the cards of Agora, in the order they come by default. Each person chooses theirs
 // (app.now_order: {user of Home Assistant or "": [ids]}); every card is in it, also the ones with nothing now or with
 // Controlar prazos off. One missing from a saved order (new in a later version) goes after the one before it by default.
-// Agora › Compras: how many items of each list show in the card (the rest, in the list)
-export const SHOP_MAX = 8;
-export const NOW_CARDS = ["late", "today", "start", "tomorrow", "week", "later", "coming", "shopping"];
+// 2.106.0 (o dono: "essa parte de compras pode tirar do agora"; "para o resolvia a lista de compras é só uma lista
+// normal"): no card Compras; the items of a shopping list go to Comece por aqui like the others. A "shopping" saved in an
+// order is dropped by nowOrder.
+export const NOW_CARDS = ["late", "today", "start", "tomorrow", "week", "later", "coming"];
 export function nowOrder(saved) {
   const ids = (Array.isArray(saved) ? saved : []).filter((x, i, a) => NOW_CARDS.includes(x) && a.indexOf(x) === i);
   for (const id of NOW_CARDS) {
@@ -61,7 +60,6 @@ const CARD_INFO = {
   week: ["calendar-days", "Próximos 7 dias"],
   later: ["hourglass", "Mais adiante"],
   coming: ["repeat", "Voltam sozinhas"],
-  shopping: ["shopping-cart", "Compras"],
 };
 
 export const SuggestMixin = (Base) =>
@@ -101,11 +99,10 @@ export const SuggestMixin = (Base) =>
       return this._visible().filter((l) => !l.unavailable && l.items && has(l.features, F.UPDATE));
     }
 
-    /** {top: [{l, i, why}], shopping: [{l, n, oldest}], pending, lists}; `skip`: the items already shown (what is due). */
+    /** {top: [{l, i, why}], pending, lists}; `skip`: the items already shown (what is due). */
     _suggestions(skip = new Set()) {
       const now = new Date();
       const rows = [];
-      const shopping = [];
       let pending = 0;
       let lists = 0;
       for (const l of this._suggestLists()) {
@@ -113,11 +110,6 @@ export const SuggestMixin = (Base) =>
         if (!pend.length) continue;
         pending += pend.length;
         lists++;
-        if (isShopping(l)) {
-          const ages = pend.map((i) => this._ageOf(l, i, now)).filter((n) => n != null);
-          shopping.push({ l, n: pend.length, items: pend, oldest: ages.length ? Math.max(...ages) : null });
-          continue;
-        }
         pend.forEach((i, idx) => {
           if (skip.has(i)) return;
           const why = [];
@@ -169,8 +161,7 @@ export const SuggestMixin = (Base) =>
         if (top.length >= TOP) break;
         if (!top.includes(r)) top.push(r);
       }
-      shopping.sort((a, b) => b.n - a.n);
-      return { top, shopping, pending, lists };
+      return { top, pending, lists };
     }
 
     /** Sugestões › Pedir à IA: the pending items (of the lists on the start screen) go to the AI. */
@@ -189,7 +180,6 @@ export const SuggestMixin = (Base) =>
             dias: this._ageOf(l, i, now),
             pontos: this._pointsOf(l.id, i.summary, i.uid) || 0,
             repete: rule ? rule.days : 0,
-            compras: isShopping(l),
             comodo: this._roomIdsOf(l.id, i.summary).map((id) => this._roomName(id)).filter(Boolean).join(", "),
             equipamento: this._equipIdsOf(l.id, i.summary).map((id) => (this._equipOf(id) || {}).nome).filter(Boolean).join(", "),
             externo: ((e) => (e === true ? "sim" : e || ""))(this._externalOf(l.id, i.summary)),
@@ -284,10 +274,11 @@ export const SuggestMixin = (Base) =>
       else delete all[this._nowKey()];
       this._saveAppPrefs({ now_order: Object.keys(all).length ? all : null });
     }
-    _moveNowCard(id, by) {
+    /** Swaps the card with the one next to it in the list on the screen (`to`: its id; a number, how many places). */
+    _moveNowCard(id, to) {
       const ids = this._nowOrder();
       const i = ids.indexOf(id);
-      const j = i + by;
+      const j = typeof to === "number" ? i + to : ids.indexOf(to);
       if (i < 0 || j < 0 || j >= ids.length) return;
       [ids[i], ids[j]] = [ids[j], ids[i]];
       this._saveNowOrder(ids);
@@ -296,11 +287,11 @@ export const SuggestMixin = (Base) =>
       const ids = this._nowOrder();
       const shown = this._nowShown || {};
       const dueOff = !this._dueOn();
-      const why = (id) => {
-        if (dueOff && (id === "coming" || DUE_GROUPS.some((g) => g.id === id))) return "Controlar prazos desligado";
-        if (id === "coming" && this._repeatOn && !this._repeatOn()) return "Repetição desligada";
-        return shown[id] ? "" : "Sem nada agora";
-      };
+      // 2.106.0 (o dono: "se tá desligado, ocultar esses que não faz sentido aparecer"): with Controlar prazos (or the
+      // repetition) off, its cards are not in the list; the order of each stays saved for when it is on again
+      const off = (id) => (dueOff && (id === "coming" || DUE_GROUPS.some((g) => g.id === id))) || (id === "coming" && this._repeatOn && !this._repeatOn());
+      const why = (id) => (shown[id] ? "" : "Sem nada agora");
+      const vis = ids.filter((id) => !off(id));
       const custom = ids.join() !== NOW_CARDS.join();
       return html`
         <div class="sheet-head">
@@ -309,14 +300,14 @@ export const SuggestMixin = (Base) =>
         </div>
         <p class="sheet-note top">A ordem da Agora, só para você.</p>
         <ol class="now-cards">
-          ${ids.map((id, k) => {
+          ${vis.map((id, k) => {
             const [ic, name] = CARD_INFO[id];
             const sub = why(id);
             return html`<li class="row nc-row ${sub ? "off" : ""}" data-card=${id}>
               <span class="mais-ic ${id === "late" ? "late" : ""}" aria-hidden="true">${icon(ic)}</span>
               <div class="grow"><div class="label">${name}</div>${sub ? html`<div class="hint">${sub}</div>` : nothing}</div>
-              <button class="icon-btn" ?disabled=${k === 0} @click=${() => this._moveNowCard(id, -1)} aria-label="Subir ${name}">${icon("chevron-up")}</button>
-              <button class="icon-btn" ?disabled=${k === ids.length - 1} @click=${() => this._moveNowCard(id, 1)} aria-label="Descer ${name}">${icon("chevron-down")}</button>
+              <button class="icon-btn" ?disabled=${k === 0} @click=${() => this._moveNowCard(id, vis[k - 1])} aria-label="Subir ${name}">${icon("chevron-up")}</button>
+              <button class="icon-btn" ?disabled=${k === vis.length - 1} @click=${() => this._moveNowCard(id, vis[k + 1])} aria-label="Descer ${name}">${icon("chevron-down")}</button>
             </li>`;
           })}
         </ol>
@@ -340,24 +331,6 @@ export const SuggestMixin = (Base) =>
         ...cards,
         start: s.pending ? this._renderStart(s) : nothing,
         coming: due.coming || nothing,
-        shopping: s.shopping.length
-          ? html`<div class="panel" data-card="shopping">
-              <div class="mais-head"><span class="mais-ic" aria-hidden="true">${icon("shopping-cart")}</span><h2>Compras</h2><small class="mh-count">${s.shopping.reduce((n, x) => n + x.n, 0)}</small></div>
-              ${s.shopping.map(
-                // 2.80.0: the items right in the card (to check them from here), under the name of their list
-                (x) => html`<button class="list-card shop-list" style=${colorVars(x.l.color, this._dark)} @click=${() => this._go(`/lista/${x.l.id}`)}>
-                  <span class="tile">${icon(x.l.icon)}</span>
-                  <span class="lc-main">
-                    <span class="lc-title">${x.l.name}</span>
-                    ${x.oldest != null && x.oldest >= 3 ? html`<span class="lc-meta"><span>O mais antigo está há ${ageText(x.oldest)}</span></span>` : nothing}
-                  </span>
-                  <span class="lc-num">${x.n}</span>
-                </button>
-                <div class="items shop-items">${repeat(x.items.slice(0, SHOP_MAX), (i) => x.l.id + (i.uid || i.summary), (i) => this._renderItem(x.l, i, {}))}</div>
-                ${x.n > SHOP_MAX ? html`<button class="add-line shop-more" @click=${() => this._go(`/lista/${x.l.id}`)}>${icon("chevron-right")}Ver os ${x.n}</button>` : nothing}`,
-              )}
-            </div>`
-          : nothing,
       };
       // for Ordem dos cards: which have something now
       this._nowShown = Object.fromEntries(NOW_CARDS.map((id) => [id, !!parts[id] && parts[id] !== nothing]));

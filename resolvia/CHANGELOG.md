@@ -1,5 +1,11 @@
 # Mudanças
 
+## 2.106.0
+
+- **Agora**: o cartão **Compras** saiu. Uma lista de compras é uma lista como as outras: os itens dela entram no **Comece por aqui** do mesmo jeito, e a IA não os trata mais à parte.
+- **Ordem dos cards**: com **Controlar prazos** desligado, os cartões dos prazos não aparecem na lista (nem o **Voltam sozinhas**, com a repetição desligada). O lugar de cada um fica guardado para quando voltar a ligar.
+- **No Agora do CorrerIA** (1.53.0 ou mais novo), cada linha do ResolvIA tem o ícone do que é: a tarefa ou a lista.
+
 ## 2.105.0
 
 - **No Agora do CorrerIA** (1.52.0 ou mais novo): o ResolvIA aparece em **Hoje nos apps**. Com os prazos ligados, mostra as tarefas atrasadas (em vermelho) e as que vencem hoje; sem os prazos, quantas tarefas cada lista tem pendentes. As rotinas e manutenções que vêm do CronologIA ficam de fora, porque o CronologIA já mostra as dele.

@@ -193,7 +193,7 @@ const WEEKDAY = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "qu
 const MONTH = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 const oneLine = (v, max) => String(v == null ? "" : v).replace(/[\r\n|"]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
 
-/** The items the app sends (already only the visible, pending ones): {key, lista, texto, dias, pontos, repete, compras}. */
+/** The items the app sends (already only the visible, pending ones): {key, lista, texto, dias, pontos, repete}. */
 export function cleanSuggestItems(raw) {
   const out = [];
   for (const i of Array.isArray(raw) ? raw.slice(0, 150) : []) {
@@ -207,7 +207,6 @@ export function cleanSuggestItems(raw) {
       dias: Number.isFinite(i.dias) && i.dias >= 0 ? Math.min(Math.round(i.dias), 9999) : null,
       pontos: Number.isFinite(i.pontos) && i.pontos > 0 ? Math.min(Math.round(i.pontos), 999) : 0,
       repete: Number.isFinite(i.repete) && i.repete > 0 ? Math.min(Math.round(i.repete), 365) : 0,
-      compras: i.compras === true,
       comodo: oneLine(i.comodo, 60),
       equipamento: oneLine(i.equipamento, 120),
       // Serviço externo: someone from outside does it ("Eletricista"; "sim" when not said)
@@ -235,7 +234,7 @@ export function suggestInstructions(items, now = new Date()) {
   const rows = items.map((i, n) =>
     [
       n + 1,
-      i.lista + (i.compras ? " (compras)" : ""),
+      i.lista, // 2.106.0 (o dono: "para o resolvia a lista de compras é só uma lista normal")
       i.texto,
       i.dias == null ? "idade desconhecida" : i.dias === 0 ? "entrou hoje" : `${i.dias} ${i.dias === 1 ? "dia" : "dias"} na lista`,
       i.pontos ? `${i.pontos} pontos` : "",
@@ -253,7 +252,6 @@ export function suggestInstructions(items, now = new Date()) {
     `Agora é ${when}.`,
     `Abaixo estão os itens pendentes, um por linha: número | lista | item | há quanto tempo está na lista | pontos | repetição | cômodo | equipamento${items.some((i) => i.externo) ? " | serviço externo" : ""} | prazo.`,
     "Escolha até 5 itens que valem a pena resolver agora, por quem está em casa. Dê preferência ao que está atrasado ou vence hoje, ao que está parado há muito tempo, ao que é rápido de fazer, ao que fecha uma lista, ao que vale pontos e ao que combina com o dia e a hora.",
-    "Itens de listas de compras só entram se a lista estiver cheia ou parada há muito tempo; nesse caso escolha um deles e diga para ir às compras.",
     items.some((i) => i.comodo) ? "Itens do mesmo cômodo podem ser feitos de uma vez: quando fizer sentido, escolha juntos e diga isso no motivo." : "",
     items.some((i) => i.externo)
       ? "Um item de serviço externo é feito por outra pessoa (um profissional, uma loja): o que a família faz é chamar, marcar ou cobrar; diga isso no motivo. " +

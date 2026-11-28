@@ -840,7 +840,7 @@ describe("2.101.0: what only the screen did", () => {
     const t = await s.run("comece_por_aqui", { de_novo: true });
     assert.match(t, /^Comece por aqui \(escolhidas pela IA hoje às 10:00\):\n- Passar pano \(Casa; id todo\.casa:u5\): Está parada há dias\.$/);
     const por = Object.fromEntries(foi.map((i) => [i.key, i]));
-    assert.deepEqual(por["todo.casa|u5"], { key: "todo.casa|u5", lista: "Casa", texto: "Passar pano", dias: 10, pontos: 3, repete: 0, compras: false, comodo: "", equipamento: "", externo: "", prazo: null });
+    assert.deepEqual(por["todo.casa|u5"], { key: "todo.casa|u5", lista: "Casa", texto: "Passar pano", dias: 10, pontos: 3, repete: 0, comodo: "", equipamento: "", externo: "", prazo: null });
     assert.equal(por["todo.casa|u1"].prazo, -1, "atrasada desde ontem");
     assert.equal(por["todo.casa|u4"].externo, "Calheiro");
     assert.equal(por["todo.problemas|p1"].dias, 7, "numa lista sem prazos, a data é desde quando");
@@ -877,6 +877,7 @@ describe("2.105.0: agora, for the Agora of the CorrerIA", () => {
     const { read } = setup({ placar: PLACAR });
     const r = await read("agora");
     assert.deepEqual(r.linhas.map((l) => [l.texto, l.tom]), [["Pagar conta de luz", "atrasado"], ["Trocar filtro do ar", "hoje"], ["Consulta", "hoje"]]);
+    assert.ok(r.linhas.every((l) => l.tipo === "tarefa"), "2.106.0: what each line is, for the icon in the CorrerIA");
     assert.equal(r.linhas[0].detalhe, "atrasada desde ontem · Casa");
     assert.match(r.linhas[2].detalhe, /^hoje às \d\d:\d\d · Casa$/);
     assert.equal(r.total, 3);
@@ -884,11 +885,11 @@ describe("2.105.0: agora, for the Agora of the CorrerIA", () => {
   it("without the deadlines: how many each list has pending", async () => {
     const { read, tools } = setup({ on: OFF });
     const r = await read("agora");
-    assert.deepEqual(r.linhas.slice(0, 2), [{ texto: "Casa", detalhe: "7 pendentes" }, { texto: "Lista de compras", detalhe: "2 pendentes" }]);
+    assert.deepEqual(r.linhas.slice(0, 2), [{ texto: "Casa", detalhe: "7 pendentes", tipo: "lista" }, { texto: "Lista de compras", detalhe: "2 pendentes", tipo: "lista" }]);
     assert.ok(!r.linhas.some((l) => l.texto === "Lista velha" || l.texto === "CalDAV"), "the hidden and the unavailable stay out");
     assert.match(tools.lista().find((t) => t.nome === "agora").descricao, /quantas tarefas cada lista/);
     const um = setup({ on: OFF, lists: [{ id: "todo.a", name: "A", features: 7, items: [it_("X", { uid: "x" })] }] });
-    assert.deepEqual((await um.read("agora")).linhas, [{ texto: "A", detalhe: "1 pendente" }]);
+    assert.deepEqual((await um.read("agora")).linhas, [{ texto: "A", detalhe: "1 pendente", tipo: "lista" }]);
   });
 });
 
