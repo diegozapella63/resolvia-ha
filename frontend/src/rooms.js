@@ -93,18 +93,25 @@ export const RoomsMixin = (Base) =>
         this._setForm({ where: to, equips: keep, equipQ: "", equipMore: false, equipAdding: false, ...(to === "bens" ? { room: b, rooms: [b] } : { room: null, rooms: [] }) });
       };
       const opt = (id, ic, label) => html`<button class=${now === id ? "on" : ""} aria-pressed=${now === id ? "true" : "false"} @click=${() => go(id)}>${icon(ic)}<span>${label}</span></button>`;
+      const so = this._soBens() && !this._roomsOn();
       // 2.79.0: Nenhum first, and where a new item starts (the rooms and the items only show after Casa or Bens)
       // 2.93.0: with its title (Onde), so it folds like the other fields ("Onde · Casa")
       return html`<div class="field where-field">
         <span class="flabel">${icon("pin", "lbl-ic")}Onde</span>
-        <div class="seg where" role="group" aria-label="Nenhum, Casa ou Bens">${opt("nenhum", "x", "Nenhum")}${opt("casa", "house", "Casa")}${opt("bens", "car", "Bens")}</div>
+        <div class="seg where ${so ? "two" : ""}" role="group" aria-label=${so ? "Nenhum ou Bens" : "Nenhum, Casa ou Bens"}>${opt("nenhum", "x", "Nenhum")}${so ? nothing : opt("casa", "house", "Casa")}${opt("bens", "car", "Bens")}</div>
       </div>`;
     }
 
-    /** Usar equipamentos on, and the InventarIA gave the items. */
+    /** Usar equipamentos (or, 2.102.0, Usar bens alone) on, and the InventarIA gave the items. */
     _equipsOn() {
       const r = this._rooms;
-      return !!(r && r.equips_on && r.itens && r.itens.length);
+      return !!(r && (r.equips_on || r.bens_on) && r.itens && r.itens.length);
+    }
+
+    /** 2.102.0: Usar bens without Usar equipamentos: the items are only the bens, and the item has Nenhum or Bens. */
+    _soBens() {
+      const r = this._rooms;
+      return !!(r && r.bens_on && !r.equips_on);
     }
 
     _equipList() {
@@ -166,7 +173,7 @@ export const RoomsMixin = (Base) =>
      * above (the others apart). With items, the room is theirs (one or several) and is locked.
      */
     _renderEquipField(f) {
-      if (!this._equipsOn() || this._whereOf(f) === "nenhum") return nothing;
+      if (!this._equipsOn() || this._whereOf(f) === "nenhum" || (this._soBens() && !this._inBens(f))) return nothing;
       const ids = f.equips || [];
       const bens = this._inBens(f);
       // with every room (Todos), the search is the whole house; Bens: the bens
@@ -314,17 +321,18 @@ export const RoomsMixin = (Base) =>
         <div class="grow"><div class="label">${icon(ICON[label], "lbl-ic")}${label}</div><div class="hint" style="white-space:normal">${value ? hint : off}</div></div>
         <label class="switch"><input type="checkbox" role="switch" .checked=${value} ?disabled=${locked} @change=${(e) => change(e.target.checked)} aria-label=${label} /><span class="track"></span></label>
       </div>`;
-      // 2.79.0, Usar bens: only with the rooms or the equipment on, and only when the InventarIA uses bens (its Usar bens)
+      // 2.79.0, Usar bens: only when the InventarIA uses bens (its Usar bens); 2.102.0 (o dono: "se eu não quero usar
+      // equipamentos ele não deixa eu habilitar usar bens?"): also alone, without the rooms and the equipment
       const bon = this._app("bens_on", false) === true; // 2.80.0: off at first
+      const lido = (on || eon || bon) && r.encontrado && !this._roomsBusy; // the InventarIA was read: r.bens says if it has the area
       const bens =
-        on || eon
-          ? r.bens
-            ? sw("Usar bens", bon, "Uma tarefa pode ser de um bem, como a casa ou o carro.", (v) => this._toggleBens(v))
-            : sw("Usar bens", false, "", () => {}, this._roomsBusy || !r.encontrado ? "Desligado." : "O InventarIA não usa bens.", true)
-          : nothing;
+        !lido || r.bens
+          ? sw("Usar bens", bon, "Uma tarefa pode ser de um bem, como a casa ou o carro.", (v) => this._toggleBens(v))
+          : sw("Usar bens", false, "", () => {}, "O InventarIA não usa bens.", true);
+      const nb = bon ? (r.itens || []).filter((i) => i.comodo === this._bensId()).length : 0;
       let state = nothing;
-      if (on || eon) {
-        const got = [on && nr ? plural(nr, "cômodo", "cômodos") : "", eon && ne ? plural(ne, "equipamento", "equipamentos") : ""].filter(Boolean).join(" · ");
+      if (on || eon || bon) {
+        const got = [on && nr ? plural(nr, "cômodo", "cômodos") : "", eon && ne ? plural(ne, "equipamento", "equipamentos") : "", !eon && nb ? plural(nb, "bem", "bens") : ""].filter(Boolean).join(" · ");
         const tone = this._roomsBusy ? "off" : got ? (r.erro ? "warn" : "ok") : "bad";
         const title = this._roomsBusy ? "Verificando…" : got || (r.encontrado ? "Nada cadastrado" : "InventarIA não encontrado");
         const detail = this._roomsBusy

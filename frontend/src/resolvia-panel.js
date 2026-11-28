@@ -3551,7 +3551,7 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
           <div class="label">${l.name}</div>
           <div class="hint">${l.group || l.id}</div>
         </button>
-        ${sw(!l.hidden, `Mostrar ${l.name}`, (e) => this._saveListPrefs(l.id, { hidden: e.target.checked ? null : true }))}
+        <span class="abre-sep" aria-hidden="true"></span>${sw(!l.hidden, `Mostrar ${l.name}`, (e) => this._saveListPrefs(l.id, { hidden: e.target.checked ? null : true }))}
       </div>
     `;
     return html`
@@ -3859,7 +3859,7 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
               ["sensor.resolvia_atrasados", "tarefas atrasadas, com cada uma nos atributos"],
               ["sensor.resolvia_vence_hoje", "o que vence hoje, com o horário"],
               ["binary_sensor.resolvia_compras", "ligado com algo para comprar, com os itens"],
-              ["sensor.resolvia_ia_hoje", "chamadas de IA hoje, com erros, cota e tokens estimados"],
+              ...(this._aiOn() ? [["sensor.resolvia_ia_hoje", "chamadas de IA hoje, com erros, cota e tokens estimados"]] : []),
             ].map(([id, what]) => html`<div class="sensor-row"><code>${id}</code><span>${what}</span></div>`)}
           </div></div>`
         : nothing}

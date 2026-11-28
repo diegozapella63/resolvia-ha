@@ -72,6 +72,15 @@ async def main():
         # 2.66.1: in the box under the switch, a line between them and none above the first
         tops = await panel.locator(".sub-box.sensor-list > .sensor-row").evaluate_all("(rs) => rs.map((r) => parseFloat(getComputedStyle(r).borderTopWidth))")
         check(tops and tops[0] == 0 and all(t > 0 for t in tops[1:]), f"the line between the sensors, none above the first ({tops})")
+        # 2.102.0 (o dono: "se o usar IA tá desativado não faz sentido esse sensor de IA"): Usar IA off, the AI sensor goes
+        ia = pg.locator("input[aria-label='Usar IA']").first
+        await ia.uncheck()
+        await wait_for(lambda: not has("sensor.resolvia_ia_hoje"), "Usar IA off: the AI sensor is removed")
+        check(has("sensor.resolvia_atrasados"), "the other sensors stay")
+        rows = [t.split("\n")[0] for t in await panel.locator(".sensor-row code").all_inner_texts()]
+        check("sensor.resolvia_ia_hoje" not in rows and len(rows) == 3, f"and out of the list ({rows})")
+        await ia.check()
+        await wait_for(lambda: has("sensor.resolvia_ia_hoje"), "Usar IA on again: it comes back")
         await sw.uncheck()
         await wait_for(lambda: not has("sensor.resolvia_ia_hoje"), "off: the sensor is removed")
         for e in ("sensor.resolvia_atrasados", "sensor.resolvia_vence_hoje", "binary_sensor.resolvia_compras"):

@@ -287,6 +287,26 @@ describe("InventarIA problems", () => {
     assert.deepEqual([r.bens, r.comodos.length], [undefined, 3], "an InventarIA without bens: no area, nothing to turn on");
   });
 
+  it("2.102.0: Usar bens alone (no rooms, no equipment): only the bens come, and a task can have a bem", async () => {
+    COMODOS.push({ id: "bens", nome: "Bens", itens: 1, tipo: "bens" });
+    ITENS.push({ id: "carro_1", nome: "Carro", comodo: "bens" });
+    const antes = await c.call("resolvia/rooms/get");
+    try {
+      await c.call("resolvia/prefs/set_app", { prefs: { rooms_on: null, equips_on: null, bens_on: true } });
+      const r = await c.call("resolvia/rooms/refresh");
+      assert.deepEqual([r.on, r.equips_on, r.bens_on, r.bens, r.itens.map((i) => i.id), r.comodos.at(-1).id], [false, false, true, true, ["carro_1"], "bens"]);
+      await c.call("resolvia/equips/set", { entity_id: "todo.casa", summary: "Revisar o carro", equips: ["carro_1"] });
+      const depois = await c.call("resolvia/rooms/get");
+      assert.deepEqual(depois.emap["todo.casa"]["revisar o carro"], "carro_1", "the bem of the task is kept");
+      await c.call("resolvia/equips/set", { entity_id: "todo.casa", summary: "Revisar o carro", equips: [] });
+    } finally {
+      COMODOS.pop();
+      ITENS.pop();
+      await c.call("resolvia/prefs/set_app", { prefs: { rooms_on: antes.on ? true : null, equips_on: antes.equips_on ? true : null, bens_on: antes.bens_on ? true : null } });
+      await c.call("resolvia/rooms/refresh");
+    }
+  });
+
   it("the links survive a restart", async () => {
     await stack.restartApp();
     c = await stack.client();

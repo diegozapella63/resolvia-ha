@@ -419,6 +419,19 @@ export const styles = css`
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr)); /* 2.79.0: Nenhum, Casa, Bens */
   }
+  /* 2.102.0 (o dono: "se um item ao clicar nele abre outra tela, tem aquela linha", como no Android): numa linha que abre
+     outra tela e também tem a chave, a linha fina em pé entre o que abre e a chave */
+  .abre-sep {
+    flex: none;
+    align-self: center;
+    width: 1px;
+    height: 32px;
+    margin: 0 4px 0 2px;
+    background: var(--rv-line);
+  }
+  .seg.where.two {
+    grid-template-columns: repeat(2, minmax(0, 1fr)); /* 2.102.0: só o Usar bens: Nenhum, Bens */
+  }
   .seg.where button {
     display: inline-flex;
     align-items: center;
@@ -3272,6 +3285,15 @@ export const styles = css`
     display: block;
     font-weight: 600;
     font-size: 15px;
+  }
+  /* 2.102.0: o formato do Exportar com o ícone pequeno antes do nome, e a frase embaixo dele */
+  .opts .ot b:has(> .lbl-ic) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .opts .ot:has(> b > .lbl-ic) > span {
+    padding-left: 26px;
   }
   .opts .ot span {
     display: block;

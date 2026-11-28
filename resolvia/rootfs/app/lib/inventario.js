@@ -10,13 +10,16 @@ const EVERY_MS = 10 * 60 * 1000;
 
 export class Inventario {
   /** enabled(): Mais › Configurações › Integrações › InventarIA › cômodos on; items(): equipamentos on (both off by default). */
-  constructor({ shareDir, log, enabled = () => false, items = () => false, bens = () => true, onChange = () => {} }) {
+  constructor({ shareDir, log, enabled = () => false, items = () => false, bens = () => true, soBens = () => false, onChange = () => {} }) {
     this.file = path.join(shareDir, "inventario", "integracao.json");
     this.log = log;
     this.enabled = enabled;
     this.items = items;
     // 2.79.0, Usar bens: off, the area Bens (and its items) stays out of everything here; state.bens says the InventarIA has it
     this.bens = bens;
+    // 2.102.0 (o dono: "se eu não quero usar equipamentos ele não deixa eu habilitar usar bens?"): Usar bens sem os equipamentos,
+    // só os itens da área Bens
+    this.soBens = soBens;
     this.onChange = onChange;
     this.state = { encontrado: false, comodos: [], itens: [], erro: null, versao: null, at: null };
     this.busy = null;
@@ -87,6 +90,7 @@ export class Inventario {
           }
           const area = comodos.find((c) => c.tipo === "bens");
           const semBens = area && !this.bens();
+          if (this.soBens()) itens = area ? itens.filter((i) => i.comodo === area.id) : [];
           this.state = {
             encontrado: true,
             comodos: semBens ? comodos.filter((c) => c !== area) : comodos,

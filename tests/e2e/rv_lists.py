@@ -63,6 +63,9 @@ async def main():
         hints = await panel.locator(".row .hint").all_inner_texts()
         check("Notas e Rotinas do Alexa" in hints and "todo.casa" in hints, f"with its device, or its id ({hints})")
         check("4 listas" in await pg.locator(".brand-head .status").inner_text(), "status: 4 listas")
+        # 2.102.0: the row opens Personalizar and has the switch: the thin standing line between them, as on Android
+        sep = await panel.locator(".row .abre-sep").first.evaluate("(e) => { const r = e.getBoundingClientRect(); const n = e.nextElementSibling.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), r.right <= n.left + 1]; }")
+        check(sep == [1, 32, True], f"the line before the switch ({sep})")
 
         # ---- Personalizar: name, color, icon (the preview follows)
         await panel.locator(".row button.grow", has_text="Casa").click(); await pg.wait_for_timeout(350)

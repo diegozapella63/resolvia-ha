@@ -1,5 +1,12 @@
 # Mudanças
 
+## 2.102.0
+
+- **Usar bens sozinho**: em Integrações › InventarIA, o Usar bens agora liga mesmo sem os cômodos e os equipamentos. Só com ele, o item tem **Onde: Nenhum ou Bens** e, em Bens, você escolhe o bem (a casa, o carro).
+- **Com a IA desligada, o sensor de IA sai**: o `sensor.resolvia_ia_hoje` some da lista dos Sensores e do Home Assistant; volta ao ligar a IA.
+- Em **Mais › Listas**, entre o nome (que abre o Personalizar) e a chave, a linha fina em pé, como no Android.
+- No **Exportar**, cada formato com o seu ícone; as cores da **Aparência**, 4 por linha.
+
 ## 2.101.0
 
 - **Mais coisas da tela pela IA do CorrerIA** (no WhatsApp, no Claude, no Gemini e na Conversa de lá): ver e mudar as **opções** do app (controlar prazos, pontos, repetição, cômodos, equipamentos, bens, de quem é, serviços externos, notas, concluídos abertos, sensores e o **aviso do que vence hoje**, com o horário e quem recebe), pedir um **Comece por aqui** novo, **tirar fotos** de uma tarefa, **apagar todas as repetições** e **fazer um backup**. Ex.: "manda o aviso dos prazos às 7 e meia só para mim", "o que eu faço agora? escolhe de novo".

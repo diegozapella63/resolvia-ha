@@ -191,14 +191,17 @@ const equipsOn = () => store.prefs.app.equips_on === true;
 // 2.79.0, InventarIA › Usar bens (on unless turned off): the area Bens of the InventarIA, when it has one
 // 2.80.0: desligado de início (o dono pediu); quem liga é a chave Usar bens
 const bensOn = () => store.prefs.app.bens_on === true;
-const inventario = new Inventario({ shareDir: SHARE_DIR, log, enabled: roomsOn, items: equipsOn, bens: bensOn, onChange: () => publishPresence() });
+// 2.102.0: o Usar bens vale sozinho, sem o Usar equipamentos: um bem é um item da área Bens, ligado à tarefa como um equipamento
+// (itemsOn: os itens de uma tarefa valem; só com o Usar bens, os itens são só os bens)
+const itemsOn = () => equipsOn() || bensOn();
+const inventario = new Inventario({ shareDir: SHARE_DIR, log, enabled: roomsOn, items: itemsOn, bens: bensOn, soBens: () => bensOn() && !equipsOn(), onChange: () => publishPresence() });
 // 2.79.0, Opções › Exibição › De quem é (off unless turned on): off, every list is everyone's (what was chosen is kept)
 const ownersOn = () => store.prefs.app.owners_on === true;
 const ownerOf = (prefs) => (ownersOn() && prefs && prefs.owner) || "";
 if (store.prefs.app.owners_on === undefined && Object.keys(store.owners).length) store.setAppPrefs({ owners_on: true }); // a house that already used it
 /** What the screens need: what is on, the rooms and items of the InventarIA, and the room and item of each task. */
 function roomsState() {
-  return { on: roomsOn(), equips_on: equipsOn(), bens_on: bensOn(), ...inventario.state, map: roomsOn() ? store.rooms : {}, emap: equipsOn() ? store.equips : {} };
+  return { on: roomsOn(), equips_on: equipsOn(), bens_on: bensOn(), ...inventario.state, map: roomsOn() ? store.rooms : {}, emap: itemsOn() ? store.equips : {} };
 }
 
 /**
@@ -206,7 +209,7 @@ function roomsState() {
  * without equipment, it stays as chosen.
  */
 function roomsFromEquips(entityId, summary) {
-  if (!roomsOn() || !equipsOn()) return;
+  if (!roomsOn() || !itemsOn()) return;
   const ids = store.equipsFor(entityId, summary);
   if (!ids.length) return;
   const rooms = [...new Set(ids.map((id) => (inventario.state.itens.find((i) => i.id === id) || {}).comodo).filter(Boolean))];
@@ -288,7 +291,7 @@ async function restoreAll(raw, reason, opts) {
 const HA_REST = process.env.HA_REST_URL || "http://supervisor/core/api";
 // Falar: the speech-to-text of Home Assistant (Assist)
 const voice = new Voice({ ha, rest: HA_REST, token: TOKEN, log, pick: () => store.prefs.app.voice_engine || "" });
-const usage = new AiUsage({ dir: DATA_DIR, sensor: "sensor.resolvia_ia_hoje", label: "ResolvIA", rest: HA_REST, token: TOKEN, log, enabled: () => store.prefs.app.sensors_on === true });
+const usage = new AiUsage({ dir: DATA_DIR, sensor: "sensor.resolvia_ia_hoje", label: "ResolvIA", rest: HA_REST, token: TOKEN, log, enabled: () => store.prefs.app.sensors_on === true && !store.prefs.app.ai_off });
 const ai = new AI({ ha, log, mediaDir: MEDIA_DIR, selected: () => store.prefs.app.ai_entity || "", selectedPhotos: () => store.prefs.app.ai_photos || "", usage, external: () => store.prefs.app.ext_off !== true });
 const itemSubs = new Map(); // entity_id -> subscription (for the recurring engine and the ages)
 // Mais › Configurações › Opções › Prazos › Avisar o que vence hoje: the lists as the screens show them (name, deadlines on or not)
@@ -374,8 +377,9 @@ function applyApp(raw) {
   if ("rooms_on" in p || "equips_on" in p || "bens_on" in p) inventario.refresh().then(() => publishPresence()).catch(() => {});
   if ("owners_on" in p) publishPresence();
   // Sensores no Home Assistant: on creates the sensor now, off removes it
+  // 2.102.0 (o dono: "se o usar IA tá desativado não faz sentido esse sensor de IA"): o sensor de IA só com o Usar IA ligado
+  if ("sensors_on" in p || "ai_off" in p) (usage.enabled() ? usage.publish() : usage.remove()).catch(() => {});
   if ("sensors_on" in p) {
-    (store.prefs.app.sensors_on === true ? usage.publish() : usage.remove()).catch(() => {});
     (store.prefs.app.sensors_on === true ? taskSensors.publish() : taskSensors.remove()).catch(() => {});
   }
   // Controlar prazos or a list hidden/shown: the sensors follow
@@ -436,7 +440,7 @@ const ferramentas = new Ferramentas({
   recurring,
   placar,
   inventario,
-  on: () => ({ due: store.prefs.app.due_off !== true, repeat: repeatOn(), points: !!store.prefs.app.points_on, rooms: roomsOn(), equips: equipsOn(), ext: store.prefs.app.ext_off !== true, owners: ownersOn() }),
+  on: () => ({ due: store.prefs.app.due_off !== true, repeat: repeatOn(), points: !!store.prefs.app.points_on, rooms: roomsOn(), equips: itemsOn(), ext: store.prefs.app.ext_off !== true, owners: ownersOn() }),
   // 2.91.0: o Comece por aqui (a última escolha da IA) e uma lista nova no Home Assistant, para as ferramentas do CorrerIA
   suggest: () => lastSuggest,
   // 2.101.0: o que só a tela fazia: o Comece por aqui de novo, as opções, tirar fotos, as repetições e o backup
@@ -595,7 +599,7 @@ ha.subscribe({ type: "subscribe_events", event_type: "resolvia_comodo" }, (ev) =
     // comodo: an id or, with several rooms, a list (CronologIA 1.49)
     if (roomsOn() && "comodo" in d) store.setRoom(d.entity_id, String(d.tarefa), Array.isArray(d.comodo) ? d.comodo.map(String) : d.comodo ? String(d.comodo) : null);
     // one item ("pia_1") or several (["pia_1", "fogao_1"]); "" or [] removes
-    if (equipsOn() && "equipamento" in d) {
+    if (itemsOn() && "equipamento" in d) {
       store.setEquip(d.entity_id, String(d.tarefa), Array.isArray(d.equipamento) ? d.equipamento.map(String) : d.equipamento ? String(d.equipamento) : null);
       roomsFromEquips(d.entity_id, String(d.tarefa));
     }
@@ -651,7 +655,7 @@ let sensorsCleaned = false;
 ha.on("ready", async () => {
   registryCache = null;
   // Sensores no Home Assistant off (the default): the one left by an older version goes away, once
-  if (!sensorsCleaned && store.prefs.app.sensors_on !== true) {
+  if (!sensorsCleaned && !usage.enabled()) {
     sensorsCleaned = true;
     usage.remove().catch(() => {});
   }
@@ -889,7 +893,7 @@ class Session {
         return this.result(id, roomsState());
 
       case "resolvia/equips/set": {
-        if (!equipsOn()) return this.error(id, "equips_off", "Os equipamentos estão desligados em Mais › Configurações › Integrações.");
+        if (!itemsOn()) return this.error(id, "equips_off", "Os equipamentos estão desligados em Mais › Configurações › Integrações.");
         // equips: the list of items of the task ([] removes); equip: one item (older screens)
         const value = Array.isArray(msg.equips) ? msg.equips.map(String) : msg.equip ? String(msg.equip) : null;
         store.setEquip(msg.entity_id, String(msg.summary || ""), value, msg.previous_summary == null ? null : String(msg.previous_summary));
@@ -1157,7 +1161,7 @@ function handleExtract(req, res) {
     const started = Date.now();
     try {
       const rooms = roomsOn() ? inventario.state.comodos.map((c) => ({ id: c.id, name: c.nome })) : [];
-      const equips = equipsOn() ? inventario.state.itens.map((i) => ({ id: i.id, name: inventario.itemLabel(i) })) : [];
+      const equips = itemsOn() ? inventario.state.itens.map((i) => ({ id: i.id, name: inventario.itemLabel(i) })) : [];
       const out = await ai.extract({ text: body.text, images: body.images, listName: body.list_name, lists: body.lists, rooms, equips });
       log.info(`Importação: ${out.items.length} itens via ${out.provider} em ${((Date.now() - started) / 1000).toFixed(1)}s`);
       sendJson(res, 200, out);
@@ -1282,7 +1286,7 @@ async function handleReport(url, res, pdf = false) {
       repeat: rule ? rule.days : 0,
       points: app.points_on ? store.pointsFor(listId, i.summary) : 0,
       rooms: roomsOn() ? store.roomsFor(listId, i.summary).map((id) => inventario.nameOf(id)).filter(Boolean) : [],
-      equips: equipsOn() ? store.equipsFor(listId, i.summary).map(itemName).filter(Boolean) : [],
+      equips: itemsOn() ? store.equipsFor(listId, i.summary).map(itemName).filter(Boolean) : [],
       external: app.ext_off !== true ? store.externalFor(listId, i.summary) : null,
       photos: store.photosFor(listId, i.summary).length,
     };
@@ -1441,7 +1445,7 @@ function publishPresence() {
     // comodos: the rooms of the InventarIA and the room of each task, so the CronologIA shows and asks for them too
     const comodos = roomsOn() && inventario.state.comodos.length ? { lista: inventario.state.comodos.map((c) => ({ id: c.id, nome: c.nome, ...(c.tipo ? { tipo: c.tipo } : {}) })), tarefas: store.rooms } : null;
     // equipamentos: the items of the InventarIA (with their room) and the item of each task
-    const equipamentos = equipsOn() && inventario.state.itens.length ? { lista: inventario.state.itens.map((i) => ({ id: i.id, nome: i.nome, comodo: inventario.nameOf(i.comodo) || "" })), tarefas: store.equips } : null;
+    const equipamentos = itemsOn() && inventario.state.itens.length ? { lista: inventario.state.itens.map((i) => ({ id: i.id, nome: i.nome, comodo: inventario.nameOf(i.comodo) || "" })), tarefas: store.equips } : null;
     // donos: whose each list is (De quem é, 2.42.0+): the CronologIA shows it only to that person
     const donos = ownersOn() ? store.owners : {};
     // listas: the lists that take a new task, as Nova tarefa here shows them (the name and the color of the app, in its

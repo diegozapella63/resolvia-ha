@@ -197,8 +197,10 @@ export const DataMixin = (Base) =>
       if (!api) return nothing;
       const b = this._backups;
       // Exportar like the InventarIA: one line per file, what it is and its button, a border between them
+      // 2.102.0 (o PADROES.md, A aba Dados): cada formato com o ícone pequeno antes do nome
+      const EXP_IC = { csv: "sheet", json: "braces", zip: "archive" };
       const exp = (fmt, title, text, label) => html`<li>
-        <div class="ot"><b>${title}</b><span>${text}</span></div>
+        <div class="ot"><b>${icon(EXP_IC[fmt], "lbl-ic")}${title}</b><span>${text}</span></div>
         <a class="btn outline sm" href=${api.url(fmt) || "#"} download @click=${(e) => this._exportData(fmt, e)}>${icon("download")}${label}</a>
       </li>`;
       return html`<div id="dados">

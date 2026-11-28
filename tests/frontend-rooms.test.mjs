@@ -297,6 +297,29 @@ describe("rooms: Casa ou Bens (2.62.0)", () => {
     assert.equal(p._inBens({ rooms: ["cozinha"] }), false);
     assert.equal(text(p._renderRoomTag("todo.casa", { summary: "Revisar carro" })), "Bens");
   });
+  it("2.102.0: only Usar bens (no rooms, no equipment): Nenhum or Bens, and the bens to pick", () => {
+    const r = { ...BENS(), on: false, equips_on: false, bens_on: true };
+    r.itens = r.itens.filter((i) => i.comodo === "bens"); // the server sends only the bens
+    const p = panel(r);
+    p._form = { equips: [] };
+    assert.equal(p._soBens(), true);
+    assert.equal(text(p._renderRoomField(p._form)), "Onde Nenhum Bens");
+    assert.equal(text(p._renderEquipField(p._form)), "", "Nenhum: no bem to pick");
+    click(p._renderRoomField(p._form), "Bens");
+    assert.deepEqual(p._equipItems(p._form).map((i) => i.id), ["carro", "moto"]);
+    assert.match(text(p._renderEquipField(p._form)), /^Bem/);
+    // with the rooms on, Casa comes back (the rooms), but without the equipment of the house
+    const q = panel({ ...r, on: true });
+    q._form = { equips: [], where: "casa" };
+    assert.match(text(q._renderRoomField(q._form)), /^Onde Nenhum Casa Bens/);
+    assert.equal(text(q._renderEquipField(q._form)), "");
+    // the switch and the count of bens in the state
+    q._app_ = { bens_on: true };
+    q._rooms = { ...r, at: "2026-11-28T10:00:00Z", bens: true };
+    assert.match(text(q._renderRoomsPanel()), /Usar bens Uma tarefa pode ser de um bem[^.]*\..*2 bens/);
+    q._rooms = { ...r, at: "2026-11-28T10:00:00Z", bens: undefined, comodos: r.comodos.filter((c) => c.id !== "bens"), itens: [] };
+    assert.match(text(q._renderRoomsPanel()), /Usar bens O InventarIA não usa bens\./);
+  });
   it("only equipment on (rooms off): the choice still splits the equipment", () => {
     const p = panel({ ...BENS(), on: false });
     p._form = { equips: [] };
@@ -317,7 +340,7 @@ describe("rooms: Mais › Configurações › Integrações › InventarIA", () 
     const t = text(panel()._renderRoomsPanel());
     assert.match(t, /Usar cômodos Desligado\. Usar equipamentos Desligado\./);
     assert.doesNotMatch(t, /Verificar de novo/);
-    assert.doesNotMatch(t, /Usar bens/, "2.79.0: Usar bens only with the rooms or the equipment on");
+    assert.match(t, /Usar bens Desligado\./, "2.102.0: Usar bens also alone, without the rooms and the equipment");
   });
   it("2.79.0: Usar bens, respecting the InventarIA: off from the start (2.80.0); locked, saying why, when it does not", async () => {
     const p0 = panel();
