@@ -266,7 +266,7 @@ export const ChartsMixin = (Base) =>
       return html`<section class="page">
         ${this._renderPageHead("Gráficos", status, true)}
         ${s.pending
-          ? html`<div class="g-grid">
+          ? html`${this._dobrarTudo(".g-grid > .panel > .mais-head")}<div class="g-grid">
               ${this._gLists(s.lists)}
               ${s.rooms ? this._gPlaces("rooms", "door-open", "Por cômodo", s.rooms, ["Sem cômodo", "Nenhuma pendência com cômodo.", ["cômodo", "cômodos"]]) : nothing}
               ${s.equips

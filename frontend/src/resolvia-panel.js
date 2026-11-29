@@ -1004,6 +1004,20 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
       this.requestUpdate();
       return;
     }
+    // 2.114.0 (o dono: "Se daqui eu clico em colar mensagem, PDF, etc e lá clico em voltar, ele não volta para a tela de
+    // adicionar"): a janela aberta de dentro de outra (_openSubSheet) volta para ela
+    if (this._parentSheet && !(history.state && history.state.rvSub) && !this._cam) {
+      const pai = this._parentSheet;
+      this._parentSheet = null;
+      if (this._sheet && history.state && history.state.rvSheet) {
+        this._stopVoice();
+        this._sheet = pai.sheet;
+        this._form = pai.form;
+        this._guarda = pai.guarda;
+        this._sair = false;
+        return;
+      }
+    }
     // 2.108.0 (o dono: "se eu altero algo e clico em fechar ou voltar, deve perguntar"): o Voltar numa janela com mudança
     if (this._sheet && (this._guardaPula || !(history.state && history.state.rvSheet)) && !this._cam && this._guardaPop()) return;
     if (this._selPopAfter && !(history.state && history.state.rvSheet)) {
@@ -1064,12 +1078,47 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     if (!this._sheet) return;
     this._stopVoice();
     this._chatStop();
+    const sub = !!this._parentSheet && !!(history.state && history.state.rvSub);
+    this._parentSheet = null;
     this._sheet = null;
     this._form = null;
     if (history.state && history.state.rvSheet) {
-      if (silent) history.replaceState({ ...history.state, rvSheet: false, rvOver: false }, "");
-      else history.go(history.state.rvOver ? -2 : -1); // the entry of the microphone or of the clip goes too
+      if (silent) history.replaceState({ ...history.state, rvSheet: false, rvSub: false, rvOver: false }, "");
+      else history.go(-((sub ? 2 : 1) + (history.state.rvOver ? 1 : 0))); // the entry of the microphone or of the clip goes too
     }
+  }
+
+  /** 2.114.0: uma janela aberta de dentro de outra (o Colar mensagem, as fotos e o Digitalizar do Novo item): o Voltar, o X
+   *  e o Cancelar voltam para a de baixo (o PADROES.md: "Uma janela aberta de dentro de outra volta para ela"). */
+  _openSubSheet(sheet, form) {
+    if (!this._sheet) return this._openSheet(sheet, form);
+    this._parentSheet = { sheet: this._sheet, form: this._form, guarda: this._guarda };
+    this._sheet = sheet;
+    this._form = form;
+    this._guardaAbriu();
+    try {
+      history.pushState({ ...(history.state || {}), rvSheet: true, rvSub: true, rvOver: false }, "");
+    } catch (e) {
+      /* ignore */
+    }
+  }
+
+  /** O X, o Cancelar, o toque fora e o Esc: numa janela aberta de dentro de outra, volta para ela; senão, o de sempre. */
+  _fechar() {
+    if (this._parentSheet && history.state && history.state.rvSub && !this._mudou()) {
+      const pai = this._parentSheet;
+      const over = !!history.state.rvOver;
+      this._stopVoice();
+      this._chatStop();
+      this._parentSheet = null;
+      this._sheet = pai.sheet;
+      this._form = pai.form;
+      this._guarda = pai.guarda;
+      if (over) this._overPop = true; // o popstate do go(-2) não fecha mais nada
+      history.go(over ? -2 : -1);
+      return;
+    }
+    return super._fechar();
   }
 
   _goAiSettings() {
@@ -1358,8 +1407,9 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     return ok(listId) || ok(store.get(LAST_LIST_KEY, null)) || (candidates[0] && candidates[0].id) || null;
   }
 
-  /** start: "pick" | "text" | "photos" | "scan". Photos/scan open the file chooser right away. */
-  _openImport(listId, start = "pick") {
+  /** start: "pick" | "text" | "photos" | "scan". Photos/scan open the file chooser right away. sub: aberta de dentro do
+   *  Novo item (o Voltar volta para ele). */
+  _openImport(listId, start = "pick", sub = false) {
     const target = this._importTarget(listId);
     if (!target) {
       this._showToast("Nenhuma lista aceita itens novos");
@@ -1367,7 +1417,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     }
     this._releaseImages();
     this._importToken = 0;
-    this._openSheet("import", {
+    this[sub ? "_openSubSheet" : "_openSheet"]("import", {
       target,
       step: start === "text" ? "text" : start === "voice" ? "voice" : "pick",
       rec: start === "voice" ? "starting" : "off",
@@ -2314,8 +2364,8 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
   /** 2.112.0 (o dono: "Em todas as telas de configurações, algum atalho para expandir e retrair TUDO, no resolvia isso vale
    *  para dentro das listas, vale para o agora, o buscar"): o botão do dobrartudo.js (o mesmo em todos os apps), à direita;
    *  linha: numa linha só dele (sem: dentro da linha da contagem). */
-  _dobrarTudo(cabecas, linha = true) {
-    const b = html`<button type="button" class="dobrar-tudo" data-cabecas=${cabecas} data-escopo=".page" hidden></button>`;
+  _dobrarTudo(cabecas, linha = true, min = 2) {
+    const b = html`<button type="button" class="dobrar-tudo" data-cabecas=${cabecas} data-escopo=".page" data-min=${min} hidden></button>`;
     return linha ? html`<div class="dobrar-linha">${b}</div>` : b;
   }
 
@@ -2602,7 +2652,9 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
         ${/* 2.108.1 (o dono: "procurar item deixar abaixo do 0 de 18 resolvidos"; "tirar o adicionar item lá de cima, já tem o
              botão padrão embaixo"): a busca embaixo do progresso; o item novo pelo Adicionar do meio, que nesta tela é
              desta lista */ ""}
-        ${l.items && l.items.length > 1 ? this._buscaCampo("itens", "Procurar item", !!items && !items.length, "Nenhum item com isso.") : nothing}
+        ${/* 2.114.0 (o dono: "Coloca do lado [da busca] igual você fez no buscar"): o Abrir tudo e o Fechar tudo dos grupos e dos
+             concluídos, na linha da busca, à direita; já com um grupo */ ""}
+        ${l.items && l.items.length > 1 ? this._buscaCampo("itens", "Procurar item", !!items && !items.length, "Nenhum item com isso.", this._dobrarTudo(".grp-h, .done-toggle", false, 1)) : nothing}
         ${l.unavailable
           ? html`<div class="panel"><div class="empty"><div class="em-icon">${icon("circle-alert")}</div><h3>Lista indisponível</h3><p>O Home Assistant não está conseguindo falar com a integração desta lista agora.</p></div></div>`
           : !items
@@ -2611,7 +2663,6 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
               ? html`${this._renderListAgrupar(l, pending)}
                   <div class="res-head">
                     <p class="page-sub">${plural(pending.filter((i) => !isDone(i)).length, "pendente", "pendentes")}</p>
-                    ${this._dobrarTudo(".grp-h", false)}
                     ${canDelete ? html`<button class="text-btn" @click=${() => this._startSelect(l)}>${icon("square-check-big")}Selecionar</button>` : nothing}
                   </div>${this._listGroupNow(pending)
                   ? this._renderListGroups(l, pending, { selectable: canDelete, drag: canMove && canUpdate && !this._buscando("itens") })
@@ -3683,8 +3734,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     return html`
       <section class="page config-page">
         ${this._renderPageHead("Configurações", null, true)}
-        ${this._buscaCampo("config", "Procurar nas configurações")}<p class="busca-nada" id="config-nada" hidden>Nenhuma configuração com isso.</p>
-        ${this._dobrarTudo(".panel > .mais-head")}
+        ${this._buscaCampo("config", "Procurar", false, "", this._dobrarTudo(".panel > .mais-head", false))}<p class="busca-nada" id="config-nada" hidden>Nenhuma configuração com isso.</p>
         ${busca
           ? html`<div class="config-tudo">${body}</div>`
           : html`<div class="tabs-wrap"><div class="seg compact more-tabs" role="tablist" aria-label="Seções de Configurações" @scroll=${() => this._markTabs()}>
@@ -4243,9 +4293,9 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
         ? // 2.83.0: as fotos da tarefa ficam aqui em cima, no mesmo bloco: ler com a IA numa linha, anexar na outra
           this._renderImportTiles(
             {
-              text: () => this._openImport(f.target, "text"),
-              photos: () => this._openImport(f.target, "photos"),
-              scan: () => this._openImport(f.target, "scan"),
+              text: () => this._openImport(f.target, "text", true),
+              photos: () => this._openImport(f.target, "photos", true),
+              scan: () => this._openImport(f.target, "scan", true),
             },
             { anexar: this._renderPhotosField(f, { inline: true }) },
           )
@@ -4365,6 +4415,8 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     </div>`;
     const toPick = () => {
       this._importToken = 0;
+      // 2.114.0: aberta do Novo item, a seta volta para ele (os mesmos botões já estão lá)
+      if (this._parentSheet) return this._fechar();
       this._setForm({ step: "pick", error: null, note: null });
     };
     const error = f.error ? html`<div class="imp-error">${icon("circle-alert")}<span>${f.error}</span></div>` : nothing;

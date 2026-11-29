@@ -2268,10 +2268,22 @@ export const styles = css`
   .dobrar-tudo[hidden] {
     display: none;
   }
+  /* PADROES.md (o dono: "não deixa ele avulso, coloca uma linha e na direita coloca a opção"): sem a busca ao lado, no fim
+     de uma linha fina; escondido o botão, a linha some junto */
   .dobrar-linha {
     display: flex;
-    justify-content: flex-end;
-    margin: -4px 0 4px;
+    align-items: center;
+    gap: 12px;
+    margin: 0 0 10px;
+  }
+  .dobrar-linha::before {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--rv-line);
+  }
+  .dobrar-linha:has(> .dobrar-tudo[hidden]) {
+    display: none;
   }
   .res-head .dobrar-tudo {
     margin-left: auto;
