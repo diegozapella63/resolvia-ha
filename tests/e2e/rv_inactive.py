@@ -75,7 +75,11 @@ async def main():
         await a.locator(".more-row", has_text="Configurações").click(); await pg.wait_for_timeout(400)
         await pg.get_by_role("tab", name="Dados", exact=True).click(); await pg.wait_for_timeout(600)
         boxes = []
-        for sel in ["#dados .opts .btn", "#dados .sec-actions .btn"]:
+        # 2.107.1: Criar backup and Ver backups side by side, of the same size (a grid of two columns)
+        dois = [await a.locator("#dados .sec-actions.two .btn").nth(i).bounding_box() for i in range(2)]
+        check(abs(dois[0]["width"] - dois[1]["width"]) <= 1 and abs(dois[0]["y"] - dois[1]["y"]) <= 1 and dois[1]["x"] > dois[0]["x"] + dois[0]["width"],
+              f"Criar backup and Ver backups side by side, the same width ({[(round(x['x']), round(x['width'])) for x in dois]})")
+        for sel in ["#dados .opts .btn", "#dados .sec-actions:not(.two) .btn"]:
             loc = a.locator(sel)
             for i in range(await loc.count()):
                 boxes.append(await loc.nth(i).bounding_box())

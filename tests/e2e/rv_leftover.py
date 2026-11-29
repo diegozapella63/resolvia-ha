@@ -59,7 +59,8 @@ async def main():
         await pg.screenshot(path=f"{SP}/shots/rvl-leftover.png")
         await pg.locator(".btn.danger", has_text="Apagar 2 repetições").click(); await pg.wait_for_timeout(400)
         check("Apagar as repetições?" in await pg.locator(".sheet").inner_text(), "it asks first")
-        await pg.locator(".sheet .btn.primary").click()
+        check(await pg.locator(".sheet .btn.primary").count() == 0, "2.107.0: the Apagar of the confirmation is red, not the app color")
+        await pg.locator(".sheet .btn.danger").click()
         for _ in range(20):
             if not stored()["rules"]: break
             await asyncio.sleep(0.25)

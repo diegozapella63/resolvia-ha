@@ -12,8 +12,10 @@ SP = _os.environ["E2E_TMP"]; REPO = RESOLVIA
 DATA, SHARE = f"{SP}/rvhs-data", f"{SP}/rvhs-share"
 for d in (DATA, SHARE): shutil.rmtree(d, ignore_errors=True)
 os.makedirs(SHARE); os.makedirs(DATA)
-# only Casa on the start screen, deadlines off (the Sugestões tab)
-json.dump({"version": 1, "prefs": {"lists": {"todo.analise_dos_dispositivos_problem_list": {"hidden": True}, "todo.notas_e_rotinas_do_alexa_to_do_list": {"hidden": True}}, "app": {"due_off": True}}, "rules": {}, "points": {}}, open(f"{DATA}/resolvia.json", "w"))
+# only Casa on the start screen, deadlines off (the Sugestões tab); 2.106.0: the shopping lists are lists like the
+# others (their items go to the Comece por aqui too), so they are hidden here, for one list of new items
+json.dump({"version": 1, "prefs": {"lists": {"todo.analise_dos_dispositivos_problem_list": {"hidden": True}, "todo.notas_e_rotinas_do_alexa_to_do_list": {"hidden": True},
+                                             "todo.shopping_list": {"hidden": True}, "todo.notas_e_rotinas_do_alexa_shopping_list": {"hidden": True}}, "app": {"due_off": True}}, "rules": {}, "points": {}}, open(f"{DATA}/resolvia.json", "w"))
 fake = subprocess.Popen(["node", f"{REPO}/dev/fake-ha.mjs"], env=dict(os.environ, FAKE_HA_TOKEN="test", FAKE_HA_PORT="8123", TZ="America/Sao_Paulo"), stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
 time.sleep(0.6)
 app = subprocess.Popen(["node", f"{REPO}/resolvia/rootfs/app/server.js"], env=dict(os.environ, TZ="America/Sao_Paulo", RESOLVIA_DEV="1", HA_WS_URL="ws://127.0.0.1:8123/api/websocket", HA_REST_URL="http://127.0.0.1:8123/api", HA_TOKEN="test", DATA_DIR=DATA, SHARE_DIR=SHARE, PORT="8099"), stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)

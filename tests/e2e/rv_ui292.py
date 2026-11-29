@@ -89,7 +89,7 @@ async def main():
         await pg.locator(".sheet .btn", has_text="Cancelar").click(); await pg.wait_for_timeout(400)
         check(len(stored()["rules"]) == 1 and stored()["prefs"]["app"].get("repeat_on") is True, "Cancelar keeps everything")
         await sw.click(); await pg.wait_for_timeout(500)
-        await pg.locator(".sheet .btn.primary", has_text="Apagar e desligar").click()
+        await pg.locator(".sheet .btn.danger", has_text="Apagar e desligar").click()  # 2.107.0: Apagar, sempre em vermelho
         await wait_for(lambda: stored()["prefs"]["app"].get("repeat_on") is False and not stored()["rules"], "confirmed: repetitions deleted and switch off")
         await wait_for(lambda: presence()["repete"] == {}, "the CronologIA sees nothing repeating")
         txt = await pg.locator("main .page").inner_text()

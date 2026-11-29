@@ -3493,14 +3493,29 @@ export const styles = css`
     color: var(--rv-late);
     border-color: color-mix(in srgb, var(--rv-late) 55%, transparent);
   }
-  /* 2.107.0: Criar backup and Ver backups side by side, dividing the line on the phone */
+  /* 2.107.0: Criar backup and Ver backups side by side, dividing the line on the phone; 2.107.1: a grid of two equal
+     columns (with flex, the two texts gave 153 and 155 px), 250 px each from 1000 px on; no icon where it does not fit */
+  #dados .sec-actions.two {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
   #dados .sec-actions.two .btn {
-    flex: 1 1 0;
+    width: auto;
     min-width: 0;
+    padding: 0 10px;
+  }
+  @media (max-width: 359px) {
+    #dados .sec-actions.two .btn svg {
+      display: none;
+    }
   }
   @media (min-width: 1000px) {
+    #dados .sec-actions.two {
+      grid-template-columns: 250px 250px;
+      justify-content: end;
+    }
     #dados .sec-actions.two .btn {
-      flex: none;
+      width: 250px;
     }
   }
   /* Sensores no Home Assistant: the entities, one per line */

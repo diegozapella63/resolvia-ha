@@ -1,5 +1,9 @@
 # Mudanças
 
+## 2.107.1
+
+- **Configurações › Dados**: **Criar backup** e **Ver backups** ficam do mesmo tamanho, lado a lado (um era 2 px mais largo que o outro). Num celular bem estreito, os dois ficam sem o ícone para caber o texto.
+
 ## 2.107.0
 
 - **Começar do zero** agora começa do zero de verdade: apaga os itens das listas ligadas aqui, além das repetições, dos pontos, dos cômodos, dos equipamentos e de quem faz. Só as configurações ficam. A cópia em **Versões anteriores** guarda os itens, e restaurá-la põe os pendentes de volta.
