@@ -98,7 +98,7 @@ async def main():
         await tab("Mais"); await rows.nth(0).click(); await pg.wait_for_timeout(450)
         txt = await a.locator("main .page").inner_text()
         check("Toque numa lista" not in txt and await a.locator(".lists-panel .row input[role=switch]").count() == 4, "Listas: every list with its switch; 2.104.0: without the hint (the line in the row says it)")
-        check("4 listas" in await a.locator(".brand-head .status").inner_text(), "Listas: '4 listas' under the title")
+        check(await a.locator(".brand-head .status").count() == 0, "2.110.0: Listas without the line under the title")
         await pg.screenshot(path=f"{SP}/shots/rvmn-listas-dark.png")
         await a.locator(".uplink").click(); await pg.wait_for_timeout(400)
 

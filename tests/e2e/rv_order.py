@@ -65,8 +65,6 @@ async def main():
         total_after = await pg.locator(".home-search input").get_attribute("placeholder")
         check(total_before != total_after, f"Buscar entre N itens: without the hidden list ({total_before} -> {total_after})")
         await pg.locator(".tab", has_text="Buscar").click(); await pg.wait_for_timeout(500)
-        st = await pg.locator(".brand-head .status").inner_text()
-        check("Em 3 listas" in st, f"Buscar: only the lists that are on ({st.strip()})")
         hidden_item = await pg.evaluate("() => { const l = document.querySelector('resolvia-panel')._L.find(x => x.name === 'Problem List'); return l && l.items && l.items[0] ? l.items[0].summary : ''; }")
         await pg.locator(".search-box input").first.fill(hidden_item[:8]); await pg.wait_for_timeout(500)
         txt = await pg.locator(".page").first.inner_text()

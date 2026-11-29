@@ -62,7 +62,7 @@ async def main():
         check(sorted(await labels()) == sorted(["Shopping list", "To-do list", "Casa", "Problem List"]), f"Mais › Listas: every list ({await labels()})")
         hints = await panel.locator(".row .hint").all_inner_texts()
         check("Notas e Rotinas do Alexa" in hints and "todo.casa" in hints, f"with its device, or its id ({hints})")
-        check("4 listas" in await pg.locator(".brand-head .status").inner_text(), "status: 4 listas")
+        check(await pg.locator(".brand-head .status").count() == 0, "2.110.0: no line under the title")
         # 2.102.0: the row opens Personalizar and has the switch: the thin standing line between them, as on Android
         sep = await panel.locator(".row .abre-sep").first.evaluate("(e) => { const r = e.getBoundingClientRect(); const n = e.nextElementSibling.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), r.right <= n.left + 1]; }")
         check(sep == [1, 32, True], f"the line before the switch ({sep})")
@@ -110,7 +110,6 @@ async def main():
         check("To-do list" not in [t.strip() for t in await pg.locator(".sheet .pick.list").all_inner_texts()], "+ does not offer the hidden list")
         await pg.locator(".sheet .icon-btn[aria-label='Fechar']").click(); await pg.wait_for_timeout(300)
         await mais_listas()
-        check("4 listas · 1 oculta" in await pg.locator(".brand-head .status").inner_text(), "Mais: '4 listas · 1 oculta'")
         # and shown again from Personalizar (under Inativas)
         await panel.locator(".inact-head").click(); await pg.wait_for_timeout(300)
         await panel.locator(".row.inact button.grow", has_text="To-do list").click(); await pg.wait_for_timeout(300)

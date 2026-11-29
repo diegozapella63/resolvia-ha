@@ -117,8 +117,7 @@ async def main():
         await charts()
         check(await view() == "graficos" and await path() == "/graficos", f"Gráficos: its own screen ({await path()})")
         check((await a.locator(".page-title").inner_text()).strip() == "Gráficos" and (await a.locator(".brand-head .uplink").inner_text()).strip() == "Mais" and (await a.locator("nav .tab.on").inner_text()).strip() == "Mais", "title Gráficos, ‹ Mais at the top, Mais lit in the bar")
-        st = (await a.locator(".brand-head .status").inner_text()).strip()
-        check(st == "22 pendentes em 8 listas", f"under the title: how many and in how many lists ({st})")
+        check(await a.locator(".brand-head .status").count() == 0, "2.110.0: no line under the title")
         h = [x.strip() for x in await heads()]
         check(h == ["Por lista", "Por cômodo", "Por equipamento", "Por prazo", "Quem faz"], f"the charts ({h})")
         await pg.screenshot(path=f"{SP}/shots/rvg-top-dark.png")
@@ -198,12 +197,11 @@ async def main():
         await pg.wait_for_timeout(900)
         rr = await rows("g-rooms")
         wr = await rows("g-quem")
-        check(rr[0][:2] == ["Cozinha", 2] and wr[1][:2] == ["Serviço externo", 2] and (await a.locator(".brand-head .status").inner_text()).strip() == "21 pendentes em 8 listas", f"a task completed: out of the charts ({rr[0]}, {wr[1]})")
+        check(rr[0][:2] == ["Cozinha", 2] and wr[1][:2] == ["Serviço externo", 2], f"a task completed: out of the charts ({rr[0]}, {wr[1]})")
         # ---- a hidden list: out (7 lists, no "+")
         await a.evaluate("(el) => el._saveListPrefs('todo.avisos', { hidden: true })"); await pg.wait_for_timeout(800)
         lr = await rows("g-listas")
         check(len(lr) == 7 and "Avisos do condomínio" not in [r[0] for r in lr] and await a.locator("#g-listas .g-more").count() == 0, f"a hidden list is not counted; 7 lists, all shown ({[r[0] for r in lr]})")
-        check((await a.locator(".brand-head .status").inner_text()).strip() == "20 pendentes em 7 listas", "and not in the total")
         await pg.screenshot(path=f"{SP}/shots/rvg-hidden-dark.png")
 
         # ---- the options off: no chart of what is off (Usar cômodos, Usar equipamentos, Controlar prazos)

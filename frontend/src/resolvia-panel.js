@@ -16,6 +16,7 @@ import { GuardaMixin, guardaStyles } from "./guarda.js";
 import { ensureFonts } from "./fonts.js";
 import { appIcon } from "./appicon.js";
 import { offFold } from "./offfold.js";
+import "./teclas.js"; // 2.110.0: o Tab e as setas no computador (o mesmo arquivo em todos os apps)
 import { swipeStart, swipeEnd, slideIn } from "./swipe.js";
 import { styles } from "./styles.js";
 import { usagePanel, usageStyles } from "./usage-panel.js";
@@ -434,7 +435,8 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
       card.classList.add("dobra");
       card.classList.toggle("fechada", off);
       head.setAttribute("role", "button");
-      head.setAttribute("tabindex", "0");
+      // 2.110.0 (o dono: "o tab foca em expandir/retrair, quando nunca deveria"): fora do Tab; o toque e o clique continuam
+      head.setAttribute("tabindex", "-1");
       head.setAttribute("aria-expanded", off ? "false" : "true");
     }
   }
@@ -466,7 +468,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
       field.classList.add("dobravel");
       field.classList.toggle("shut", off);
       lab.setAttribute("role", "button");
-      lab.setAttribute("tabindex", "0");
+      lab.setAttribute("tabindex", "-1");
       lab.setAttribute("aria-expanded", off ? "false" : "true");
     }
     // 2.92.0: closed, what is chosen or written comes after the title ("Lista · Casa"), as in the CronologIA
@@ -505,6 +507,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
 
   firstUpdated() {
     this._checkHeight();
+    window.tecladoComputador({ raiz: () => this.renderRoot, janelas: ".sheet, .sair-caixa" });
     const foldOf = (e) => {
       const head = e.target.closest && e.target.closest(".panel.dobra > .mais-head");
       return head && !e.target.closest("button, a, input, select, textarea, label") ? head : null;
@@ -1033,6 +1036,13 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     this._sheet = sheet;
     this._form = form;
     this._guardaAbriu(); // 2.108.0: o que era, para perguntar antes de fechar sem salvar
+    // 2.110.0: no computador, o foco vai para a janela (não para um campo: o Tab seguinte é o primeiro dela), e não fica
+    // na tela de trás
+    if (!wasOpen && matchMedia("(hover: hover) and (pointer: fine)").matches)
+      this.updateComplete.then(() => {
+        const sh = this.renderRoot && this.renderRoot.querySelector(".sheet");
+        if (sh) sh.focus({ preventScroll: true });
+      });
     if (!wasOpen) {
       try {
         history.pushState({ ...(history.state || {}), rvSheet: true }, "");
@@ -2356,7 +2366,9 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
   _renderPageHead(title, status, up = false) {
     const name = ((this.hass.user && this.hass.user.name) || "").trim().split(/\s+/)[0];
     const offline = this.hass.connected === false;
-    const st = offline ? { text: "Reconectando ao Home Assistant…", tone: "off" } : status;
+    // 2.110.0 (o dono: "pode eliminar para sempre essa linha de 47 pendentes… ocupa espaço desnecessário, em todos os
+    // apps"): embaixo do título, só o aviso de que a conexão caiu
+    const st = offline ? { text: "Reconectando ao Home Assistant…", tone: "off" } : null;
     return html`<header class="brand-head">
       ${this._renderBrandRow(name)}
       ${up ? html`<button class="uplink" @click=${() => this._toMenu()}>${icon("chevron-left")}Mais</button>` : nothing}
@@ -2637,7 +2649,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
       store.set(LISTA_AGRUPAR_KEY, k);
       this.requestUpdate();
     };
-    return html`<button type="button" class="filters-label agrupar-l" id="lista-agrupar" aria-expanded=${shut ? "false" : "true"} @click=${() => {
+    return html`<button type="button" class="filters-label agrupar-l" id="lista-agrupar" tabindex="-1" aria-expanded=${shut ? "false" : "true"} @click=${() => {
         this._haptic("light");
         store.set(LISTA_AGRUPAR_FECHADO_KEY, !shut);
         this.requestUpdate();
@@ -2692,7 +2704,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
       const id = `${l.id}|${g.id}`;
       const off = shut.has(id);
       return html`<div class="panel items search-list list-grp" data-group=${g.id} style=${colorVars(l.color, this._dark)}>
-        <button type="button" class="grp-h" aria-expanded=${off ? "false" : "true"} @click=${() => {
+        <button type="button" class="grp-h" tabindex="-1" aria-expanded=${off ? "false" : "true"} @click=${() => {
           this._haptic("light");
           off ? shut.delete(id) : shut.add(id);
           store.set(LISTA_GRUPOS_KEY, [...shut]);
@@ -3090,7 +3102,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     const nome = { lista: "Lista", prazo: "Prazo", comodo: "Cômodo" }[cur];
     const due = this._dueOn();
     if (!due && !rooms) return nothing; // a Lista sozinha: sem o Agrupar por (o PADROES.md: só com duas escolhas ou mais)
-    return html`<button type="button" class="filters-label agrupar-l" id="agrupar-por" aria-expanded=${this._agruparShut ? "false" : "true"} @click=${() => {
+    return html`<button type="button" class="filters-label agrupar-l" id="agrupar-por" tabindex="-1" aria-expanded=${this._agruparShut ? "false" : "true"} @click=${() => {
         this._haptic("light");
         this._agruparShut = !this._agruparShut;
         store.set(AGRUPAR_FECHADO_KEY, this._agruparShut);
@@ -3221,7 +3233,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
           <input type="search" data-q="buscar" placeholder="Buscar em todas as listas" .value=${this._query} @input=${(e) => (this._query = e.target.value)} enterkeyhint="search" aria-label="Buscar" />
           ${this._query ? html`<button class="icon-btn" style="width:40px;height:40px" @click=${() => (this._query = "")} aria-label="Limpar">${icon("x")}</button>` : nothing}
         </label>
-        <button type="button" class="filters-label" id="incluir" aria-expanded=${this._incluirShut ? "false" : "true"} @click=${() => {
+        <button type="button" class="filters-label" id="incluir" tabindex="-1" aria-expanded=${this._incluirShut ? "false" : "true"} @click=${() => {
           this._haptic("light");
           this._incluirShut = !this._incluirShut;
           store.set(INCLUIR_KEY, this._incluirShut);
@@ -3245,7 +3257,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
                   const shut = only ? fold(g.name) !== only : this._searchShut.has(g.id);
                   return html`
                   <div class="panel items search-list" data-group=${g.id} style=${g.color ? colorVars(g.color, this._dark) : ""}>
-                    <button type="button" class="grp-h" aria-expanded=${shut ? "false" : "true"} @click=${() => {
+                    <button type="button" class="grp-h" tabindex="-1" aria-expanded=${shut ? "false" : "true"} @click=${() => {
                       this._haptic("light");
                       if (only) {
                         this._searchShut = new Set(groups.filter((x) => fold(x.name) !== only).map((x) => x.id));
@@ -4062,7 +4074,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     else if (this._sheet === "cards") body = this._renderCardsSheet();
     return html`
       <div class="scrim ${this._sheet === "chat" ? "chat-scrim" : ""}" @click=${() => this._fechar()}></div>
-      <div class="sheet ${this._sheet === "chat" ? "sheet-chat" : ""}" role="dialog" aria-modal="true" style=${this._sheetStyle()} @keydown=${(e) => e.key === "Escape" && this._fechar()}>
+      <div class="sheet ${this._sheet === "chat" ? "sheet-chat" : ""}" tabindex="-1" role="dialog" aria-modal="true" style=${this._sheetStyle()} @keydown=${(e) => e.key === "Escape" && this._fechar()}>
         <div class="grab"></div>
         ${body}
       </div>

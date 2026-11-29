@@ -1,5 +1,14 @@
 # Mudanças
 
+## 2.110.0
+
+- A linha embaixo do título das telas («47 pendentes em 3 listas») saiu. Ela só aparece quando a conexão com o Home Assistant cai.
+- **No computador**, no Buscar, cada lista ocupa a largura toda, com os itens dela em duas colunas.
+- **Teclado no computador**:
+  - Com uma janela aberta, o Tab fica dentro dela, sem pular para a tela de trás nem para a barra lateral.
+  - O Tab para uma vez em cada campo de escolha (Prazo, Repetir, Quem faz, Pontos, Lista). As setas andam entre as opções, e o Enter ou o Espaço escolhe.
+  - Os títulos que fecham e abrem ficam fora do Tab.
+
 ## 2.109.0
 
 - **No computador** (tela de 1000 px ou mais):

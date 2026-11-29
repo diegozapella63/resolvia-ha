@@ -3913,19 +3913,19 @@ export const styles = css`
     .now-cards > .panel:only-of-type {
       grid-column: 1 / -1;
     }
-    /* 2.109.0 (o dono: "mesma coisa aqui, talvez duas colunas por lista?"): no Buscar, os grupos lado a lado */
-    .grp-cols {
+    /* 2.110.0 (o dono: "não falei para fazer 2 colunas com cada lista, a lista é uma coluna só, o que é duas colunas é os
+       itens dentro de cada lista"): no Buscar, cada grupo na largura toda, com os itens dele em duas colunas */
+    .grp-cols > .panel.search-list {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 18px;
-      align-items: start;
-      margin-bottom: 18px;
+      column-gap: 28px;
+      align-content: start;
     }
-    .grp-cols > .panel {
-      margin: 0;
-    }
-    .grp-cols > .panel:only-child {
+    .grp-cols > .panel.search-list > :not(.item) {
       grid-column: 1 / -1;
+    }
+    .grp-cols > .panel.search-list > .grp-h + .item + .item {
+      border-top: 0;
     }
     .page {
       max-width: 1040px;
@@ -4518,5 +4518,15 @@ export const styles = css`
   }
   .sub-box.rep-list > .row .hint {
     white-space: normal;
+  }
+
+  /* 2.110.0: no computador, o foco do teclado aparece nas escolhas das janelas (as setas andam entre elas) */
+  .sheet:focus {
+    outline: none;
+  }
+  .sheet button:focus-visible,
+  .sheet [role="radio"]:focus-visible {
+    outline: 2px solid var(--rv-accent);
+    outline-offset: 2px;
   }
 `;
