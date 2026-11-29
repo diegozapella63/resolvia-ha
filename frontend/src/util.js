@@ -162,6 +162,14 @@ export const LIST_ICONS = [
   "dog", "cat", "tv", "gamepad-2", "headphones", "wallet", "baby", "cpu",
   "monitor", "sparkles", "flame", "zap",
 ];
+// o nome de cada ícone, para quem lê a tela e para o campo fechado («Ícone · Lista»), em português
+export const ICON_NOMES = {
+  "list-checks": "Lista", "shopping-cart": "Carrinho", house: "Casa", wrench: "Ferramenta", package: "Pacote", download: "Baixar",
+  "triangle-alert": "Alerta", briefcase: "Trabalho", "graduation-cap": "Estudos", "book-open": "Livro", lightbulb: "Ideia", star: "Estrela",
+  heart: "Coração", gift: "Presente", plane: "Viagem", pill: "Remédio", dumbbell: "Academia", utensils: "Cozinha", "flower-2": "Flor", car: "Carro",
+  dog: "Cachorro", cat: "Gato", tv: "Televisão", "gamepad-2": "Jogos", headphones: "Música", wallet: "Carteira", baby: "Bebê", cpu: "Tecnologia",
+  monitor: "Computador", sparkles: "Brilho", flame: "Fogo", zap: "Energia",
+};
 
 // ---------- dates ----------
 

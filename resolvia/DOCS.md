@@ -24,6 +24,8 @@ No **Buscar**, logo abaixo dos **Filtros**, o **Agrupar por** (que fecha e abre 
 
 As caixas de seleção (como **Fala para texto**, o horário do aviso ou a lista de um item ao importar) abrem uma janela de baixo para cima com as opções; a atual vem marcada. O Voltar do celular, o **X** ou tocar fora fecham sem mudar nada. No computador, a janela abre no meio da tela, e dá para escolher com as setas e Enter. Nada abre a janela do próprio celular: a data (**Outra data**) abre um mês no visual do app, e os horários vêm de meia em meia hora, sem AM/PM.
 
+**No celular**: o teclado só abre quando você toca num campo. Gravando, o Voltar do celular só para de gravar; com o menu do clipe aberto na Conversa, ele fecha só o menu. A janela do **Falar** tem só o **Pronto**: o X fecha sem mandar nada.
+
 ### No computador
 
 Com a tela larga (1000 pixels ou mais, como no InventarIA), as abas de baixo viram uma **barra lateral**, com as seções (Agora, Buscar, Listas, Mais) e as **listas**, cada uma com o que falta. No alto, à direita, ficam a **Conversa**, o **Falar**, **Ler com IA** e **Adicionar item**; na aba **Listas**, no alto, **Atrasados**, **Para hoje**, **Próximo prazo** e **Mais cheia** (cada um abre o que mostra). As janelas (Novo item, editar) abrem no meio da tela. O **Buscar** já abre com o cursor no campo, e a tecla **/** abre o Buscar de qualquer tela (como no InventarIA). No celular e no tablet nada muda; lá o Buscar não abre o teclado sozinho.

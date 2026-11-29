@@ -29,7 +29,7 @@ import { ExternalMixin } from "./external.js";
 import { PhotosMixin } from "./photos.js";
 import { ChartsMixin, chartStyles } from "./charts.js";
 import { CorreriaMixin } from "./correria.js";
-import { chatStyles, chatFiles } from "./chat.js";
+import { chatStyles, chatFiles, chatAberto, chatFresh } from "./chat.js";
 import { renderCalendar, calendarStyles, monthOf } from "./calendar.js";
 import { Recorder, micError, VOICE_RATE, VOICE_MAX_S } from "./voice.js";
 import {
@@ -46,7 +46,7 @@ import {
   clip,
   listMeta,
   guessIcon,
-  LIST_ICONS,
+  LIST_ICONS, ICON_NOMES,
   NO_COLOR,
   parseDue,
   dueInfo,
@@ -929,6 +929,19 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
   }
 
   _onPopState() {
+    // o PADROES.md (o dono: "se eu clico em voltar enquanto está gravando não deve sair do app, só deve parar de gravar"):
+    // com o microfone aberto, o Voltar do celular só para a gravação (o que foi gravado sai) e a janela continua aberta
+    // e com o menu do clipe (ou as perguntas prontas) aberto na Conversa, o Voltar fecha só ele
+    if (this._sheet && (this._rec || this._chatRec || (this._sheet === "chat" && chatAberto())) && !(history.state && history.state.rvSheet)) {
+      const voz = !!this._rec;
+      if (voz) this._stopVoice();
+      if (this._chatRec) this._chatMicCancel();
+      chatFresh();
+      if (voz && this._form && this._form.step === "voice") this._setForm({ rec: "off" });
+      history.pushState({ ...(history.state || {}), rvSheet: true }, "");
+      this.requestUpdate();
+      return;
+    }
     if (this._cam && !(history.state && history.state.rvCam)) this._closeCamera(true);
     if (this._sheet && !(history.state && history.state.rvSheet)) {
       this._sheet = null;
@@ -1454,7 +1467,6 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
       </div>
       ${f.error ? html`<div class="imp-error">${icon("circle-alert")}<span>${f.error}</span></div>` : nothing}
       <div class="sheet-actions">
-        <button class="btn outline" @click=${() => this._closeSheet()}>${icon("x")}Cancelar</button>
         <button class="btn primary" ?disabled=${!on} @click=${() => this._finishVoice()}>${icon("sparkles")}Pronto</button>
       </div>
       ${v.ready ? nothing : html`<p class="sheet-note">${v.reason || ""}</p>`}
@@ -4422,7 +4434,7 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
         <span class="flabel">${icon("blocks", "lbl-ic")}Ícone</span>
         <div class="icon-grid" style=${colorVars(color, this._dark)}>
           <button class="ig none ${ic ? "" : "on"}" aria-label="Sem ícone" title="Sem ícone" @click=${() => this._setForm({ icon: "sem" })}>${icon("ban")}</button>
-          ${LIST_ICONS.map((n) => html`<button class="ig ${ic === n ? "on" : ""}" aria-label=${n} @click=${() => this._setForm({ icon: n })}>${icon(n)}</button>`)}
+          ${LIST_ICONS.map((n) => html`<button class="ig ${ic === n ? "on" : ""}" aria-label=${ICON_NOMES[n] || n} title=${ICON_NOMES[n] || n} @click=${() => this._setForm({ icon: n })}>${icon(n)}</button>`)}
         </div>
       </div>
       ${this._renderOwnerPick(f)}

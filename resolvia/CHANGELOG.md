@@ -1,5 +1,13 @@
 # Mudanças
 
+## 2.107.4
+
+- Gravando, o **Voltar** do celular só para de gravar: a janela continua aberta.
+- Com o menu do clipe aberto na Conversa, o **Voltar** fecha só o menu.
+- O teclado só abre quando você toca num campo. Abrir uma janela, a Conversa ou um formulário não abre mais o teclado sozinho.
+- A janela do **Falar** tem só o **Pronto** embaixo; o X e o Voltar fecham.
+- No **Personalizar** da lista, o campo **Opções** fechado mostra as opções ligadas (antes dizia «Nenhum»), e o **Ícone** mostra o nome em português.
+
 ## 2.107.3
 
 - O botão **Ordem dos cards**, no fim do Agora, com a mesma altura dos outros botões.

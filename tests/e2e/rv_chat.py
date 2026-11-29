@@ -104,6 +104,12 @@ async def main():
         await chat.locator(".chat-cancel").click(); await pg.wait_for_timeout(1200)
         check(await chat.locator(".chat-msg").count() == n0, "cancelled: nothing sent")
         check(await chat.locator(".chat-cancel").count() == 0 and await chat.locator(".chat-clip").count() == 1 and await chat.locator(".chat-mic.on").count() == 0, "and the box is back, with the clip and the microphone")
+        # 2.107.4 (the owner: "se eu clico em voltar enquanto está gravando não deve sair do app, só deve parar de gravar"):
+        # Back while listening only stops the microphone; the Conversa stays open
+        await chat.locator(".chat-mic").click(); await pg.wait_for_timeout(1200)
+        await pg.go_back(); await pg.wait_for_timeout(600)
+        check(await chat.locator(".chat-mic.on").count() == 0 and await chat.locator(".chat-clip").count() == 1 and await chat.locator(".chat-msg").count() == n0,
+              "Back while listening: the microphone stops, nothing is sent and the Conversa stays open")
         # the microphone: what is heard is sent
         await chat.locator(".chat-mic").click(); await pg.wait_for_timeout(1800)
         check(await chat.locator(".chat-mic.on").count() == 1, "the microphone listens")
@@ -170,6 +176,10 @@ async def main():
         ops = [t.strip() for t in await chat.locator(".chat-menu .chat-op").all_inner_texts()]
         check(ops == ["Tirar foto", "Escolher fotos", "Escolher arquivo"] and await chat.locator(".chat-menu .chat-op svg").count() == 3, f"the menu of the clip, each with its icon ({ops})")
         await pg.screenshot(path=f"{SP}/shots/rvh-clip.png")
+        # 2.107.4 (the owner: "se cliquei no botão anexos e clico em voltar, ele deve fechar a parte de anexos e não sair da tela")
+        await pg.go_back(); await pg.wait_for_timeout(500)
+        check(await chat.locator(".chat-menu").count() == 0 and await chat.locator(".chat-clip").count() == 1, "Back closes the menu of the clip; the Conversa stays open")
+        await clipb.click(); await pg.wait_for_timeout(200)
         async with pg.expect_file_chooser() as fc:
             await chat.locator(".chat-op", has_text="Escolher fotos").click()
         chooser = await fc.value
