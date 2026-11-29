@@ -1,5 +1,9 @@
 # Mudanças
 
+## 2.110.1
+
+- Em **Mais › Listas**, saiu o botão **Nova lista** do fim: o **+** da barra de baixo já cria a lista. Ele só aparece quando ainda não há nenhuma lista.
+
 ## 2.110.0
 
 - A linha embaixo do título das telas («47 pendentes em 3 listas») saiu. Ela só aparece quando a conexão com o Home Assistant cai.

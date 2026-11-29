@@ -3690,7 +3690,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
         <div class="panel lists-panel">
           ${this._L.length ? repeat(on, (l) => l.id, row) : html`<div class="row"><div class="hint">Nenhuma lista encontrada.</div></div>`}
           ${this._renderFold("mais-listas", off, row)}
-          ${this._renderNewList()}
+          ${this._L.length ? nothing : this._renderNewList()}
         </div>
 
         ${this.hass.user && this.hass.user.is_admin
