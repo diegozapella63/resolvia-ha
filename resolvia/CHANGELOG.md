@@ -1,5 +1,9 @@
 # Mudanças
 
+## 2.113.1
+
+- O **Limpar** dos concluídos de uma lista fica em vermelho, como todo botão que apaga.
+
 ## 2.113.0
 
 - No computador, o botão do meio do mouse (ou Ctrl + clique) numa linha da barra lateral abre aquela tela numa aba nova, dentro do Home Assistant. O clique comum continua no app.

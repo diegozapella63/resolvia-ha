@@ -2637,7 +2637,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
                 <button class="done-toggle ${doneOpen ? "open" : ""}" @click=${() => (this._doneOpen = { ...this._doneOpen, [id]: !doneOpen })} aria-expanded=${doneOpen ? "true" : "false"}>
                   Concluídos <span class="count">(${done.length})</span>${icon("chevron-down")}
                 </button>
-                ${canDelete ? html`<button class="text-btn" @click=${() => this._confirmClearDone(l)}>${icon("trash")}Limpar</button>` : nothing}
+                ${canDelete ? html`<button class="text-btn perigo" @click=${() => this._confirmClearDone(l)}>${icon("trash")}Limpar</button>` : nothing}
               </div>
               ${doneOpen ? html`<div class="panel items">${repeat(done, keyOf, (i) => this._renderItem(l, i))}</div>` : nothing}
             `

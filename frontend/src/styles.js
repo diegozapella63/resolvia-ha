@@ -346,6 +346,10 @@ export const styles = css`
     font-weight: 600;
     line-height: 1.1;
   }
+  /* 2.113.1 (o dono: "Apagar é vermelho"): o Limpar dos concluídos apaga, então é vermelho */
+  .text-btn.perigo {
+    color: var(--rv-late);
+  }
   .text-btn {
     color: var(--rv-accent-ink);
     font-weight: 600;
