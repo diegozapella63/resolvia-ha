@@ -1,5 +1,17 @@
 # Mudanças
 
+## 2.112.0
+
+- **Abrir tudo e Fechar tudo**: nas Configurações, no Agora, no Buscar e dentro de cada lista, um toque fecha ou abre todos os cartões e grupos de uma vez.
+- A **Nova lista** saiu de Minhas listas e fica sempre no fim de **Mais › Listas**. No computador, a barra lateral diz **Minhas listas**.
+- **Nova lista**, **Adicionar item** (no alto, no computador), **Adicionar na memória** e o **Adicionar** das perguntas prontas ficam em laranja, a cor de criar algo novo em todos os apps.
+- Passar o mouse não pinta mais fundo nem borda nos botões e nas linhas (o menu Mais, as listas, os gráficos).
+- No computador, uma linha fina separa as duas colunas de itens.
+- O **Agrupar por** aparece também numa lista com um item só.
+- O **Equipamento** mostra todos de uma vez (saiu o Mostrar mais). No computador, a seta para baixo vai da busca aos equipamentos, as setas andam entre eles e o Tab pula a lista.
+- O **Verificar de novo** da IA fica no fim do cartão, do mesmo tamanho e alinhado com os outros botões.
+- Todo campo de busca tem o X no fim: aparece assim que você escreve e limpa num toque.
+
 ## 2.111.0
 
 - No computador, mais coisas em duas colunas: os itens de uma lista (em cada grupo e nos concluídos), o Comece por aqui e os outros cards do Agora quando ficam sozinhos na linha, e em Minhas listas os números (Atrasados, Para hoje…) e as listas de cada grupo. Os grupos ficam um embaixo do outro.

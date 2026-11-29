@@ -17,6 +17,7 @@ import { ensureFonts } from "./fonts.js";
 import { appIcon } from "./appicon.js";
 import { offFold } from "./offfold.js";
 import "./teclas.js"; // 2.110.0: o Tab e as setas no computador (o mesmo arquivo em todos os apps)
+import "./dobrartudo.js"; // 2.112.0: Abrir tudo e Fechar tudo (o mesmo arquivo em todos os apps)
 import { swipeStart, swipeEnd, slideIn } from "./swipe.js";
 import { styles } from "./styles.js";
 import { usagePanel, usageStyles } from "./usage-panel.js";
@@ -508,6 +509,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
   firstUpdated() {
     this._checkHeight();
     window.tecladoComputador({ raiz: () => this.renderRoot, janelas: ".sheet, .sair-caixa", adicionar: ".tab.fab" });
+    window.dobrarTudo.observar(this.renderRoot); // 2.112.0: o Abrir tudo e o Fechar tudo
     const foldOf = (e) => {
       const head = e.target.closest && e.target.closest(".panel.dobra > .mais-head");
       return head && !e.target.closest("button, a, input, select, textarea, label") ? head : null;
@@ -2300,7 +2302,15 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
 
   _renderNewList() {
     if (!this._canNewList()) return nothing;
-    return html`<div class="btn-row sec-actions nova-fim"><button class="btn outline" @click=${() => this._newList()}>${icon("list-plus")}Nova lista</button></div>`;
+    return html`<div class="btn-row sec-actions nova-fim"><button class="btn nova" @click=${() => this._newList()}>${icon("list-plus")}Nova lista</button></div>`;
+  }
+
+  /** 2.112.0 (o dono: "Em todas as telas de configurações, algum atalho para expandir e retrair TUDO, no resolvia isso vale
+   *  para dentro das listas, vale para o agora, o buscar"): o botão do dobrartudo.js (o mesmo em todos os apps), à direita;
+   *  linha: numa linha só dele (sem: dentro da linha da contagem). */
+  _dobrarTudo(cabecas, linha = true) {
+    const b = html`<button type="button" class="dobrar-tudo" data-cabecas=${cabecas} data-escopo=".page" hidden></button>`;
+    return linha ? html`<div class="dobrar-linha">${b}</div>` : b;
   }
 
   /** O Adicionar do meio (e o da barra lateral): o app sabe onde está; em Mais › Listas, uma lista nova (o dono: "se estou na
@@ -2347,7 +2357,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
       <div class="side-brand">${appIcon()}Resolv<span>IA</span></div>
       <div class="side-nav">
         ${item("home", "", "Agora", "clock", lateCount)} ${item("search", "/buscar", "Buscar", "search", 0, "/")}
-        ${item("lists", "/minhas-listas", "Listas", "list-checks")}
+        ${item("lists", "/minhas-listas", "Minhas listas", "list-checks")}
         ${'' /* 2.109.0 (o dono: "no caso do resolvia, mostrar os gráficos e o relatório"): na barra lateral também */}
         ${item("graficos", "/graficos", "Gráficos", "chart-bar")}
         <button class="side-link" aria-current="false" @click=${() => this._openReport()}>${icon("clipboard-list")}<span>Relatório</span></button>
@@ -2374,7 +2384,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     return html`<div class="top-acts">
       ${this._renderChatBtn()}${this._renderMicBtn()}
       ${this._canImport() ? html`<button class="btn outline sm" @click=${() => this._openImport(null)}>${icon("scan-text")}Ler com IA</button>` : nothing}
-      <button class="btn primary sm" @click=${() => this._openAdd(null)}>${icon("plus")}Adicionar item</button>
+      <button class="btn nova sm" @click=${() => this._openAdd(null)}>${icon("plus")}Adicionar item</button>
     </div>`;
   }
 
@@ -2488,7 +2498,6 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
               })}
               </div>
             `}
-        ${this._renderNewList()}
       </section>
     `;
   }
@@ -2595,6 +2604,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
               ? html`${this._renderListAgrupar(l, pending)}
                   <div class="res-head">
                     <p class="page-sub">${plural(pending.filter((i) => !isDone(i)).length, "pendente", "pendentes")}</p>
+                    ${this._dobrarTudo(".grp-h", false)}
                     ${canDelete ? html`<button class="text-btn" @click=${() => this._startSelect(l)}>${icon("square-check-big")}Selecionar</button>` : nothing}
                   </div>${this._listGroupNow(pending)
                   ? this._renderListGroups(l, pending, { selectable: canDelete, drag: canMove && canUpdate && !this._buscando("itens") })
@@ -2646,7 +2656,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
 
   /** The grouping chosen for the lists (Prazo to begin with); "" with a single item (no groups). */
   _listGroupNow(rows = null) {
-    if (rows && rows.length < 2) return "";
+    if (rows && !rows.length) return ""; // 2.112.0 (o dono: "O agrupar por deve sempre aparecer, mesmo quando só tem 1 item")
     const ops = this._listGroupOps();
     if (!ops.length) return ""; // 2.103.0: sem o Controlar prazos e sem os outros: a lista sem grupos, na ordem dela
     const v = store.get(LISTA_AGRUPAR_KEY, "prazo") || "prazo";
@@ -2656,7 +2666,8 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
   _renderListAgrupar(l, rows) {
     const ops = this._listGroupOps();
     // 2.103.0 (o dono: "não faz sentido mostrar o agrupar por se só tem 1"): com uma escolha só, sem o bloco (os grupos ficam)
-    if (rows.length < 2 || ops.length < 2) return nothing;
+    // 2.112.0 (o dono: "O agrupar por deve sempre aparecer, mesmo quando só tem 1 item")
+    if (!rows.length || ops.length < 2) return nothing;
     const cur = this._listGroupNow(rows);
     const shut = store.get(LISTA_AGRUPAR_FECHADO_KEY, false) === true;
     const nome = (ops.find(([k]) => k === cur) || ops[0])[1];
@@ -3239,6 +3250,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
         </div>`
       : html`<div class="res-head">
           <p class="page-sub">${needle ? plural(count, "resultado", "resultados") : this._searchDone ? plural(count, "item", "itens") : plural(count, "pendente", "pendentes")}</p>
+          ${this._dobrarTudo(".grp-h", false)}
           ${count ? html`<button class="text-btn" @click=${() => this._startBulk()}>${icon("square-check-big")}Selecionar</button>` : nothing}
         </div>`;
     return html`
@@ -3665,6 +3677,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
       <section class="page config-page">
         ${this._renderPageHead("Configurações", null, true)}
         ${this._buscaCampo("config", "Procurar nas configurações")}<p class="busca-nada" id="config-nada" hidden>Nenhuma configuração com isso.</p>
+        ${this._dobrarTudo(".panel > .mais-head")}
         ${busca
           ? html`<div class="config-tudo">${body}</div>`
           : html`<div class="tabs-wrap"><div class="seg compact more-tabs" role="tablist" aria-label="Seções de Configurações" @scroll=${() => this._markTabs()}>
@@ -3706,7 +3719,8 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
         <div class="panel lists-panel">
           ${this._L.length ? repeat(on, (l) => l.id, row) : html`<div class="row"><div class="hint">Nenhuma lista encontrada.</div></div>`}
           ${this._renderFold("mais-listas", off, row)}
-          ${this._L.length ? nothing : this._renderNewList()}
+          ${/* 2.112.0 (o dono: "O botão nova lista deve sair da parte de Minhas listas e ir para listas"): sempre aqui, no fim */ ""}
+          ${this._renderNewList()}
         </div>
 
         ${this.hass.user && this.hass.user.is_admin
@@ -4056,7 +4070,6 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
               </select>
             </label>`
         : nothing}
-      <div class="ai-actions"><button class="btn outline" ?disabled=${this._aiChecking} @click=${() => this._refreshAi()}>${icon("rotate-ccw")}Verificar de novo</button></div>
       ${ai.ready && ai.images
         ? nothing
         : html`<div class="steps-box">
@@ -4069,6 +4082,8 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
             </ol>
           </div>`}
       </div></div>
+      ${/* o dono: "Botões devem ter a mesma largura": o Verificar de novo fora do quadro recuado, no fim do cartão, com a mesma largura e o mesmo lado dos outros botões */ ""}
+      <div class="ai-actions"><button class="btn outline" ?disabled=${this._aiChecking} @click=${() => this._refreshAi()}>${icon("rotate-ccw")}Verificar de novo</button></div>
     </div>`;
   }
 

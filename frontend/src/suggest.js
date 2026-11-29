@@ -339,7 +339,7 @@ export const SuggestMixin = (Base) =>
           ${this._renderPageHead("Agora", listed ? null : { text: "Nada pendente" })}
           ${listed ? this._renderHero() : nothing}
           ${any
-            ? html`<div class="now-cards">${this._nowOrder().map((id) => parts[id] || nothing)}</div>
+            ? html`${this._dobrarTudo(".now-cards .panel > .mais-head")}<div class="now-cards">${this._nowOrder().map((id) => parts[id] || nothing)}</div>
                 <button class="add-line now-order" @click=${() => this._openSheet("cards")}>${icon("sliders-horizontal")}Ordem dos cards</button>`
             : listed
             ? nothing

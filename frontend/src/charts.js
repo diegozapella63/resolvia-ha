@@ -333,10 +333,6 @@ export const chartStyles = `
   .k-none { --c: var(--g-none); --ci: var(--rv-muted); }
   .k-house { --c: var(--g-later); }
   .k-ext { --c: var(--rv-ext); --cs: var(--rv-ext-soft); --ci: var(--rv-ext); }
-  @media (hover: hover) {
-    button.g-row:hover, .g-more:hover { background: var(--rv-surface-2); }
-    button.g-row:hover .g-bar { background: var(--rv-surface); }
-  }
   @media (min-width: 1000px) {
     /* two columns, each chart whole in one of them (no holes under a short one) */
     .g-grid { column-count: 2; column-gap: 48px; }

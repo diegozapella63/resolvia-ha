@@ -665,12 +665,6 @@ export const styles = css`
   .uplink:active {
     background: var(--rv-surface-2);
   }
-  @media (hover: hover) {
-    .uplink:hover {
-      background: var(--rv-surface-2);
-      color: var(--rv-text);
-    }
-  }
   /* Mais › Listas: the line about tapping goes above the lists */
   .lists-panel > .panel-lead:first-child {
     margin: 14px 0 4px;
@@ -1441,6 +1435,10 @@ export const styles = css`
     padding: 12px 0;
     color: var(--rv-text);
   }
+  /* O X no fim de toda busca (o dono: "Cadê o x no final das buscas… quando eu começo a digitar?"; o PADROES.md): o do próprio
+     campo, à vista com algo escrito, também com o teclado fechado; onde o app desenha o X dele, o do campo fica escondido */
+  input[type="search"]::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
+  input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; flex: none; width: 36px; height: 36px; margin: -8px -10px -8px 4px; opacity: 1; pointer-events: auto; cursor: pointer; background: var(--rv-muted); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E") center / 18px 18px no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E") center / 18px 18px no-repeat; }
   .search-box input::-webkit-search-cancel-button {
     display: none;
   }
@@ -2246,6 +2244,45 @@ export const styles = css`
     color: #fff;
     font-weight: 600;
   }
+  /* PADROES.md (o dono: "Em todas as telas de configurações, algum atalho para expandir e retrair TUDO"): o Abrir tudo e o
+     Fechar tudo (o dobrartudo.js), na cor do app, sem caixa, à direita */
+  .dobrar-tudo {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 40px;
+    padding: 0 2px;
+    background: none;
+    border: 0;
+    color: var(--rv-accent-ink);
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .dobrar-tudo[hidden] {
+    display: none;
+  }
+  .dobrar-linha {
+    display: flex;
+    justify-content: flex-end;
+    margin: -4px 0 4px;
+  }
+  .res-head .dobrar-tudo {
+    margin-left: auto;
+  }
+  .res-head .dobrar-tudo:not([hidden]) + .text-btn {
+    margin-left: 18px;
+  }
+  /* PADROES.md (o dono: "Botões de novo/adicionar xxxxx deve ter uma cor fixa entre os apps, pode ser cor laranja que não
+     temos em nossos temas"): o Nova <coisa> e o Adicionar <coisa> das telas em laranja, #d9480f, fora da paleta */
+  .btn.nova {
+    background: var(--nova, #d9480f);
+    border-color: transparent;
+    color: #fff;
+    font-weight: 600;
+  }
   .btn.outline {
     border: 1.5px solid var(--rv-line-strong);
   }
@@ -2345,7 +2382,6 @@ export const styles = css`
     height: 22px;
     color: var(--rv-text-2);
   }
-  .imp-tile:hover:not([disabled]),
   .imp-tile:focus-visible {
     border-color: var(--rv-text-2);
     background: var(--rv-surface-2);
@@ -3953,6 +3989,27 @@ export const styles = css`
     .panel.grp > .list-card:nth-child(-n + 2 of .list-card) {
       border-top: 0;
     }
+    /* 2.112.0 (o dono: "Faltou uma linha divisora entre as colunas"): a linha fina em pé entre as duas colunas, com metade
+       do vão de cada lado */
+    .grp-cols > .panel.search-list,
+    .page > .panel.items,
+    .now-cards > .panel.items:only-of-type,
+    .panel.grp {
+      column-gap: 0;
+    }
+    .grp-cols > .panel.search-list > .item:nth-child(odd of .item),
+    .page > .panel.items > .item:nth-child(odd of .item),
+    .now-cards > .panel.items:only-of-type > .item:nth-child(odd of .item),
+    .panel.grp > .list-card:nth-child(odd of .list-card) {
+      padding-right: 14px;
+    }
+    .grp-cols > .panel.search-list > .item:nth-child(even of .item),
+    .page > .panel.items > .item:nth-child(even of .item),
+    .now-cards > .panel.items:only-of-type > .item:nth-child(even of .item),
+    .panel.grp > .list-card:nth-child(even of .list-card) {
+      padding-left: 14px;
+      box-shadow: inset 1px 0 0 var(--rv-line);
+    }
     .page {
       max-width: 1040px;
       padding: 28px 40px 72px;
@@ -4002,9 +4059,6 @@ export const styles = css`
     }
     /* 2.108.3 (o PADROES.md: "cada seção principal é um cartão"; o dono: "no resolvia está sem bordas nas configs, o
        correria está excelente"): no computador também, cada seção é um cartão (antes, as seções ficavam soltas na página) */
-    .more-row:hover {
-      background: var(--rv-surface-2);
-    }
     /* the small headings of the sections become titles */
     .page .panel > .overline {
       padding: 14px 0 10px;
@@ -4063,9 +4117,6 @@ export const styles = css`
       border-radius: 0;
       transition: background 0.15s;
     }
-    .list-card:hover {
-      background: var(--rv-surface-2);
-    }
     .lc-title {
       font-size: 17px;
       font-weight: 500;
@@ -4114,9 +4165,6 @@ export const styles = css`
     }
     .fact-row.go {
       cursor: pointer;
-    }
-    .fact-row.go:hover {
-      background: var(--rv-surface-2);
     }
     .fact-row dt {
       display: flex;

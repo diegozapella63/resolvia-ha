@@ -167,18 +167,12 @@ describe("renderEquipPicker", () => {
     },
   );
 
-  it("shows 6 rows, then 'Mostrar mais N'; with more, up to 40", () => {
+  it("2.112.0 (PADROES.md: the whole list at once): all the rows, no 'Mostrar mais', inside the data-resultados", () => {
     const many = Array.from({ length: 50 }, (_, i) => ({ id: `e${i}`, nome: `Equip ${String(i).padStart(2, "0")}`, roomId: i < 4 ? "sala" : "outro", roomName: i < 4 ? "Sala" : "Outro" }));
-    const few = picker({ items: many, room: "sala", roomName: "Sala", query: "equip" });
-    assert.equal(few.rows, 6, "4 of the room + 2 others");
-    assert.match(few.t, /Mostrar mais 44/);
-    const more = picker({ items: many, room: "sala", roomName: "Sala", query: "equip", more: true });
-    assert.equal(more.rows, 40);
-    assert.match(more.t, /Mostrar mais 10/);
-    handlers(more.tpl).find((f) => f.length === 0 && /onMore/.test(f.toString()))();
-    assert.equal(more.calls.more, 1);
-    const all = picker({ items: many.slice(0, 5), room: "sala", roomName: "Sala", query: "equip" });
+    const all = picker({ items: many, room: "sala", roomName: "Sala", query: "equip" });
+    assert.equal(all.rows, 50);
     assert.doesNotMatch(all.t, /Mostrar mais/);
+    assert.match(all.t, /data-resultados/);
   });
 
   it("typing calls onQuery, a row calls onPick with its id", () => {
