@@ -1,5 +1,9 @@
 # Mudanças
 
+## 2.114.1
+
+- No **Ler com IA**, o Voltar do Colar mensagem e das fotos volta para as opções, como a seta, e não fecha a janela.
+
 ## 2.114.0
 
 - Nas **Configurações**, o **Abrir tudo** e o **Fechar tudo** ficam na linha da busca, à direita do campo. A busca diz só «Procurar», para caber.

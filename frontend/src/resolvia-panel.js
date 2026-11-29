@@ -995,6 +995,16 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
       this._overPop = false;
       return;
     }
+    // 2.114.1: saiu a entrada do passo do Ler com IA (o Colar mensagem, as fotos): volta para as opções
+    if (this._passo && !(history.state && history.state.rvStep)) {
+      this._passo = false;
+      if (this._sheet === "import" && history.state && history.state.rvSheet && !this._cam) {
+        this._stopVoice();
+        this._importToken = 0;
+        this._setForm({ step: "pick", error: null, note: null });
+        return;
+      }
+    }
     if (this._sheet && history.state && history.state.rvSheet && !history.state.rvOver && !this._cam && this._overWant()) {
       const voz = !!this._rec;
       if (voz) this._stopVoice();
@@ -1079,12 +1089,27 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     this._stopVoice();
     this._chatStop();
     const sub = !!this._parentSheet && !!(history.state && history.state.rvSub);
+    const passo = !!(history.state && history.state.rvStep);
     this._parentSheet = null;
+    this._passo = false;
     this._sheet = null;
     this._form = null;
     if (history.state && history.state.rvSheet) {
-      if (silent) history.replaceState({ ...history.state, rvSheet: false, rvSub: false, rvOver: false }, "");
-      else history.go(-((sub ? 2 : 1) + (history.state.rvOver ? 1 : 0))); // the entry of the microphone or of the clip goes too
+      if (silent) history.replaceState({ ...history.state, rvSheet: false, rvSub: false, rvStep: false, rvOver: false }, "");
+      else history.go(-((sub ? 2 : 1) + (passo ? 1 : 0) + (history.state.rvOver ? 1 : 0))); // the entry of the microphone or of the clip goes too
+    }
+  }
+
+  /** 2.114.1 (o dono, no MemorIA: "quando clico em voltar deve voltar mas ele fecha a tela de novo"): no Ler com IA, o Colar
+   *  mensagem e as fotos ganham uma entrada no histórico (rvStep); o Voltar e a seta voltam para as opções. Aberto do Novo
+   *  item, não: ali o Voltar volta para ele. */
+  _passoEntra() {
+    if (this._sheet !== "import" || this._parentSheet || (history.state && history.state.rvStep)) return;
+    try {
+      history.pushState({ ...(history.state || {}), rvStep: true, rvOver: false }, "");
+      this._passo = true;
+    } catch (e) {
+      /* ignore */
     }
   }
 
@@ -1640,6 +1665,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
   /** Send photos to the AI. With `appending`, items found are added to the ones under review. */
   _readImages(images, appending) {
     if (this._sheet !== "import" || !images.length) return;
+    if (!appending) this._passoEntra(); // 2.114.1: o Voltar volta para as opções
     const all = appending ? [...(this._form.images || []), ...images] : (this._releaseImages(), images);
     this._setForm({
       step: "loading",
@@ -4415,8 +4441,9 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     </div>`;
     const toPick = () => {
       this._importToken = 0;
-      // 2.114.0: aberta do Novo item, a seta volta para ele (os mesmos botões já estão lá)
+      // 2.114.0: aberta do Novo item, a seta volta para ele (os mesmos botões já estão lá); 2.114.1: com o passo, pelo Voltar
       if (this._parentSheet) return this._fechar();
+      if (this._passo && history.state && history.state.rvStep) return history.go(history.state.rvOver ? -2 : -1);
       this._setForm({ step: "pick", error: null, note: null });
     };
     const error = f.error ? html`<div class="imp-error">${icon("circle-alert")}<span>${f.error}</span></div>` : nothing;
@@ -4559,7 +4586,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
       ${head("Importar itens")}
       ${this._renderImportTiles(
         {
-          text: () => (this._setForm({ step: "text", error: null }), this._focusImportText()),
+          text: () => (this._passoEntra(), this._setForm({ step: "text", error: null }), this._focusImportText()),
           photos: () => this._pickFiles("photos"),
           scan: () => this._openCamera(),
         },
