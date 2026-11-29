@@ -73,7 +73,8 @@ async def main():
             fb = await prazos.locator(".alert-when").bounding_box()
             who_b = await prazos.locator(".due-who").bounding_box()
             check((await tb.inner_text()).strip() == "Testar no meu celular" and bb["y"] > who_b["y"] + who_b["height"] - 1 and abs(bb["width"] - fb["width"]) <= 1, f"{tag}: Testar no meu celular, the whole width, under Quem recebe ({bb['width']:.0f} / {fb['width']:.0f})")
-            check(abs(bt["x"] - fb["x"]) <= 1 and abs(bt["width"] - (fb["width"] - 8) / 2) <= 1.5 and bt["height"] >= 44, f"{tag}: the time, the first half, as tall as the other boxes ({bt['width']:.0f}x{bt['height']:.0f})")
+            # 2.107.6 (o dono: "deixa a hora ali na largura padrão dos outros botões"): the time alone, the whole width
+            check(abs(bt["x"] - fb["x"]) <= 1 and abs(bt["width"] - fb["width"]) <= 1.5 and bt["height"] >= 44, f"{tag}: the time, the whole width, as tall as the other boxes ({bt['width']:.0f}x{bt['height']:.0f})")
             pb = [await prazos.locator(".due-who .dw").nth(i).bounding_box() for i in range(2)]
             check(abs(pb[0]["width"] - pb[1]["width"]) <= 1 and abs(pb[0]["y"] - pb[1]["y"]) <= 1 and pb[1]["x"] > pb[0]["x"], f"{tag}: the people side by side, the same size ({[(round(x['x']), round(x['width'])) for x in pb]})")
             check(await prazos.locator(".due-who .dw.on").count() == 2 and await prazos.locator(".due-who .dw[aria-pressed=true]").count() == 2, f"{tag}: everyone gets it at first")

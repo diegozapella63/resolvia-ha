@@ -11,6 +11,8 @@ import {
 } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
 import { MemoriaIaMixin, memoriaIaStyles } from "./memoria-ia.js";
+import { BuscaMixin, buscaStyles } from "./busca.js";
+import { GuardaMixin, guardaStyles } from "./guarda.js";
 import { ensureFonts } from "./fonts.js";
 import { appIcon } from "./appicon.js";
 import { offFold } from "./offfold.js";
@@ -138,9 +140,11 @@ const IN_MORE = ["listas", "graficos", "config", "sobre"];
 // Novo/Editar item › Horário: Dia todo, this one or another (2.48.0)
 const DEFAULT_TIME = "08:00";
 
-class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin(ExternalMixin(ChatMixin(RoomsMixin(SuggestMixin(PointsMixin(DataMixin(LitElement)))))))))) {
+class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin(ExternalMixin(ChatMixin(RoomsMixin(SuggestMixin(PointsMixin(DataMixin(LitElement)))))))))))) {
   static properties = {
     _photoView: { state: true }, // 2.81.0: a photo of a task opened big
+    _busca: { state: true }, // 2.108.0: a busca rápida aberta ({chave: texto})
+    _sair: { state: true }, // 2.108.0: a pergunta «Salvar as mudanças?»
     hass: { attribute: false },
     narrow: { type: Boolean },
     route: { attribute: false },
@@ -175,10 +179,11 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
     env: { attribute: false },
   };
 
-  static styles = [styles, aboutStyles, unsafeCSS(usageStyles), unsafeCSS(lookStyles), unsafeCSS(equipPickerStyles), unsafeCSS(chatStyles), unsafeCSS(chartStyles), unsafeCSS(calendarStyles), unsafeCSS(memoriaIaStyles)];
+  static styles = [styles, aboutStyles, unsafeCSS(usageStyles), unsafeCSS(lookStyles), unsafeCSS(equipPickerStyles), unsafeCSS(chatStyles), unsafeCSS(chartStyles), unsafeCSS(calendarStyles), unsafeCSS(memoriaIaStyles), unsafeCSS(buscaStyles), unsafeCSS(guardaStyles)];
 
   constructor() {
     super();
+    this._busca = {};
     /** Buscar: the lists folded on this visit (open again each time Buscar is entered) */
     this._searchShut = new Set();
     // Buscar › Incluir: closed or open (kept), and De quem é ("" = everyone's lists)
@@ -353,6 +358,7 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
   updated(changed) {
     this.toggleAttribute("dark", this._dark);
     this._overSync();
+    this._buscaConfig();
     this._markTabs();
     this._applyFolds();
     this._applyFieldFolds();
@@ -809,6 +815,7 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
 
   _go(path, replace = false, extra = null) {
     if (this._sheet) this._closeSheet(true);
+    this._buscaSaiu(); // 2.108.0: a busca é da tela de onde se saiu
     // leaving a screen while selecting: the new screen takes the place of the entry of the selection
     if (history.state && history.state.rvSel && !this._sheet) {
       this._sel = null;
@@ -960,6 +967,15 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
     }
   }
 
+  /** 2.108.0: a busca nas Configurações esconde os cartões que não casam (e diz quando nenhum casou). */
+  _buscaConfig() {
+    const raiz = this.renderRoot && this.renderRoot.querySelector(".config-page .config-tudo");
+    if (!raiz) return;
+    const algum = this._buscaCartoes(raiz, "config");
+    const nada = this.renderRoot.querySelector("#config-nada");
+    if (nada) nada.hidden = algum || !this._buscando("config");
+  }
+
   _onPopState() {
     // o PADROES.md (o dono: "se eu clico em voltar enquanto está gravando não deve sair do app, só deve parar de gravar"):
     // a gravação e o menu do clipe (ou as perguntas prontas) da Conversa têm a entrada deles (_overSync); o Voltar que a tira
@@ -977,6 +993,8 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
       this.requestUpdate();
       return;
     }
+    // 2.108.0 (o dono: "se eu altero algo e clico em fechar ou voltar, deve perguntar"): o Voltar numa janela com mudança
+    if (this._sheet && (this._guardaPula || !(history.state && history.state.rvSheet)) && !this._cam && this._guardaPop()) return;
     if (this._selPopAfter && !(history.state && history.state.rvSheet)) {
       this._selPopAfter = false;
       if (this._sheet) {
@@ -1014,6 +1032,7 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
     const wasOpen = !!this._sheet;
     this._sheet = sheet;
     this._form = form;
+    this._guardaAbriu(); // 2.108.0: o que era, para perguntar antes de fechar sem salvar
     if (!wasOpen) {
       try {
         history.pushState({ ...(history.state || {}), rvSheet: true }, "");
@@ -2539,10 +2558,12 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
     const canUpdate = has(l.features, F.UPDATE);
     const canMove = has(l.features, F.MOVE);
     const canDelete = has(l.features, F.DELETE);
-    const items = l.items;
+    // 2.108.0 (o dono: "botões de busca rápida no ResolvIA"; "deixar o buscar igual os outros apps, direto num campo em
+    // cima"): o campo no alto filtra os itens pelo nome e pelas notas
+    const items = l.items ? l.items.filter((i) => this._casa("itens", i.summary, stripMark(i.description || ""))) : l.items;
     const pending = items ? items.filter((i) => !isDone(i) || this._recent.has(keyOf(i))) : [];
     const done = items ? items.filter((i) => isDone(i) && !this._recent.has(keyOf(i))) : [];
-    const total = items ? items.length : 0;
+    const total = l.items ? l.items.length : 0;
     const doneOpen = this._doneOpen[id] !== undefined ? this._doneOpen[id] : this._app("show_done", false);
     const sel = this._selOn(id);
     if (sel) return this._renderSelecting(l, pending.filter((i) => !isDone(i)));
@@ -2558,6 +2579,7 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
             <h1 class="display">${l.name}</h1>
           </div>
         </div>
+        ${l.items && l.items.length > 1 ? this._buscaCampo("itens", "Procurar item", !!items && !items.length, "Nenhum item com isso.") : nothing}
 
         ${total
           ? html`<div class="progress">
@@ -2586,11 +2608,13 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
                     <p class="page-sub">${plural(pending.filter((i) => !isDone(i)).length, "pendente", "pendentes")}</p>
                     ${canDelete ? html`<button class="text-btn" @click=${() => this._startSelect(l)}>${icon("square-check-big")}Selecionar</button>` : nothing}
                   </div>${this._listGroupNow(pending)
-                  ? this._renderListGroups(l, pending, { selectable: canDelete, drag: canMove && canUpdate })
+                  ? this._renderListGroups(l, pending, { selectable: canDelete, drag: canMove && canUpdate && !this._buscando("itens") })
                   : html`<div class="panel items">
-                  ${repeat(pending, keyOf, (i) => this._renderItem(l, i, { draggable: canMove && canUpdate && !isDone(i), selectable: canDelete && !isDone(i) }))}
+                  ${repeat(pending, keyOf, (i) => this._renderItem(l, i, { draggable: canMove && canUpdate && !isDone(i) && !this._buscando("itens"), selectable: canDelete && !isDone(i) }))}
                 </div>`}`
-              : html`<div class="panel">
+              : this._buscando("itens")
+                ? nothing
+                : html`<div class="panel">
                   <div class="empty">
                     ${total
                       ? html`<div class="big-stamp">RESOLVIDO</div>
@@ -2797,7 +2821,7 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
     return html`
       <div class="sheet-head">
         <h3 class="display">${icon("arrow-right-left", "sh-ic")}Mover ${n} ${n === 1 ? "item" : "itens"} para</h3>
-        <button class="icon-btn" @click=${() => this._closeSheet()} aria-label="Fechar">${icon("x")}</button>
+        <button class="icon-btn" @click=${() => this._fechar()} aria-label="Fechar">${icon("x")}</button>
       </div>
       ${targets.length
         ? html`<div class="chip-row grid">${targets.map((t) => html`<button class="pick list" style=${colorVars(t.color, this._dark)} @click=${() => this._moveSelected(t.id)}><span class="dot"></span><span>${clip(t.name, 26)}</span></button>`)}</div>`
@@ -3383,7 +3407,7 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
     return html`
       <div class="sheet-head">
         <h3 class="display">${icon("pencil", "sh-ic")}Alterar ${n} ${n === 1 ? "item" : "itens"}</h3>
-        <button class="icon-btn" @click=${() => this._closeSheet()} aria-label="Fechar">${icon("x")}</button>
+        <button class="icon-btn" @click=${() => this._fechar()} aria-label="Fechar">${icon("x")}</button>
       </div>
       ${canDate
         ? html`<div class="field" data-f="prazo">
@@ -3641,18 +3665,22 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
       this._haptic("light");
       this._go(this._configPath(k), true, history.state && history.state.rvUp ? { rvUp: true } : null);
     };
-    let body;
-    if (tab === "integracoes") body = html`${this._renderRewardsPanel()} ${this._renderRoomsPanel()} ${this._renderCorreriaPanel()} ${this._renderAiPanel()} ${this.hass.resolvia && this._aiOn() ? this._renderMemoriaIa() : nothing} ${this.hass.resolvia && this.hass.resolvia.voiceStatus && this._aiOn() ? this._renderVoicePanel() : nothing} ${this.hass.resolvia && this._aiOn() ? this._renderUsage() : nothing} ${this._renderSensorsPanel()}`;
-    else if (tab === "dados") body = this._renderDataPanel();
-    else if (tab === "aparencia") body = this._renderAppearanceTab();
-    else body = this._renderOptionsTab();
+    const integracoes = () => html`${this._renderRewardsPanel()} ${this._renderRoomsPanel()} ${this._renderCorreriaPanel()} ${this._renderAiPanel()} ${this.hass.resolvia && this._aiOn() ? this._renderMemoriaIa() : nothing} ${this.hass.resolvia && this.hass.resolvia.voiceStatus && this._aiOn() ? this._renderVoicePanel() : nothing} ${this.hass.resolvia && this._aiOn() ? this._renderUsage() : nothing} ${this._renderSensorsPanel()}`;
+    // 2.108.0 (o dono: "botões de busca rápida de uma config, vale para todos os apps"): com algo escrito no campo, os
+    // cartões de todas as abas, um embaixo do outro, sem as abas; o filtro é pelo texto de cada cartão (_buscaConfig)
+    const busca = this._buscando("config");
+    const de = { integracoes, dados: () => this._renderDataPanel(), aparencia: () => this._renderAppearanceTab(), opcoes: () => this._renderOptionsTab() };
+    const body = busca ? tabs.map(([k]) => (de[k] || de.opcoes)()) : (de[tab] || de.opcoes)();
     return html`
-      <section class="page">
+      <section class="page config-page">
         ${this._renderPageHead("Configurações", null, true)}
-        <div class="tabs-wrap"><div class="seg compact more-tabs" role="tablist" aria-label="Seções de Configurações" @scroll=${() => this._markTabs()}>
+        ${this._buscaCampo("config", "Procurar nas configurações")}<p class="busca-nada" id="config-nada" hidden>Nenhuma configuração com isso.</p>
+        ${busca
+          ? html`<div class="config-tudo">${body}</div>`
+          : html`<div class="tabs-wrap"><div class="seg compact more-tabs" role="tablist" aria-label="Seções de Configurações" @scroll=${() => this._markTabs()}>
           ${tabs.map(([k, label, ic]) => html`<button class=${tab === k ? "on" : ""} role="tab" aria-selected=${tab === k ? "true" : "false"} @click=${() => go(k)}>${icon(ic)}<span>${label}</span></button>`)}
         </div><span class="tabs-fim esq" aria-hidden="true">${icon("chevron-left")}</span><span class="tabs-fim dir" aria-hidden="true">${icon("chevron-right")}</span></div>
-        <div role="tabpanel" aria-label=${tabs.find((t) => t[0] === tab)[1]}>${body}</div>
+        <div role="tabpanel" aria-label=${tabs.find((t) => t[0] === tab)[1]}>${body}</div>`}
         ${this._renderFoot()}
       </section>
     `;
@@ -3670,8 +3698,10 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
   /** Mais › Listas: name, color, icon and show/hide of each list; new lists. */
   _renderListsTab() {
     const sw = (on, label, ev) => html`<label class="switch"><input type="checkbox" role="switch" .checked=${on} @change=${ev} aria-label=${label} /><span class="track"></span></label>`;
-    // the ones turned off go last, folded under Inativas
-    const off = this._L.filter((l) => l.hidden);
+    // the ones turned off go last, folded under Inativas; 2.108.0: a busca rápida filtra pelo nome
+    const acha = (l) => this._casa("listas", l.name, l.group || "");
+    const off = this._L.filter((l) => l.hidden && acha(l));
+    const on = this._L.filter((l) => !l.hidden && acha(l));
     const row = (l) => html`
       <div class="row ${l.hidden ? "inact" : ""}" style=${colorVars(l.color, this._dark)}>
         <button class="tile ${l.icon ? "" : "sem"}" @click=${() => this._openCustomize(l)} aria-label="Personalizar ${l.name}">${l.icon ? icon(l.icon) : nothing}</button>
@@ -3683,8 +3713,9 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
       </div>
     `;
     return html`
+        ${this._L.length > 1 ? this._buscaCampo("listas", "Procurar lista", !on.length && !off.length, "Nenhuma lista com esse nome.") : nothing}
         <div class="panel lists-panel">
-          ${this._L.length ? repeat(this._L.filter((l) => !l.hidden), (l) => l.id, row) : html`<div class="row"><div class="hint">Nenhuma lista encontrada.</div></div>`}
+          ${this._L.length ? repeat(on, (l) => l.id, row) : html`<div class="row"><div class="hint">Nenhuma lista encontrada.</div></div>`}
           ${this._renderFold("mais-listas", off, row)}
           ${this._renderNewList()}
         </div>
@@ -3721,6 +3752,7 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
                 ? nothing
                 : html`<div class="sub-op"><div class="sub-box rep-list ${on ? "" : "paused"}" id="repetem">
                     <div class="sub-tit">${icon("rotate-ccw", "lbl-ic")}<span>Tarefas que se repetem</span>${n ? html`<small>${n}</small>` : nothing}</div>
+                    ${n < 2 ? nothing : this._buscaCampo("repete", "Procurar tarefa", n > 0 && !this._rules.some((r) => this._casa("repete", r.summary || r.match, (this._list(r.entity_id) || {}).name || "")), "Nenhuma tarefa com esse nome.")}
                     ${!on && n
                       ? html`<p class="panel-lead">Não voltam mais sozinhas. Apague para limpar.</p>
                           <div class="btn-row sec-actions"><button class="btn danger sm" @click=${() => this._confirmClearRules(false)}>${icon("trash")}Apagar ${plural(n, "repetição", "repetições")}</button></div>`
@@ -3728,7 +3760,7 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
                     ${n
                       ? this._rules.map((r) => {
                           const l = this._list(r.entity_id);
-                          if (!l) return nothing;
+                          if (!l || !this._casa("repete", r.summary || r.match, l.name)) return nothing;
                           return html`<div class="row" style=${colorVars(l.color, this._dark)}>
                             <span class="tile">${icon("repeat")}</span>
                             <button class="grow" style="text-align:left" @click=${() => this._go(`/lista/${l.id}`)}>
@@ -4068,12 +4100,18 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
     else if (this._sheet === "chat") body = this._renderChatSheet();
     else if (this._sheet === "cards") body = this._renderCardsSheet();
     return html`
-      <div class="scrim" @click=${() => this._closeSheet()}></div>
-      <div class="sheet" role="dialog" aria-modal="true" style=${this._sheetStyle()} @keydown=${(e) => e.key === "Escape" && this._closeSheet()}>
+      <div class="scrim" @click=${() => this._fechar()}></div>
+      <div class="sheet" role="dialog" aria-modal="true" style=${this._sheetStyle()} @keydown=${(e) => e.key === "Escape" && this._fechar()}>
         <div class="grab"></div>
         ${body}
       </div>
+      ${this._renderSair()}
     `;
+  }
+
+  /** 2.108.0: as janelas com Salvar (a pergunta antes de fechar sem salvar) e o que salva cada uma. */
+  _guardaSalvar(sheet) {
+    return { item: "_saveItem", customize: "_saveCustomize", bulk: "_applyBulk" }[sheet] || "";
   }
 
   _sheetStyle() {
@@ -4097,7 +4135,7 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
     return html`
       <div class="sheet-head">
         <h3 class="display">${icon(m.tipo === "rotina" ? "house" : "wrench", "sh-ic")}${m.tipo === "rotina" ? "Rotina da casa" : "Manutenção"}</h3>
-        <button class="icon-btn" @click=${() => this._closeSheet()} aria-label="Fechar">${icon("x")}</button>
+        <button class="icon-btn" @click=${() => this._fechar()} aria-label="Fechar">${icon("x")}</button>
       </div>
       <div class="ro-item">
         <b>${f.summary}</b>
@@ -4188,7 +4226,7 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
     return html`
       <div class="sheet-head">
         <h3 class="display">${icon(f.mode === "add" ? "plus" : "pencil", "sh-ic")}${f.mode === "add" ? "Novo item" : "Editar item"}</h3>
-        <button class="icon-btn" @click=${() => this._closeSheet()} aria-label="Fechar">${icon("x")}</button>
+        <button class="icon-btn" @click=${() => this._fechar()} aria-label="Fechar">${icon("x")}</button>
       </div>
       ${f.mode === "add" && this._canImport()
         ? // 2.83.0: as fotos da tarefa ficam aqui em cima, no mesmo bloco: ler com a IA numa linha, anexar na outra
@@ -4312,7 +4350,7 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
     const head = (title, back) => html`<div class="sheet-head">
       ${back ? html`<button class="icon-btn back" @click=${back} aria-label="Voltar">${icon("chevron-left")}</button>` : nothing}
       <h3 class="display">${icon({ Falar: "mic", "Lendo…": "scan-text", "Revisar itens": "list-checks" }[title] || "list-plus", "sh-ic")}${title}</h3>
-      <button class="icon-btn" @click=${() => this._closeSheet()} aria-label="Fechar">${icon("x")}</button>
+      <button class="icon-btn" @click=${() => this._fechar()} aria-label="Fechar">${icon("x")}</button>
     </div>`;
     const toPick = () => {
       this._importToken = 0;
@@ -4482,7 +4520,7 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
     return html`
       <div class="sheet-head">
         <h3 class="display">${icon("sliders-horizontal", "sh-ic")}Personalizar</h3>
-        <button class="icon-btn" @click=${() => this._closeSheet()} aria-label="Fechar">${icon("x")}</button>
+        <button class="icon-btn" @click=${() => this._fechar()} aria-label="Fechar">${icon("x")}</button>
       </div>
       <label class="field">
         <span class="flabel">${icon("pencil", "lbl-ic")}Nome</span>
@@ -4565,7 +4603,7 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
       <div class="sheet-head"><h3 class="display">${icon(ic, "sh-ic")}${f.title}</h3></div>
       <p class="confirm-text">${f.text}</p>
       <div class="sheet-actions">
-        <button class="btn outline" @click=${() => this._closeSheet()}>${icon("x")}Cancelar</button>
+        <button class="btn outline" @click=${() => this._fechar()}>${icon("x")}Cancelar</button>
         <button class="btn ${/^Apagar/.test(f.label) ? "danger" : "primary"}" @click=${() => f.run()}>${icon(ic)}${f.label}</button>
       </div>
     `;

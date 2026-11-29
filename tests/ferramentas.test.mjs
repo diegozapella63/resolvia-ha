@@ -340,6 +340,10 @@ describe("ferramentas: repeticoes and pontos", () => {
       { lista: "Casa", texto: "Lavar o carro", repete: "a cada 2 semanas", dias: 14, id: "todo.casa:u6", situacao: "concluída, volta em 2026-11-22" },
       { lista: "Lista de compras", texto: "Pão", repete: "todo mês", dias: 30, situacao: "pendente" },
     ]);
+    // 2.108.0 (o dono: "busca rápida de uma tarefa que se repete"): a busca, sem acento nem maiúscula, no nome ou na lista
+    assert.deepEqual((await s.read("repeticoes", { busca: "PAO" })).repeticoes.map((x) => x.texto), ["Pão"]);
+    assert.deepEqual((await s.read("repeticoes", { busca: "casa" })).repeticoes.map((x) => x.texto), ["Regar as plantas", "Passar pano", "Lavar o carro"]);
+    assert.equal((await s.read("repeticoes", { busca: "nada disso" })).total, 0);
     await setup({ on: OFF }).fails("repeticoes", {}, /Repetir depois de concluir está desligado/);
   });
   it("the scoreboard and what each task is worth (the tasks of the CronologIA too)", async () => {

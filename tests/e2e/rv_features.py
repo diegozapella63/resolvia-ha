@@ -178,11 +178,7 @@ async def main():
         check((await item(AVISOS, "Assembleia na quinta"))["status"] == "needs_action", "and it cannot be completed")
         await pg.locator(".done-toggle").click(); await pg.wait_for_timeout(200)
         check(f["limpar"] == 0 and await pg.locator(".item.done", has_text="Dedetização").count() == 1, "its done items show, without Limpar")
-        await pg.locator(".icon-btn[aria-label='Opções da lista']").click(); await pg.wait_for_timeout(300)
-        menu = [t.split("\n")[0].strip() for t in await pg.locator(".sheet .menu-row").all_inner_texts()]
-        check("Limpar concluídos" not in menu and "Personalizar" in menu, f"⋯ without Limpar concluídos ({menu})")
         await pg.screenshot(path=f"{SP}/shots/rvf-readonly.png")
-        await close(); await pg.wait_for_timeout(300)
 
         # ---- no new items: complete, edit and delete, but no field
         await open_list("Chamados")

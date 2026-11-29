@@ -117,7 +117,14 @@ export function toolList(on) {
       grava: false,
     },
   ];
-  if (on.repeat) tools.push({ nome: "repeticoes", titulo: "Tarefas que se repetem", descricao: "As tarefas que voltam sozinhas depois de concluídas: de quanto em quanto tempo e quando voltam.", entrada: obj({}), grava: false });
+  if (on.repeat)
+    tools.push({
+      nome: "repeticoes",
+      titulo: "Tarefas que se repetem",
+      descricao: "As tarefas que voltam sozinhas depois de concluídas: de quanto em quanto tempo e quando voltam. Com busca, só as que têm o trecho no nome ou na lista.",
+      entrada: obj({ busca: { type: "string", description: "Um trecho do nome da tarefa ou da lista (sem diferenciar acento e maiúscula)." } }),
+      grava: false,
+    });
   if (on.points) tools.push({ nome: "pontos", titulo: "Pontos e placar", descricao: "Quem está no placar do CronologIA, quando ele fecha e quanto vale cada tarefa.", entrada: obj({}), grava: false });
   tools.push(
     {
@@ -383,7 +390,7 @@ export class Ferramentas {
       resumo: () => this.resumo(on, pessoa),
       tarefas: () => this.tarefas(a, on),
       relatorio: () => this.relatorio(a, on),
-      repeticoes: () => this.repeticoes(on),
+      repeticoes: () => this.repeticoes(on, a),
       pontos: () => this.pontos(on, pessoa),
       criar_tarefa: () => this.criar(a, on),
       editar_tarefa: () => this.editar(a, on),
@@ -1045,8 +1052,10 @@ export class Ferramentas {
     return json({ encontradas: found.length, mostrando: Math.min(limite, found.length), tarefas: found.slice(0, limite).map((x) => x.v) });
   }
 
-  async repeticoes(on) {
+  async repeticoes(on, a = {}) {
     if (!on.repeat) throw err("Repetir depois de concluir está desligado no ResolvIA.");
+    // 2.108.0 (o dono: "busca rápida de uma tarefa que se repete"): a mesma busca para a IA
+    const q = fold(a.busca);
     const lists = await this.lists();
     const out = [];
     for (const l of lists) {
@@ -1055,6 +1064,7 @@ export class Ferramentas {
       const items = await this.items(l);
       for (const r of rules) {
         const item = items.find((i) => (r.uid ? i.uid === r.uid : i.status !== "completed" && i.summary === r.match));
+        if (q && !fold(`${r.summary || r.match || ""} ${l.name}`).includes(q)) continue;
         const row = { lista: l.name, texto: r.summary, repete: every(r.days), dias: r.days };
         if (item) row.id = `${l.id}:${keyOf(item)}`;
         row.situacao = r.reopen_at ? `concluída, volta em ${ymd(new Date(r.reopen_at))}` : "pendente";

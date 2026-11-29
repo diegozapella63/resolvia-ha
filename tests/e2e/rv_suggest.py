@@ -82,11 +82,8 @@ async def main():
         check(await pg.locator(".sheet .flabel", has_text="Prazo").count() == 0, "off: no deadline field")
         await pg.locator(".sheet textarea").first.fill("Pagar conta de luz já"); await pg.locator(".sheet .btn.primary").click(); await pg.wait_for_timeout(700)
         check(await pg.locator(".item .tag", has_text="Ontem").count() == 0, "saving: still no date")
-        await pg.locator("[aria-label='Opções da lista']").click(); await pg.wait_for_timeout(300)
-        row = await pg.locator(".sheet .menu-row", has_text="Personalizar").inner_text()
-        check("prazos" not in row, "Personalizar no longer mentions deadlines")
-        await pg.locator(".sheet .menu-row", has_text="Personalizar").click(); await pg.wait_for_timeout(300)
-        check(await pg.locator(".sheet input[aria-label='Prazos']").count() == 0, "Personalizar: no Prazos switch")
+        await pg.locator("resolvia-panel").evaluate("(el) => el._openCustomize(el._list('todo.casa'))"); await pg.wait_for_timeout(300)
+        check(await pg.locator(".sheet input[aria-label='Controlar prazos']").count() == 0, "Personalizar: no Controlar prazos switch")
         await pg.locator(".sheet .btn.primary", has_text="Salvar").click(); await pg.wait_for_timeout(500)
         check(not stored()["prefs"]["lists"].get("todo.casa", {}).get("dates_info"), "saving Personalizar doesn't turn the list's deadlines off")
 

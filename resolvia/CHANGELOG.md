@@ -1,5 +1,11 @@
 # Mudanças
 
+## 2.108.0
+
+- **Busca rápida**: um campo no alto da lista, sempre à vista, que filtra enquanto você escreve, sem diferenciar acento e maiúscula. Está dentro de cada lista (procura no nome e nas notas dos itens), em **Mais › Listas**, nas **Tarefas que se repetem**, na **Memória da IA** e nas **Configurações** (aí procura nos cartões de todas as abas). O X limpa o campo.
+- Mudou algo numa janela com **Salvar** (o item, o Personalizar de uma lista, o Alterar vários) e tocou no X, fora da janela ou no Voltar? O app pergunta **Salvar as mudanças?**, com **Descartar** e **Salvar**. Tocar fora da pergunta, ou o Voltar de novo, continua editando.
+- A IA também procura nas tarefas que se repetem.
+
 ## 2.107.8
 
 - Na tela de uma lista saíram os **três pontinhos**. Tudo o que eles abriam está em outro lugar:

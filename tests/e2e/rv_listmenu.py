@@ -1,5 +1,6 @@
-# The menu of a list (⋯): Personalizar (name, color, icon, Padrão), Ocultar do início and back,
-# Limpar concluídos with its confirmation; and the Desfazer of completing and of deleting an item.
+# 2.107.8 (o dono: "tirar os 3 pontinhos... já tem lá na aba listas como configurar"): the list page has no ⋯; Personalizar
+# (name, color, icon, Padrão) opens from Mais › Listas, the switch there hides and shows the list, and Limpar concluídos
+# is at the end of the done ones, with its confirmation; and the Desfazer of completing and of deleting an item.
 import os as _os
 CRONOLOGIA = _os.environ.get("E2E_CRONOLOGIA", "")
 RESOLVIA = _os.environ.get("E2E_RESOLVIA", "")
@@ -35,17 +36,18 @@ async def main():
         async def go(path):  # the panel's own navigation (outside the Home Assistant it lives in history.state)
             await a.evaluate("(el, p) => el._go(p)", path); await pg.wait_for_timeout(600)
         check("Casa" in await cards(), f"Casa is on the start screen ({await cards()})")
+        async def personalizar(lid="todo.casa"):  # Mais › Listas › the list (the same sheet)
+            await a.evaluate("(el, id) => el._openCustomize(el._list(id))", lid); await pg.wait_for_timeout(350)
+        labels = lambda: a.locator(".lists-panel .row .label").all_inner_texts()
 
-        # ---- the menu
+        # ---- the list page has no ⋯ any more
         await a.locator(".list-card", has_text="Casa").first.click(); await pg.wait_for_timeout(500)
-        await a.get_by_label("Opções da lista").click(); await pg.wait_for_timeout(350)
-        rows = [t.split("\n")[0].strip() for t in await sheet.locator(".menu-row").all_inner_texts()]
-        check(rows[:3] == ["Selecionar itens", "Personalizar", "Ocultar do início"], f"the menu: Selecionar itens (2.32), Personalizar and Ocultar do início ({rows})")
-        check(not any("Limpar concluídos" in r for r in rows), "nothing done yet: no Limpar concluídos")
-        await sheet.screenshot(path=f"{SP}/shots/rvm-menu.png")
+        check(await a.get_by_label("Opções da lista").count() == 0, "no ⋯ on the list page")
+        check(await a.locator(".detail-head .icon-btn").count() == 1, "only the Voltar in the head of the list")
 
-        # ---- Personalizar: name, color and icon, with the preview
-        await sheet.locator(".menu-row", has_text="Personalizar").click(); await pg.wait_for_timeout(350)
+        # ---- Personalizar from Mais › Listas: name, color and icon
+        await go("/listas")
+        await a.locator(".lists-panel .row .grow", has_text="Casa").first.click(); await pg.wait_for_timeout(350)
         # 2.76.0: Cor and Ícone fold by the title, like the other fields of choices (kept on the device)
         for nome, grade in (("Cor", ".swatches"), ("Ícone", ".icon-grid")):
             f = sheet.locator(f".field:has(> .flabel:text-is('{nome}'))")
@@ -66,17 +68,15 @@ async def main():
         check(await sheet.locator(".sw.on").get_attribute("aria-label") == "Azul", "the chosen color is checked")
         await sheet.screenshot(path=f"{SP}/shots/rvm-customize.png")
         await sheet.locator(".btn.primary", has_text="Salvar").click(); await pg.wait_for_timeout(600)
-        check((await a.locator(".page h1").first.inner_text()).strip() == "Casa da praia", "the list page shows the new name")
+        check("Casa da praia" in await labels(), f"Mais › Listas shows the new name ({await labels()})")
         await pg.goto("http://127.0.0.1:8099/?aba=listas"); await pg.wait_for_timeout(1500)
         check("Casa da praia" in await cards() and "Casa" not in await cards(), f"kept after reloading ({await cards()})")
         style = await a.locator(".list-card", has_text="Casa da praia").first.get_attribute("style")
         check("#2" in (style or "") or "--c:" in (style or ""), f"the card has its color ({(style or '')[:40]})")
 
-        # ---- 2.70.0: Sem cor and Sem ícone (the first choice of each), and the icons of Mostrar no início and Prazos
-        await a.locator(".list-card", has_text="Casa da praia").first.click(); await pg.wait_for_timeout(500)
-        await a.get_by_label("Opções da lista").click(); await pg.wait_for_timeout(300)
-        await sheet.locator(".menu-row", has_text="Personalizar").click(); await pg.wait_for_timeout(300)
-        for lab in ("Mostrar no início", "Prazos"):
+        # ---- 2.70.0: Sem cor and Sem ícone (the first choice of each), and the icons of Mostrar no início and Controlar prazos
+        await personalizar()
+        for lab in ("Mostrar no início", "Controlar prazos"):
             n = await sheet.locator(".row .label", has_text=lab).locator("svg.lbl-ic").count()
             check(n == 1, f"{lab} has its icon, like the other options")
         # 2.103.0 (o PADROES.md, Itens dentro de um campo): the options in the recessed box, a line between them
@@ -94,34 +94,32 @@ async def main():
         check(await card.locator(".tile").count() == 0, "the card has no icon, kept after reloading")
         check("var(--rv-text-2)" in style and "#" not in style, f"nor a color of the palette ({style[:60]})")
         await card.click(); await pg.wait_for_timeout(500)
-        await a.get_by_label("Opções da lista").click(); await pg.wait_for_timeout(300)
-        await sheet.locator(".menu-row", has_text="Personalizar").click(); await pg.wait_for_timeout(300)
+        await personalizar()
         check(await sheet.locator(".sw.on").get_attribute("aria-label") == "Sem cor" and await sheet.locator(".ig.on").get_attribute("aria-label") == "Sem ícone", "reopened: Sem cor and Sem ícone")
 
         # ---- Padrão: back to the name of the Home Assistant (and the color and icon of before)
         await sheet.locator(".btn", has_text="Padrão").click(); await pg.wait_for_timeout(150)
         check(await sheet.locator(".sw.on").get_attribute("aria-label") not in (None, "Sem cor") and await sheet.locator(".ig.on").get_attribute("aria-label") != "Sem ícone", "Padrão gives back a color and the icon")
         await sheet.locator(".btn.primary", has_text="Salvar").click(); await pg.wait_for_timeout(600)
-        await a.get_by_label("Opções da lista").click(); await pg.wait_for_timeout(300)
-        await sheet.locator(".menu-row", has_text="Personalizar").click(); await pg.wait_for_timeout(300)
+        await personalizar()
         await sheet.locator(".btn", has_text="Padrão").click(); await pg.wait_for_timeout(150)
         check(await sheet.locator(".field textarea").input_value() == "", "Padrão clears the name")
         await sheet.locator(".btn.primary", has_text="Salvar").click(); await pg.wait_for_timeout(600)
         check((await a.locator(".page h1").first.inner_text()).strip() == "Casa", "back to Casa")
 
-        # ---- Ocultar do início, and Mostrar no início
-        await a.get_by_label("Opções da lista").click(); await pg.wait_for_timeout(300)
-        await sheet.locator(".menu-row", has_text="Ocultar do início").click(); await pg.wait_for_timeout(500)
+        # ---- hiding from Mais › Listas (the switch of the list), and showing again
+        await go("/listas")
+        await a.get_by_label("Mostrar Casa", exact=True).click(); await pg.wait_for_timeout(500)
         await go("/minhas-listas")
         got = await cards()
         check("Casa" not in got and "Shopping list" in got, f"hidden from the start screen, the others still there ({got})")
         await go("/listas")
         mais = await a.locator(".page").first.inner_text()
         check("1 oculta" in mais, "Mais › Listas counts it as hidden")
-        await go("/lista/todo.casa")
-        await a.get_by_label("Opções da lista").click(); await pg.wait_for_timeout(300)
-        check(await sheet.locator(".menu-row", has_text="Mostrar no início").count() == 1, "the menu now offers Mostrar no início")
-        await sheet.locator(".menu-row", has_text="Mostrar no início").click(); await pg.wait_for_timeout(500)
+        await personalizar()
+        mostrar = sheet.locator(".row:has(.label:text-is('Mostrar no início')) input")
+        check(not await mostrar.is_checked(), "Personalizar: Mostrar no início off")
+        await mostrar.click(); await sheet.locator(".btn.primary", has_text="Salvar").click(); await pg.wait_for_timeout(600)
         await go("/minhas-listas")
         check("Casa" in await cards(), "back on the start screen")
 
@@ -136,17 +134,15 @@ async def main():
 
         # ---- Limpar concluídos asks first
         await a.locator(".items .item:not(.done)", has_text="Passar pano").locator(".check").click(); await pg.wait_for_timeout(1400)
-        await a.get_by_label("Opções da lista").click(); await pg.wait_for_timeout(300)
-        lim = sheet.locator(".menu-row", has_text="Limpar concluídos")
-        check(await lim.count() == 1 and "1" in await lim.inner_text(), "with one done: Limpar concluídos (1)")
+        lim = a.locator(".done-head .text-btn", has_text="Limpar")
+        check(await lim.count() == 1, "with one done: Limpar at the end of the list")
         await lim.click(); await pg.wait_for_timeout(300)
         conf = await sheet.inner_text()
         check("Limpar concluídos?" in conf and "1 item concluído vai ser apagado de “Casa”." in conf, f"asks first ({conf[:90]!r})")
         await sheet.screenshot(path=f"{SP}/shots/rvm-confirm.png")
         await sheet.locator(".btn", has_text="Cancelar").click(); await pg.wait_for_timeout(300)
         check(await a.locator(".item.done").count() + await a.locator(".done-toggle").count() >= 1, "Cancelar keeps it")
-        await a.get_by_label("Opções da lista").click(); await pg.wait_for_timeout(300)
-        await sheet.locator(".menu-row", has_text="Limpar concluídos").click(); await pg.wait_for_timeout(300)
+        await a.locator(".done-head .text-btn", has_text="Limpar").click(); await pg.wait_for_timeout(300)
         await sheet.locator(".btn.primary", has_text="Limpar").click(); await pg.wait_for_timeout(900)
         check("Concluídos apagados" in await a.locator(".toast").inner_text(), "Concluídos apagados")
         check(await a.locator(".done-toggle").count() == 0, "no done section any more")

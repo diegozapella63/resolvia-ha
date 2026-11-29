@@ -280,13 +280,12 @@ async def main():
         it = await item("Consertar a torneira")
         check(it and it.get("description") == "Vazando na cozinha" and it.get("due") == ymd(tomorrow), f"Desfazer: back with notes and deadline ({it})")
 
-        # ---- Limpar concluídos (⋯), right after completing (the toast must not cover the sheet's buttons)
+        # ---- Limpar concluídos (2.107.8: at the end of the done ones), right after completing (the toast must not cover the sheet's buttons)
         for t in ("Leite", "Passar pano"):
             await row(t).first.locator(".check").click(); await pg.wait_for_timeout(300)
         await pg.wait_for_timeout(900)
-        await pg.locator(".icon-btn[aria-label='Opções da lista']").click(); await pg.wait_for_timeout(300)
-        menu = pg.locator(".sheet .menu-row", has_text="Limpar concluídos")
-        check(await menu.count() == 1 and await menu.locator(".sub").inner_text() == "2", "⋯ has Limpar concluídos, with how many")
+        menu = pg.locator(".done-head .text-btn", has_text="Limpar")
+        check(await menu.count() == 1, "the done ones have Limpar")
         await menu.click(); await pg.wait_for_timeout(300)
         check(await pg.locator(".sheet .confirm-text").inner_text() == "2 itens concluídos vão ser apagados de “Casa”.", "it asks first, saying how many")
         await pg.locator(".sheet .btn", has_text="Cancelar").click(); await pg.wait_for_timeout(400)
