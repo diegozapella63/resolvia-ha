@@ -1,5 +1,10 @@
 # Mudanças
 
+## 2.110.5
+
+- No computador, os cards do Agora lado a lado ficam com a altura do maior. Um card fechado continua só com o título.
+- No computador, nas escolhas em botões (como Prazo, Onde e Cômodo), as setas para cima e para baixo vão para a linha de cima ou de baixo, na mesma coluna. Sem linha ali, vão para o campo de antes ou o seguinte.
+
 ## 2.110.4
 
 - Na pergunta **Salvar as mudanças?**, o Salvar agora é verde, como os outros botões de salvar.

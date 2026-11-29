@@ -3905,11 +3905,16 @@ export const styles = css`
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 18px;
-      align-items: start;
+      /* 2.110.5 (o dono: "a borda do card da direita do mesmo tamanho do da esquerda… respeitando quem é maior"): os dois
+         de uma linha com a altura do maior; um fechado fica só com o título */
+      align-items: stretch;
       margin-bottom: 18px;
     }
     .now-cards > .panel {
       margin: 0;
+    }
+    .now-cards > .panel.fechada {
+      align-self: start;
     }
     .now-cards > .panel:only-of-type {
       grid-column: 1 / -1;
