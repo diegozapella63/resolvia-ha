@@ -512,7 +512,16 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
   firstUpdated() {
     this._checkHeight();
     window.tecladoComputador({ raiz: () => this.renderRoot, janelas: ".sheet, .sair-caixa", adicionar: ".tab.fab" });
-    window.dobrarTudo.observar(this.renderRoot); // 2.112.0: o Abrir tudo e o Fechar tudo
+    // 2.112.0: o Abrir tudo e o Fechar tudo; 2.115.0, nas janelas também, numa linha logo depois do título (o dono: "faltou o
+    // abrir tudo e fechar tudo dentro das telas de cadastro")
+    window.dobrarTudo.observar(this.renderRoot, { janelas: [{ janela: ".sheet", cabeca: ".sheet-head", cabecas: ".field > .flabel[aria-expanded]" }] });
+    // 2.115.0 (o dono: "nas telas de configurações o abrir tudo e fechar vale para todas as abas"): por um instante, as
+    // Configurações desenham os cartões de todas as abas, e o Abrir tudo e o Fechar tudo tocam em todos
+    this.renderRoot.addEventListener("dobrartudo-todas", (e) => {
+      this._cfgTodas = !!e.detail.liga;
+      this.requestUpdate();
+      e.detail.espera = this.updateComplete;
+    });
     window.abaNova.ligar(this.renderRoot); // 2.113.0: a tela numa aba nova pelo botão do meio do mouse
     const foldOf = (e) => {
       const head = e.target.closest && e.target.closest(".panel.dobra > .mais-head");
@@ -2441,8 +2450,8 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
   /** 2.112.0 (o dono: "Em todas as telas de configurações, algum atalho para expandir e retrair TUDO, no resolvia isso vale
    *  para dentro das listas, vale para o agora, o buscar"): o botão do dobrartudo.js (o mesmo em todos os apps), à direita;
    *  linha: numa linha só dele (sem: dentro da linha da contagem). */
-  _dobrarTudo(cabecas, linha = true, min = 2) {
-    const b = html`<button type="button" class="dobrar-tudo" data-cabecas=${cabecas} data-escopo=".page" data-min=${min} hidden></button>`;
+  _dobrarTudo(cabecas, linha = true, min = 2, todas = false) {
+    const b = html`<button type="button" class="dobrar-tudo" data-cabecas=${cabecas} data-escopo=".page" data-min=${min} ?data-todas=${todas} hidden></button>`;
     return linha ? html`<div class="dobrar-linha">${b}</div>` : b;
   }
 
@@ -3807,11 +3816,12 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     // cartões de todas as abas, um embaixo do outro, sem as abas; o filtro é pelo texto de cada cartão (_buscaConfig)
     const busca = this._buscando("config");
     const de = { integracoes, dados: () => this._renderDataPanel(), aparencia: () => this._renderAppearanceTab(), opcoes: () => this._renderOptionsTab() };
-    const body = busca ? tabs.map(([k]) => (de[k] || de.opcoes)()) : (de[tab] || de.opcoes)();
+    // 2.115.0: o Abrir tudo e o Fechar tudo desenham todas as abas por um instante (_cfgTodas), para valer em todas
+    const body = busca || this._cfgTodas ? tabs.map(([k]) => (de[k] || de.opcoes)()) : (de[tab] || de.opcoes)();
     return html`
       <section class="page config-page">
         ${this._renderPageHead("Configurações", null, true)}
-        ${this._buscaCampo("config", "Procurar", false, "", this._dobrarTudo(".panel > .mais-head", false))}<p class="busca-nada" id="config-nada" hidden>Nenhuma configuração com isso.</p>
+        ${this._buscaCampo("config", "Procurar", false, "", this._dobrarTudo(".panel > .mais-head", false, 2, true))}<p class="busca-nada" id="config-nada" hidden>Nenhuma configuração com isso.</p>
         ${busca
           ? html`<div class="config-tudo">${body}</div>`
           : html`<div class="tabs-wrap"><div class="seg compact more-tabs" role="tablist" aria-label="Seções de Configurações" @scroll=${() => this._markTabs()}>

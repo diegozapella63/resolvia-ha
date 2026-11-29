@@ -20,7 +20,7 @@ O **Mais** (os três pontos na barra) é um menu, como no InventarIA. Cada linha
 
 **Busca rápida**: dentro de cada lista, em **Mais › Listas**, nas **Tarefas que se repetem**, na **Memória da IA** e nas **Configurações**, um campo no alto da lista filtra enquanto você escreve, sem diferenciar acento e maiúscula. Numa lista, procura no nome e nas notas dos itens; nas Configurações, nos cartões de todas as abas. O X limpa o campo e a lista volta inteira.
 
-**Abrir tudo e Fechar tudo**: na linha do campo de busca das Configurações, à direita, um toque fecha todos os cartões abertos (**Fechar tudo**) ou abre todos (**Abrir tudo**); o aparelho lembra, como no toque em cada um. Nos Gráficos, o mesmo fica no fim de uma linha fina; numa lista, ao lado do Procurar item, para os grupos e os Concluídos.
+**Abrir tudo e Fechar tudo**: na linha do campo de busca das Configurações, à direita, um toque fecha todos os cartões abertos, de todas as abas (**Fechar tudo**), ou abre todos (**Abrir tudo**); o aparelho lembra, como no toque em cada um. Nas janelas com dois campos que fecham ou mais, o mesmo fica logo abaixo do título, à direita. Nos Gráficos, o mesmo fica no fim de uma linha fina; numa lista, ao lado do Procurar item, para os grupos e os Concluídos.
 
 **Mudanças sem salvar**: numa janela com **Salvar** (o item, o Personalizar de uma lista, o Alterar vários), se você mudou algo e toca no X, fora da janela ou no Voltar, o app pergunta **Salvar as mudanças?**. **Descartar** fecha sem salvar e **Salvar** salva. Tocar fora da pergunta continua editando; o Voltar de novo fecha sem salvar.
 

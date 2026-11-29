@@ -2285,6 +2285,10 @@ export const styles = css`
   .dobrar-linha:has(> .dobrar-tudo[hidden]) {
     display: none;
   }
+  /* 2.115.0: nas janelas, logo depois do título (o dobrartudo.js põe) */
+  .sheet .dobrar-linha.dt-janela {
+    margin: -6px 0 8px;
+  }
   .res-head .dobrar-tudo {
     margin-left: auto;
   }
