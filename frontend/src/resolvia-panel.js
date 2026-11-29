@@ -2557,7 +2557,6 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
             ${l.group ? html`<div class="overline">${l.group}</div>` : nothing}
             <h1 class="display">${l.name}</h1>
           </div>
-          <button class="icon-btn" @click=${() => this._openSheet("listmenu", { listId: l.id })} aria-label="Opções da lista">${icon("ellipsis")}</button>
         </div>
 
         ${total
@@ -4058,7 +4057,6 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
     if (!this._sheet) return nothing;
     let body = nothing;
     if (this._sheet === "item") body = this._renderItemSheet();
-    else if (this._sheet === "listmenu") body = this._renderListMenu();
     else if (this._sheet === "customize") body = this._renderCustomize();
     else if (this._sheet === "confirm") body = this._renderConfirm();
     else if (this._sheet === "backups") body = this._renderBackups();
@@ -4471,28 +4469,6 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
             <button class="text-btn inline" @click=${() => this._goAiSettings()}>${icon("sparkles")}Ver IA</button></span></div>`
         : nothing}
       ${error}
-    `;
-  }
-
-  _renderListMenu() {
-    const l = this._list(this._form.listId);
-    if (!l) return nothing;
-    return html`
-      <div class="sheet-head">
-        <h3 class="display">${icon(l.icon || "list-todo", "sh-ic")}${l.name}</h3>
-        <button class="icon-btn" @click=${() => this._closeSheet()} aria-label="Fechar">${icon("x")}</button>
-      </div>
-      ${has(l.features, F.DELETE) && (l.items || []).some((i) => !isDone(i))
-        ? html`<button class="menu-row" @click=${() => (this._closeSheet(), this._startSelect(l))}>${icon("square-check-big")}Selecionar itens<span class="sub">para mover de lista</span></button>`
-        : nothing}
-      <button class="menu-row" @click=${() => this._openCustomize(l)}>${icon("palette")}Personalizar<span class="sub">${l.canDue && this._dueOn() ? "nome, cor, ícone, prazos" : "nome, cor, ícone"}</span></button>
-      <button class="menu-row" @click=${() => (this._closeSheet(), this._saveListPrefs(l.id, { hidden: l.hidden ? null : true }))}>${icon(l.hidden ? "eye" : "eye-off")}${l.hidden ? "Mostrar no início" : "Ocultar do início"}</button>
-      ${this.hass.user && this.hass.user.is_admin
-        ? html`<button class="menu-row" @click=${() => this._openInHA(`/todo?entity_id=${l.id}`)}>${icon("external-link")}Abrir na tela padrão do HA</button>`
-        : nothing}
-      ${has(l.features, F.DELETE) && l.done
-        ? html`<button class="menu-row danger" @click=${() => this._confirmClearDone(l)}>${icon("brush-cleaning")}Limpar concluídos<span class="sub">${l.done}</span></button>`
-        : nothing}
     `;
   }
 

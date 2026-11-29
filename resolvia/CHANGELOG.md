@@ -1,5 +1,12 @@
 # Mudanças
 
+## 2.107.8
+
+- Na tela de uma lista saíram os **três pontinhos**. Tudo o que eles abriam está em outro lugar:
+  - o **Selecionar**, na linha da contagem;
+  - o **Personalizar** e o **Ocultar**, em Mais › Listas;
+  - o **Limpar** dos concluídos, no fim da lista.
+
 ## 2.107.7
 
 - Na **Memória da IA**, o botão se chama **Adicionar na memória**, com o +, como em todos os apps.
