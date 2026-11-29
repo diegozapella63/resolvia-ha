@@ -181,3 +181,5 @@ Respostas curtas, em português. Ao terminar uma mudança: o que mudou, a versã
 2.107.1 (a revisão do GitHub depois da 2.107.0): o `#dados .sec-actions.two` é uma grade de duas colunas iguais (250 px cada no computador; sem o ícone em 359 px ou menos): com o flex, o Criar backup e o Ver backups davam 153 e 155 px. Os testes visuais do Apagar da confirmação clicam no `.btn.danger` (`rv_leftover`, `rv_ui292`), e o `rv_homesearch` deixa as listas de compras de fora (desde a 2.106.0 elas entram no Comece por aqui como as outras). Testes: `rv_inactive` (os dois lado a lado, do mesmo tamanho).
 
 2.107.2 (o «Como escrever» do PADROES.md: "uma ideia por frase; até 20 palavras"): as frases de mais de 25 palavras da tela ficaram mais curtas (o aviso do microfone no `voice.js`, igual nos três apps em Lit, e o da câmera).
+
+2.107.3 (a revisão dos padrões da família, o PADROES.md: «uma altura só, 50 px»): o `.now-order` (o **Ordem dos cards** do Agora) com 50 px; era 48.

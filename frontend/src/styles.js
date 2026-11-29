@@ -463,7 +463,7 @@ export const styles = css`
     justify-content: center;
     gap: 8px;
     width: 100%;
-    min-height: 48px;
+    min-height: 50px; /* o PADROES.md: uma altura só */
     padding: 10px 4px 14px;
     color: var(--rv-muted);
     font-weight: 600;

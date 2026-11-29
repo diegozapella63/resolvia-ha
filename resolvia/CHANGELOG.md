@@ -1,5 +1,9 @@
 # Mudanças
 
+## 2.107.3
+
+- O botão **Ordem dos cards**, no fim do Agora, com a mesma altura dos outros botões.
+
 ## 2.107.2
 
 - Textos mais curtos nos avisos do microfone e da câmera num endereço sem https.
