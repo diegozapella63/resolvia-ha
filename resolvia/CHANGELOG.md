@@ -1,5 +1,9 @@
 # Mudanças
 
+## 2.110.6
+
+- No computador, o F2 abre o Adicionar e o F4 toca no Salvar (o botão verde) da janela aberta; sem janela, o F4 toca no botão verde do cartão onde você está. Passando o mouse, o botão mostra a tecla.
+
 ## 2.110.5
 
 - No computador, os cards do Agora lado a lado ficam com a altura do maior. Um card fechado continua só com o título.
