@@ -988,6 +988,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
   }
 
   _onPopState() {
+    this._sobra = false; // 2.114.3: a entrada que sobrou da câmera saiu (o Voltar na escolha da foto)
     // o PADROES.md (o dono: "se eu clico em voltar enquanto está gravando não deve sair do app, só deve parar de gravar"):
     // a gravação e o menu do clipe (ou as perguntas prontas) da Conversa têm a entrada deles (_overSync); o Voltar que a tira
     // só para a gravação ou fecha o menu, e a janela continua aberta
@@ -1090,27 +1091,41 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     this._chatStop();
     const sub = !!this._parentSheet && !!(history.state && history.state.rvSub);
     const passo = !!(history.state && history.state.rvStep);
+    const sobra = this._sobra && !passo && !sub;
+    this._sobra = false;
     this._parentSheet = null;
     this._passo = false;
     this._sheet = null;
     this._form = null;
     if (history.state && history.state.rvSheet) {
       if (silent) history.replaceState({ ...history.state, rvSheet: false, rvSub: false, rvStep: false, rvOver: false }, "");
-      else history.go(-((sub ? 2 : 1) + (passo ? 1 : 0) + (history.state.rvOver ? 1 : 0))); // the entry of the microphone or of the clip goes too
+      else history.go(-((sub ? 2 : 1) + (passo || sobra ? 1 : 0) + (history.state.rvOver ? 1 : 0))); // the entry of the microphone or of the clip goes too
     }
   }
 
   /** 2.114.1 (o dono, no MemorIA: "quando clico em voltar deve voltar mas ele fecha a tela de novo"): no Ler com IA, o Colar
    *  mensagem e as fotos ganham uma entrada no histórico (rvStep); o Voltar e a seta voltam para as opções. Aberto do Novo
    *  item, não: ali o Voltar volta para ele. */
-  _passoEntra() {
+  _passoEntra(troca = false) {
     if (this._sheet !== "import" || this._parentSheet || (history.state && history.state.rvStep)) return;
+    // 2.114.3: depois da câmera, a entrada dela vira a do passo (troca), sem voltar e pôr outra: uma entrada posta logo depois
+    // de um Voltar, sem um toque novo, o Chrome pula, e o Voltar fechava a janela
+    const st = { ...(history.state || {}), rvStep: true, rvOver: false, rvCam: false };
     try {
-      history.pushState({ ...(history.state || {}), rvStep: true, rvOver: false }, "");
+      if (troca || this._sobra) history.replaceState(st, "");
+      else history.pushState(st, "");
       this._passo = true;
     } catch (e) {
       /* ignore */
     }
+    this._sobra = false;
+  }
+
+  /** 2.114.3: desistiu da escolha da foto depois da câmera (o Escolher foto dela): a entrada que sobrou da câmera sai. */
+  _sobraSai() {
+    if (!this._sobra) return;
+    this._sobra = false;
+    if (history.state && history.state.rvSheet && !history.state.rvStep && !history.state.rvSub) history.back();
   }
 
   /** 2.114.0: uma janela aberta de dentro de outra (o Colar mensagem, as fotos e o Digitalizar do Novo item): o Voltar, o X
@@ -1124,11 +1139,12 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     // troca: a entrada da câmera (que já saiu da tela) vira a desta janela, sem entrada nova
     const st = { ...(history.state || {}), rvSheet: true, rvSub: true, rvOver: false, rvCam: false };
     try {
-      if (troca) history.replaceState(st, "");
+      if (troca || this._sobra) history.replaceState(st, "");
       else history.pushState(st, "");
     } catch (e) {
       /* ignore */
     }
+    this._sobra = false;
   }
 
   /** As fotos e a câmera do Novo item: o Ler com IA abre por cima dele (o Voltar volta); fora dele, o de sempre. */
@@ -1658,7 +1674,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     let files = [...(ev.target.files || [])].filter((f) => !f.type || f.type.startsWith("image/") || isPdf(f)).slice(0, 6);
     ev.target.value = "";
     if (files.some(isPdf)) files = [files.find(isPdf)];
-    if (!files.length) return;
+    if (!files.length) return this._sobraSai();
     if (this._sheet !== "import") this._importDaqui();
     const appending = this._form.step === "review";
     this._setForm({ step: "loading", error: null, loadingText: "Preparando as fotos…", prevStep: appending ? "review" : "pick" });
@@ -1857,6 +1873,12 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
       this._importDaqui(true);
       return this._readImages(shots, false);
     }
+    // 2.114.3: no Ler com IA, a entrada da câmera vira a do passo, e o Voltar volta para as opções
+    if (!chat && !fotos && !appending && this._sheet === "import" && !this._parentSheet && history.state && history.state.rvCam && !history.state.rvStep) {
+      this._closeCamera(true);
+      this._passoEntra(true);
+      return this._readImages(shots, false);
+    }
     this._closeCamera();
     if (chat) return this._chatAddShots(shots);
     if (fotos) return this._addTaskShots(shots); // 2.94.0: o Tirar foto da tarefa
@@ -1873,6 +1895,19 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     if (this._cam && this._cam.fotos) {
       this._closeCamera();
       return this._taskPhotoInput();
+    }
+    // 2.114.3: no Novo item e no Ler com IA, a entrada da câmera fica para a escolha da foto (a janela ou o passo a troca);
+    // desistindo, sai (_sobraSai)
+    const daqui = (this._sheet === "item" && this._form && this._form.mode === "add") || (this._sheet === "import" && !this._parentSheet);
+    if (!appending && daqui && history.state && history.state.rvCam && !history.state.rvStep) {
+      this._closeCamera(true);
+      try {
+        history.replaceState({ ...history.state, rvCam: false }, "");
+        this._sobra = true;
+      } catch (e) {
+        /* ignore */
+      }
+      return this._pickFiles("scan");
     }
     this._closeCamera();
     if (appending && this._form) this._setForm({ step: "review" });
@@ -2381,8 +2416,8 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
         </div>
         ${this._renderSheet()} ${this._renderToast()} ${this._renderCamera()} ${this._renderPhotoView()}
         ${this._canImport()
-          ? html`<input id="rv-photos" class="sr" type="file" accept="image/*,application/pdf" ?multiple=${!this._isHaAndroid()} tabindex="-1" aria-hidden="true" @change=${(e) => this._onFiles(e)} />
-              <input id="rv-scan" class="sr" type="file" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true" @change=${(e) => this._onFiles(e)} />`
+          ? html`<input id="rv-photos" class="sr" type="file" accept="image/*,application/pdf" ?multiple=${!this._isHaAndroid()} tabindex="-1" aria-hidden="true" @change=${(e) => this._onFiles(e)} @cancel=${() => this._sobraSai()} />
+              <input id="rv-scan" class="sr" type="file" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true" @change=${(e) => this._onFiles(e)} @cancel=${() => this._sobraSai()} />`
           : nothing}
       </div>
     `;
