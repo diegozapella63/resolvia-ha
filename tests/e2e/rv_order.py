@@ -45,7 +45,7 @@ async def main():
         # To-do list gets 3 more: 5 pending, more than Casa (3)
         await pg.locator(".list-card", has_text="To-do list").click(); await pg.wait_for_timeout(600)
         for t in ("Item A", "Item B", "Item C"):
-            await pg.locator(".quick input").fill(t); await pg.locator(".quick input").press("Enter"); await pg.wait_for_timeout(500)
+            await pg.locator("resolvia-panel").evaluate("(el, t) => el._call('add_item', { item: t }, el._view().id)", t); await pg.wait_for_timeout(500)
         await pg.locator(".tab", has_text="Listas").click(); await pg.wait_for_timeout(800)
         names = [t.strip() for t in await pg.locator(".list-card .lc-title").all_inner_texts()]
         pend = [int(t) if t.strip().isdigit() else 0 for t in await pg.locator(".list-card .lc-num").all_inner_texts()]

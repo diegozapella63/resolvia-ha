@@ -1,4 +1,4 @@
-# ResolvIA: the items of a list: reorder, quick add (one, several pasted lines), edit (text, notes, date, time), complete and Desfazer, uncheck, delete and Desfazer, Limpar concluídos, + choosing the list, move to another list.
+# ResolvIA: the items of a list: reorder, add with the + below, edit (text, notes, date, time), complete and Desfazer, uncheck, delete and Desfazer, Limpar concluídos, + choosing the list, move to another list.
 import os as _os
 CRONOLOGIA = _os.environ.get("E2E_CRONOLOGIA", "")
 RESOLVIA = _os.environ.get("E2E_RESOLVIA", "")
@@ -89,30 +89,22 @@ async def main():
         ha_order = [i["uid"] for i in await items() if i["status"] == "needs_action"]
         check(ha_order == keys1, f"Home Assistant has the new order ({ha_order})")
 
-        # ---- quick add: Enter, the + button, blank does nothing
-        quick = pg.locator(".quick input")
-        check(await quick.get_attribute("placeholder") == "Adicionar item…", "the quick field")
-        await quick.fill("Comprar pilhas"); await quick.press("Enter")
-        check(await wait_until(lambda: item("Comprar pilhas")), "Enter adds the item to Home Assistant")
+        # ---- 2.108.1 (o dono: "tirar o adicionar item lá de cima, já tem o botão padrão embaixo"): no field at the top; the +
+        # of the bar adds to this list
+        check(await pg.locator("resolvia-panel").evaluate("el => !el.renderRoot.querySelector('.quick')"), "no Adicionar item field at the top")
+        async def add(t):
+            await pg.locator(".tab.fab").click(); await pg.wait_for_timeout(400)
+            await pg.locator(".sheet textarea").nth(0).fill(t)
+            await pg.locator(".sheet .btn.primary", has_text="Adicionar").click(); await pg.wait_for_timeout(700)
+        await add("Comprar pilhas")
+        check(await wait_until(lambda: item("Comprar pilhas")), "the + adds the item to Home Assistant")
         await pg.wait_for_timeout(300)
-        check(await row("Comprar pilhas").count() == 1 and await quick.input_value() == "", "it shows up, the field is empty again")
-        await quick.fill("Ligar para o encanador"); await pg.locator(".quick .add-btn").click()
-        check(await wait_until(lambda: item("Ligar para o encanador")), "the + button adds too")
-        n = len(await items())
-        await quick.fill("    "); await quick.press("Enter"); await pg.wait_for_timeout(500)
-        check(len(await items()) == n, "a blank line adds nothing")
-
-        # ---- several lines pasted: one item per line
-        prevented = await quick.evaluate(PASTE, "Leite\n  Ovos  \n\nPão de forma\r\n")
-        check(prevented, "pasting several lines is handled by the app")
-        check(await wait_until(last3), "one item per line, trimmed, in order, blank lines skipped")
-        toast = await pg.locator(".toast span").inner_text()
-        check(toast == "3 itens adicionados", f"toast ({toast})")
-        await pg.screenshot(path=f"{SP}/shots/rvit-pasted.png")
-        n = len(await items())
-        prevented = await quick.evaluate(PASTE, "Uma linha só")
-        await pg.wait_for_timeout(400)
-        check(not prevented and len(await items()) == n, "one pasted line is left to the field (nothing added)")
+        check(await row("Comprar pilhas").count() == 1, "it shows up")
+        await add("Ligar para o encanador")
+        check(await wait_until(lambda: item("Ligar para o encanador")), "and another one")
+        for t in ("Leite", "Ovos", "Pão de forma"):
+            await pg.locator("resolvia-panel").evaluate("(el, t) => el._call('add_item', { item: t }, el._view().id)", t)
+        check(await wait_until(last3), "three more, in order")
 
         # ---- edit: text, notes, date and time
         await open_edit("Comprar pilhas")

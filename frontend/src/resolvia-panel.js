@@ -1206,38 +1206,6 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     } else if (points || mirrored) this._takePoints(list, item);
   }
 
-  _quickAdd(ev, list) {
-    ev.preventDefault();
-    const input = ev.currentTarget.querySelector("input");
-    this._addLines(list, [input.value], input);
-  }
-
-  _onQuickPaste(ev, list) {
-    // Pasting several lines adds one item per line.
-    const text = ev.clipboardData && ev.clipboardData.getData("text");
-    if (text && /\n/.test(text.trim())) {
-      ev.preventDefault();
-      this._addLines(list, text.split(/\r?\n/), ev.currentTarget);
-    }
-  }
-
-  async _addLines(list, rawLines, input) {
-    const lines = rawLines.map((s) => s.trim()).filter(Boolean);
-    if (!lines.length) return;
-    const before = input.value;
-    input.value = "";
-    input.focus();
-    this._haptic("light");
-    for (const line of lines) {
-      const ok = await this._call("add_item", { item: line }, list.id);
-      if (!ok) {
-        input.value = before || line;
-        return;
-      }
-    }
-    if (lines.length > 1) this._showToast(`${lines.length} itens adicionados`);
-  }
-
   _dueFields(list, date, time, clearing) {
     const f = list.features;
     if (!date) {
@@ -2579,25 +2547,16 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
             <h1 class="display">${l.name}</h1>
           </div>
         </div>
-        ${l.items && l.items.length > 1 ? this._buscaCampo("itens", "Procurar item", !!items && !items.length, "Nenhum item com isso.") : nothing}
-
         ${total
           ? html`<div class="progress">
               <span>${l.done} de ${total} resolvidos</span>
               <span class="bar"><i style="width:${Math.round((l.done / total) * 100)}%"></i></span>
             </div>`
           : nothing}
-        ${canCreate
-          ? html`<div class="quick">
-              <form @submit=${(e) => this._quickAdd(e, l)}>
-                <input type="text" enterkeyhint="done" autocomplete="off" placeholder="Adicionar item…" aria-label="Novo item" @paste=${(e) => this._onQuickPaste(e, l)} />
-                ${this._canImport()
-                  ? html`<button class="imp-btn" type="button" aria-label="Importar de mensagem ou foto" @click=${() => this._openImport(l.id)}>${icon("scan-text")}</button>`
-                  : nothing}
-                <button class="add-btn" type="submit" aria-label="Adicionar">${icon("plus")}</button>
-              </form>
-            </div>`
-          : nothing}
+        ${/* 2.108.1 (o dono: "procurar item deixar abaixo do 0 de 18 resolvidos"; "tirar o adicionar item lá de cima, já tem o
+             botão padrão embaixo"): a busca embaixo do progresso; o item novo pelo Adicionar do meio, que nesta tela é
+             desta lista */ ""}
+        ${l.items && l.items.length > 1 ? this._buscaCampo("itens", "Procurar item", !!items && !items.length, "Nenhum item com isso.") : nothing}
         ${l.unavailable
           ? html`<div class="panel"><div class="empty"><div class="em-icon">${icon("circle-alert")}</div><h3>Lista indisponível</h3><p>O Home Assistant não está conseguindo falar com a integração desta lista agora.</p></div></div>`
           : !items
@@ -2622,7 +2581,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
                           <p>Tudo nesta lista foi feito.</p>`
                       : html`<div class="em-icon">${icon(l.icon)}</div>
                           <h3>Lista vazia</h3>
-                          <p>${canCreate ? "Escreva acima e toque em + para adicionar o primeiro item." : "Esta lista não aceita itens novos por aqui."}</p>`}
+                          <p>${canCreate ? "Toque no + embaixo para adicionar o primeiro item." : "Esta lista não aceita itens novos por aqui."}</p>`}
                   </div>
                 </div>`}
         ${done.length

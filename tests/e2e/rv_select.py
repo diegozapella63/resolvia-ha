@@ -39,7 +39,7 @@ async def main():
         await sel.click(); await pg.wait_for_timeout(400)
         head = (await a.locator(".sel-head h1").inner_text()).strip()
         rows = a.locator(".item.selecting")
-        check(head == "Selecionar" and await rows.count() == 3 and await a.locator(".quick").count() == 0, f"selecting: the pending items, no Adicionar ({head}, {await rows.count()})")
+        check(head == "Selecionar" and await rows.count() == 3 and await a.locator(".progress").count() == 0, f"selecting: the pending items, nothing else ({head}, {await rows.count()})")
         mover = a.locator(".sel-bar .btn")
         check(await mover.is_disabled(), "Mover off with nothing selected")
         await rows.filter(has_text="Pagar conta de luz").click(); await pg.wait_for_timeout(150)
@@ -53,7 +53,7 @@ async def main():
         check(await a.locator(".item.selecting.picked").count() == 0, "Nenhum unpicks all")
         # × cancels
         await a.locator(".sel-head .icon-btn[aria-label='Cancelar seleção']").click(); await pg.wait_for_timeout(300)
-        check(await a.locator(".item.selecting").count() == 0 and await a.locator(".quick").count() == 1, "× leaves the selection")
+        check(await a.locator(".item.selecting").count() == 0 and await a.locator(".progress").count() == 1, "× leaves the selection")
         # holding an item (long press / right click) starts with it picked
         await a.locator(".item", has_text="Pagar conta de luz").locator(".it-body").click(button="right"); await pg.wait_for_timeout(300)
         check(await a.locator(".item.selecting.picked", has_text="Pagar conta de luz").count() == 1 and (await a.locator(".sel-head h1").inner_text()).strip() == "1 selecionado", "holding an item starts selecting with it")

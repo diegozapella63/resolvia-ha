@@ -143,7 +143,7 @@ async def main():
         await pg.wait_for_timeout(1200)
         await pg.locator(".list-card", has_text="Lista antiga").click(); await pg.wait_for_timeout(600)
         check(await pg.locator(".items .item .it-text").all_inner_texts() == ["Item velho"], "a list without item subscriptions still shows its items")
-        await pg.locator(".quick input").fill("Item novo"); await pg.locator(".quick input").press("Enter"); await pg.wait_for_timeout(900)
+        await pg.locator("resolvia-panel").evaluate("(el, t) => el._call('add_item', { item: t }, el._view().id)", "Item novo"); await pg.wait_for_timeout(900)
         check(await pg.locator(".items .item .it-text").all_inner_texts() == ["Item velho", "Item novo"], "and follows the changes")
         await pg.locator(".items .item", has_text="Item velho").locator(".check").click(); await pg.wait_for_timeout(1500)
         check(await pg.locator(".done-toggle").count() == 1 and "1 de 2 resolvidos" in await pg.locator(".progress").inner_text(), "completing works there too")

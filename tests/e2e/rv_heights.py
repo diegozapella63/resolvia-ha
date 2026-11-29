@@ -10,7 +10,7 @@ SP = _os.environ.get("E2E_TMP", "/tmp")
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
 URL = "file://" + _os.path.join(ROOT, "preview", "resolvia-preview.html")
 H = 50
-CONTROLS = ".btn, .select, .seg, .pick, .field input[type=text], .search-box, .quick form"
+CONTROLS = ".btn, .select, .seg, .pick, .field input[type=text], .search-box, .busca-rapida input"
 MEASURE = """(sel) => { const out = [];
   const walk = (root) => { root.querySelectorAll(sel).forEach((e) => { const r = e.getBoundingClientRect();
       if (r.width > 4 && e.offsetHeight && getComputedStyle(e).visibility !== 'hidden' && !e.closest('.imp-tiles')) out.push([e.offsetHeight, e.className + ' ' + (e.textContent || e.placeholder || '').replace(/\\s+/g, ' ').trim().slice(0, 30)]); });

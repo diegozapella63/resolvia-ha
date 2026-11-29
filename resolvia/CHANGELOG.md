@@ -1,5 +1,10 @@
 # Mudanças
 
+## 2.108.1
+
+- Dentro de uma lista, o **Procurar item** fica logo embaixo do «0 de 18 resolvidos».
+- Saiu o campo **Adicionar item** do alto da lista. O **+** embaixo adiciona nesta lista, e o **Ler com a IA** fica no Novo item.
+
 ## 2.108.0
 
 - **Busca rápida**: um campo no alto da lista, sempre à vista, que filtra enquanto você escreve, sem diferenciar acento e maiúscula. Está dentro de cada lista (procura no nome e nas notas dos itens), em **Mais › Listas**, nas **Tarefas que se repetem**, na **Memória da IA** e nas **Configurações** (aí procura nos cartões de todas as abas). O X limpa o campo.

@@ -50,7 +50,6 @@ async def main():
         check("oculta" not in await pg.locator(".page").first.inner_text(), "no 'lista oculta' line on the home")
         check(await pg.locator(".mic-top:not(.chat-top):visible").count() == 1, "AI on: Falar at the top")
         await pg.locator(".list-card", has_text="Casa").click(); await pg.wait_for_timeout(500)
-        check(await pg.locator(".quick .imp-btn").count() == 1, "AI on: the list has the import button")
         check(await pg.locator(".mic-top:not(.chat-top):visible").count() == 1, "AI on: Falar in the list")
         await pg.locator(".tab", has_text="Mais").click(); await pg.wait_for_timeout(300)
         await pg.locator(".more-row", has_text="Configurações").click(); await pg.wait_for_timeout(400)
@@ -68,7 +67,6 @@ async def main():
             if await pg.locator(".list-card", has_text="Casa").count(): break
             await pg.locator(".tab", has_text="Listas").click(); await pg.wait_for_timeout(400)
         await pg.locator(".list-card", has_text="Casa").click(); await pg.wait_for_timeout(500)
-        check(await pg.locator(".quick .imp-btn").count() == 0, "off: no import button in the list")
         check(await pg.locator(".mic-top:not(.chat-top):visible").count() == 0, "off: no Falar in the list")
         await pg.locator(".tab", has_text="Listas").click(); await pg.wait_for_timeout(500)
         check(await pg.locator(".mic-top:not(.chat-top):visible").count() == 0, "off: no Falar at the top")

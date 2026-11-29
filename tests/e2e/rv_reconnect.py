@@ -85,9 +85,8 @@ async def main():
         stop("fake")
         await pg.wait_for_timeout(1500)
         check(await offline.count() == 0 and len(await texts()) >= 3, "Home Assistant gone: the list stays on the screen")
-        quick = pg.locator(".quick input")
-        await quick.fill("Feito sem o Home Assistant"); await quick.press("Enter"); await pg.wait_for_timeout(500)
-        check(await quick.input_value() == "", "an item typed meanwhile is accepted")
+        # 2.108.1: the item goes by the + of the bar (the field at the top left): added meanwhile, it waits for Home Assistant
+        await pg.locator("resolvia-panel").evaluate("(el) => { el._call('add_item', { item: 'Feito sem o Home Assistant' }, el._view().id); }"); await pg.wait_for_timeout(500)
         await pg.screenshot(path=f"{SP}/shots/rvc-ha-down.png")
         procs["fake"] = start_fake()
         # the fake comes back with its first items: the screen follows Home Assistant again

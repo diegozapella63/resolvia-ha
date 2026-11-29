@@ -55,7 +55,8 @@ async def main():
             return await pg.locator(".detail-head h1").inner_text()
         async def facts():
             return {
-                "quick": await pg.locator(".quick input").count(),
+                # 2.108.1: no field at the top any more; the list takes new items (the + of the bar adds to it)
+                "quick": await pg.locator("resolvia-panel").evaluate("el => { const l = el._list(el._view().id); return l && (l.features & 1) && !l.unavailable ? 1 : 0; }"),
                 "grips": await pg.locator(".panel.items .grip").count(),
                 "rows": await pg.locator(".panel.items").first.locator(".item").count(),
                 "disabled": await pg.locator(".panel.items .item .check[disabled]").count(),
@@ -208,7 +209,7 @@ async def main():
         # ---- not answering
         await open_list("CalDAV")
         txt = await pg.locator(".page").inner_text()
-        check("Lista indisponível" in txt and await pg.locator(".quick input").count() == 0, "unavailable: says so, no field")
+        check("Lista indisponível" in txt and await pg.locator("#busca-itens").count() == 0, "unavailable: says so, no field")
 
         # ---- no list takes new items: + says so
         creat = [CASA, ALEXA, "todo.notas_e_rotinas_do_alexa_to_do_list", "todo.analise_dos_dispositivos_problem_list", COMPRAS, GOOGLE]

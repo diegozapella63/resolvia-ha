@@ -45,7 +45,7 @@ async def main():
         check(await first.get_attribute("aria-current") == "page" and await side.locator(".side-link[aria-current='page']").count() == 0, "the list is the current one")
         check(names[0] in await a.locator(".page h1").first.inner_text(), "and it opens")
         # in a list, the box at the top adds to it
-        await a.locator(".quick input").fill("Comprar lâmpada"); await a.locator(".quick input").press("Enter"); await pg.wait_for_timeout(1000)
+        await a.evaluate("(el, t) => el._call('add_item', { item: t }, el._view().id)", "Comprar lâmpada"); await pg.wait_for_timeout(1000)
         check("Comprar lâmpada" in await a.locator(".page").first.inner_text(), "the item goes to the list")
         # Adicionar item at the top right (like the InventarIA): a window in the middle
         check(await side.locator(".side-add").count() == 0, "no Adicionar on the sidebar: it is at the top right")
