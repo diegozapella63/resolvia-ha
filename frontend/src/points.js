@@ -194,7 +194,7 @@ export const PointsMixin = (Base) =>
         </div>`;
       if (!on) {
         return html`<div class="panel" id="recompensas">
-          ${this._secHead("trophy", "Recompensas", "Pontos no placar do CronologIA para quem concluir.")}
+          ${this._secHead("trophy", "CronologIA", "Os pontos de quem conclui vão para as Recompensas do CronologIA.")}
           ${sw}
         </div>`;
       }
@@ -210,7 +210,7 @@ export const PointsMixin = (Base) =>
               text: `${pl.participantes.join(" × ")} · fecha ${PERIOD[pl.periodo] || "toda semana"}. ${pl.eu ? `Neste usuário, os pontos vão para ${pl.eu}.` : "Este usuário do Home Assistant não está no placar: ao concluir, o app pergunta quem fez."}`,
             };
       return html`<div class="panel" id="recompensas">
-        ${this._secHead("trophy", "Recompensas", "Pontos no placar do CronologIA para quem concluir.")}
+        ${this._secHead("trophy", "CronologIA", "Os pontos de quem conclui vão para as Recompensas do CronologIA.")}
         ${sw}
         <div class="sub-op"><div class="sub-box"><div class="ai-state ${state.tone}"><span class="dot"></span><div><b>${state.title}</b><span>${state.text}</span></div></div></div></div>
       </div>`;

@@ -1,5 +1,12 @@
 # Mudanças
 
+## 2.107.5
+
+- A tela de uma lista ganhou o alto das outras telas: a linha do ResolvIA com o Conversar e o Falar e, ao lado do nome, o ícone da lista num quadrado.
+- Antes dos itens de uma lista, a contagem e o **Selecionar**, como no Buscar.
+- O **Voltar** do celular sai do Selecionar (na lista e no Buscar) e fica na mesma tela.
+- Em Integrações, o cartão do placar se chama **CronologIA**, como o do InventarIA.
+
 ## 2.107.4
 
 - Gravando, o **Voltar** do celular só para de gravar: a janela continua aberta.

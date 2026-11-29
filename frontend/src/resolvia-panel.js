@@ -808,6 +808,12 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
 
   _go(path, replace = false, extra = null) {
     if (this._sheet) this._closeSheet(true);
+    // leaving a screen while selecting: the new screen takes the place of the entry of the selection
+    if (history.state && history.state.rvSel && !this._sheet) {
+      this._sel = null;
+      this._bsel = null;
+      replace = true;
+    }
     const depth = ((history.state && history.state.rvDepth) || 0) + (replace ? 0 : 1);
     const state = { ...(extra || {}), rvDepth: depth };
     if (this._inHA()) {
@@ -940,6 +946,25 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
       if (voz && this._form && this._form.step === "voice") this._setForm({ rec: "off" });
       history.pushState({ ...(history.state || {}), rvSheet: true }, "");
       this.requestUpdate();
+      return;
+    }
+    if (this._selPopAfter && !(history.state && history.state.rvSheet)) {
+      this._selPopAfter = false;
+      if (this._sheet) {
+        this._sheet = null;
+        this._form = null;
+      }
+      if (history.state && history.state.rvSel) {
+        this._selPop = true;
+        history.back();
+        return;
+      }
+    }
+    // the entry of the selection went out (Back, or the X): the selection ends, on the same screen
+    if (!(history.state && history.state.rvSel) && (this._sel || this._bsel || this._selPop) && !this._sheet) {
+      this._sel = null;
+      this._bsel = null;
+      this._selPop = false;
       return;
     }
     if (this._cam && !(history.state && history.state.rvCam)) this._closeCamera(true);
@@ -2311,11 +2336,16 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
     const offline = this.hass.connected === false;
     const st = offline ? { text: "Reconectando ao Home Assistant…", tone: "off" } : status;
     return html`<header class="brand-head">
-      <div class="head-row"><p class="eyebrow"><span class="brand">${appIcon()}Resolv<span>IA</span></span>${name ? html`<span class="sep"> · </span>Olá, ${name}` : ""}</p>${this._renderChatBtn()}${this._renderMicBtn()}${this._renderTopActs()}</div>
+      ${this._renderBrandRow(name)}
       ${up ? html`<button class="uplink" @click=${() => this._toMenu()}>${icon("chevron-left")}Mais</button>` : nothing}
       <h1 class="page-title">${PAGE_IC[title] ? html`<span class="mais-ic page-ic" aria-hidden="true">${icon(PAGE_IC[title])}</span>` : nothing}${title}</h1>
       ${st ? html`<p class="status"><span class="dot ${st.tone || ""}" aria-hidden="true"></span><span>${st.text}</span></p>` : nothing}
     </header>`;
+  }
+
+  /** The top line of every screen (PADROES.md, «O alto das telas»): the app, the hello, Conversar and Falar. */
+  _renderBrandRow(name, micList = undefined) {
+    return html`<div class="head-row"><p class="eyebrow"><span class="brand">${appIcon()}Resolv<span>IA</span></span>${name ? html`<span class="sep"> · </span>Olá, ${name}` : ""}</p>${this._renderChatBtn()}${this._renderMicBtn(micList)}${this._renderTopActs()}</div>`;
   }
 
   // ---------- home
@@ -2488,13 +2518,14 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
 
     return html`
       <section class="page" style=${colorVars(l.color, this._dark)}>
+        <header class="brand-head list-brand">${this._renderBrandRow(((this.hass.user && this.hass.user.name) || "").trim().split(/\s+/)[0], l.id)}</header>
         <div class="detail-head">
           <button class="icon-btn" @click=${() => this._back()} aria-label="Voltar">${icon("chevron-left")}</button>
+          ${l.icon ? html`<span class="mais-ic page-ic" aria-hidden="true">${icon(l.icon)}</span>` : nothing}
           <div class="dh-text">
             ${l.group ? html`<div class="overline">${l.group}</div>` : nothing}
             <h1 class="display">${l.name}</h1>
           </div>
-          ${this._renderChatBtn()}${this._renderMicBtn(l.id)}
           <button class="icon-btn" @click=${() => this._openSheet("listmenu", { listId: l.id })} aria-label="Opções da lista">${icon("ellipsis")}</button>
         </div>
 
@@ -2520,7 +2551,11 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
           : !items
             ? html`<div class="panel">${[70, 52, 84].map((w) => html`<div class="skeleton" style="width:${w}%"></div>`)}</div>`
             : pending.length
-              ? html`${this._renderListAgrupar(l, pending)}${this._listGroupNow(pending)
+              ? html`${this._renderListAgrupar(l, pending)}
+                  <div class="res-head">
+                    <p class="page-sub">${plural(pending.filter((i) => !isDone(i)).length, "pendente", "pendentes")}</p>
+                    ${canDelete ? html`<button class="text-btn" @click=${() => this._startSelect(l)}>${icon("square-check-big")}Selecionar</button>` : nothing}
+                  </div>${this._listGroupNow(pending)
                   ? this._renderListGroups(l, pending, { selectable: canDelete, drag: canMove && canUpdate })
                   : html`<div class="panel items">
                   ${repeat(pending, keyOf, (i) => this._renderItem(l, i, { draggable: canMove && canUpdate && !isDone(i), selectable: canDelete && !isDone(i) }))}
@@ -2664,6 +2699,28 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
   _startSelect(l, item = null) {
     this._sel = { listId: l.id, path: this._path, keys: new Set(item ? [keyOf(item)] : []) };
     this._haptic("light");
+    this._selEntry();
+  }
+
+  /** 2.107.5 (PADROES.md, «Selecionar»: a seleção ocupa uma entrada no histórico): o Voltar do celular sai dela. */
+  _selEntry() {
+    try {
+      if (!(history.state && history.state.rvSel)) history.pushState({ ...(history.state || {}), rvSel: true }, "");
+    } catch (e) {
+      /* ignore */
+    }
+  }
+
+  /** The X, the Mover or the Alterar ended the selection: its entry goes out (without leaving the screen). */
+  _selExit() {
+    if (!(history.state && history.state.rvSel)) return;
+    // the window of the action (Mover, Alterar) is still going out: the entry of the selection goes right after it
+    if (history.state.rvSheet) {
+      this._selPopAfter = true;
+      return;
+    }
+    this._selPop = true;
+    history.back();
   }
 
   _toggleSel(item) {
@@ -2676,6 +2733,7 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
 
   _endSelect() {
     this._sel = null;
+    this._selExit();
   }
 
   /** The list while selecting: a head with how many and Todos, the pending items, and Mover para… */
@@ -3223,6 +3281,7 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
   _startBulk(l = null, i = null) {
     this._bsel = { path: this._path, keys: new Set(l && i ? [this._bkey(l, i)] : []) };
     this._haptic("light");
+    this._selEntry();
   }
 
   _toggleBulk(l, i) {
@@ -3235,6 +3294,7 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
 
   _endBulk() {
     this._bsel = null;
+    this._selExit();
   }
 
   /** The selected items that are still there and pending: [{l, i}]. */

@@ -942,7 +942,7 @@ export const styles = css`
     padding-top: 6px;
   }
   .detail-head h1 {
-    font-size: clamp(34px, 9vw, 46px);
+    font-size: 34px;
     overflow-wrap: anywhere;
     font-weight: 700;
     line-height: 1;
@@ -4349,10 +4349,23 @@ export const styles = css`
     align-items: center;
     gap: 12px;
   }
-  .page-title > .page-ic {
-    width: 42px;
-    height: 42px;
+  .page-title > .page-ic,
+  .detail-head > .page-ic {
+    flex: none;
+    width: 44px;
+    height: 44px;
     border-radius: 12px;
+  }
+  /* 2.107.5 (PADROES.md, «O alto das telas»): a tela de uma lista com a linha do app no alto e o ícone dela num quadrado */
+  .detail-head > .page-ic {
+    margin: 2px 4px 0 0;
+  }
+  .detail-head > .page-ic .i {
+    width: 23px;
+    height: 23px;
+  }
+  .brand-head.list-brand {
+    margin-bottom: 10px;
   }
   .page-title > .page-ic .i {
     width: 23px;
