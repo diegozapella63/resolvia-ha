@@ -52,7 +52,7 @@ async def main():
         check([c.get("tipo") for c in presence()["comodos"]["lista"]] == [None, None, "bens"], f"the CronologIA gets the area Bens with its tipo ({presence()['comodos']['lista']})")
         # Casa: the rooms of the house, no Bens chip
         await a.evaluate("(el) => el._openAdd('todo.casa')"); await pg.wait_for_timeout(500)
-        seg = sheet.locator(".seg.where button")
+        seg = sheet.locator(".chip-row.where button")
         # 2.79.0: Nenhum first, and where a new item starts: no rooms and no equipment until Casa or Bens
         check([t.strip() for t in await seg.all_inner_texts()] == ["Nenhum", "Casa", "Bens"], "Nenhum | Casa | Bens before the rooms")
         check("on" in (await seg.first.get_attribute("class") or "") and await seg.first.get_attribute("aria-pressed") == "true", "a new item starts in Nenhum")
@@ -60,16 +60,16 @@ async def main():
         check(await a.evaluate(PICKS) == [] and "Cômodo" not in labels and "Equipamento" not in labels, f"Nenhum: no Cômodo and no Equipamento ({labels})")
         w = await seg.evaluate_all("(bs) => bs.map((b) => [Math.round(b.getBoundingClientRect().width), Math.round(b.getBoundingClientRect().top), b.scrollWidth > b.clientWidth + 1, !!b.querySelector('svg')])")
         check(len(w) == 3 and max(x[0] for x in w) - min(x[0] for x in w) <= 1 and len({x[1] for x in w}) == 1 and not any(x[2] for x in w) and all(x[3] for x in w), f"the three of the same size, side by side, with the icon, nothing cut ({w})")
-        await sheet.locator(".seg.where").scroll_into_view_if_needed()
+        await sheet.locator(".chip-row.where").scroll_into_view_if_needed()
         await pg.screenshot(path=f"{SP}/shots/rvb-nenhum.png")
         # 2.93.0: Nenhum | Casa | Bens has its title (Onde) and folds like the other fields; closed, Onde · Nenhum
         onde = sheet.locator(".field.where-field")
         check(await onde.locator(":scope > .flabel").inner_text() == "Onde" and "dobravel" in (await onde.get_attribute("class") or ""), "Onde: a title that folds")
         await onde.locator(":scope > .flabel").click(); await pg.wait_for_timeout(250)
-        check(not await sheet.locator(".seg.where").is_visible() and await onde.locator(":scope > .flabel").get_attribute("data-val") == "Nenhum", "Onde closed: · Nenhum after the title")
+        check(not await sheet.locator(".chip-row.where").is_visible() and await onde.locator(":scope > .flabel").get_attribute("data-val") == "Nenhum", "Onde closed: · Nenhum after the title")
         await pg.screenshot(path=f"{SP}/shots/rvb-onde-fechado.png")
         await onde.locator(":scope > .flabel").click(); await pg.wait_for_timeout(250)
-        check(await sheet.locator(".seg.where").is_visible(), "and it opens again")
+        check(await sheet.locator(".chip-row.where").is_visible(), "and it opens again")
         await seg.nth(1).click(); await pg.wait_for_timeout(250)
         labels = [t.strip() for t in await sheet.locator(".flabel").all_inner_texts()]
         picks = await a.evaluate(PICKS)
@@ -79,7 +79,7 @@ async def main():
         w = await seg.evaluate_all("(bs) => bs.map((b) => [Math.round(b.getBoundingClientRect().width), Math.round(b.getBoundingClientRect().top), b.scrollWidth > b.clientWidth + 1])")
         check(max(x[0] for x in w) - min(x[0] for x in w) <= 1 and len({x[1] for x in w}) == 1 and not any(x[2] for x in w) and await pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), f"320 px: the three side by side, nothing cut ({w})")
         await pg.set_viewport_size({"width": 390, "height": 844}); await pg.wait_for_timeout(300)
-        await sheet.locator(".seg.where").scroll_into_view_if_needed()
+        await sheet.locator(".chip-row.where").scroll_into_view_if_needed()
         await pg.screenshot(path=f"{SP}/shots/rvb-casa.png")
         # Bens: no rooms, the bens; saved in the area Bens
         await sheet.locator("textarea").first.fill("Revisar o carro")
@@ -95,7 +95,7 @@ async def main():
         # opened again: in Bens
         await a.evaluate("(el) => el._go('/lista/todo.casa')"); await pg.wait_for_timeout(700)
         await a.locator(".item", has_text="Revisar o carro").locator(".it-text").click(); await pg.wait_for_timeout(500)
-        check("on" in (await sheet.locator(".seg.where button").nth(2).get_attribute("class") or ""), "opened again: in Bens")
+        check("on" in (await sheet.locator(".chip-row.where button").nth(2).get_attribute("class") or ""), "opened again: in Bens")
         await sheet.locator(".icon-btn[aria-label='Fechar']").click(); await pg.wait_for_timeout(300)
         # ---- 2.79.0: Mais › Configurações › Integrações › InventarIA › Usar bens (on while the InventarIA uses bens)
         await a.evaluate("(el) => el._go('/config')"); await pg.wait_for_timeout(700)
@@ -112,7 +112,7 @@ async def main():
         check(" ".join((await card.locator(".row.switch-row").nth(2).locator(".grow").inner_text()).split()) == "Usar bens Uma tarefa pode ser de um bem, como a casa ou o carro." and "Bens" not in await card.locator(".ai-state").inner_text(), "off: Desligado, and Bens out of the rooms read")
         await a.evaluate("(el) => el._openAdd('todo.casa')"); await pg.wait_for_timeout(500)
         labels = [t.strip() for t in await sheet.locator(".flabel").all_inner_texts()]
-        check(await sheet.locator(".seg.where").count() == 0 and "Cômodo" in labels and "Equipamento" in labels and await a.evaluate(PICKS) == ["Todos", "Cozinha", "Sala"], f"off: no Nenhum | Casa | Bens; the rooms and the equipment as before ({labels})")
+        check(await sheet.locator(".chip-row.where").count() == 0 and "Cômodo" in labels and "Equipamento" in labels and await a.evaluate(PICKS) == ["Todos", "Cozinha", "Sala"], f"off: no Nenhum | Casa | Bens; the rooms and the equipment as before ({labels})")
         await sheet.locator(".icon-btn[aria-label='Fechar']").click(); await pg.wait_for_timeout(300)
         # the InventarIA with its own Usar bens off: the switch here is locked and says why
         import urllib.request
@@ -125,10 +125,10 @@ async def main():
         await a.evaluate("(el) => el._go('/buscar')"); await pg.wait_for_timeout(700)
         await a.evaluate("(el) => { for (const l of el._visible()) for (const i of l.items || []) if (i.status !== 'completed' && i.summary === 'Revisar o carro') el._startBulk(l, i); }"); await pg.wait_for_timeout(300)
         await a.evaluate("(el) => el._openBulk()"); await pg.wait_for_timeout(500)
-        segb = sheet.locator(".field[data-f='onde'] .seg.where button")
+        segb = sheet.locator(".field[data-f='onde'] .chip-row.where button")
         check([t.strip() for t in await segb.all_inner_texts()] == ["Manter", "Nenhum", "Casa", "Bens"] and "on" in (await segb.first.get_attribute("class") or ""), "Alterar: Onde with Manter first, chosen")
         wb = await segb.evaluate_all("(bs) => bs.map((b) => [Math.round(b.getBoundingClientRect().width), Math.round(b.getBoundingClientRect().top), b.scrollWidth > b.clientWidth + 1])")
-        check(max(x[0] for x in wb) - min(x[0] for x in wb) <= 1 and len({x[1] for x in wb}) == 1 and not any(x[2] for x in wb), f"Alterar: the four of the same size, nothing cut ({wb})")
+        check(max(x[0] for x in wb) - min(x[0] for x in wb) <= 1 and len({x[1] for x in wb}) == 2 and not any(x[2] for x in wb), f"Alterar: the four of the same size, two by two on the phone (2.109.0), nothing cut ({wb})")
         check(await sheet.locator(".field[data-f='comodo'], .field[data-f='equipamento']").count() == 0 and await sheet.locator(".sheet-actions .btn.primary").is_disabled(), "Manter: no Cômodo, no Equipamento, nothing to apply")
         await sheet.screenshot(path=f"{SP}/shots/rvb-lote-onde.png")
         await segb.nth(2).click(); await pg.wait_for_timeout(300)

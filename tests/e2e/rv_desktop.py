@@ -30,7 +30,7 @@ async def main():
         a = pg.locator("resolvia-panel"); side = a.locator("aside.side")
         check(await side.is_visible() and not await a.locator("nav .tabs").is_visible(), "1200 px: sidebar, no bottom tabs")
         links = [t.strip() for t in await side.locator(".side-link > span:not(.side-badge)").all_inner_texts()]
-        check(links == ["Agora", "Buscar", "Listas", "Mais"], f"the sections, Sugestões first and Buscar by it (2.50.0) ({links})")
+        check(links == ["Agora", "Buscar", "Listas", "Gráficos", "Relatório", "Mais"], f"the sections, Sugestões first and Buscar by it (2.50.0); Gráficos and Relatório (2.109.0) ({links})")
         badge = side.locator(".side-link", has_text="Agora").locator(".side-badge")
         check(await badge.count() == 1 and int(await badge.inner_text()) > 0, "Sugestões with the badge of late and today")
         names = [t.strip() for t in await side.locator(".side-list .sl-name").all_inner_texts()]
@@ -61,7 +61,8 @@ async def main():
         # 2.97.0: the notebook page went to Agora; in Listas, only the numbers
         check(await a.locator(".home-top .hero").count() == 0, "Listas: no notebook page")
         bg = await a.locator(".panel.grp").first.evaluate("e => getComputedStyle(e).backgroundColor")
-        check(bg in ("rgba(0, 0, 0, 0)", "transparent"), f"sections, not cards ({bg})")
+        bd = await a.locator(".panel.grp").first.evaluate("e => getComputedStyle(e).borderTopWidth")
+        check(bg not in ("rgba(0, 0, 0, 0)", "transparent") and bd == "1px", f"2.109.0 (o PADROES.md): each section a card on the computer too ({bg}, {bd})")
         check(await a.locator(".grp-head h2").first.evaluate("e => parseFloat(getComputedStyle(e).fontSize)") >= 24, "big section titles")
         g = await a.locator(".groups").evaluate("e => getComputedStyle(e).gridTemplateColumns")
         check(len(g.split()) == 2, f"two groups side by side ({g})")

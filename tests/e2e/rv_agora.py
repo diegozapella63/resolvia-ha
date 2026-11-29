@@ -33,7 +33,7 @@ def check(c, label):
 WS = """(m) => new Promise((res) => { const ws = new WebSocket(location.origin.replace('http', 'ws') + '/ws'); ws.onopen = () => ws.send(JSON.stringify({ id: 1, ...m })); ws.onmessage = (e) => { const r = JSON.parse(e.data); if (r.id !== 1 || r.type !== 'result') return; ws.close(); res(r.success ? r.result : { __error: r.error }); }; })"""
 day = lambda n: (datetime.now(ZoneInfo(TZ)) + timedelta(days=n)).strftime("%Y-%m-%d")
 # the cards of Agora, from the top: the id of each one
-CARDS = """() => [...document.querySelector('resolvia-panel').shadowRoot.querySelectorAll('.page > .panel')].map((p) => p.dataset.card || (p.classList.contains('start') ? 'start' : '?'))"""
+CARDS = """() => [...document.querySelector('resolvia-panel').shadowRoot.querySelectorAll('.page > .panel, .now-cards > .panel')].map((p) => p.dataset.card || (p.classList.contains('start') ? 'start' : '?'))"""
 WIDTHS = """(s) => [...document.querySelector('resolvia-panel').shadowRoot.querySelectorAll(s)].map((b) => { const p = b.closest('.sub-box, .panel'), cs = getComputedStyle(p); return [Math.round(b.getBoundingClientRect().width), Math.round(p.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight))]; })"""
 
 
@@ -140,8 +140,8 @@ async def main():
         pg.on("pageerror", lambda e: errs.append(str(e)))
         a = pg.locator("resolvia-panel")
         await pg.goto(URL); await pg.wait_for_timeout(1300)
-        links = [t.strip().split("\n")[0] for t in await a.locator(".side-link").all_inner_texts()][:4]
-        check(links == ["Agora", "Buscar", "Listas", "Mais"], f"the side bar: Agora first ({links})")
+        links = [t.strip().split("\n")[0] for t in await a.locator(".side-link").all_inner_texts()]
+        check(links == ["Agora", "Buscar", "Listas", "Gráficos", "Relatório", "Mais"], f"the side bar: Agora first; 2.109.0: Gráficos and Relatório ({links})")
         await pg.screenshot(path=f"{SP}/shots/rvag-agora-pc.png")
         await a.evaluate("(el) => el._go('/config')"); await pg.wait_for_timeout(900)
         w = await pg.evaluate(WIDTHS, ".ai-actions .btn")

@@ -43,7 +43,7 @@ export const ChatMixin = (Base) =>
     /** Beside the microphone (with Usar IA on). */
     _renderChatBtn() {
       if (!this._aiOn() || !this.hass.resolvia) return nothing;
-      return html`<button class="mic-top chat-top" aria-label="Conversar com a IA" title="Conversar com a IA" @click=${() => this._openChat()}>${icon("message-circle")}</button>`;
+      return html`<button class="mic-top chat-top" aria-label="Conversar com a IA" title="Conversar com a IA" @click=${() => this._openChat()}>${icon("message-circle")}<span class="top-lbl">Conversar</span></button>`;
     }
 
     _openChat() {

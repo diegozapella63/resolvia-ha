@@ -415,9 +415,21 @@ export const styles = css`
     color: var(--rv-late);
   }
   /* Casa ou Bens (2.62.0): before the rooms of an item, two halves of the same size */
-  .seg.where {
+  /* 2.109.0 (o dono: "padronizar os botões, veja o quem faz e veja o fotos, o certo é o quem faz"): o Onde e as Fotos com os
+     botões do Quem faz, do mesmo tamanho, na largura da linha */
+  .chip-row.where,
+  .chip-row.photo-acts {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr)); /* 2.79.0: Nenhum, Casa, Bens */
+    gap: 8px;
+  }
+  .chip-row.photo-acts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .chip-row.where .pick,
+  .chip-row.photo-acts .pick {
+    justify-content: center;
+    min-width: 0;
   }
   /* 2.102.0 (o dono: "se um item ao clicar nele abre outra tela, tem aquela linha", como no Android): numa linha que abre
      outra tela e também tem a chave, a linha fina em pé entre o que abre e a chave */
@@ -435,10 +447,10 @@ export const styles = css`
     margin: 0 4px 0 2px;
     background: var(--rv-line);
   }
-  .seg.where.two {
+  .chip-row.where.two {
     grid-template-columns: repeat(2, minmax(0, 1fr)); /* 2.102.0: só o Usar bens: Nenhum, Bens */
   }
-  .seg.where button {
+  .chip-row.where button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -452,7 +464,7 @@ export const styles = css`
     color: var(--accent);
     font-weight: 600;
   }
-  .seg.where .i {
+  .chip-row.where .i {
     width: 18px;
     height: 18px;
   }
@@ -3214,10 +3226,15 @@ export const styles = css`
     width: 100%;
     min-height: 50px;
   }
+  /* 2.109.0 (o PADROES.md; o dono: "em nova linha mas à direita, gostei, faz assim"; "segue o padrão do adicionar na memória
+     que ficou bom, o tamanho dele e na direita"): no computador, o botão numa linha embaixo do texto, à direita, com 280 px */
   @media (min-width: 1000px) {
+    .ai-actions:not(.start-acts) {
+      justify-content: flex-end;
+    }
     .ai-actions:not(.start-acts) .btn {
       flex: none;
-      width: 250px;
+      width: 280px;
     }
   }
   .steps-box {
@@ -3339,12 +3356,13 @@ export const styles = css`
     padding: 10px 18px 12px;
   }
   /* 2.80.0: Onde na alteração em lote: Manter, Nenhum, Casa, Bens */
-  .seg.where.four {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+  .chip-row.where.four {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .seg.where.four button {
-    font-size: 13px;
-    gap: 4px;
+  @media (min-width: 600px) {
+    .chip-row.where.four {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
   }
   /* 2.80.0: Pontos para quem concluir: os botões na mesma grade, três por linha no celular */
   .chip-row.grid.pts-row {
@@ -3490,7 +3508,11 @@ export const styles = css`
     #dados .opts .btn,
     #dados .sec-actions .btn {
       flex: none;
-      width: 250px;
+      width: 280px;
+    }
+    #dados .sec-actions:not(.two) {
+      display: flex;
+      justify-content: flex-end;
     }
   }
   #dados .sec-actions .btn.danger {
@@ -3515,11 +3537,11 @@ export const styles = css`
   }
   @media (min-width: 1000px) {
     #dados .sec-actions.two {
-      grid-template-columns: 250px 250px;
+      grid-template-columns: 280px 280px;
       justify-content: end;
     }
     #dados .sec-actions.two .btn {
-      width: 250px;
+      width: 280px;
     }
   }
   /* Sensores no Home Assistant: the entities, one per line */
@@ -3877,6 +3899,34 @@ export const styles = css`
    * and the actions at the top right.
    */
   @media (min-width: 1000px) {
+    /* 2.109.0 (o dono: "em telas grandes, 2 colunas"): os cards do Agora lado a lado, na ordem escolhida */
+    .now-cards {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+      align-items: start;
+      margin-bottom: 18px;
+    }
+    .now-cards > .panel {
+      margin: 0;
+    }
+    .now-cards > .panel:only-of-type {
+      grid-column: 1 / -1;
+    }
+    /* 2.109.0 (o dono: "mesma coisa aqui, talvez duas colunas por lista?"): no Buscar, os grupos lado a lado */
+    .grp-cols {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+      align-items: start;
+      margin-bottom: 18px;
+    }
+    .grp-cols > .panel {
+      margin: 0;
+    }
+    .grp-cols > .panel:only-child {
+      grid-column: 1 / -1;
+    }
     .page {
       max-width: 1040px;
       padding: 28px 40px 72px;
@@ -3903,35 +3953,35 @@ export const styles = css`
       width: 40px;
       height: 40px;
     }
+    /* 2.109.0 (o PADROES.md; o dono: "quando aberto em tela grande os botões lá de cima pode deixar com labels e não só o
+       ícone, vale para todos os apps"): o Conversar e o Falar com o nome */
+    .top-acts .mic-top {
+      display: inline-flex;
+      align-items: center;
+      margin: 0;
+      height: 44px;
+      width: auto;
+      padding: 0 16px 0 12px;
+      border-radius: 10px;
+      gap: 8px;
+      font: 600 14px/1 var(--rv-font, inherit);
+      color: var(--rv-accent-ink, var(--rv-accent));
+    }
+    .top-acts .mic-top .top-lbl {
+      display: inline;
+    }
     /* the microphone goes with the actions (the one by the title is for the phone) */
     .head-row > .mic-top {
       display: none;
     }
-    .page .panel {
-      background: none;
-      border: 0;
-      border-radius: 0;
-      padding: 0;
-      margin: 0 0 36px;
-    }
-    /* the menu Mais: a line above and between the rows, like the InventarIA */
-    .more-menu ul {
-      border-top: 1px solid var(--rv-line);
-    }
-    .more-row,
-    .more-menu li:first-child .more-row {
-      border-top: 0;
-      border-bottom: 1px solid var(--rv-line);
-      padding: 12px 8px;
-      transition: background 0.15s;
-    }
+    /* 2.108.3 (o PADROES.md: "cada seção principal é um cartão"; o dono: "no resolvia está sem bordas nas configs, o
+       correria está excelente"): no computador também, cada seção é um cartão (antes, as seções ficavam soltas na página) */
     .more-row:hover {
       background: var(--rv-surface-2);
     }
-    /* the small headings of the sections become titles, like the InventarIA */
+    /* the small headings of the sections become titles */
     .page .panel > .overline {
-      padding: 0 0 10px;
-      border-bottom: 1px solid var(--rv-line);
+      padding: 14px 0 10px;
       font-family: var(--rv-display);
       font-size: 22px;
       font-weight: 600;
@@ -4172,6 +4222,9 @@ export const styles = css`
   .head-row .eyebrow {
     flex: 1;
     min-width: 0;
+  }
+  .top-lbl {
+    display: none;
   }
   .mic-top {
     flex: none;

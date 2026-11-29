@@ -185,7 +185,7 @@ export const PhotosMixin = (Base) =>
       }
       return html`<div class="field photos-field">
         <span class="flabel">${icon("camera", "lbl-ic")}Fotos${list.length ? html` <span class="count">(${list.length})</span>` : nothing}</span>
-        <div class="chip-row grid photo-acts">
+        <div class="chip-row photo-acts">
           <button class="pick" ?disabled=${full} @click=${() => this._taskPhotoCamera()}>${icon("camera")}<span>Tirar foto</span></button>
           <button class="pick" ?disabled=${full} @click=${() => this._taskPhotoInput()}>${icon("images")}<span>Escolher fotos</span></button>
         </div>

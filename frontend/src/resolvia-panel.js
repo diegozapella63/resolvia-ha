@@ -1435,7 +1435,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
    *  Mais › Configurações › Integrações › Usar IA off: no Falar. */
   _renderMicBtn(listId = null) {
     if (!this._aiOn() || !this._voice || !this._voice.ready) return nothing;
-    return html`<button class="mic-top" aria-label="Falar: adicionar itens falando" title="Falar" @click=${() => this._openImport(listId, "voice")}>${icon("mic")}</button>`;
+    return html`<button class="mic-top" aria-label="Falar: adicionar itens falando" title="Falar" @click=${() => this._openImport(listId, "voice")}>${icon("mic")}<span class="top-lbl">Falar</span></button>`;
   }
 
   async _startVoice() {
@@ -2313,7 +2313,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
   _renderSide(view) {
     const lists = this._byPending(this._visible());
     const lateCount = this._dueOn() ? lists.reduce((n, l) => n + l.late + l.today, 0) : 0;
-    const cur = IN_MORE.includes(view.name) ? "more" : view.name;
+    const cur = view.name === "graficos" ? "graficos" : IN_MORE.includes(view.name) ? "more" : view.name;
     const item = (name, path, label, ic, badge = 0, key = "") => html`<button class="side-link" aria-current=${cur === name ? "page" : "false"} @click=${() => this._goTab(path)}>
       ${icon(ic)}<span>${label}</span>${badge ? html`<span class="side-badge">${badge > 99 ? "99+" : badge}</span>` : nothing}${key ? html`<kbd>${key}</kbd>` : nothing}
     </button>`;
@@ -2321,7 +2321,11 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
       <div class="side-brand">${appIcon()}Resolv<span>IA</span></div>
       <div class="side-nav">
         ${item("home", "", "Agora", "clock", lateCount)} ${item("search", "/buscar", "Buscar", "search", 0, "/")}
-        ${item("lists", "/minhas-listas", "Listas", "list-checks")} ${item("more", "/mais", "Mais", "ellipsis")}
+        ${item("lists", "/minhas-listas", "Listas", "list-checks")}
+        ${'' /* 2.109.0 (o dono: "no caso do resolvia, mostrar os gráficos e o relatório"): na barra lateral também */}
+        ${item("graficos", "/graficos", "Gráficos", "chart-bar")}
+        <button class="side-link" aria-current="false" @click=${() => this._openReport()}>${icon("clipboard-list")}<span>Relatório</span></button>
+        ${item("more", "/mais", "Mais", "ellipsis")}
       </div>
       ${lists.length
         ? html`<div class="side-h"><span>Listas</span><small>${lists.length}</small></div>
@@ -3236,7 +3240,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
         ${this._renderSearchGroup()}
         ${results.length
           ? html`${head}
-              ${groups.map((g) => {
+              <div class="grp-cols">${groups.map((g) => {
                   // 2.67.1: each group folds with a tap on its name (open again each time Buscar is entered)
                   const shut = only ? fold(g.name) !== only : this._searchShut.has(g.id);
                   return html`
@@ -3259,7 +3263,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
                   </div>
                 `;
                 },
-              )}
+              )}</div>
               ${selecting
                 ? html`<div class="sel-bar">
                     <button class="btn primary" ?disabled=${!n} @click=${() => this._openBulk()}>${icon("pencil")}${n ? `Alterar ${n} ${n === 1 ? "item" : "itens"}` : "Alterar"}</button>
@@ -3359,7 +3363,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
       else if (to === "bens") this._setForm({ ...base, setRooms: true, rooms: [bensId], setEquips: true, equips: [] });
       else this._setForm({ ...base, setRooms: false, rooms: [], setEquips: false, equips: [] });
     };
-    const wOpt = (id, ic, label) => html`<button class=${(f.where || null) === id ? "on" : ""} aria-pressed=${(f.where || null) === id ? "true" : "false"} @click=${() => goWhere(id)}>${icon(ic)}<span>${label}</span></button>`;
+    const wOpt = (id, ic, label) => html`<button class="pick ${(f.where || null) === id ? "on" : ""}" aria-pressed=${(f.where || null) === id ? "true" : "false"} @click=${() => goWhere(id)}>${icon(ic)}<span>${label}</span></button>`;
     const eqItems = bensId ? this._equipItems().filter((i) => (i.roomId === bensId) === (where === "bens")) : this._equipItems();
     return html`
       <div class="sheet-head">
@@ -3396,7 +3400,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
       ${bensId
         ? html`<div class="field where-field" data-f="onde">
             <span class="flabel">${icon("pin", "lbl-ic")}Onde</span>
-            <div class="seg where four" role="group" aria-label="Manter, Nenhum, Casa ou Bens">${wOpt(null, "lock", "Manter")}${wOpt("nenhum", "x", "Nenhum")}${wOpt("casa", "house", "Casa")}${wOpt("bens", "car", "Bens")}</div>
+            <div class="chip-row where four" role="group" aria-label="Manter, Nenhum, Casa ou Bens">${wOpt(null, "lock", "Manter")}${wOpt("nenhum", "x", "Nenhum")}${wOpt("casa", "house", "Casa")}${wOpt("bens", "car", "Bens")}</div>
           </div>`
         : nothing}
       ${this._roomsOn() && where === "casa"
@@ -4057,8 +4061,8 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     else if (this._sheet === "chat") body = this._renderChatSheet();
     else if (this._sheet === "cards") body = this._renderCardsSheet();
     return html`
-      <div class="scrim" @click=${() => this._fechar()}></div>
-      <div class="sheet" role="dialog" aria-modal="true" style=${this._sheetStyle()} @keydown=${(e) => e.key === "Escape" && this._fechar()}>
+      <div class="scrim ${this._sheet === "chat" ? "chat-scrim" : ""}" @click=${() => this._fechar()}></div>
+      <div class="sheet ${this._sheet === "chat" ? "sheet-chat" : ""}" role="dialog" aria-modal="true" style=${this._sheetStyle()} @keydown=${(e) => e.key === "Escape" && this._fechar()}>
         <div class="grab"></div>
         ${body}
       </div>

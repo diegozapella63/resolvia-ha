@@ -66,7 +66,7 @@ async def main():
         await prazos()
         g = await groups()
         check(g == ["Atrasados · 1", "Hoje · 1", "Amanhã · 1", "Próximos 7 dias · 1", "Mais adiante · 1"], f"the groups, soonest first ({g})")
-        order = await pg.evaluate("""() => [...document.querySelector('resolvia-panel').shadowRoot.querySelectorAll('.page > .panel')].map((p) => (p.querySelector('.overline, h2') || {}).textContent || '').map((t) => t.trim().split(' ·')[0])""")
+        order = await pg.evaluate("""() => [...document.querySelector('resolvia-panel').shadowRoot.querySelectorAll('.page > .panel, .now-cards > .panel')].map((p) => (p.querySelector('.overline, h2') || {}).textContent || '').map((t) => t.trim().split(' ·')[0])""")
         check(order[:3] == ["Atrasados", "Hoje", "Comece por aqui"] and order.index("Amanhã") > order.index("Comece por aqui"), f"late and today first, then Comece por aqui, then the rest ({order})")
         start = await pg.locator(".panel.start").inner_text()
         check("Pagar conta de luz" not in start, "Comece por aqui doesn't repeat what is late")

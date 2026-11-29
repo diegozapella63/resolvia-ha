@@ -65,7 +65,7 @@ async def main():
         check(await chat.count() == 0 and await a.locator(".page-title", has_text="Minhas listas").count() == 1, "Back closes the Conversa, on the same screen")
         # in a list: the screen goes along, the conversation is kept
         await a.evaluate("(el) => el._go('/lista/todo.casa')"); await pg.wait_for_timeout(700)
-        await a.locator(".detail-head .chat-top").click(); await pg.wait_for_timeout(400)
+        await a.locator(".head-row .chat-top").first.click(); await pg.wait_for_timeout(400)
         check(await chat.locator(".chat-msg").count() >= 2, "the conversation is kept when it opens again")
         box = chat.locator("textarea")
         await box.fill("oi"); await box.press("Enter")
@@ -86,7 +86,7 @@ async def main():
         items = [t.strip() for t in await a.locator(".page .item .it-text").all_inner_texts()]
         check("Pilhas" in items and "Lâmpada" in items, f"added to Casa ({items})")
         # concluir: one card, Fazer
-        await a.locator(".detail-head .chat-top").click(); await pg.wait_for_timeout(400)
+        await a.locator(".head-row .chat-top").first.click(); await pg.wait_for_timeout(400)
         await box.fill("conclui Passar pano na casa em Casa"); await box.press("Enter")
         await wait_for(lambda: answered(4), "the AI proposes to complete")
         card = chat.locator(".chat-act").last

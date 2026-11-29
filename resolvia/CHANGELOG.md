@@ -1,5 +1,16 @@
 # Mudanças
 
+## 2.109.0
+
+- **No computador** (tela de 1000 px ou mais):
+  - As seções voltaram a ser cartões, com a borda, como no celular e nos outros apps.
+  - O **Conversar** e o **Falar** do alto mostram o nome ao lado do ícone.
+  - A **Conversa** abre na lateral direita, da altura da tela, e não mais no meio.
+  - A barra lateral ganhou **Gráficos** e **Relatório**.
+  - Os cards do **Agora** e os grupos do **Buscar** ficam em duas colunas.
+  - Os botões das Configurações (Verificar de novo, Adicionar na memória, Escolher arquivo, Ver versões, Apagar tudo) ficam numa linha embaixo do texto, à direita, todos do mesmo tamanho.
+- No item, **Onde** e **Fotos** têm os botões iguais aos do **Quem faz**, do mesmo tamanho. No Alterar vários, o Onde fica em duas linhas no celular.
+
 ## 2.108.2
 
 - Em **Buscar** e em **Minhas listas**, saiu a linha embaixo do título («Em 4 listas», «5 listas · ao vivo com o Home Assistant»): sobra mais espaço para a lista. Sem conexão, a linha «Reconectando ao Home Assistant…» continua aparecendo.

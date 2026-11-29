@@ -92,13 +92,14 @@ export const RoomsMixin = (Base) =>
         const keep = to === "nenhum" ? [] : equips.filter((id) => ((this._equipOf(id) || {}).comodo === b) === (to === "bens"));
         this._setForm({ where: to, equips: keep, equipQ: "", equipMore: false, equipAdding: false, ...(to === "bens" ? { room: b, rooms: [b] } : { room: null, rooms: [] }) });
       };
-      const opt = (id, ic, label) => html`<button class=${now === id ? "on" : ""} aria-pressed=${now === id ? "true" : "false"} @click=${() => go(id)}>${icon(ic)}<span>${label}</span></button>`;
+      // 2.109.0 (o dono: "padronizar os botões, veja o quem faz e veja o fotos, o certo é o quem faz"): as escolhas como as do Quem faz
+      const opt = (id, ic, label) => html`<button class="pick ${now === id ? "on" : ""}" aria-pressed=${now === id ? "true" : "false"} @click=${() => go(id)}>${icon(ic)}<span>${label}</span></button>`;
       const so = this._soBens() && !this._roomsOn();
       // 2.79.0: Nenhum first, and where a new item starts (the rooms and the items only show after Casa or Bens)
       // 2.93.0: with its title (Onde), so it folds like the other fields ("Onde · Casa")
       return html`<div class="field where-field">
         <span class="flabel">${icon("pin", "lbl-ic")}Onde</span>
-        <div class="seg where ${so ? "two" : ""}" role="group" aria-label=${so ? "Nenhum ou Bens" : "Nenhum, Casa ou Bens"}>${opt("nenhum", "x", "Nenhum")}${so ? nothing : opt("casa", "house", "Casa")}${opt("bens", "car", "Bens")}</div>
+        <div class="chip-row where ${so ? "two" : ""}" role="group" aria-label=${so ? "Nenhum ou Bens" : "Nenhum, Casa ou Bens"}>${opt("nenhum", "x", "Nenhum")}${so ? nothing : opt("casa", "house", "Casa")}${opt("bens", "car", "Bens")}</div>
       </div>`;
     }
 

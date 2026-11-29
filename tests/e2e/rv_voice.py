@@ -47,7 +47,7 @@ async def main():
         check(box and box["x"] > 300, f"on the right ({box})")
         # inside a list: the microphone adds there
         await a.locator(".list-card", has_text="Casa").click(); await pg.wait_for_timeout(700)
-        lm = a.locator(".detail-head .mic-top:not(.chat-top)")
+        lm = a.locator(".head-row > .mic-top:not(.chat-top)")
         check(await lm.count() == 1, "a list: the microphone next to the options")
         await lm.click(); await pg.wait_for_timeout(1500)
         st = await sheet.inner_text()
