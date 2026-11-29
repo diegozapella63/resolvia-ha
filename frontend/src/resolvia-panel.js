@@ -3584,7 +3584,8 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
   }
 
   _renderFoot() {
-    return html`<p class="foot"><b>ResolvIA</b><br />v${VERSION} · usa as listas nativas do Home Assistant.<br />${this._prefsRemote ? "Personalizações sincronizadas entre aparelhos." : "Personalizações salvas neste aparelho."}</p>`;
+    // 2.110.2 (o dono: "Coloca a versão e objetivo e não coisas técnicas"): o nome, a versão e o que o app é (a linha do Sobre), só embaixo do Mais
+    return html`<p class="foot"><b>ResolvIA</b><br />v${VERSION} · Listas de tarefas com prazos, pontos e repetição.</p>`;
   }
 
   /** Mais: the menu, like the InventarIA (each row opens its screen; Configurações last). */
@@ -3654,7 +3655,6 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
           ${tabs.map(([k, label, ic]) => html`<button class=${tab === k ? "on" : ""} role="tab" aria-selected=${tab === k ? "true" : "false"} @click=${() => go(k)}>${icon(ic)}<span>${label}</span></button>`)}
         </div><span class="tabs-fim esq" aria-hidden="true">${icon("chevron-left")}</span><span class="tabs-fim dir" aria-hidden="true">${icon("chevron-right")}</span></div>
         <div role="tabpanel" aria-label=${tabs.find((t) => t[0] === tab)[1]}>${body}</div>`}
-        ${this._renderFoot()}
       </section>
     `;
   }

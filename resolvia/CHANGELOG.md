@@ -1,5 +1,9 @@
 # Mudanças
 
+## 2.110.2
+
+- Embaixo do Mais, a linha diz a versão e o que o app é. O texto técnico saiu, e embaixo das Configurações não aparece mais nada.
+
 ## 2.110.1
 
 - Em **Mais › Listas**, saiu o botão **Nova lista** do fim: o **+** da barra de baixo já cria a lista. Ele só aparece quando ainda não há nenhuma lista.
