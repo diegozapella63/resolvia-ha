@@ -1,5 +1,12 @@
 # Mudanças
 
+## 2.107.6
+
+- O **Voltar** do celular durante a gravação, ou com o menu do clipe aberto, não sai mais do app no segundo toque: o primeiro para a gravação ou fecha o menu, e o segundo fecha a janela.
+- Em **Personalizar** de uma lista, a chave se chama **Controlar prazos**, como nas Opções.
+- No aviso do que vence hoje, o **Horário** fica na largura dos outros botões.
+- Na Memória da IA, o botão de apagar uma frase ficou vermelho.
+
 ## 2.107.5
 
 - A tela de uma lista ganhou o alto das outras telas: a linha do ResolvIA com o Conversar e o Falar e, ao lado do nome, o ícone da lista num quadrado.

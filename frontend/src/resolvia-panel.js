@@ -352,6 +352,7 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
 
   updated(changed) {
     this.toggleAttribute("dark", this._dark);
+    this._overSync();
     this._markTabs();
     this._applyFolds();
     this._applyFieldFolds();
@@ -934,17 +935,45 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
     this._go(path, view !== "home" && view !== "list");
   }
 
+  /**
+   * The owner: "na primeira vez que eu clico em voltar até funciona, na segunda ele sai". What opens over a window (the
+   * microphone, the menu of the clip, the ready questions of the Conversa) takes an entry of the history when it opens, in
+   * the tap: an entry put after a Back (with no tap) is skipped by Chrome, and the next Back would leave the app.
+   */
+  _overWant() {
+    return !!(this._sheet && (this._rec || this._chatRec || (this._sheet === "chat" && chatAberto())));
+  }
+
+  _overSync() {
+    if (!this._sheet || this._cam) return;
+    const has = !!(history.state && history.state.rvOver);
+    const want = this._overWant();
+    if (want && !has) {
+      try {
+        history.pushState({ ...(history.state || {}), rvOver: true }, "");
+      } catch (e) {
+        /* ignore */
+      }
+    } else if (!want && has && !this._overPop) {
+      this._overPop = true;
+      history.back();
+    }
+  }
+
   _onPopState() {
     // o PADROES.md (o dono: "se eu clico em voltar enquanto está gravando não deve sair do app, só deve parar de gravar"):
-    // com o microfone aberto, o Voltar do celular só para a gravação (o que foi gravado sai) e a janela continua aberta
-    // e com o menu do clipe (ou as perguntas prontas) aberto na Conversa, o Voltar fecha só ele
-    if (this._sheet && (this._rec || this._chatRec || (this._sheet === "chat" && chatAberto())) && !(history.state && history.state.rvSheet)) {
+    // a gravação e o menu do clipe (ou as perguntas prontas) da Conversa têm a entrada deles (_overSync); o Voltar que a tira
+    // só para a gravação ou fecha o menu, e a janela continua aberta
+    if (this._overPop) {
+      this._overPop = false;
+      return;
+    }
+    if (this._sheet && history.state && history.state.rvSheet && !history.state.rvOver && !this._cam && this._overWant()) {
       const voz = !!this._rec;
       if (voz) this._stopVoice();
       if (this._chatRec) this._chatMicCancel();
       chatFresh();
       if (voz && this._form && this._form.step === "voice") this._setForm({ rec: "off" });
-      history.pushState({ ...(history.state || {}), rvSheet: true }, "");
       this.requestUpdate();
       return;
     }
@@ -969,6 +998,8 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
     }
     if (this._cam && !(history.state && history.state.rvCam)) this._closeCamera(true);
     if (this._sheet && !(history.state && history.state.rvSheet)) {
+      this._stopVoice();
+      this._chatStop();
       this._sheet = null;
       this._form = null;
     }
@@ -999,8 +1030,8 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
     this._sheet = null;
     this._form = null;
     if (history.state && history.state.rvSheet) {
-      if (silent) history.replaceState({ ...history.state, rvSheet: false }, "");
-      else history.back();
+      if (silent) history.replaceState({ ...history.state, rvSheet: false, rvOver: false }, "");
+      else history.go(history.state.rvOver ? -2 : -1); // the entry of the microphone or of the clip goes too
     }
   }
 
@@ -4510,10 +4541,10 @@ class ResolviaPanel extends MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin
         : l.canDue
         ? html`<div class="row">
             <div class="grow">
-              <div class="label">${icon("calendar-clock", "lbl-ic")}Prazos</div>
-              <div class="hint" style="white-space:normal">${f.deadlines ? "Vencidos ficam vermelhos e aparecem em Agora." : "Datas só como informação."}</div>
+              <div class="label">${icon("calendar-clock", "lbl-ic")}Controlar prazos</div>
+              <div class="hint" style="white-space:normal">O que vence fica vermelho e aparece em Agora.</div>
             </div>
-            <label class="switch"><input type="checkbox" role="switch" .checked=${f.deadlines} @change=${(e) => this._setForm({ deadlines: e.target.checked })} aria-label="Prazos" /><span class="track"></span></label>
+            <label class="switch"><input type="checkbox" role="switch" .checked=${f.deadlines} @change=${(e) => this._setForm({ deadlines: e.target.checked })} aria-label="Controlar prazos" /><span class="track"></span></label>
           </div>`
         : l.hasDates
           ? html`<p class="sheet-note with-icon">${icon("info")}<span>Esta lista não aceita prazo: as datas vêm da integração, só como informação.</span></p>`

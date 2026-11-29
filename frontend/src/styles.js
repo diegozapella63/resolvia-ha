@@ -1680,6 +1680,10 @@ export const styles = css`
   .alert-when > * {
     min-width: 0;
   }
+  /* o Horário sozinho (sem o A cada) na largura dos outros botões do quadro (o dono: "deixa a hora na largura padrão") */
+  .alert-when > :only-child {
+    grid-column: 1 / -1;
+  }
   .due-alert .remind-test {
     width: 100%;
     margin-top: 14px;
