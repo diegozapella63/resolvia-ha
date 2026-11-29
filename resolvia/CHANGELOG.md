@@ -1,5 +1,9 @@
 # Mudanças
 
+## 2.107.2
+
+- Textos mais curtos nos avisos do microfone e da câmera num endereço sem https.
+
 ## 2.107.1
 
 - **Configurações › Dados**: **Criar backup** e **Ver backups** ficam do mesmo tamanho, lado a lado (um era 2 px mais largo que o outro). Num celular bem estreito, os dois ficam sem o ícone para caber o texto.
