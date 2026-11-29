@@ -1,5 +1,9 @@
 # Mudanças
 
+## 2.108.2
+
+- Em **Buscar** e em **Minhas listas**, saiu a linha embaixo do título («Em 4 listas», «5 listas · ao vivo com o Home Assistant»): sobra mais espaço para a lista. Sem conexão, a linha «Reconectando ao Home Assistant…» continua aparecendo.
+
 ## 2.108.1
 
 - Dentro de uma lista, o **Procurar item** fica logo embaixo do «0 de 18 resolvidos».

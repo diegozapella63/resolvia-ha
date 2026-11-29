@@ -105,7 +105,7 @@ async def main():
         await home()
         check("To-do list" not in await cards(), f"hidden: not on the home ({await cards()})")
         await tab("Buscar")
-        check("Em 3 listas" in await pg.locator(".brand-head .status").inner_text(), "Buscar: in the 3 lists shown")
+        check(await pg.locator(".brand-head .status").count() == 0, "2.108.2: Buscar without the status line under the title")
         await pg.locator(".tab.fab").click(); await pg.wait_for_timeout(400)
         check("To-do list" not in [t.strip() for t in await pg.locator(".sheet .pick.list").all_inner_texts()], "+ does not offer the hidden list")
         await pg.locator(".sheet .icon-btn[aria-label='Fechar']").click(); await pg.wait_for_timeout(300)

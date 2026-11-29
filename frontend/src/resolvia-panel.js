@@ -2425,9 +2425,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
 
     return html`
       <section class="page">
-        ${this._renderPageHead("Minhas listas", {
-          text: `${plural(lists.length, "lista", "listas")} · ao vivo com o Home Assistant`,
-        })}
+        ${this._renderPageHead("Minhas listas", null)}
 
         ${this._L.length ? html`<div class="home-top no-hero">${this._renderHomeFacts(lists)}</div>` : nothing}
 
@@ -3213,7 +3211,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
         </div>`;
     return html`
       <section class="page ${selecting ? "selecting-page" : ""}">
-        ${this._renderPageHead("Buscar", { text: `Em ${plural(this._searchLists().length, "lista", "listas")}` })}
+        ${this._renderPageHead("Buscar", null)}
         <label class="search-box">
           ${icon("search")}
           <input type="search" data-q="buscar" placeholder="Buscar em todas as listas" .value=${this._query} @input=${(e) => (this._query = e.target.value)} enterkeyhint="search" aria-label="Buscar" />
