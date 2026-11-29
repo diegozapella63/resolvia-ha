@@ -17,6 +17,7 @@ import { ensureFonts } from "./fonts.js";
 import { appIcon } from "./appicon.js";
 import { offFold } from "./offfold.js";
 import "./teclas.js"; // 2.110.0: o Tab e as setas no computador (o mesmo arquivo em todos os apps)
+import "./abanova.js"; // a tela numa aba nova pelo botão do meio (o mesmo arquivo em todos os apps)
 import "./dobrartudo.js"; // 2.112.0: Abrir tudo e Fechar tudo (o mesmo arquivo em todos os apps)
 import { swipeStart, swipeEnd, slideIn } from "./swipe.js";
 import { styles } from "./styles.js";
@@ -66,6 +67,8 @@ import {
 
 // from resolvia/config.yaml, put here by the build (frontend/build.mjs); the only place the version is written
 // eslint-disable-next-line no-undef
+// 2.113.0: as telas que o painel do Home Assistant pode abrir pelo resto do endereço (/app/<slug>/<caminho>)
+const HA_TELAS = /^\/(minhas-listas|buscar|mais|listas|graficos|sobre|config(\/(integracoes|dados|aparencia|opcoes))?|lista\/todo\.[^/]+)$/;
 const VERSION = typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "dev";
 const THEME_KEY = "resolvia.theme";
 const LOCAL_PREFS_KEY = "resolvia.prefs";
@@ -510,6 +513,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     this._checkHeight();
     window.tecladoComputador({ raiz: () => this.renderRoot, janelas: ".sheet, .sair-caixa", adicionar: ".tab.fab" });
     window.dobrarTudo.observar(this.renderRoot); // 2.112.0: o Abrir tudo e o Fechar tudo
+    window.abaNova.ligar(this.renderRoot); // 2.113.0: a tela numa aba nova pelo botão do meio do mouse
     const foldOf = (e) => {
       const head = e.target.closest && e.target.closest(".panel.dobra > .mais-head");
       return head && !e.target.closest("button, a, input, select, textarea, label") ? head : null;
@@ -541,13 +545,15 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     // the panel of the Home Assistant passes by message, also to a screen that was already open
     if (!this._inHA()) {
       this._stopHaPath = watchHaPath((p) => {
-        const to = haLink(p);
+        // 2.113.0: também as telas da barra lateral (a aba nova do botão do meio do mouse)
+        if (p === "/relatorio") return this._openReport();
+        const to = haLink(p) || (p === "/agora" ? { path: "", room: "" } : HA_TELAS.test(p) ? { path: p, room: "" } : null);
         if (!to) return;
         if (to.room) {
           this._openRoom = to.room;
           this._searchGroup = "comodo";
         }
-        if (this._view().name !== "search" || this._path !== to.path) this._go(to.path);
+        if (to.room ? this._view().name !== "search" || this._path !== to.path : this._path !== to.path) this._go(to.path);
         else this.requestUpdate();
       });
     }
@@ -2350,7 +2356,8 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     const lists = this._byPending(this._visible());
     const lateCount = this._dueOn() ? lists.reduce((n, l) => n + l.late + l.today, 0) : 0;
     const cur = view.name === "graficos" ? "graficos" : IN_MORE.includes(view.name) ? "more" : view.name;
-    const item = (name, path, label, ic, badge = 0, key = "") => html`<button class="side-link" aria-current=${cur === name ? "page" : "false"} @click=${() => this._goTab(path)}>
+    // 2.113.0 (o dono: "Só pressionar Scroll do meio no menu lateral deveria abrir uma nova página"): o data-caminho do abanova.js
+    const item = (name, path, label, ic, badge = 0, key = "") => html`<button class="side-link" data-caminho=${path || "/"} aria-current=${cur === name ? "page" : "false"} @click=${() => this._goTab(path)}>
       ${icon(ic)}<span>${label}</span>${badge ? html`<span class="side-badge">${badge > 99 ? "99+" : badge}</span>` : nothing}${key ? html`<kbd>${key}</kbd>` : nothing}
     </button>`;
     return html`<aside class="side" aria-label="Navegação">
@@ -2360,14 +2367,14 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
         ${item("lists", "/minhas-listas", "Minhas listas", "list-checks")}
         ${'' /* 2.109.0 (o dono: "no caso do resolvia, mostrar os gráficos e o relatório"): na barra lateral também */}
         ${item("graficos", "/graficos", "Gráficos", "chart-bar")}
-        <button class="side-link" aria-current="false" @click=${() => this._openReport()}>${icon("clipboard-list")}<span>Relatório</span></button>
+        <button class="side-link" data-caminho="/relatorio" aria-current="false" @click=${() => this._openReport()}>${icon("clipboard-list")}<span>Relatório</span></button>
         ${item("more", "/mais", "Mais", "ellipsis")}
       </div>
       ${lists.length
         ? html`<div class="side-h"><span>Listas</span><small>${lists.length}</small></div>
             <div class="side-lists">
               ${lists.map(
-                (l) => html`<button class="side-list" aria-current=${view.name === "list" && view.id === l.id ? "page" : "false"} style=${colorVars(l.color, this._dark)} @click=${() => this._go(`/lista/${l.id}`)}>
+                (l) => html`<button class="side-list" data-caminho=${`/lista/${l.id}`} aria-current=${view.name === "list" && view.id === l.id ? "page" : "false"} style=${colorVars(l.color, this._dark)} @click=${() => this._go(`/lista/${l.id}`)}>
                   ${l.icon ? html`<span class="side-tile">${icon(l.icon)}</span>` : html`<span class="side-tile sem"></span>`}<span class="sl-name">${l.name}</span><span class="sl-num">${l.pending || ""}</span>
                 </button>`,
               )}
