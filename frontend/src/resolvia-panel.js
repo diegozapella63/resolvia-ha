@@ -2557,7 +2557,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
           <button class="icon-btn" @click=${() => this._back()} aria-label="Voltar">${icon("chevron-left")}</button>
           ${l.icon ? html`<span class="mais-ic page-ic" aria-hidden="true">${icon(l.icon)}</span>` : nothing}
           <div class="dh-text">
-            ${l.group ? html`<div class="overline">${l.group}</div>` : nothing}
+            ${/* 2.110.3 (o dono: "deixar somente o nome principal e não como ele veio do home assistant"): sem o nome do HA em cima */ ""}
             <h1 class="display">${l.name}</h1>
           </div>
         </div>
