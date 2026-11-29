@@ -1,5 +1,10 @@
 # Mudanças
 
+## 2.111.0
+
+- No computador, mais coisas em duas colunas: os itens de uma lista (em cada grupo e nos concluídos), o Comece por aqui e os outros cards do Agora quando ficam sozinhos na linha, e em Minhas listas os números (Atrasados, Para hoje…) e as listas de cada grupo. Os grupos ficam um embaixo do outro.
+- Arrastar um item para mudar a ordem funciona nas duas colunas.
+
 ## 2.110.6
 
 - No computador, o F2 abre o Adicionar e o F4 toca no Salvar (o botão verde) da janela aberta; sem janela, o F4 toca no botão verde do cartão onde você está. Passando o mouse, o botão mostra a tecla.

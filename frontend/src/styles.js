@@ -3920,17 +3920,37 @@ export const styles = css`
       grid-column: 1 / -1;
     }
     /* 2.110.0 (o dono: "não falei para fazer 2 colunas com cada lista, a lista é uma coluna só, o que é duas colunas é os
-       itens dentro de cada lista"): no Buscar, cada grupo na largura toda, com os itens dele em duas colunas */
-    .grp-cols > .panel.search-list {
+       itens dentro de cada lista"): no Buscar, cada grupo na largura toda, com os itens dele em duas colunas. 2.111.0 (o
+       dono: "aqui também considerar 2 colunas"): também na tela de uma lista (os grupos, os concluídos), no Comece por aqui
+       e nos outros cards do Agora quando estão sozinhos na linha, e nas listas de Minhas listas */
+    .grp-cols > .panel.search-list,
+    .page > .panel.items,
+    .now-cards > .panel.items:only-of-type,
+    .panel.grp {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       column-gap: 28px;
       align-content: start;
     }
-    .grp-cols > .panel.search-list > :not(.item) {
+    .grp-cols > .panel.search-list > :not(.item),
+    .page > .panel.items > :not(.item),
+    .now-cards > .panel.items:only-of-type > :not(.item),
+    .panel.grp > :not(.list-card) {
       grid-column: 1 / -1;
     }
-    .grp-cols > .panel.search-list > .grp-h + .item + .item {
+    /* a primeira linha igual nas duas colunas: sem a linha em cima, ou com ela embaixo do título do grupo */
+    .page > .panel.items:not(.search-list) > .item:nth-child(-n + 2 of .item),
+    .now-cards > .panel.items:only-of-type > .item:nth-child(-n + 2 of .item) {
+      border-top: 0;
+    }
+    .panel.search-list > .grp-h + .item + .item {
+      border-top: 1px solid var(--rv-line);
+    }
+    .panel.grp > .list-card {
+      border-top: 1px solid var(--rv-line);
+      border-bottom: 0;
+    }
+    .panel.grp > .list-card:nth-child(-n + 2 of .list-card) {
       border-top: 0;
     }
     .page {
@@ -4050,11 +4070,13 @@ export const styles = css`
       font-size: 17px;
       font-weight: 500;
     }
+    /* 2.111.0: os grupos um embaixo do outro, cada um com as listas em duas colunas (como os grupos do Buscar) */
     .groups.two {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 0 40px;
-      align-items: start;
+      gap: 18px;
+    }
+    .groups.two > .panel {
+      margin: 0;
     }
     /* the notebook and, beside it, the numbers */
     .home-top {
@@ -4076,6 +4098,9 @@ export const styles = css`
     }
     .facts {
       display: grid;
+      /* 2.111.0 (o dono: "aqui nas listas também"): Atrasados e Para hoje, Próximo prazo e Mais cheia, lado a lado */
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 28px;
       margin: 0;
       border-top: 1px solid var(--rv-line);
     }

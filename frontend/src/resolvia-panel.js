@@ -2135,7 +2135,10 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     const startScroll = scroller.scrollTop;
     const mids = rects.map((r) => r.top + r.height / 2 + startScroll);
     const height = rects[index].height;
-    const st = { y: ev.clientY, target: index, raf: 0, lastY: ev.clientY };
+    // 2.111.0: no computador, os itens em duas colunas: o item anda nas duas direções, e cada um que abre espaço vai para o
+    // lugar do vizinho
+    const grade = new Set(rects.map((r) => Math.round(r.left))).size > 1;
+    const st = { y: ev.clientY, x: ev.clientX, target: index, raf: 0, lastY: ev.clientY, lastX: ev.clientX };
     try {
       handle.setPointerCapture(ev.pointerId);
     } catch (e) {
@@ -2147,20 +2150,32 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
 
     const layout = () => {
       const delta = st.lastY - st.y + (scroller.scrollTop - startScroll);
-      row.style.transform = `translateY(${delta}px)`;
-      const center = mids[index] + delta;
+      const dx = grade ? st.lastX - st.x : 0;
+      row.style.transform = grade ? `translate(${dx}px, ${delta}px)` : `translateY(${delta}px)`;
       let t = 0;
-      for (let i = 0; i < rows.length; i++) if (i !== index && mids[i] < center) t++;
+      if (grade) {
+        // o lugar mais perto do meio do item
+        const cx = rects[index].left + rects[index].width / 2 + dx;
+        const cy = mids[index] + delta;
+        let best = Infinity;
+        rects.forEach((r, i) => {
+          const d = Math.hypot(r.left + r.width / 2 - cx, mids[i] - cy);
+          if (d < best) [best, t] = [d, i];
+        });
+      } else {
+        const center = mids[index] + delta;
+        for (let i = 0; i < rows.length; i++) if (i !== index && mids[i] < center) t++;
+      }
       if (t !== st.target) {
         st.target = t;
         this._haptic("selection");
       }
       rows.forEach((r, i) => {
         if (i === index) return;
-        let shift = 0;
-        if (index < t && i > index && i <= t) shift = -height;
-        if (t < index && i >= t && i < index) shift = height;
-        r.style.transform = shift ? `translateY(${shift}px)` : "";
+        const vai = index < t && i > index && i <= t ? -1 : t < index && i >= t && i < index ? 1 : 0;
+        if (!vai) r.style.transform = "";
+        else if (grade) r.style.transform = `translate(${rects[i + vai].left - rects[i].left}px, ${rects[i + vai].top - rects[i].top}px)`;
+        else r.style.transform = `translateY(${vai * height}px)`;
       });
     };
     const autoScroll = () => {
@@ -2179,6 +2194,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
 
     const move = (e) => {
       st.lastY = e.clientY;
+      st.lastX = e.clientX;
       layout();
     };
     const end = () => {

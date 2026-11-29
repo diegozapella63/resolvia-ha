@@ -44,6 +44,9 @@ async def main():
         await first.click(); await pg.wait_for_timeout(700)
         check(await first.get_attribute("aria-current") == "page" and await side.locator(".side-link[aria-current='page']").count() == 0, "the list is the current one")
         check(names[0] in await a.locator(".page h1").first.inner_text(), "and it opens")
+        # 2.111.0 (o dono: "aqui também considerar 2 colunas"): os itens da lista em duas colunas
+        cols = await a.locator(".page > .panel.items").first.evaluate("e => getComputedStyle(e).gridTemplateColumns")
+        check(len(cols.split()) == 2, f"the items of the list in two columns ({cols})")
         # in a list, the box at the top adds to it
         await a.evaluate("(el, t) => el._call('add_item', { item: t }, el._view().id)", "Comprar lâmpada"); await pg.wait_for_timeout(1000)
         check("Comprar lâmpada" in await a.locator(".page").first.inner_text(), "the item goes to the list")
@@ -64,8 +67,11 @@ async def main():
         bd = await a.locator(".panel.grp").first.evaluate("e => getComputedStyle(e).borderTopWidth")
         check(bg not in ("rgba(0, 0, 0, 0)", "transparent") and bd == "1px", f"2.109.0 (o PADROES.md): each section a card on the computer too ({bg}, {bd})")
         check(await a.locator(".grp-head h2").first.evaluate("e => parseFloat(getComputedStyle(e).fontSize)") >= 24, "big section titles")
-        g = await a.locator(".groups").evaluate("e => getComputedStyle(e).gridTemplateColumns")
-        check(len(g.split()) == 2, f"two groups side by side ({g})")
+        # 2.111.0 (o dono: "aqui nas listas também"): os grupos um embaixo do outro, as listas e os números em duas colunas
+        g = await a.locator(".panel.grp").first.evaluate("e => getComputedStyle(e).gridTemplateColumns")
+        check(len(g.split()) == 2, f"each group with its lists in two columns ({g})")
+        f = await a.locator(".facts").evaluate("e => getComputedStyle(e).gridTemplateColumns")
+        check(len(f.split()) == 2, f"the numbers in two columns ({f})")
         acts = [t.strip() for t in await a.locator(".top-acts .btn").all_inner_texts()]
         check(acts[-1] == "Adicionar item" and await a.locator(".top-acts .mic-top:not(.chat-top)").count() == 1, f"top right: Falar and the actions ({acts})")
         await pg.screenshot(path=f"{SP}/shots/rvdk-home.png")
