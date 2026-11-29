@@ -1357,6 +1357,17 @@ export const styles = css`
     cursor: grab;
     flex: none;
   }
+  /* 2.117.0: a Ordem dos cards também pela alça (o mesmo .grip dos itens) */
+  .nc-row.dragging {
+    position: relative;
+    z-index: 5;
+    background: var(--rv-surface);
+    border-radius: 12px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18);
+  }
+  .nc-row.shifting {
+    transition: transform 0.16s ease;
+  }
   .grip:active {
     cursor: grabbing;
   }
@@ -1531,6 +1542,49 @@ export const styles = css`
     margin: 0;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
+  }
+  /* 2.117.0 (PADROES.md, «O alto das listas»; o dono: "colocar os filtros e o agrupar por dentro de algum card para ficar
+     com as bordas padrões dos apps"): o Filtros e o Agrupar por num cartão só, o .panel, com o que abrem dentro dele */
+  .panel.alto-lista {
+    padding: 4px 14px;
+    margin: 0 0 14px;
+  }
+  .panel.alto-lista > .incluir:last-child:not(.shut) {
+    margin-bottom: 12px;
+  }
+  /* 2.117.0: o Procurar das listas da barra lateral (o dono: "um botão procurar aqui igual no correria") */
+  .side-busca {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 4px 8px;
+    padding: 0 10px;
+    min-height: 40px;
+    border: 1px solid var(--rv-line);
+    border-radius: 10px;
+    background: var(--rv-surface);
+    color: var(--rv-muted);
+  }
+  .side-busca .i {
+    width: 16px;
+    height: 16px;
+    flex: none;
+  }
+  .side-busca input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: 14px;
+    color: var(--rv-text);
+    outline: none;
+  }
+  .side-vazio {
+    margin: 0;
+    padding: 6px 10px;
+    color: var(--rv-muted);
+    font-size: 14px;
   }
   .filters-label > .lbl-ic {
     flex: none;
@@ -4038,8 +4092,13 @@ export const styles = css`
     .now-cards > .panel.items:only-of-type > .item:nth-child(-n + 2 of .item) {
       border-top: 0;
     }
-    .panel.search-list > .grp-h + .item + .item {
-      border-top: 1px solid var(--rv-line);
+    /* 2.117.0 (o dono, com o print de um grupo com um item só: a linha embaixo do título ia só até o meio): a linha
+       embaixo do título do grupo aberto é dele, na largura toda; os dois primeiros itens ficam sem a linha em cima */
+    .panel.search-list > .grp-h[aria-expanded="true"] {
+      border-bottom: 1px solid var(--rv-line);
+    }
+    .panel.search-list > .item:nth-child(-n + 2 of .item) {
+      border-top: 0;
     }
     .panel.grp > .list-card {
       border-top: 1px solid var(--rv-line);
@@ -4284,11 +4343,16 @@ export const styles = css`
     .page .busca-linha.home-linha {
       margin: 22px 0 40px;
     }
-    .page .busca-linha.home-linha:has(+ .agrupar-l) {
-      margin-bottom: 10px;
+    .page .busca-linha.home-linha:has(+ .alto-lista) {
+      margin-bottom: 14px;
     }
-    #listas-agrupar ~ .groups {
-      margin-top: 22px;
+    .panel.alto-lista + .groups {
+      margin-top: 8px;
+    }
+    /* 2.117.0 (o dono: "se as opções aparecem na barra lateral na tela, não faz sentido aparecer no mais"): com a barra
+       lateral à vista, os Gráficos e o Relatório só nela */
+    .more-menu li.na-lateral {
+      display: none;
     }
   }
   /* Falar: the microphone, with a ring that follows the voice */

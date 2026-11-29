@@ -1,5 +1,14 @@
 # Mudanças
 
+## 2.117.0
+
+- O **Filtros** e o **Agrupar por** ficam num cartão, com a borda e os cantos dos outros cartões: no Buscar, na tela de uma lista e em Minhas listas.
+- Na **Ordem dos cards**, segure a alça e arraste para mudar a ordem. Os botões de subir e descer saíram.
+- No computador, o **Adicionar item** do alto, dentro de uma lista, já vem com ela escolhida.
+- No computador, a barra lateral tem o **Procurar** das listas.
+- No computador, os **Gráficos** e o **Relatório** ficam só na barra lateral, e não também no **Mais**.
+- No computador, a linha embaixo do título de um grupo vai até o fim do cartão, também com um item só.
+
 ## 2.116.0
 
 - Em **Minhas listas**, o **Agrupar por** embaixo da busca: **De quem é** (com a opção ligada: cada pessoa, depois **De todos**), **Dispositivo** (com o Agrupar por dispositivo ligado nas Opções) ou **Nenhum**. Cada grupo fecha e abre pelo título.

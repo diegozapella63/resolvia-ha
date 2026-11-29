@@ -61,6 +61,10 @@ class Base extends hostOf(PointsMixin, RoomsMixin, ExternalMixin) {
   _go(path) {
     this.went = path;
   }
+  // 2.112.0: o Abrir tudo e o Fechar tudo do painel (resolvia-panel.js › _dobrarTudo); faltava aqui e os testes do Agora caíam
+  _dobrarTudo() {
+    return "";
+  }
   // the groups of what is due come from the panel (resolvia-panel.js › _dueSections)
   _dueSections() {
     return this.due || { cards: {}, coming: "", comingN: 0, rows: [], late: 0, today: 0 };
@@ -261,7 +265,7 @@ describe("suggest: the page", () => {
     assert.deepEqual(nowOrder(["shopping", "x", "late", "late"]), ["late", "today", "start", "tomorrow", "week", "later", "coming"], "2.106.0: the Compras of before goes away");
     assert.deepEqual(nowOrder(["coming", "start"]), ["late", "today", "coming", "start", "tomorrow", "week", "later"]);
   });
-  it("2.60.0: Ordem dos cards: each person their order; Subir, Descer and Voltar à ordem de sempre", () => {
+  it("2.60.0: Ordem dos cards: each person their order; dragging (2.117.0) and Voltar à ordem de sempre", () => {
     const p = dated();
     p.hass.user = { id: "u-ana", name: "Ana" };
     p._repeatOn = () => true;
@@ -271,11 +275,12 @@ describe("suggest: the page", () => {
     let sheet = p._renderCardsSheet();
     let t = text(sheet);
     assert.match(t, /^Ordem dos cards A ordem da Agora, só para você\. Atrasados Hoje Sem nada agora Comece por aqui Amanhã Sem nada agora Próximos 7 dias Mais adiante Sem nada agora Voltam sozinhas$/);
-    assert.match(controls(sheet).find((c) => c.aria === "Subir Atrasados").attrs, /disabled/, "the first can't go up");
-    assert.match(controls(sheet).find((c) => c.aria === "Descer Voltam sozinhas").attrs, /disabled/, "the last can't go down");
-    click(sheet, "Subir Comece por aqui");
+    // 2.117.0 (o dono: "essa opção de subir e descer é muito ruim… arrastar e soltar"): a alça em cada card, sem Subir e Descer
+    assert.ok(controls(sheet).some((c) => c.aria === "Arrastar Atrasados"));
+    assert.ok(!controls(sheet).some((c) => /^(Subir|Descer) /.test(c.aria || "")));
+    p._dropNowCard("start", "today");
     assert.deepEqual(p.prefs.at(-1), { now_order: { "u-ana": ["late", "start", "today", "tomorrow", "week", "later", "coming"] } });
-    click(p._renderCardsSheet(), "Descer Atrasados");
+    p._dropNowCard("late", "start");
     assert.deepEqual(p._nowOrder().slice(0, 3), ["start", "late", "today"]);
     assert.match(text(p._renderSuggest()), /^Agora .* Comece por aqui 2 .* Atrasados 1 Próximos 7 dias 1 Voltam sozinhas 1 Ordem dos cards$/);
     // another person: the order of always
@@ -294,7 +299,7 @@ describe("suggest: the page", () => {
     p._renderSuggest();
     const sheet = p._renderCardsSheet();
     assert.equal(text(sheet), "Ordem dos cards A ordem da Agora, só para você. Comece por aqui");
-    assert.match(controls(sheet).find((c) => c.aria === "Descer Comece por aqui").attrs, /disabled/);
+    assert.ok(!controls(sheet).some((c) => c.aria === "Arrastar Comece por aqui"), "one card alone: no handle");
     // the repetition off: no Voltam sozinhas; with the deadlines on, a move skips the hidden one
     p._app_.due_off = false;
     p._repeatOn = () => false;

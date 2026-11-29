@@ -283,6 +283,62 @@ export const SuggestMixin = (Base) =>
       [ids[i], ids[j]] = [ids[j], ids[i]];
       this._saveNowOrder(ids);
     }
+    /** 2.117.0: a card dropped where another one was (dragging): it goes to that place in the whole order. */
+    _dropNowCard(id, to) {
+      const ids = this._nowOrder();
+      const i = ids.indexOf(id);
+      const j = ids.indexOf(to);
+      if (i < 0 || j < 0 || i === j) return;
+      ids.splice(i, 1);
+      ids.splice(j, 0, id);
+      this._saveNowOrder(ids);
+    }
+    /** 2.117.0 (o dono: "essa opção de subir e descer é muito ruim, nossos apps tem o padrão de arrastar e soltar para que eu
+     *  possa rapidamente trocar as ordens"): Ordem dos cards pela alça, como os itens de uma lista (o _dragStart). */
+    _cardDragStart(ev) {
+      if (ev.button > 0) return;
+      ev.preventDefault();
+      const handle = ev.currentTarget;
+      const row = handle.closest(".nc-row");
+      const rows = [...row.parentElement.querySelectorAll(":scope > .nc-row")];
+      const index = rows.indexOf(row);
+      if (index < 0 || rows.length < 2) return;
+      const rects = rows.map((r) => r.getBoundingClientRect());
+      const mids = rects.map((r) => r.top + r.height / 2);
+      const st = { y: ev.clientY, target: index };
+      try {
+        handle.setPointerCapture(ev.pointerId);
+      } catch (e) {
+        /* sem captura */
+      }
+      row.classList.add("dragging");
+      rows.forEach((r, i) => i !== index && r.classList.add("shifting"));
+      const move = (e) => {
+        const d = e.clientY - st.y;
+        row.style.transform = `translateY(${d}px)`;
+        let t = 0;
+        for (let i = 0; i < rows.length; i++) if (i !== index && mids[i] < mids[index] + d) t++;
+        st.target = t;
+        rows.forEach((r, i) => {
+          if (i === index) return;
+          const vai = index < t && i > index && i <= t ? -1 : t < index && i >= t && i < index ? 1 : 0;
+          r.style.transform = vai ? `translateY(${rects[i + vai].top - rects[i].top}px)` : "";
+        });
+      };
+      const end = () => {
+        handle.removeEventListener("pointermove", move);
+        handle.removeEventListener("pointerup", end);
+        handle.removeEventListener("pointercancel", end);
+        rows.forEach((r) => {
+          r.style.transform = "";
+          r.classList.remove("dragging", "shifting");
+        });
+        if (st.target !== index) this._dropNowCard(row.dataset.card, rows[st.target].dataset.card);
+      };
+      handle.addEventListener("pointermove", move);
+      handle.addEventListener("pointerup", end);
+      handle.addEventListener("pointercancel", end);
+    }
     _renderCardsSheet() {
       const ids = this._nowOrder();
       const shown = this._nowShown || {};
@@ -300,14 +356,13 @@ export const SuggestMixin = (Base) =>
         </div>
         <p class="sheet-note top">A ordem da Agora, só para você.</p>
         <ol class="now-cards">
-          ${vis.map((id, k) => {
+          ${vis.map((id) => {
             const [ic, name] = CARD_INFO[id];
             const sub = why(id);
             return html`<li class="row nc-row ${sub ? "off" : ""}" data-card=${id}>
               <span class="mais-ic ${id === "late" ? "late" : ""}" aria-hidden="true">${icon(ic)}</span>
               <div class="grow"><div class="label">${name}</div>${sub ? html`<div class="hint">${sub}</div>` : nothing}</div>
-              <button class="icon-btn" ?disabled=${k === 0} @click=${() => this._moveNowCard(id, vis[k - 1])} aria-label="Subir ${name}">${icon("chevron-up")}</button>
-              <button class="icon-btn" ?disabled=${k === vis.length - 1} @click=${() => this._moveNowCard(id, vis[k + 1])} aria-label="Descer ${name}">${icon("chevron-down")}</button>
+              ${vis.length > 1 ? html`<button class="grip" aria-label="Arrastar ${name}" title="Arrastar para mudar a ordem" @pointerdown=${(e) => this._cardDragStart(e)} @click=${(e) => e.preventDefault()}>${icon("grip-vertical")}</button>` : nothing}
             </li>`;
           })}
         </ol>

@@ -137,6 +137,9 @@ const LISTAS_AGRUPAR_KEY = "resolvia-listas-agrupar";
 const LISTAS_AGRUPAR_FECHADO_KEY = "resolvia-listas-agrupar-fechado";
 const LISTAS_GRUPOS_KEY = "resolvia-listas-grupos";
 const WHO_KEY = "resolvia-busca-quem";
+// 2.117.0 (o dono: "se as opções aparecem na barra lateral na tela, não faz sentido aparecer no mais, ajustar isto em todos
+// os apps"): as linhas do Mais que são também uma linha da barra lateral; com ela à vista (o styles.js, 1000 px), ficam só lá
+const NA_LATERAL = ["/graficos", "relatorio"];
 export const fieldKeyOf = (field) => {
   const l = field && field.querySelector(":scope > .flabel");
   return l ? l.textContent.trim().replace(/\s*\(.*\)$/, "").replace(/s$/, "") : "";
@@ -169,6 +172,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     _form: { state: true },
     _toast: { state: true },
     _query: { state: true },
+    _sideQ: { state: true }, // 2.117.0: o Procurar das listas da barra lateral
     _searchDone: { state: true },
     _searchRooms: { state: true },
     _searchEquips: { state: true },
@@ -2496,6 +2500,8 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
    */
   _renderSide(view) {
     const lists = this._byPending(this._visible());
+    const sideQ = fold((this._sideQ || "").trim());
+    const sideShown = sideQ ? lists.filter((l) => fold(l.name).includes(sideQ)) : lists;
     const lateCount = this._dueOn() ? lists.reduce((n, l) => n + l.late + l.today, 0) : 0;
     const cur = view.name === "graficos" ? "graficos" : IN_MORE.includes(view.name) ? "more" : view.name;
     // 2.113.0 (o dono: "Só pressionar Scroll do meio no menu lateral deveria abrir uma nova página"): o data-caminho do abanova.js
@@ -2514,8 +2520,14 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
       </div>
       ${lists.length
         ? html`<div class="side-h"><span>Listas</span><small>${lists.length}</small></div>
+            ${'' /* 2.117.0 (o dono, com o print da barra lateral: "um botão procurar aqui igual no correria para pesquisar
+               conteudos"; "mesma coisa aqui no resolvia"): o Procurar das listas, com mais de uma */}
+            ${lists.length > 1
+              ? html`<label class="side-busca">${icon("search")}<input type="search" placeholder="Procurar" aria-label="Procurar lista" .value=${this._sideQ || ""} @input=${(e) => (this._sideQ = e.target.value)} /></label>`
+              : nothing}
             <div class="side-lists">
-              ${lists.map(
+              ${sideShown.length ? nothing : html`<p class="side-vazio">Nenhuma lista com isso.</p>`}
+              ${sideShown.map(
                 (l) => html`<button class="side-list" data-caminho=${`/lista/${l.id}`} aria-current=${view.name === "list" && view.id === l.id ? "page" : "false"} style=${colorVars(l.color, this._dark)} @click=${() => this._go(`/lista/${l.id}`)}>
                   ${l.icon ? html`<span class="side-tile">${icon(l.icon)}</span>` : html`<span class="side-tile sem"></span>`}<span class="sl-name">${l.name}</span><span class="sl-num">${l.pending || ""}</span>
                 </button>`,
@@ -2533,7 +2545,9 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     return html`<div class="top-acts">
       ${this._renderChatBtn()}${this._renderMicBtn()}
       ${this._canImport() ? html`<button class="btn outline sm" @click=${() => this._openImport(null)}>${icon("scan-text")}Ler com IA</button>` : nothing}
-      <button class="btn nova sm" @click=${() => this._openAdd(null)}>${icon("plus")}Adicionar item</button>
+      ${'' /* 2.117.0 (o dono, com o print da lista Compras: "se eu clico em adicionar dentro da lista de compras ele deve já
+         sugerir por padrão a lista de compras… vale para todos os apps"): dentro de uma lista, nela, como o + da barra */}
+      <button class="btn nova sm" @click=${() => { const v = this._view(); this._openAdd(v.name === "list" ? v.id : null); }}>${icon("plus")}Adicionar item</button>
     </div>`;
   }
 
@@ -2648,7 +2662,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
         ${this._L.length ? html`<div class="home-top no-hero">${this._renderHomeFacts(lists)}</div>` : nothing}
 
         ${this._L.length ? html`<div class="busca-linha home-linha">${this._renderHomeSearch()}${this._dobrarTudo(".panel.grp > .grp-head", false)}</div>` : nothing}
-        ${this._L.length ? this._renderListasAgrupar(ops, how) : nothing}
+        ${this._L.length && ops.length > 1 ? html`<div class="panel alto-lista">${this._renderListasAgrupar(ops, how)}</div>` : nothing}
 
         ${this._L.length === 0
           ? html`<div class="panel">
@@ -2807,7 +2821,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
                           <p>Tudo nesta lista foi feito.</p>`
                       : html`<div class="em-icon">${icon(l.icon)}</div>
                           <h3>Lista vazia</h3>
-                          <p>${canCreate ? "Toque no + embaixo para adicionar o primeiro item." : "Esta lista não aceita itens novos por aqui."}</p>`}
+                          <p>${canCreate ? "Toque em Adicionar para pôr o primeiro item." :"Esta lista não aceita itens novos por aqui."}</p>`}
                   </div>
                 </div>`}
         ${done.length
@@ -2862,7 +2876,8 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
       store.set(LISTA_AGRUPAR_KEY, k);
       this.requestUpdate();
     };
-    return html`<button type="button" class="filters-label agrupar-l" id="lista-agrupar" tabindex="-1" aria-expanded=${shut ? "false" : "true"} @click=${() => {
+    // 2.117.0: num cartão (.panel.alto-lista), como o Filtros e o Agrupar por do Buscar
+    return html`<div class="panel alto-lista"><button type="button" class="filters-label agrupar-l" id="lista-agrupar" tabindex="-1" aria-expanded=${shut ? "false" : "true"} @click=${() => {
         this._haptic("light");
         store.set(LISTA_AGRUPAR_FECHADO_KEY, !shut);
         this.requestUpdate();
@@ -2871,7 +2886,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
         <div class="seg agrupar-seg" role="radiogroup" aria-labelledby="lista-agrupar" style="--n:${ops.length}">
           ${ops.map(([k, n, ic]) => html`<button type="button" class=${cur === k ? "on" : ""} role="radio" aria-checked=${cur === k ? "true" : "false"} @click=${() => pick(k)}>${icon(ic)}<span>${n}</span></button>`)}
         </div>
-      </div>`;
+      </div></div>`;
   }
 
   /** The items of a list in groups: [{id, name, icon, rows}], in order (the sooner first inside Prazo). */
@@ -3450,6 +3465,9 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
           <input type="search" data-q="buscar" placeholder="Buscar em todas as listas" .value=${this._query} @input=${(e) => (this._query = e.target.value)} enterkeyhint="search" aria-label="Buscar" />
           ${this._query ? html`<button class="icon-btn" style="width:40px;height:40px" @click=${() => (this._query = "")} aria-label="Limpar">${icon("x")}</button>` : nothing}
         </label>
+        ${'' /* 2.117.0 (o dono: "colocar os filtros e o agrupar por dentro de algum card para ficar com as bordas padrões dos
+           apps"): o Filtros e o Agrupar por num cartão só (.panel.alto-lista) */}
+        <div class="panel alto-lista">
         <button type="button" class="filters-label" id="incluir" tabindex="-1" aria-expanded=${this._incluirShut ? "false" : "true"} @click=${() => {
           this._haptic("light");
           this._incluirShut = !this._incluirShut;
@@ -3467,6 +3485,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
         ${this._renderSearchWho()}
         </div>
         ${this._renderSearchGroup()}
+        </div>
         ${results.length
           ? html`${head}
               <div class="grp-cols">${groups.map((g) => {
@@ -3813,7 +3832,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
         <div class="panel more-menu" role="navigation" aria-label="Mais">
           <ul>
             ${this._moreRows().map(
-              ([path, ic, title, text]) => html`<li>
+              ([path, ic, title, text]) => html`<li class=${NA_LATERAL.includes(path) ? "na-lateral" : ""}>
                 <button class="more-row" @click=${() => this._openFromMenu(path)}>
                   <span class="mais-ic" aria-hidden="true">${icon(ic)}</span>
                   <span class="mb"><b>${title}</b><span>${text}</span></span>
