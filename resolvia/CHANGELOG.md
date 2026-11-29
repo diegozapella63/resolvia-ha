@@ -1,5 +1,9 @@
 # Mudanças
 
+## 2.114.2
+
+- No **Novo item**, o Escolher fotos ou PDF e o Digitalizar com IA abrem a galeria e a câmera direto. Desistiu? O Voltar volta para o Novo item, sem passar pela tela Importar itens. Com a foto ou o PDF escolhido, o Voltar também volta para o Novo item.
+
 ## 2.114.1
 
 - No **Ler com IA**, o Voltar do Colar mensagem e das fotos volta para as opções, como a seta, e não fecha a janela.

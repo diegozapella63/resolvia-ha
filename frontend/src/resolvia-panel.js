@@ -1115,17 +1115,27 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
 
   /** 2.114.0: uma janela aberta de dentro de outra (o Colar mensagem, as fotos e o Digitalizar do Novo item): o Voltar, o X
    *  e o Cancelar voltam para a de baixo (o PADROES.md: "Uma janela aberta de dentro de outra volta para ela"). */
-  _openSubSheet(sheet, form) {
+  _openSubSheet(sheet, form, troca = false) {
     if (!this._sheet) return this._openSheet(sheet, form);
     this._parentSheet = { sheet: this._sheet, form: this._form, guarda: this._guarda };
     this._sheet = sheet;
     this._form = form;
     this._guardaAbriu();
+    // troca: a entrada da câmera (que já saiu da tela) vira a desta janela, sem entrada nova
+    const st = { ...(history.state || {}), rvSheet: true, rvSub: true, rvOver: false, rvCam: false };
     try {
-      history.pushState({ ...(history.state || {}), rvSheet: true, rvSub: true, rvOver: false }, "");
+      if (troca) history.replaceState(st, "");
+      else history.pushState(st, "");
     } catch (e) {
       /* ignore */
     }
+  }
+
+  /** As fotos e a câmera do Novo item: o Ler com IA abre por cima dele (o Voltar volta); fora dele, o de sempre. */
+  _importDaqui(troca = false) {
+    const f = this._form;
+    if (this._sheet === "item" && f && f.mode === "add") return this._openImport(f.target, "pick", true, troca);
+    return this._openImport(null, "pick");
   }
 
   /** O X, o Cancelar, o toque fora e o Esc: numa janela aberta de dentro de outra, volta para ela; senão, o de sempre. */
@@ -1434,7 +1444,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
 
   /** start: "pick" | "text" | "photos" | "scan". Photos/scan open the file chooser right away. sub: aberta de dentro do
    *  Novo item (o Voltar volta para ele). */
-  _openImport(listId, start = "pick", sub = false) {
+  _openImport(listId, start = "pick", sub = false, troca = false) {
     const target = this._importTarget(listId);
     if (!target) {
       this._showToast("Nenhuma lista aceita itens novos");
@@ -1452,7 +1462,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
       provider: null,
       error: null,
       note: null,
-    });
+    }, troca);
     if (start === "photos") this._pickFiles("photos");
     if (start === "scan") this._openCamera();
     if (start === "text") this._focusImportText();
@@ -1649,7 +1659,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     ev.target.value = "";
     if (files.some(isPdf)) files = [files.find(isPdf)];
     if (!files.length) return;
-    if (this._sheet !== "import") this._openImport(null, "pick");
+    if (this._sheet !== "import") this._importDaqui();
     const appending = this._form.step === "review";
     this._setForm({ step: "loading", error: null, loadingText: "Preparando as fotos…", prevStep: appending ? "review" : "pick" });
     const images = [];
@@ -1841,6 +1851,12 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     const chat = this._cam.chat;
     const fotos = this._cam.fotos;
     this._cam = { ...this._cam, used: true };
+    // 2.114.2: do Novo item, a entrada da câmera vira a do Ler com IA (sem voltar e pôr outra)
+    if (!chat && !fotos && this._sheet === "item" && this._form && this._form.mode === "add" && history.state && history.state.rvCam) {
+      this._closeCamera(true);
+      this._importDaqui(true);
+      return this._readImages(shots, false);
+    }
     this._closeCamera();
     if (chat) return this._chatAddShots(shots);
     if (fotos) return this._addTaskShots(shots); // 2.94.0: o Tirar foto da tarefa
@@ -4319,9 +4335,11 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
         ? // 2.83.0: as fotos da tarefa ficam aqui em cima, no mesmo bloco: ler com a IA numa linha, anexar na outra
           this._renderImportTiles(
             {
+              // 2.114.2 (o dono: "o PDF e o tirar foto não"): as fotos e a câmera abrem daqui; o Ler com IA só abre por cima
+              // com a foto escolhida (desistiu: fica o Novo item, sem a tela do meio)
               text: () => this._openImport(f.target, "text", true),
-              photos: () => this._openImport(f.target, "photos", true),
-              scan: () => this._openImport(f.target, "scan", true),
+              photos: () => this._pickFiles("photos"),
+              scan: () => this._openCamera(),
             },
             { anexar: this._renderPhotosField(f, { inline: true }) },
           )
