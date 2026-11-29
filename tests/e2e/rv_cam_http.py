@@ -55,7 +55,7 @@ async def main():
         await a.evaluate("(el) => el._closeSheet()"); await pg.wait_for_timeout(300)
         await a.evaluate("(el) => el._openImport(null, 'voice')"); await pg.wait_for_timeout(1200)
         st = await a.locator(".sheet").inner_text()
-        check("endereço seguro (https)" in st and "nem pelo app do Home Assistant" in st, f"Falar over http explains it ({st[:120]!r})")
+        check("endereço seguro (https)" in st and "nem no app do Home Assistant" in st, f"Falar over http explains it ({st[:120]!r})")
         # Colar over http: no button (it could only say "toque e segure")
         await a.evaluate("(el) => el._closeSheet()"); await pg.wait_for_timeout(300)
         await a.evaluate("(el) => el._openImport(null, 'text')"); await pg.wait_for_timeout(500)
