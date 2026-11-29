@@ -383,6 +383,45 @@ export const styles = css`
   .grp-head + .list-card {
     border-top: 0;
   }
+  /* 2.115.0: o título do grupo de Minhas listas fecha e abre (o Abrir tudo e o Fechar tudo ao lado da busca), com a seta */
+  button.grp-head {
+    width: 100%;
+    margin: 0;
+    background: none;
+    border: 0;
+    text-align: left;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button.grp-head::after {
+    content: "";
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin-left: auto;
+    background: var(--rv-muted);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / 18px no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / 18px no-repeat;
+    transition: transform 0.2s;
+  }
+  button.grp-head[aria-expanded="false"]::after {
+    transform: rotate(-90deg);
+  }
+  .panel.grp.fechada > .grp-head {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+  /* a busca de Minhas listas com o Abrir tudo e o Fechar tudo à direita (o busca.js põe o resto da .busca-linha) */
+  .busca-linha.home-linha {
+    margin: 0 0 16px;
+  }
+  .busca-linha.home-linha > .home-search {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+  }
   /* computer only: the actions at the top right and the numbers beside the notebook */
   .top-acts,
   .facts {
@@ -4017,18 +4056,27 @@ export const styles = css`
     .panel.grp {
       column-gap: 0;
     }
+    /* 2.115.0 (o dono: "alguns casos estão ficando sem a linha de separação do meio"): a linha vai no da esquerda, e o
+       último sozinho na linha também a tem (antes ia no da direita, e a última linha com um só ficava sem); um item
+       sozinho na lista, não */
     .grp-cols > .panel.search-list > .item:nth-child(odd of .item),
     .page > .panel.items > .item:nth-child(odd of .item),
     .now-cards > .panel.items:only-of-type > .item:nth-child(odd of .item),
     .panel.grp > .list-card:nth-child(odd of .list-card) {
       padding-right: 14px;
+      box-shadow: inset -1px 0 0 var(--rv-line);
+    }
+    .grp-cols > .panel.search-list > .item:nth-child(1 of .item):nth-last-child(1 of .item),
+    .page > .panel.items > .item:nth-child(1 of .item):nth-last-child(1 of .item),
+    .now-cards > .panel.items:only-of-type > .item:nth-child(1 of .item):nth-last-child(1 of .item),
+    .panel.grp > .list-card:nth-child(1 of .list-card):nth-last-child(1 of .list-card) {
+      box-shadow: none;
     }
     .grp-cols > .panel.search-list > .item:nth-child(even of .item),
     .page > .panel.items > .item:nth-child(even of .item),
     .now-cards > .panel.items:only-of-type > .item:nth-child(even of .item),
     .panel.grp > .list-card:nth-child(even of .list-card) {
       padding-left: 14px;
-      box-shadow: inset 1px 0 0 var(--rv-line);
     }
     .page {
       max-width: 1040px;
@@ -4231,6 +4279,16 @@ export const styles = css`
     .page .home-search {
       margin-top: 22px;
       margin-bottom: 40px;
+    }
+    /* 2.115.0: a busca com o Abrir tudo e o Fechar tudo; com o Agrupar por embaixo, mais perto dele */
+    .page .busca-linha.home-linha {
+      margin: 22px 0 40px;
+    }
+    .page .busca-linha.home-linha:has(+ .agrupar-l) {
+      margin-bottom: 10px;
+    }
+    #listas-agrupar ~ .groups {
+      margin-top: 22px;
     }
   }
   /* Falar: the microphone, with a ring that follows the voice */

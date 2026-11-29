@@ -48,6 +48,8 @@ import {
   fold,
   foldKeepLength,
   plural,
+  listasGrupos,
+  gruposDeQuem,
   clip,
   listMeta,
   guessIcon,
@@ -130,6 +132,10 @@ const AGRUPAR_FECHADO_KEY = "resolvia-agrupar-fechado"; // 2.94.0: o bloco Agrup
 const LISTA_AGRUPAR_KEY = "resolvia-lista-agrupar";
 const LISTA_AGRUPAR_FECHADO_KEY = "resolvia-lista-agrupar-fechado";
 const LISTA_GRUPOS_KEY = "resolvia-lista-grupos";
+// 2.115.0: Minhas listas › Agrupar por (quem, dispositivo ou nenhum), o bloco fechado e os grupos fechados, no aparelho
+const LISTAS_AGRUPAR_KEY = "resolvia-listas-agrupar";
+const LISTAS_AGRUPAR_FECHADO_KEY = "resolvia-listas-agrupar-fechado";
+const LISTAS_GRUPOS_KEY = "resolvia-listas-grupos";
 const WHO_KEY = "resolvia-busca-quem";
 export const fieldKeyOf = (field) => {
   const l = field && field.querySelector(":scope > .flabel");
@@ -2586,27 +2592,54 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
   }
 
   /** Listas (the tab): every list, with what is pending in each. */
+  /** 2.115.0 (o dono: "no resolvia TER OPÇÃO DE AGRUPAR por de quem é, igual os outros apps"; o modelo é o dos Blocos do
+   *  MemorIA): Minhas listas › Agrupar por De quem é (com o De quem é ligado), Dispositivo (com o Agrupar por dispositivo
+   *  das Opções) e, por último, Nenhum. */
+  _listasAgruparOps() {
+    return [
+      ...(this._ownersOn() ? [["quem", "De quem é", "user-round"]] : []),
+      ...(this._app("group_by_device", true) ? [["dispositivo", "Dispositivo", "layout-list"]] : []),
+      ["nenhum", "Nenhum", "layout-grid"],
+    ];
+  }
+
+  /** The grouping of Minhas listas now: the one chosen on this device, or the first. */
+  _listasAgruparNow(ops = this._listasAgruparOps()) {
+    const v = store.get(LISTAS_AGRUPAR_KEY, "") || "";
+    return ops.some(([k]) => k === v) ? v : ops[0][0];
+  }
+
+  /** The Agrupar por block of Minhas listas (the one of Buscar and of a list), only with two choices or more. */
+  _renderListasAgrupar(ops, cur) {
+    if (ops.length < 2) return nothing;
+    const shut = store.get(LISTAS_AGRUPAR_FECHADO_KEY, false) === true;
+    const nome = (ops.find(([k]) => k === cur) || ops[0])[1];
+    const pick = (k) => {
+      this._haptic("light");
+      store.set(LISTAS_AGRUPAR_KEY, k);
+      this.requestUpdate();
+    };
+    return html`<button type="button" class="filters-label agrupar-l" id="listas-agrupar" tabindex="-1" aria-expanded=${shut ? "false" : "true"} @click=${() => {
+        this._haptic("light");
+        store.set(LISTAS_AGRUPAR_FECHADO_KEY, !shut);
+        this.requestUpdate();
+      }}>${icon("layers", "lbl-ic")}Agrupar por${shut ? html`<span class="filters-val">· ${nome}</span>` : nothing}</button>
+      <div class="incluir ${shut ? "shut" : ""}">
+        <div class="seg agrupar-seg" role="radiogroup" aria-labelledby="listas-agrupar" style="--n:${ops.length}">
+          ${ops.map(([k, n, ic]) => html`<button type="button" class=${cur === k ? "on" : ""} role="radio" aria-checked=${cur === k ? "true" : "false"} @click=${() => pick(k)}>${icon(ic)}<span>${n}</span></button>`)}
+        </div>
+      </div>`;
+  }
+
   _renderLists() {
     const lists = this._byPending(this._visible());
     // the ones hidden (Ocultar do início) at the end, folded under Inativas
     const off = this._L.filter((l) => l.hidden);
-
-    const groupBy = this._app("group_by_device", true);
-    const groups = [];
-    if (groupBy) {
-      for (const l of lists) {
-        const g = l.group || "";
-        let grp = groups.find((x) => x.name === g);
-        if (!grp) groups.push((grp = { name: g, lists: [] }));
-        grp.lists.push(l);
-      }
-      const pend = (g) => g.lists.reduce((n, l) => n + l.pending, 0);
-      groups.sort((a, b) => pend(b) - pend(a) || (a.name ? 1 : 0) - (b.name ? 1 : 0));
-    } else groups.push({ name: null, lists });
-    // the ones turned off: each in the card of its group (without that card, in the last one)
-    for (const g of groups) g.off = [];
-    if (off.length && !groups.length) groups.push({ name: "", lists: [], off: [] });
-    for (const l of off) (groups.find((x) => groupBy && x.name === (l.group || "")) || groups[groups.length - 1]).off.push(l);
+    const ops = this._listasAgruparOps();
+    const how = this._listasAgruparNow(ops);
+    const groups = listasGrupos(lists, off, how); // util.js
+    // 2.115.0: cada grupo fecha pelo título (o aparelho lembra), e o Abrir tudo e o Fechar tudo ficam ao lado da busca
+    const shutGrps = new Set(store.get(LISTAS_GRUPOS_KEY, []) || []);
 
     return html`
       <section class="page">
@@ -2614,7 +2647,8 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
 
         ${this._L.length ? html`<div class="home-top no-hero">${this._renderHomeFacts(lists)}</div>` : nothing}
 
-        ${this._L.length ? this._renderHomeSearch() : nothing}
+        ${this._L.length ? html`<div class="busca-linha home-linha">${this._renderHomeSearch()}${this._dobrarTudo(".panel.grp > .grp-head", false)}</div>` : nothing}
+        ${this._L.length ? this._renderListasAgrupar(ops, how) : nothing}
 
         ${this._L.length === 0
           ? html`<div class="panel">
@@ -2627,15 +2661,23 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
           : html`
               <div class="groups ${groups.length > 1 ? "two" : ""}">
               ${groups.map((g) => {
-                const title = groupBy ? g.name || (groups.length > 1 ? "Listas locais" : "Listas") : "Listas";
                 // the heading: on the phone only when there are groups; on the computer always, with its icon
-                const shown = groupBy && (g.name || groups.length > 1);
+                const shown = groups.length > 1 || (how === "dispositivo" && g.key);
+                const id = `${how}:${g.key}`;
+                const fechado = shutGrps.has(id);
                 // 2.80.0: as inativas no mesmo cartão das listas, no fim dele (as de cada grupo no cartão do grupo)
                 return html`
-                  <div class="panel grp">
-                    <div class="grp-head ${shown ? "" : "desk-only"}"><span class="sec-ic" aria-hidden="true">${icon(g.name ? "layout-list" : "list-checks")}</span><h2 class="overline">${title}</h2><small>${g.lists.length}</small></div>
-                    ${g.lists.map((l) => this._renderListCard(l, !groupBy))}
-                    ${g.off.length ? html`<div class="inact-grp">${this._renderFold("listas", g.off, (l) => this._renderListCard(l, !groupBy))}</div>` : nothing}
+                  <div class="panel grp ${fechado ? "fechada" : ""}" data-grupo=${id}>
+                    <button type="button" class="grp-head ${shown ? "" : "desk-only"}" tabindex="-1" aria-expanded=${fechado ? "false" : "true"} @click=${() => {
+                      this._haptic("light");
+                      fechado ? shutGrps.delete(id) : shutGrps.add(id);
+                      store.set(LISTAS_GRUPOS_KEY, [...shutGrps]);
+                      this.requestUpdate();
+                    }}><span class="sec-ic" aria-hidden="true">${icon(g.icon)}</span><h2 class="overline">${g.name}</h2><small>${g.lists.length}</small></button>
+                    ${fechado
+                      ? nothing
+                      : html`${g.lists.map((l) => this._renderListCard(l, how !== "dispositivo"))}
+                          ${g.off.length ? html`<div class="inact-grp">${this._renderFold("listas", g.off, (l) => this._renderListCard(l, how !== "dispositivo"))}</div>` : nothing}`}
                   </div>
                 `;
               })}
@@ -3252,6 +3294,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     const k = this._searchGroup ?? store.get(AGRUPAR_KEY, "lista");
     // 2.103.0 (o dono: "se eu nem controlo prazos não pode aparecer as opções de prazo no buscar, agrupar"): sem o Controlar prazos, sem o Prazo
     if (k === "prazo" && this._dueOn()) return "prazo";
+    if (k === "quem" && this._ownersOn()) return "quem"; // 2.115.0
     return k === "comodo" && this._roomsOn() && this._rooms && this._rooms.encontrado ? "comodo" : "lista";
   }
 
@@ -3270,9 +3313,11 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     const op = (k, ic, nome) => html`<button type="button" class=${cur === k ? "on" : ""} role="radio" aria-checked=${cur === k ? "true" : "false"} @click=${() => pick(k)}>${icon(ic)}<span>${nome}</span></button>`;
     // 2.94.0 (o dono: "Agrupar ficou bom, mas tirar dos Filtros, deixar separado e com opção de retrair"): um bloco dele,
     // embaixo dos Filtros, que fecha e abre pelo título como eles (o aparelho lembra); fechado, o escolhido ao lado
-    const nome = { lista: "Lista", prazo: "Prazo", comodo: "Cômodo" }[cur];
+    const nome = { lista: "Lista", prazo: "Prazo", comodo: "Cômodo", quem: "De quem é" }[cur];
     const due = this._dueOn();
-    if (!due && !rooms) return nothing; // a Lista sozinha: sem o Agrupar por (o PADROES.md: só com duas escolhas ou mais)
+    // 2.115.0 (o dono: "no resolvia TER OPÇÃO DE AGRUPAR por de quem é, igual os outros apps"): com o De quem é ligado
+    const quem = this._ownersOn();
+    if (!due && !rooms && !quem) return nothing; // a Lista sozinha: sem o Agrupar por (o PADROES.md: só com duas escolhas ou mais)
     return html`<button type="button" class="filters-label agrupar-l" id="agrupar-por" tabindex="-1" aria-expanded=${this._agruparShut ? "false" : "true"} @click=${() => {
         this._haptic("light");
         this._agruparShut = !this._agruparShut;
@@ -3280,7 +3325,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
         this.requestUpdate();
       }}>${icon("layers", "lbl-ic")}Agrupar por${this._agruparShut ? html`<span class="filters-val">· ${nome}</span>` : nothing}</button>
       <div class="incluir ${this._agruparShut ? "shut" : ""}">
-        <div class="seg agrupar-seg" role="radiogroup" aria-labelledby="agrupar-por" style="--n:${1 + (due ? 1 : 0) + (rooms ? 1 : 0)}">${op("lista", "list-checks", "Lista")}${due ? op("prazo", "calendar-days", "Prazo") : nothing}${rooms ? op("comodo", "door-open", "Cômodo") : nothing}</div>
+        <div class="seg agrupar-seg" role="radiogroup" aria-labelledby="agrupar-por" style="--n:${1 + (due ? 1 : 0) + (rooms ? 1 : 0) + (quem ? 1 : 0)}">${op("lista", "list-checks", "Lista")}${due ? op("prazo", "calendar-days", "Prazo") : nothing}${rooms ? op("comodo", "door-open", "Cômodo") : nothing}${quem ? op("quem", "user-round", "De quem é") : nothing}</div>
       </div>`;
   }
 
@@ -3379,7 +3424,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     // 2.85.0: Agrupar por: the lists (as always), when they are due (_byDue) or the rooms of the InventarIA (a task in several rooms goes in the first;
     // the ones without a room, last). Each group: {id, name, color, rows: [{l, i}]}
     const how = this._searchGroupNow();
-    const groups = how === "comodo" ? this._byRoom(results) : how === "prazo" ? this._byDue(results) : results.map(({ l, hits }) => ({ id: l.id, name: `${l.name}${l.group ? ` · ${l.group}` : ""}`, color: l.color, icon: l.icon || "list-checks", rows: hits.map((i) => ({ l, i })) }));
+    const groups = how === "comodo" ? this._byRoom(results) : how === "prazo" ? this._byDue(results) : how === "quem" ? gruposDeQuem(results) : results.map(({ l, hits }) => ({ id: l.id, name: `${l.name}${l.group ? ` · ${l.group}` : ""}`, color: l.color, icon: l.icon || "list-checks", rows: hits.map((i) => ({ l, i })) }));
     // 2.89.0: the link of a round: while nobody opens or closes a group, only the room of the link is open (the lists and
     // the rooms of the InventarIA arrive little by little: a set of closed ids made in one render would miss the later ones)
     const only = this._openRoom && how === "comodo" && groups.some((x) => fold(x.name) === fold(this._openRoom)) ? fold(this._openRoom) : "";

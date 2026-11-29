@@ -1,5 +1,13 @@
 # Mudanças
 
+## 2.116.0
+
+- Em **Minhas listas**, o **Agrupar por** embaixo da busca: **De quem é** (com a opção ligada: cada pessoa, depois **De todos**), **Dispositivo** (com o Agrupar por dispositivo ligado nas Opções) ou **Nenhum**. Cada grupo fecha e abre pelo título.
+- Em **Minhas listas**, o **Abrir tudo** e o **Fechar tudo** ficam ao lado da busca, como no Buscar.
+- No **Buscar**, o Agrupar por tem também o **De quem é**, com a opção ligada.
+- No computador, a linha em pé entre as duas colunas aparece também quando a última linha tem um item só.
+- O botão do meio do mouse (ou Ctrl + clique) numa linha da barra lateral abre a tela numa aba nova também com o app aberto pela barra lateral do Home Assistant. Antes, ali, nada acontecia.
+
 ## 2.115.0
 
 - Nas janelas com dois campos ou mais que fecham, o **Abrir tudo** e o **Fechar tudo** ficam logo abaixo do título, à direita, numa linha fina.

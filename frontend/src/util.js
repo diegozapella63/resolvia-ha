@@ -95,6 +95,54 @@ export const foldKeepLength = (s) =>
 
 export const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
+// ---------- 2.115.0: Agrupar por De quem é (o dono: "no resolvia TER OPÇÃO DE AGRUPAR por de quem é, igual os outros apps")
+
+/** The groups of Minhas listas: [{key, name, icon, lists, off}], in order. how: "quem" (each person A–Z, then De todos),
+ *  "dispositivo" (the device with more pending first, the local lists last) or "nenhum" (one card, Listas). The lists
+ *  turned off (off) go in the card of their group; without that card, in the last one. */
+export function listasGrupos(lists, off, how) {
+  const groups = [];
+  const keyOf = (l) => (how === "quem" ? (l.owner ? fold(l.owner.trim()) : "") : l.group || "");
+  if (how === "quem" || how === "dispositivo") {
+    const people = new Map();
+    if (how === "quem") for (const l of [...lists, ...off]) if (l.owner && !people.has(keyOf(l))) people.set(keyOf(l), l.owner.trim());
+    for (const l of lists) {
+      const k = keyOf(l);
+      let g = groups.find((x) => x.key === k);
+      if (!g) groups.push((g = { key: k, lists: [] }));
+      g.lists.push(l);
+    }
+    for (const g of groups) {
+      g.name = how === "quem" ? people.get(g.key) || "De todos" : g.key || (groups.length > 1 ? "Listas locais" : "Listas");
+      g.icon = how === "quem" ? (g.key ? "user-round" : "users") : g.key ? "layout-list" : "list-checks";
+    }
+    const pend = (g) => g.lists.reduce((n, l) => n + (l.pending || 0), 0);
+    if (how === "quem") groups.sort((a, b) => (a.key ? 0 : 1) - (b.key ? 0 : 1) || a.name.localeCompare(b.name, "pt-BR"));
+    else groups.sort((a, b) => pend(b) - pend(a) || (a.key ? 1 : 0) - (b.key ? 1 : 0));
+  } else if (lists.length) groups.push({ key: "", name: "Listas", icon: "list-checks", lists });
+  for (const g of groups) g.off = [];
+  if (off.length && !groups.length) groups.push({ key: "", name: "Listas", icon: "list-checks", lists: [], off: [] });
+  for (const l of off) (groups.find((x) => how !== "nenhum" && x.key === keyOf(l)) || groups[groups.length - 1]).off.push(l);
+  return groups;
+}
+
+/** The hits of Buscar by whose list they are in: [{id, name, icon, rows: [{l, i}]}], each person (A–Z), then De todos.
+ *  results: [{l, hits}] (the lists, each with the items found in it). */
+export function gruposDeQuem(results) {
+  const by = new Map();
+  const names = new Map();
+  for (const { l, hits } of results) {
+    const k = l.owner ? fold(l.owner.trim()) : "";
+    if (k && !names.has(k)) names.set(k, l.owner.trim());
+    for (const i of hits) (by.has(k) ? by.get(k) : by.set(k, []).get(k)).push({ l, i });
+  }
+  const people = [...names.entries()].sort((a, b) => a[1].localeCompare(b[1], "pt-BR"));
+  return [
+    ...people.map(([k, n]) => ({ id: `quem:${k}`, name: n, icon: "user-round", rows: by.get(k) })),
+    ...(by.has("") ? [{ id: "quem:", name: "De todos", icon: "users", rows: by.get("") }] : []),
+  ];
+}
+
 /** How a task is known for its points (same as the server and the CronologIA). */
 export const taskKey = (s) =>
   String(s || "")
