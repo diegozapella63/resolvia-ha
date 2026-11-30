@@ -1,5 +1,9 @@
 # Mudanças
 
+## 2.121.1
+
+- No computador, a barra de rolagem ficou fina e discreta, sem as setas, na cor do tema.
+
 ## 2.121.0
 
 - **Gráficos** e **Relatório** (no computador): os dois cartões de uma linha ficam com a altura do maior.
