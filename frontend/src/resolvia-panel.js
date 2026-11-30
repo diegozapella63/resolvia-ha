@@ -2610,10 +2610,9 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
       ${lists.length
         ? html`<div class="side-h"><span>Listas</span><small>${lists.length}</small></div>
             ${'' /* 2.117.0 (o dono, com o print da barra lateral: "um botão procurar aqui igual no correria para pesquisar
-               conteudos"; "mesma coisa aqui no resolvia"): o Procurar das listas, com mais de uma */}
-            ${lists.length > 1
-              ? html`<label class="side-busca">${icon("search")}<input type="search" placeholder="Procurar" aria-label="Procurar lista" .value=${this._sideQ || ""} @input=${(e) => (this._sideQ = e.target.value)} /></label>`
-              : nothing}
+               conteudos"; "mesma coisa aqui no resolvia"): o Procurar das listas; 2.120.0 (o dono: "se ter só uma lista o
+               procurar vai ficar visivel? se não, pode alterar e deixar visivel"): à vista também com uma lista só */}
+            <label class="side-busca">${icon("search")}<input type="search" placeholder="Procurar" aria-label="Procurar lista" .value=${this._sideQ || ""} @input=${(e) => (this._sideQ = e.target.value)} /></label>
             <div class="side-lists">
               ${sideShown.length ? nothing : html`<p class="side-vazio">Nenhuma lista com isso.</p>`}
               ${sideShown.map(
@@ -2883,9 +2882,9 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
         ${/* 2.108.1 (o dono: "procurar item deixar abaixo do 0 de 18 resolvidos"; "tirar o adicionar item lá de cima, já tem o
              botão padrão embaixo"): a busca embaixo do progresso; o item novo pelo Adicionar do meio, que nesta tela é
              desta lista */ ""}
-        ${/* 2.114.0 (o dono: "Coloca do lado [da busca] igual você fez no buscar"): o Abrir tudo e o Fechar tudo dos grupos e dos
-             concluídos, na linha da busca, à direita; já com um grupo */ ""}
-        ${l.items && l.items.length > 1 ? this._buscaCampo("itens", "Procurar item", !!items && !items.length, "Nenhum item com isso.", this._dobrarTudo(".grp-h, .done-toggle", false, 1)) : nothing}
+        ${/* 2.120.0 (o dono: "o fechar tudo e abrir tudo deve ficar do lado do selecionar"): o Abrir tudo e o Fechar tudo dos
+             grupos e dos concluídos saem da linha da busca e vão para a linha da contagem, como no Buscar; já com um grupo */ ""}
+        ${l.items && l.items.length > 1 ? this._buscaCampo("itens", "Procurar item", !!items && !items.length, "Nenhum item com isso.") : nothing}
         ${l.unavailable
           ? html`<div class="panel"><div class="empty"><div class="em-icon">${icon("circle-alert")}</div><h3>Lista indisponível</h3><p>O Home Assistant não está conseguindo falar com a integração desta lista agora.</p></div></div>`
           : !items
@@ -2894,6 +2893,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
               ? html`${this._renderListAgrupar(l, pending)}
                   <div class="res-head">
                     <p class="page-sub">${plural(pending.filter((i) => !isDone(i)).length, "pendente", "pendentes")}</p>
+                    ${this._dobrarTudo(".grp-h, .done-toggle", false, 1)}
                     ${canDelete ? html`<button class="text-btn" @click=${() => this._startSelect(l)}>${icon("square-check-big")}Selecionar</button>` : nothing}
                   </div>${this._listGroupNow(pending)
                   ? this._renderListGroups(l, pending, { selectable: canDelete, drag: canMove && canUpdate && !this._buscando("itens") })

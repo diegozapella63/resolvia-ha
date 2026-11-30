@@ -38,6 +38,12 @@ async def main():
         check(names and sorted(names) == sorted(home_names), f"the lists, as on the home ({names})")
         nums = [t.strip() for t in await side.locator(".side-list .sl-num").all_inner_texts()]
         check(all(n.isdigit() or n == "" for n in nums), f"each with what is left ({nums})")
+        # 2.120.0 (o dono: "se ter só uma lista o procurar vai ficar visivel? se não, pode alterar e deixar visivel"): o
+        # Procurar à vista, também quando só uma lista aparece
+        check(await side.locator(".side-busca input").is_visible(), "the Procurar of the lists")
+        await a.evaluate("el => { const v = el._visible.bind(el); el._visible = () => v().slice(0, 1); el.requestUpdate(); }"); await pg.wait_for_timeout(300)
+        check(await side.locator(".side-list").count() == 1 and await side.locator(".side-busca input").is_visible(), "one list: the Procurar still there")
+        await a.evaluate("el => { delete el._visible; el.requestUpdate(); }"); await pg.wait_for_timeout(300)
         check(not await a.locator(".eyebrow .brand").first.is_visible(), "the page header leaves the name to the sidebar")
         # a list
         first = side.locator(".side-list").first

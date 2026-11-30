@@ -62,7 +62,8 @@ class Base extends hostOf(PointsMixin, RoomsMixin, ExternalMixin) {
     this.went = path;
   }
   // 2.112.0: o Abrir tudo e o Fechar tudo do painel (resolvia-panel.js › _dobrarTudo); faltava aqui e os testes do Agora caíam
-  _dobrarTudo() {
+  _dobrarTudo(...args) {
+    this.dobrar = args; // 2.120.0: o que o Agora pediu
     return "";
   }
   // the groups of what is due come from the panel (resolvia-panel.js › _dueSections)
@@ -236,6 +237,9 @@ describe("suggest: the page", () => {
     assert.match(t, /alface \(É o último da lista\)/);
     assert.doesNotMatch(t, /Compras/);
     assert.doesNotMatch(t, /Sugerir com IA/, "AI off: no button");
+    // 2.120.0 (o dono, com o print do Agora com o Comece por aqui: "opção de abrir e fechar tudo aqui também"): o Abrir
+    // tudo e o Fechar tudo dos cartões, numa linha dele, já com um cartão só
+    assert.deepEqual(p.dobrar, [".now-cards .panel > .mais-head", true, 1]);
   });
   const dated = () => {
     const p = new Panel([list("todo.casa", [{ summary: "Pagar luz", due: ymd(-1) }, "Varrer", "Lavar", { summary: "Consertar", due: ymd(3) }])]);

@@ -56,6 +56,9 @@ async def main():
         # dentro de uma lista: o campo filtra os itens
         await go("/lista/todo.shopping_list")
         check(await a.locator("#busca-itens").count() == 1, "a list: the field on top")
+        # 2.120.0 (o dono: "o fechar tudo e abrir tudo deve ficar do lado do selecionar"): na linha da contagem, não na da busca
+        check(await a.locator(".busca-linha .dobrar-tudo").count() == 0 and await a.locator(".res-head > .dobrar-tudo").count() == 1,
+              "a list: Abrir tudo and Fechar tudo by Selecionar, not by the field")
         await a.locator("#busca-itens").click()
         await pg.keyboard.type("pao"); await pg.wait_for_timeout(300)
         itens = await a.evaluate("el => [...el.renderRoot.querySelectorAll('.panel.items .item')].filter(x => x.offsetParent).map(x => x.textContent.trim().split('\\n')[0])")

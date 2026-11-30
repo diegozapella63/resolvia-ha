@@ -1,5 +1,11 @@
 # Mudanças
 
+## 2.120.0
+
+- **Agora**: o **Abrir tudo** e o **Fechar tudo** dos cartões aparecem também com um cartão só (o **Comece por aqui**, por exemplo).
+- **Lista**: o **Abrir tudo** e o **Fechar tudo** dos grupos e dos Concluídos ficam na linha da contagem, ao lado do **Selecionar**, como no Buscar.
+- **Barra lateral** (no computador): o **Procurar** das listas fica sempre à vista, também com uma lista só.
+
 ## 2.119.0
 
 - **Repetir** tem agora três jeitos: **Depois de concluir** (N dias depois de feita, como antes), **Dias da semana** (toda segunda, ou segunda e quinta) e **Dia do mês** (todo dia 5). Os dois novos servem para o lixo reciclável e as contas a pagar: a tarefa volta no dia certo do calendário, não importa quando foi feita.

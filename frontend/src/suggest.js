@@ -395,7 +395,8 @@ export const SuggestMixin = (Base) =>
           ${this._renderPageHead("Agora", listed ? null : { text: "Nada pendente" })}
           ${listed ? this._renderHero() : nothing}
           ${any
-            ? html`${this._dobrarTudo(".now-cards .panel > .mais-head")}<div class="now-cards">${this._nowOrder().map((id) => parts[id] || nothing)}</div>
+            ? html`${/* 2.120.0 (o dono, com o print do Agora com o Comece por aqui: "opção de abrir e fechar tudo aqui também"):
+                 já com um cartão */ ""}${this._dobrarTudo(".now-cards .panel > .mais-head", true, 1)}<div class="now-cards">${this._nowOrder().map((id) => parts[id] || nothing)}</div>
                 <button class="add-line now-order" @click=${() => this._openSheet("cards")}>${icon("sliders-horizontal")}Ordem dos cards</button>`
             : listed
             ? nothing
