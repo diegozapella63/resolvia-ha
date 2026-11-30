@@ -36,7 +36,7 @@ As caixas de seleção (como **Fala para texto**, o horário do aviso ou a lista
 
 ### No computador
 
-Com a tela larga (1000 pixels ou mais, como no InventarIA), as abas de baixo viram uma **barra lateral**, com as seções (Agora, Buscar, Listas, Mais) e as **listas**, cada uma com o que falta, com o **Procurar** acima delas. No alto, à direita, ficam a **Conversa**, o **Falar**, **Ler com IA** e **Adicionar item**; na aba **Listas**, no alto, **Atrasados**, **Para hoje**, **Próximo prazo** e **Mais cheia** (cada um abre o que mostra). Os itens de uma lista, o **Comece por aqui** (sozinho na linha) e as listas de cada grupo ficam em duas colunas. As janelas (Novo item, editar) abrem no meio da tela. O **Buscar** já abre com o cursor no campo, e a tecla **/** abre o Buscar de qualquer tela (como no InventarIA). No celular e no tablet nada muda; lá o Buscar não abre o teclado sozinho.
+Com a tela larga (1000 pixels ou mais, como no InventarIA), as abas de baixo viram uma **barra lateral**, com as seções (Agora, Buscar, Listas, Mais) e as **listas**, cada uma com o que falta, com o **Procurar** acima delas. No alto, à direita, ficam a **Conversa**, o **Falar** e **Adicionar item** (o Ler com IA está dentro dele); na aba **Listas**, no alto, **Atrasados**, **Para hoje**, **Próximo prazo** e **Mais cheia** (cada um abre o que mostra). Os itens de uma lista, o **Comece por aqui** (sozinho na linha) e as listas de cada grupo ficam em duas colunas. As janelas (Novo item, editar) abrem no meio da tela. O **Buscar** já abre com o cursor no campo, e a tecla **/** abre o Buscar de qualquer tela (como no InventarIA). No celular e no tablet nada muda; lá o Buscar não abre o teclado sozinho.
 
 ## Listas e itens
 

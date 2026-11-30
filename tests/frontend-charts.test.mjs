@@ -309,7 +309,11 @@ describe("charts: the screen", () => {
   it("the styles: the colors of Prazos, light and dark, and two columns on the computer", () => {
     assert.match(chartStyles, /\.k-late \{ --c: var\(--rv-late\)/);
     assert.match(chartStyles, /:host\(\[dark\]\) \{ --g-today/);
-    assert.match(chartStyles, /@media \(min-width: 1000px\)[\s\S]*column-count: 2/);
+    // 2.121.0 (o dono: "deixar as bordas ficarem do mesmo tamanho"): uma grade de duas colunas, os dois de uma linha com a
+    // altura do maior, o fechado só com o título
+    assert.match(chartStyles, /@media \(min-width: 1000px\)[\s\S]*\.g-grid \{ display: grid; grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);[^}]*align-items: stretch; \}/);
+    assert.match(chartStyles, /\.g-grid > \.g-panel\.fechada \{ align-self: start; \}/);
+    assert.doesNotMatch(chartStyles, /column-count/);
     for (const k of ["week", "later", "none", "house", "rest"]) assert.doesNotMatch(chartStyles.match(new RegExp(`\\.k-${k} \\{[^}]*\\}`))[0], /accent/, `${k}: not the accent (the Cor do dia can be red)`);
   });
 });

@@ -1,5 +1,12 @@
 # Mudanças
 
+## 2.121.0
+
+- **Gráficos** e **Relatório** (no computador): os dois cartões de uma linha ficam com a altura do maior.
+- **Minhas listas**: as listas de cada grupo em duas colunas, sem as linhas; o título do grupo com mais espaço em cima.
+- **Lista** e **Agora**: com o último item sozinho na linha, a linha de cima vai até o fim.
+- No computador, sai o **Ler com IA** do alto: ele está dentro do **Adicionar item**.
+
 ## 2.120.0
 
 - **Agora**: o **Abrir tudo** e o **Fechar tudo** dos cartões aparecem também com um cartão só (o **Comece por aqui**, por exemplo).

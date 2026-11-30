@@ -80,6 +80,8 @@ async def main():
         check(len(f.split()) == 2, f"the numbers in two columns ({f})")
         acts = [t.strip() for t in await a.locator(".top-acts .btn").all_inner_texts()]
         check(acts[-1] == "Adicionar item" and await a.locator(".top-acts .mic-top:not(.chat-top)").count() == 1, f"top right: Falar and the actions ({acts})")
+        # 2.121.0 (o dono: "pode tirar o botão ler com IA, o adicionar item já tem o mesmo recurso")
+        check(not any("Ler com IA" in t for t in acts), f"no Ler com IA at the top ({acts})")
         await pg.screenshot(path=f"{SP}/shots/rvdk-home.png")
         # sections
         await side.locator(".side-link", has_text="Buscar").click(); await pg.wait_for_timeout(500)

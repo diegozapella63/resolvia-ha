@@ -4172,6 +4172,26 @@ export const styles = css`
     .panel.grp > .list-card:nth-child(even of .list-card) {
       padding-left: 14px;
     }
+    /* 2.121.0 (o dono, com o print de uma lista: "ali no ultimo item a linha deveria ir até o final, mesmo não tendo"; e no
+       Agora: "veja no agora também"): o último item sozinho na linha, a linha de cima vai também por cima da coluna vazia */
+    .grp-cols > .panel.search-list > .item:nth-child(odd of .item):nth-last-child(1 of .item):not(:nth-child(1 of .item))::after,
+    .page > .panel.items > .item:nth-child(odd of .item):nth-last-child(1 of .item):not(:nth-child(1 of .item))::after,
+    .now-cards > .panel.items:only-of-type > .item:nth-child(odd of .item):nth-last-child(1 of .item):not(:nth-child(1 of .item))::after {
+      content: "";
+      position: absolute;
+      top: -1px;
+      left: 100%;
+      width: 100%;
+      border-top: 1px solid var(--rv-line);
+      pointer-events: none;
+    }
+    /* 2.121.0 (o dono, com o print do De todos: "essas linhas estranhas, deixa sem as linhas, fica mais bonito"): as listas
+       de Minhas listas em duas colunas, sem as linhas */
+    .panel.grp > .list-card,
+    .panel.grp > .list-card:nth-child(odd of .list-card) {
+      border-top: 0;
+      box-shadow: none;
+    }
     .page {
       max-width: 1040px;
       padding: 28px 40px 72px;
@@ -4237,8 +4257,11 @@ export const styles = css`
       display: flex;
       align-items: center;
       gap: 12px;
-      padding: 0 0 12px;
+      padding: 10px 0 12px; /* 2.121.0 (o dono: "os textos de cima estão muito perto das bordas") */
       border-bottom: 1px solid var(--rv-line);
+    }
+    .panel.grp.fechada > .grp-head {
+      padding-bottom: 10px;
     }
     .grp-head .sec-ic {
       display: grid;

@@ -2628,11 +2628,11 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
 
   // ---------- page header (same pattern as EconomIA / InventarIA)
 
-  /** Computador: the actions at the top right, like the InventarIA (Ler com IA, Adicionar item). */
+  /** Computador: the actions at the top right (Conversar, Falar, Adicionar item). 2.121.0 (o dono: "pode tirar o botão ler com
+   *  IA, o adicionar item já tem o mesmo recurso"): o Ler com IA está dentro do Novo item. */
   _renderTopActs() {
     return html`<div class="top-acts">
       ${this._renderChatBtn()}${this._renderMicBtn()}
-      ${this._canImport() ? html`<button class="btn outline sm" @click=${() => this._openImport(null)}>${icon("scan-text")}Ler com IA</button>` : nothing}
       ${'' /* 2.117.0 (o dono, com o print da lista Compras: "se eu clico em adicionar dentro da lista de compras ele deve já
          sugerir por padrão a lista de compras… vale para todos os apps"): dentro de uma lista, nela, como o + da barra */}
       <button class="btn nova sm" @click=${() => { const v = this._view(); this._openAdd(v.name === "list" ? v.id : null); }}>${icon("plus")}Adicionar item</button>

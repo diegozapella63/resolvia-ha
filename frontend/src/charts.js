@@ -334,8 +334,11 @@ export const chartStyles = `
   .k-house { --c: var(--g-later); }
   .k-ext { --c: var(--rv-ext); --cs: var(--rv-ext-soft); --ci: var(--rv-ext); }
   @media (min-width: 1000px) {
-    /* two columns, each chart whole in one of them (no holes under a short one) */
-    .g-grid { column-count: 2; column-gap: 48px; }
-    .g-grid > .g-panel { break-inside: avoid; display: flow-root; }
+    /* 2.121.0 (o dono: "igual fizemos no correria, deixar as bordas ficarem do mesmo tamanho e aumentar se precisar uma borda
+       de um card para equalizar com o tamanho do outro"): duas colunas, na ordem, os dois de uma linha com a altura do maior;
+       um fechado fica só com o título */
+    .g-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 24px; align-items: stretch; }
+    .g-grid > .g-panel { margin: 0; }
+    .g-grid > .g-panel.fechada { align-self: start; }
   }
 `;
