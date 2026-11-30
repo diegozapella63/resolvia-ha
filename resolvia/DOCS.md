@@ -42,7 +42,7 @@ Com a tela larga (1000 pixels ou mais, como no InventarIA), as abas de baixo vir
 
 - Na aba **Listas** ("Minhas listas"), as listas com mais pendências vêm primeiro. O **Agrupar por**, embaixo da busca, junta as listas por **De quem é** (com a opção ligada: cada pessoa, depois **De todos**), por **Dispositivo** (com o **Agrupar por dispositivo** ligado nas Opções: "Notas e Rotinas do Alexa To-do list" vira **To-do list** no grupo *Notas e Rotinas do Alexa*, e as outras ficam em **Listas locais**) ou **Nenhum** (um cartão só); a escolha fica no aparelho. Cada grupo fecha e abre pelo título, e o **Abrir tudo** e o **Fechar tudo** ficam ao lado da busca. As ocultas (**Ocultar do início**) ficam no fim, recolhidas em **Inativas (n)**: um toque abre, e dali dá para abrir a lista.
 - Numa lista, o **+** da barra de baixo adiciona um item nela; o campo do alto, embaixo do «0 de 18 resolvidos», procura nos itens. Tocar no quadrado conclui, com **Desfazer** no aviso de baixo; a alça à direita arrasta para reordenar; os concluídos ficam recolhidos no fim, em **Concluídos (n)**, com **Limpar**.
-- Tocar num item abre **Editar item**: texto, **Prazo** (Hoje, Amanhã, Sábado, Próx. semana ou **Outra data**, que abre o mês logo abaixo: **‹** e **›** trocam o mês, tocar no nome do mês mostra os meses do ano e um toque no dia escolhe) e, quando a lista aceita, **Horário** (**Dia todo**, **08:00** ou **Outro horário**, de meia em meia hora), **Repetir depois de concluir**, **Cômodo** e **Equipamento** (com o InventarIA), **Quem faz** (com **Serviços externos** ligado), **Pontos para quem concluir** (com as Recompensas) e **Lista**, para mover. Só aparece o que a lista e as opções ligadas permitem.
+- Tocar num item abre **Editar item**: texto, **Prazo** (Hoje, Amanhã, Sábado, Próx. semana ou **Outra data**, que abre o mês logo abaixo: **‹** e **›** trocam o mês, tocar no nome do mês mostra os meses do ano e um toque no dia escolhe) e, quando a lista aceita, **Horário** (**Dia todo**, **08:00** ou **Outro horário**, de meia em meia hora), **Repetir**, **Cômodo** e **Equipamento** (com o InventarIA), **Quem faz** (com **Serviços externos** ligado), **Pontos para quem concluir** (com as Recompensas) e **Lista**, para mover. Só aparece o que a lista e as opções ligadas permitem.
 - Os campos de texto (o item, as **Notas**, o **Colar mensagem**) aumentam puxando o canto de baixo, e o tamanho fica guardado no aparelho: abertos de novo, voltam como você deixou (como nos outros apps da família). A caixa da Conversa cresce sozinha e fica de fora.
 - As **Notas** ficam logo acima de **Lista**, no fim da janela, e fecham e abrem num toque no título, como os campos de escolha. Fechado, um campo mostra ao lado do título o que está escolhido ou escrito (**Lista · Casa**, **Prazo · Amanhã**, **Onde · Casa**, **Notas ·** o começo do texto).
 - Nas linhas dos itens, as etiquetas ficam duas por linha, do mesmo tamanho; um nome comprido termina em reticências.
@@ -129,9 +129,17 @@ Sem IA configurada, a mensagem colada é separada por linhas, vírgulas e "e"; s
 
 ## Tarefas que voltam sozinhas
 
-Ligue em **Mais › Configurações › Opções › Repetição › Repetir depois de concluir** (numa instalação nova começa desligado; quem já tinha repetições continua com ela ligada). Depois, abra um item e escolha **Repetir depois de concluir** (todo dia, 2 ou 3 dias, 1 ou 2 semanas, 1 mês ou outro número de dias). As tarefas que se repetem aparecem no quadro logo abaixo da chave, com a lista e a frequência de cada uma; o **X** para de repetir.
+Ligue em **Mais › Configurações › Opções › Repetição › Repetir tarefas** (numa instalação nova começa desligado; quem já tinha repetições continua com ela ligada). Depois, abra um item e escolha em **Repetir** um destes jeitos:
 
-Para desligar com repetições já criadas, o app avisa quantas são e que **serão apagadas**; confirmando, ele apaga todas e desliga (os itens continuam nas listas, só não voltam mais sozinhos). Repetições que ficaram "pausadas" de versões anteriores aparecem em Mais › Configurações › Opções › Repetição com o botão **Apagar**. Para o que se repete com dia certo, ou N dias depois de feito com pontos, dá para usar a **Rotina da casa** do CronologIA (1.11.0 ou mais novo, frequência **Depois de feita**).
+- **Depois de concluir**: volta N dias depois de feita (todo dia, 2 ou 3 dias, 1 ou 2 semanas, 1 mês ou outro número de dias).
+- **Dias da semana**: volta no próximo dia marcado (D S T Q Q S S), como o lixo reciclável toda segunda.
+- **Dia do mês**: volta todo mês naquele dia, como uma conta no dia 5. O dia 31 vira o último dia num mês mais curto.
+
+Nos dois últimos, a tarefa volta no dia certo do calendário, não importa quando foi feita. Numa lista com prazos, ela volta no dia seguinte ao que foi feita, já com o próximo dia como prazo; sem prazos, volta no próprio dia. O próximo dia conta a partir do prazo: a conta de 10 de novembro, paga no dia 2, volta para 10 de dezembro. Num item sem prazo, o prazo já vem preenchido com o primeiro dia.
+
+As tarefas que se repetem aparecem no quadro logo abaixo da chave, com a lista e quando cada uma volta; o **X** para de repetir.
+
+Para desligar com repetições já criadas, o app avisa quantas são e que **serão apagadas**; confirmando, ele apaga todas e desliga (os itens continuam nas listas, só não voltam mais sozinhos). Repetições que ficaram "pausadas" de versões anteriores aparecem em Mais › Configurações › Opções › Repetição com o botão **Apagar**. Para uma rotina com horário na agenda da casa, use a **Rotina da casa** do CronologIA.
 
 Exemplo: "Passar pano" com **3 dias**. Você marca como feito no domingo e ele volta como pendente na quarta, logo no começo do dia. Se a lista aceita datas, ele volta com prazo **Hoje**.
 
@@ -206,7 +214,7 @@ O **CorrerIA** é o app da CorrerIA Code que junta os apps da casa no WhatsApp e
 Pelo CorrerIA dá para:
 
 - ver o resumo do dia (o que está atrasado, vence hoje e nos próximos 7 dias) e buscar tarefas por lista, texto, prazo ou cômodo;
-- ver as tarefas que se repetem e quanto vale cada tarefa no placar (com **Repetir depois de concluir** e **Usar recompensas** ligados);
+- ver as tarefas que se repetem e quanto vale cada tarefa no placar (com **Repetir tarefas** e **Usar recompensas** ligados);
 - criar tarefas (várias de uma vez, uma por linha) com prazo, horário, notas, repetição, pontos, cômodos, equipamentos e quem faz, conforme o que a lista aceita e o que está ligado no app;
 - editar, mover para outra lista, concluir e desfazer, e apagar (apagar tira também a repetição);
 - mudar várias tarefas de uma vez (o prazo, os cômodos, os equipamentos, quem faz ou a lista), como o Alterar do Selecionar;

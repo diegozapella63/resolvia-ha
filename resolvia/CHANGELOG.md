@@ -1,5 +1,13 @@
 # Mudanças
 
+## 2.119.0
+
+- **Repetir** tem agora três jeitos: **Depois de concluir** (N dias depois de feita, como antes), **Dias da semana** (toda segunda, ou segunda e quinta) e **Dia do mês** (todo dia 5). Os dois novos servem para o lixo reciclável e as contas a pagar: a tarefa volta no dia certo do calendário, não importa quando foi feita.
+- Numa lista com prazos, a tarefa fixa volta no dia seguinte ao que foi feita, já com o próximo dia como prazo. Sem prazos, ela volta no próprio dia. Uma conta paga antes do prazo conta a partir do prazo: a de 10 de novembro, paga no dia 2, volta para 10 de dezembro.
+- Ao escolher um dia da semana ou do mês num item sem prazo, o prazo já vem preenchido com o primeiro dia.
+- A chave das Opções passou a se chamar **Repetir tarefas**.
+- A IA do CorrerIA também cria e muda as repetições fixas (`repetir_semana` e `repetir_dia_mes`).
+
 ## 2.118.0
 
 - Com a Conversa larga (um tablet ou uma janela grande), cada botão da barra dela mostra o nome ao lado do ícone: **Anexar**, **Perguntas prontas**, **Falar** e **Enviar**. No celular e na Conversa na lateral do computador, continua só o ícone.

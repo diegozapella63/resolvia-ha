@@ -240,6 +240,22 @@ describe("repetitions", () => {
     await assert.rejects(c.call("resolvia/recurring/set", { entity_id: "light.x", uid: "x", days: 2 }), { message: /Not a to-do entity/ });
   });
 
+  it("2.119.0: a fixed one (toda segunda) comes back the next 'day', already due on its next Monday", async () => {
+    await c.call("call_service", svc("add_item", { item: "Lixo reciclável", due_date: "2026-11-02" }));
+    const t = await byName(CASA, "Lixo reciclável");
+    const rule = await c.call("resolvia/recurring/set", { entity_id: CASA, uid: t.uid, summary: t.summary, tipo: "semana", dias: [1] });
+    assert.deepEqual([rule.tipo, rule.dias, rule.days], ["semana", [1], null]);
+    await waitFor(() => (stack.presence().repete[CASA] || {})[t.uid] === 7, { what: "about 7 days in the file, for the CronologIA" });
+    await c.call("call_service", svc("update_item", { item: t.uid, status: "completed" }));
+    const back = await waitFor(async () => {
+      const i = await byName(CASA, "Lixo reciclável");
+      return i && i.status === "needs_action" && i.due === "2026-11-09" ? i : null;
+    }, { what: "back, due the next Monday" });
+    assert.equal(back.uid, t.uid);
+    await assert.rejects(c.call("resolvia/recurring/set", { entity_id: CASA, uid: t.uid, summary: t.summary, tipo: "semana", dias: [] }), { message: /dias/ });
+    await c.call("resolvia/recurring/set", { entity_id: CASA, uid: t.uid, summary: t.summary, days: 0 });
+  });
+
   it("2.81.0: the photos of a task: sent as JPEG, shown, kept by the name of the task, and the file goes when no task has it", async () => {
     const jpg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(300, 7), Buffer.from([0xff, 0xd9])]);
     const up = async (body, type = "image/jpeg") => {

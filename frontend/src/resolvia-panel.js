@@ -16,6 +16,8 @@ import { GuardaMixin, guardaStyles } from "./guarda.js";
 import { ensureFonts } from "./fonts.js";
 import { appIcon } from "./appicon.js";
 import { offFold } from "./offfold.js";
+// 2.119.0: a repetição fixa (toda segunda, todo dia 5): as mesmas regras do servidor
+import { proxima, primeira, rotulo, DIAS_SEMANA } from "../../resolvia/rootfs/app/lib/repete.js";
 import "./teclas.js"; // 2.110.0: o Tab e as setas no computador (o mesmo arquivo em todos os apps)
 import "./abanova.js"; // a tela numa aba nova pelo botão do meio (o mesmo arquivo em todos os apps)
 import "./dobrartudo.js"; // 2.112.0: Abrir tudo e Fechar tudo (o mesmo arquivo em todos os apps)
@@ -108,6 +110,15 @@ const REPEAT_PICKS = [
   { days: 14, label: "2 semanas" },
   { days: 30, label: "1 mês" },
 ];
+// 2.119.0 (o dono: "repetição fixa no calendário, como «toda segunda» ou «todo dia 5»… para conta a pagar ou lixo
+// reciclável"): os jeitos de repetir um item
+const REPEAT_MODOS = [
+  { id: "nao", label: "Não", ic: "x" },
+  { id: "depois", label: "Depois de concluir", ic: "repeat" },
+  { id: "semana", label: "Dias da semana", ic: "calendar-days" },
+  { id: "mes", label: "Dia do mês", ic: "calendar" },
+];
+const SEMANA_LETRA = ["D", "S", "T", "Q", "Q", "S", "S"];
 const keyOf = (item) => item.uid || item.summary;
 // 2.65.0 (padrão da família): toda escolha com texto tem o ícone: Hoje, Amanhã, os dias da semana, Próx. semana, Ontem
 /** Where the closed sections of this device are kept, and the name of each one: its id, its card or its title. */
@@ -1272,10 +1283,10 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     return new Date(d.getFullYear(), d.getMonth(), d.getDate() + days).getTime();
   }
 
-  _setRule(entityId, { uid, summary, days }) {
+  _setRule(entityId, { uid, summary, days, tipo, dias, dia }) {
     if (!this._rulesOk) return Promise.resolve();
     return this.hass
-      .callWS({ type: "resolvia/recurring/set", entity_id: entityId, uid: uid || undefined, summary, days: days || null })
+      .callWS({ type: "resolvia/recurring/set", entity_id: entityId, uid: uid || undefined, summary, days: days || null, tipo, dias, dia })
       .catch(() => this._showToast("Não consegui salvar a repetição"));
   }
 
@@ -1329,7 +1340,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     const mirrored = this._mirrored(list.id, item.uid);
     if (completing) {
       const rule = this._ruleFor(list.id, item);
-      const back = rule ? ` · volta ${this._returnLabel(this._reopenAt(rule.days))}` : "";
+      const back = rule ? ` · ${this._voltaTexto(rule, item)}` : "";
       const undo = {
         label: "Desfazer",
         run: () => {
@@ -1382,9 +1393,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
       description: "",
       date: null,
       time: null,
-      repeat: 0,
-      repeatOrig: 0,
-      repeatCustom: false,
+      ...this._repForm(null),
       room: null,
       equips: [],
       ext: null,
@@ -2055,7 +2064,6 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
   _openEdit(list, item) {
     const due = parseDue(item.due);
     const rule = this._ruleFor(list.id, item);
-    const days = rule ? rule.days : 0;
     this._openSheet("item", {
       mode: "edit",
       listId: list.id,
@@ -2069,9 +2077,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
       due: item.due || null,
       date: due ? due.date : null,
       time: due ? due.time : null,
-      repeat: days,
-      repeatOrig: days,
-      repeatCustom: !!days && !REPEAT_PICKS.some((p) => p.days === days),
+      ...this._repForm(rule),
       points: this._rawPoints(list.id, item.summary),
       pointsOrig: this._rawPoints(list.id, item.summary),
       room: this._roomIdOf(list.id, item.summary),
@@ -2089,7 +2095,89 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
   }
 
   _setForm(changes) {
+    // a date the person chose is not the one the repetition filled in (2.119.0)
+    if ("date" in changes && !("dateAuto" in changes)) changes = { ...changes, dateAuto: false };
     this._form = { ...this._form, ...changes };
+  }
+
+  /** 2.119.0: the repetition of a rule as the item form keeps it (rmodo: nao, depois, semana or mes). */
+  _repForm(rule) {
+    const days = rule && !rule.tipo ? rule.days || 0 : 0;
+    const f = {
+      rmodo: !rule ? "nao" : rule.tipo || "depois",
+      repeat: days,
+      repeatCustom: !!days && !REPEAT_PICKS.some((p) => p.days === days),
+      rdias: rule && rule.tipo === "semana" ? [...rule.dias] : [],
+      rdia: rule && rule.tipo === "mes" ? rule.dia : null,
+    };
+    return { ...f, repeatOrig: this._repKey(f) };
+  }
+
+  /** What the form says about repeating: null, {days}, {tipo: "semana", dias} or {tipo: "mes", dia}. */
+  _repSpec(f) {
+    if (f.rmodo === "depois" && f.repeat > 0) return { days: f.repeat };
+    if (f.rmodo === "semana" && (f.rdias || []).length) return { tipo: "semana", dias: [...f.rdias].sort((a, b) => a - b) };
+    if (f.rmodo === "mes" && f.rdia >= 1 && f.rdia <= 31) return { tipo: "mes", dia: f.rdia };
+    return null;
+  }
+
+  _repKey(f) {
+    return JSON.stringify(this._repSpec(f));
+  }
+
+  /** The repetition of a saved rule, to send again (a move to another list). */
+  _ruleSpec(rule) {
+    return rule.tipo === "semana" ? { tipo: "semana", dias: rule.dias } : rule.tipo === "mes" ? { tipo: "mes", dia: rule.dia } : { days: rule.days };
+  }
+
+  /**
+   * A fixed repetition on an item without a deadline starts on its first day (with the deadlines on in that list);
+   * the date filled in this way follows the days chosen, and goes when the repetition goes.
+   */
+  _repDate(f, feat) {
+    const spec = this._repSpec(f);
+    const canDue = this._dueOn() && (has(feat, F.DUE_DATE) || has(feat, F.DUE_DATETIME));
+    if (spec && spec.tipo && canDue && (!f.date || f.dateAuto)) return { date: primeira(spec, ymd(new Date())), dateAuto: true };
+    if ((!spec || !spec.tipo) && f.dateAuto) return { date: null, time: null, dateAuto: false };
+    return {};
+  }
+
+  _setRepModo(id, feat) {
+    const f = this._form;
+    const base = f.date ? new Date(`${f.date}T12:00:00`) : new Date();
+    const next = { ...f, rmodo: id };
+    if (id === "depois" && !f.repeat) next.repeat = 7;
+    if (id === "semana" && !(f.rdias || []).length) next.rdias = [base.getDay()];
+    if (id === "mes" && !f.rdia) next.rdia = base.getDate();
+    this._setForm({ rmodo: id, repeat: next.repeat, rdias: next.rdias, rdia: next.rdia, ...this._repDate(next, feat) });
+  }
+
+  _toggleRepDia(i, feat) {
+    const f = this._form;
+    const rdias = (f.rdias || []).includes(i) ? f.rdias.filter((d) => d !== i) : [...(f.rdias || []), i].sort((a, b) => a - b);
+    this._setForm({ rdias, ...this._repDate({ ...f, rdias }, feat) });
+  }
+
+  _setRepDia(n, feat) {
+    const rdia = Math.max(0, Math.min(31, n || 0)) || null;
+    this._setForm({ rdia, ...this._repDate({ ...this._form, rdia }, feat) });
+  }
+
+  /** After done: when it comes back (N days later) or its next day (a fixed one, after the deadline or today). */
+  _voltaTexto(rule, item) {
+    if (!rule.tipo) return `volta ${this._returnLabel(this._reopenAt(rule.days))}`;
+    const due = parseDue(item && item.due);
+    return `próxima ${this._returnLabel(this._diaMs(proxima(rule, (due && due.date) || ymd(new Date()))))}`;
+  }
+
+  /** A completed task that repeats: when it comes back, or its next day (a fixed one). */
+  _voltaDe(rule) {
+    return rule.next_due ? `próxima ${this._returnLabel(this._diaMs(rule.next_due))}` : `volta ${this._returnLabel(rule.reopen_at)}`;
+  }
+
+  _diaMs(s) {
+    const [y, m, d] = String(s).split("-").map(Number);
+    return new Date(y, m - 1, d).getTime();
   }
 
   async _saveItem() {
@@ -2102,6 +2190,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     }
     const description = (f.description || "").trim();
     const target = this._list(f.target);
+    const rep = this._repSpec(f);
 
     if (f.mode === "add") {
       if (!target) return;
@@ -2109,7 +2198,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
       this._closeSheet();
       this._haptic("light");
       const ok = await this._addFull(target, { summary, description, date: f.date, time: f.time });
-      if (ok && f.repeat) await this._setRule(target.id, { summary, days: f.repeat });
+      if (ok && rep) await this._setRule(target.id, { summary, ...rep });
       if (ok && f.points) await this._setTaskPoints(target.id, summary, f.points);
       if (ok) await this._saveTaskPlace(target.id, summary, f);
       if (ok) await this._saveTaskExternal(target.id, summary, f);
@@ -2129,8 +2218,8 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
       this._closeSheet();
       const ok = await this._addFull(target, { summary, description, date: f.date, time: f.time });
       if (ok) {
-        if (f.repeat) await this._setRule(target.id, { summary, days: f.repeat });
-        if (f.repeatOrig) await this._setRule(list.id, { uid: item.uid, summary: item.summary, days: null });
+        if (rep) await this._setRule(target.id, { summary, ...rep });
+        if (f.repeatOrig !== "null") await this._setRule(list.id, { uid: item.uid, summary: item.summary, days: null });
         if (f.points) await this._setTaskPoints(target.id, summary, f.points);
         if (f.pointsOrig) await this._setTaskPoints(list.id, item.summary, 0);
         await this._saveTaskPlace(target.id, summary, { ...f, roomsOrig: [], equipsOrig: [] });
@@ -2164,9 +2253,9 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     await this._saveTaskPlace(list.id, summary, f, summary !== item.summary ? item.summary : null);
     await this._saveTaskExternal(list.id, summary, f, summary !== item.summary ? item.summary : null);
     await this._saveTaskPhotos(list.id, summary, f, summary !== item.summary ? item.summary : null);
-    if ((f.repeat || 0) !== (f.repeatOrig || 0)) {
-      await this._setRule(list.id, { uid: item.uid, summary, days: f.repeat });
-      if (f.repeat) this._showToast(`Repete ${this._everyLabel(f.repeat)} depois de concluir`);
+    if (this._repKey(f) !== f.repeatOrig) {
+      await this._setRule(list.id, { uid: item.uid, summary, ...(rep || { days: null }) });
+      if (rep) this._showToast(`Repete ${rotulo(rep)}${rep.tipo ? "" : " depois de concluir"}`);
     }
     if (Object.keys(data).length > 1) {
       if (data.rename) this._patchItem(list.id, f.key, { summary });
@@ -3041,8 +3130,8 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     const ok = await this._addFull(target, { summary, description: stripMark(item.description), date: due ? due.date : null, time: due ? due.time : null });
     if (!ok) return false;
     const rule = this._ruleFor(list.id, item);
-    if (rule && rule.days) {
-      await this._setRule(target.id, { summary, days: rule.days });
+    if (rule) {
+      await this._setRule(target.id, { summary, ...this._ruleSpec(rule) });
       await this._setRule(list.id, { uid: item.uid, summary, days: null });
     }
     const pts = this._rawPoints(list.id, summary);
@@ -3117,8 +3206,8 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     const rule = this._ruleFor(l.id, item);
     const rep = rule
       ? done && rule.reopen_at
-        ? html`<span class="tag rep">${icon("repeat")}volta ${this._returnLabel(rule.reopen_at)}</span>`
-        : html`<span class="tag rep">${icon("repeat")}${this._everyLabel(rule.days)}</span>`
+        ? html`<span class="tag rep">${icon("repeat")}${this._voltaDe(rule)}</span>`
+        : html`<span class="tag rep">${icon("repeat")}${rotulo(rule)}</span>`
       : nothing;
     if (opts.selecting) {
       const on = !!opts.selected;
@@ -3261,7 +3350,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
                       <div class="it-text">${x.r.summary}</div>
                       <div class="chips">
                         <span class="tag list">${x.l.icon ? icon(x.l.icon) : nothing}${clip(x.l.name, 24)}</span>
-                        <span class="tag rep">${icon("repeat")}volta ${this._returnLabel(x.r.reopen_at)}</span>
+                        <span class="tag rep">${icon("repeat")}${this._voltaDe(x.r)}</span>
                       </div>
                     </div>
                   </div>`,
@@ -3954,10 +4043,10 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
               ${this._secHead("repeat", "Repetição")}
               <div class="row switch-row">
                 <div class="grow">
-                  <div class="label">${icon("repeat", "lbl-ic")}Repetir depois de concluir</div>
-                  <div class="hint" style="white-space:normal">O item volta sozinho N dias depois de feito.</div>
+                  <div class="label">${icon("repeat", "lbl-ic")}Repetir tarefas</div>
+                  <div class="hint" style="white-space:normal">O item volta sozinho depois de feito: N dias depois, em dias da semana ou num dia do mês.</div>
                 </div>
-                <label class="switch"><input type="checkbox" role="switch" .checked=${on} @change=${(e) => this._toggleRepeat(e)} aria-label="Repetir depois de concluir" /><span class="track"></span></label>
+                <label class="switch"><input type="checkbox" role="switch" .checked=${on} @change=${(e) => this._toggleRepeat(e)} aria-label="Repetir tarefas" /><span class="track"></span></label>
               </div>
               ${!on && !n
                 ? nothing
@@ -3976,17 +4065,17 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
                             <span class="tile">${icon("repeat")}</span>
                             <button class="grow" style="text-align:left" @click=${() => this._go(`/lista/${l.id}`)}>
                               <div class="label">${r.summary || r.match}</div>
-                              <div class="hint">${l.name} · ${this._everyLabel(r.days)}${!on ? " · desligada" : r.reopen_at ? ` · volta ${this._returnLabel(r.reopen_at)}` : ""}</div>
+                              <div class="hint">${l.name} · ${rotulo(r)}${!on ? " · desligada" : r.reopen_at ? ` · ${this._voltaDe(r)}` : ""}</div>
                             </button>
                             <button class="icon-btn" style="color:var(--rv-muted)" aria-label="Parar de repetir" @click=${() => this._setRule(r.entity_id, { uid: r.uid, summary: r.match || r.summary, days: null })}>${icon("x")}</button>
                           </div>`;
                         })
-                      : html`<div class="row"><div class="hint" style="white-space:normal">Nenhuma ainda. Abra um item e escolha “Repetir depois de concluir”.</div></div>`}
+                      : html`<div class="row"><div class="hint" style="white-space:normal">Nenhuma ainda. Abra um item e escolha como ele se repete, em “Repetir”.</div></div>`}
                   </div></div>`}
             </div>`;
   }
 
-  /** Repetir depois de concluir: turning it off with repetitions asks first, and deletes them. */
+  /** Repetir tarefas: turning it off with repetitions asks first, and deletes them. */
   _toggleRepeat(e) {
     const on = e.target.checked;
     if (on || !this._rules.length) return this._saveAppPrefs({ repeat_on: on });
@@ -4488,23 +4577,45 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
         : nothing}
       ${this._rulesOk && this._repeatOn() && !f.mirrored && (has(feat, F.UPDATE) || has(feat, F.CREATE))
         ? html`<div class="field">
-            <span class="flabel">${icon("repeat", "lbl-ic")}Repetir depois de concluir</span>
-            <div class="chip-row grid">
-              <button class="pick ${!f.repeat ? "on" : ""}" @click=${() => this._setForm({ repeat: 0, repeatCustom: false })}>${icon("x")}<span>Não</span></button>
-              ${REPEAT_PICKS.map(
-                (p) => html`<button class="pick ${f.repeat === p.days && !f.repeatCustom ? "on" : ""}" @click=${() => this._setForm({ repeat: p.days, repeatCustom: false })}>${icon("repeat")}<span>${p.label}</span></button>`,
+            <span class="flabel">${icon("repeat", "lbl-ic")}Repetir</span>
+            <div class="chip-row grid rep-modos">
+              ${REPEAT_MODOS.map(
+                (m) => html`<button class="pick ${(f.rmodo || "nao") === m.id ? "on" : ""}" @click=${() => this._setRepModo(m.id, feat)}>${icon(m.ic)}<span>${m.label}</span></button>`,
               )}
-              <button class="pick ${f.repeatCustom ? "on" : ""}" @click=${() => this._setForm({ repeatCustom: true, repeat: f.repeat || 4 })}>${icon("repeat")}<span>Outro</span></button>
             </div>
-            ${f.repeatCustom
-              ? html`<div class="time-row">
-                  <span class="tl">A cada</span>
-                  <input type="number" inputmode="numeric" min="1" max="365" class="num" .value=${String(f.repeat || "")} @input=${(e) => this._setForm({ repeat: Math.max(0, Math.min(365, parseInt(e.target.value, 10) || 0)) })} />
-                  <span class="tl">dias</span>
-                </div>`
+            ${f.rmodo === "depois"
+              ? html`<div class="chip-row grid rep-sub">
+                    ${REPEAT_PICKS.map(
+                      (p) => html`<button class="pick ${f.repeat === p.days && !f.repeatCustom ? "on" : ""}" @click=${() => this._setForm({ repeat: p.days, repeatCustom: false })}>${icon("repeat")}<span>${p.label}</span></button>`,
+                    )}
+                    <button class="pick ${f.repeatCustom ? "on" : ""}" @click=${() => this._setForm({ repeatCustom: true, repeat: f.repeat || 4 })}>${icon("repeat")}<span>Outro</span></button>
+                  </div>
+                  ${f.repeatCustom
+                    ? html`<div class="time-row">
+                        <span class="tl">A cada</span>
+                        <input type="number" inputmode="numeric" min="1" max="365" class="num" .value=${String(f.repeat || "")} @input=${(e) => this._setForm({ repeat: Math.max(0, Math.min(365, parseInt(e.target.value, 10) || 0)) })} />
+                        <span class="tl">dias</span>
+                      </div>`
+                    : nothing}
+                  ${f.repeat
+                    ? html`<div class="field-hint">${icon("repeat")}<span>Volta sozinha ${f.repeat === 1 ? "no dia seguinte" : `em ${f.repeat} dias`} depois de concluída.</span></div>`
+                    : nothing}`
               : nothing}
-            ${f.repeat
-              ? html`<div class="field-hint">${icon("repeat")}<span>Volta sozinha ${f.repeat === 1 ? "no dia seguinte" : `em ${f.repeat} dias`} depois de concluída.</span></div>`
+            ${f.rmodo === "semana"
+              ? html`<div class="wdp-row" role="group" aria-label="Dias da semana">
+                    ${[0, 1, 2, 3, 4, 5, 6].map((i) => {
+                      const on = (f.rdias || []).includes(i);
+                      return html`<button type="button" class="wdp ${on ? "on" : ""}" aria-pressed=${on ? "true" : "false"} aria-label=${DIAS_SEMANA[i]} @click=${() => this._toggleRepDia(i, feat)}>${SEMANA_LETRA[i]}</button>`;
+                    })}
+                  </div>
+                  <div class="field-hint">${icon("repeat")}<span>${(f.rdias || []).length ? `Volta ${rotulo(this._repSpec(f))}, depois de concluída.` : "Marque os dias em que ela volta."}</span></div>`
+              : nothing}
+            ${f.rmodo === "mes"
+              ? html`<div class="time-row">
+                    <span class="tl">Todo dia</span>
+                    <input type="number" inputmode="numeric" min="1" max="31" class="num" aria-label="Dia do mês" .value=${String(f.rdia || "")} @input=${(e) => this._setRepDia(parseInt(e.target.value, 10), feat)} />
+                  </div>
+                  <div class="field-hint">${icon("repeat")}<span>${f.rdia ? `Volta todo dia ${f.rdia}, depois de concluída.${f.rdia > 28 ? " Num mês mais curto, no último dia." : ""}` : "Escreva o dia do mês, de 1 a 31."}</span></div>`
               : nothing}
           </div>`
         : nothing}

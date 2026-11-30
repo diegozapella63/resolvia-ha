@@ -99,7 +99,7 @@ describe("CorrerIA on", () => {
 
   it("criar_tarefa adds it to the list of Home Assistant, with the deadline and the points (the repetition only once it is on)", async () => {
     const off = await call("criar_tarefa", { lista: "Casa", texto: "Comprar pilhas", repetir_dias: 7 });
-    assert.deepEqual(off, { status: 400, body: { erro: "Repetir depois de concluir está desligado no ResolvIA." } });
+    assert.deepEqual(off, { status: 400, body: { erro: "Repetir tarefas está desligado no ResolvIA." } });
     await c.call("resolvia/prefs/set_app", { prefs: { repeat_on: true } });
     const txt = await ok("criar_tarefa", { lista: "casa", texto: "Comprar pilhas", prazo: "amanhã", pontos: 10, repetir_dias: 7 });
     const m = /^Criada em Casa: Comprar pilhas · prazo (\S+) · repete toda semana · 10 pontos\. id: (todo\.casa:u\d+)$/.exec(txt);

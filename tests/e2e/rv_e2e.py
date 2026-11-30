@@ -68,7 +68,7 @@ async def main():
         await pg.locator(".list-card", has_text="Casa").click(); await pg.wait_for_timeout(500)
         await pg.locator(".items .item .it-body", has_text="Passar pano").click(); await pg.wait_for_timeout(300)
         check(await pg.locator(".sheet .flabel", has_text="Repetir").count() == 1, "the item has the Repetir field")
-        await pg.locator(".sheet .pick", has_text="Todo dia").click(); await pg.wait_for_timeout(150)
+        await pg.locator(".sheet .pick", has_text="Depois de concluir").click(); await pg.locator(".sheet .pick", has_text="Todo dia").click(); await pg.wait_for_timeout(150)
         check(await pg.locator(".sheet .pick.on", has_text="Todo dia").count() == 1 and "no dia seguinte" in await pg.locator(".sheet .field-hint").inner_text(), "Todo dia chosen, with the hint")
         await pg.screenshot(path=f"{SP}/shots/rve-repeat-sheet.png")
         await pg.locator(".sheet .btn.primary").click(); await pg.wait_for_timeout(600)
@@ -119,7 +119,7 @@ async def main():
         # + (Adicionar) with a repetition
         await pg.locator(".tab.fab").click(); await pg.wait_for_timeout(300)
         await pg.locator(".sheet textarea").first.fill("Trocar roupa de cama")
-        await pg.locator(".sheet .pick", has_text="1 semana").click()
+        await pg.locator(".sheet .pick", has_text="Depois de concluir").click(); await pg.locator(".sheet .pick", has_text="1 semana").click()
         await pg.locator(".sheet .btn.primary").click(); await pg.wait_for_timeout(900)
         chips = await pg.locator(".items .item", has_text="Trocar roupa").locator(".tag").all_inner_texts()
         check(chips == ["toda semana"], f"new item with its rule ({chips})")

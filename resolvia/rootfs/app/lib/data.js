@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { makeZip, readZip } from "./zip.js";
 import { taskKey as taskKeyOf, versionKey } from "./store.js";
+import { rotulo } from "./repete.js";
 
 const pad = (n) => String(n).padStart(2, "0");
 const BACKUP_RE = /^resolvia-[\w-]+\.zip$/;
@@ -67,7 +68,7 @@ export function toCSV(snap) {
   for (const l of snap.lists) {
     for (const i of l.items) {
       const r = ruleOf(snap, l.entity_id, i);
-      rows.push([l.name, i.summary, i.status === "completed" ? "concluído" : "pendente", dueText(i.due), i.description || "", r ? `${r.days} ${r.days === 1 ? "dia" : "dias"} depois de concluir` : "", pts(l.entity_id, i.summary)]);
+      rows.push([l.name, i.summary, i.status === "completed" ? "concluído" : "pendente", dueText(i.due), i.description || "", r ? (r.tipo ? rotulo(r) : `${r.days} ${r.days === 1 ? "dia" : "dias"} depois de concluir`) : "", pts(l.entity_id, i.summary)]);
     }
   }
   return Buffer.from("﻿" + rows.map((r) => r.map(csvCell).join(";")).join("\r\n") + "\r\n", "utf8");

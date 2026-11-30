@@ -8,6 +8,7 @@
 import { MIMES } from "./anexos.js";
 import { taskKey, externalValue, MAX_PHOTOS } from "./store.js";
 import { dueText, pendencias, graficos } from "./report.js";
+import { rotulo, fixa, primeira, proxima, intervalo } from "./repete.js";
 
 const F = { CREATE: 1, DELETE: 2, UPDATE: 4, DUE_DATE: 16, DUE_DATETIME: 32, DESCRIPTION: 64 };
 const has = (features, flag) => ((features || 0) & flag) === flag;
@@ -31,11 +32,15 @@ const MARK = /\s*\[cr:[0-9a-f]{8}\]/g;
 const stripMark = (s) => String(s || "").replace(MARK, "").trim();
 const markOf = (s) => (/\[cr:[0-9a-f]{8}\]/.exec(String(s || "")) || [""])[0];
 const keyOf = (item) => item.uid || item.summary;
-const every = (days) => (days === 1 ? "todo dia" : days === 7 ? "toda semana" : days === 14 ? "a cada 2 semanas" : days === 30 ? "todo mês" : `a cada ${days} dias`);
+// 2.119.0: the repetition of a rule as the tools take it ({days} or the fixed {tipo, dias | dia}), and if two are the same
+const specOf = (rule) => (!rule ? { days: 0 } : rule.tipo === "semana" ? { tipo: "semana", dias: rule.dias } : rule.tipo === "mes" ? { tipo: "mes", dia: rule.dia } : { days: rule.days });
+const sameSpec = (a, rule) => JSON.stringify(a) === JSON.stringify(specOf(rule));
+const repeats = (spec) => !!(spec && (spec.tipo || spec.days));
+const SEMANA = ["domingo", "segunda", "terca", "quarta", "quinta", "sexta", "sabado"];
 const NOBODY = new Set(["ninguem", "ninguem do placar", "nenhum", "sem pontos"]);
 const empty = (v) => v === undefined || v === null || v === "" || v === 0 || v === false || (Array.isArray(v) && !v.length);
 // what editar_tarefa can change
-const EDITS = ["texto", "prazo", "horario", "notas", "repetir_dias", "pontos", "comodos", "equipamentos", "externo", "mover_para"];
+const EDITS = ["texto", "prazo", "horario", "notas", "repetir_dias", "repetir_semana", "repetir_dia_mes", "pontos", "comodos", "equipamentos", "externo", "mover_para"];
 
 export const INSTRUCOES =
   "ResolvIA: as listas de tarefas da casa no Home Assistant (afazeres, compras, manutenção), com prazos, repetição e pontos. " +
@@ -78,7 +83,12 @@ function taskProps(on, edit) {
     p.horario = { type: "string", description: edit ? "HH:MM; vazio deixa o dia todo." : "HH:MM (sem horário: o dia todo)." };
   }
   p.notas = { type: "string", description: edit ? "Detalhes; vazio apaga." : "Detalhes, links." };
-  if (on.repeat) p.repetir_dias = { type: "integer", minimum: edit ? 0 : 1, maximum: 365, description: `Volta sozinha N dias depois de concluída (1 todo dia, 7 toda semana, 30 todo mês)${edit ? "; 0 para de repetir" : ""}.` };
+  if (on.repeat) {
+    p.repetir_dias = { type: "integer", minimum: edit ? 0 : 1, maximum: 365, description: `Volta sozinha N dias depois de concluída (1 todo dia, 7 toda semana, 30 todo mês)${edit ? "; 0 para de repetir" : ""}.` };
+    // 2.119.0: the fixed ones, on the calendar
+    p.repetir_semana = { type: "array", items: { type: "string", enum: SEMANA }, description: `Repetição fixa: depois de concluída, volta no próximo dia marcado da semana (["segunda"]: toda segunda, como o lixo reciclável). No lugar de repetir_dias${edit ? "; [] para de repetir" : ""}.` };
+    p.repetir_dia_mes = { type: "integer", minimum: edit ? 0 : 1, maximum: 31, description: `Repetição fixa: depois de concluída, volta todo mês nesse dia (5: todo dia 5, como uma conta; 31: o último dia do mês). No lugar de repetir_dias${edit ? "; 0 para de repetir" : ""}.` };
+  }
   if (on.points) p.pontos = { type: "integer", minimum: 0, maximum: 1000, description: `Pontos no placar do CronologIA para quem concluir${edit ? "; 0 tira" : ""}.` };
   if (on.rooms) p.comodos = { type: "array", items: { type: "string" }, description: `Os cômodos (nome ou id, do InventarIA)${edit ? "; [] tira" : ""}.` };
   if (on.equips) p.equipamentos = { type: "array", items: { type: "string" }, description: `Os equipamentos ou móveis (nome, do InventarIA); o cômodo vem deles${edit ? "; [] tira" : ""}.` };
@@ -121,7 +131,7 @@ export function toolList(on) {
     tools.push({
       nome: "repeticoes",
       titulo: "Tarefas que se repetem",
-      descricao: "As tarefas que voltam sozinhas depois de concluídas: de quanto em quanto tempo e quando voltam. Com busca, só as que têm o trecho no nome ou na lista.",
+      descricao: "As tarefas que voltam sozinhas depois de concluídas: de quanto em quanto tempo (ou em que dia da semana ou do mês) e quando voltam. Com busca, só as que têm o trecho no nome ou na lista.",
       entrada: obj({ busca: { type: "string", description: "Um trecho do nome da tarefa ou da lista (sem diferenciar acento e maiúscula)." } }),
       grava: false,
     });
@@ -252,7 +262,7 @@ export function toolList(on) {
       nome: "mudar_opcoes",
       titulo: "Mudar opções",
       descricao:
-        "Muda opções de Mais › Configurações (só o que for mandado): controlar_prazos, pontos (o placar do CronologIA), repeticao (Repetir depois de concluir), comodos e equipamentos (do InventarIA), bens, de_quem_e, servicos_externos, notas, concluidos_abertos, agrupar_por_dispositivo, sensores, e o aviso do que vence hoje: avisar_vencimentos, horario_aviso (HH:MM, de meia em meia hora) e aviso_para (as pessoas; vazia: todas).",
+        "Muda opções de Mais › Configurações (só o que for mandado): controlar_prazos, pontos (o placar do CronologIA), repeticao (Repetir tarefas), comodos e equipamentos (do InventarIA), bens, de_quem_e, servicos_externos, notas, concluidos_abertos, agrupar_por_dispositivo, sensores, e o aviso do que vence hoje: avisar_vencimentos, horario_aviso (HH:MM, de meia em meia hora) e aviso_para (as pessoas; vazia: todas).",
       entrada: obj({
         controlar_prazos: { type: "boolean" },
         pontos: { type: "boolean" },
@@ -285,7 +295,7 @@ export function toolList(on) {
           {
             nome: "apagar_repeticoes",
             titulo: "Apagar todas as repetições",
-            descricao: "Apaga todas as regras de Repetir depois de concluir (como o Apagar todas de Mais › Configurações › Opções). As tarefas ficam; só não voltam mais sozinhas. Para uma só, use resolvia_editar_tarefa com repetir_dias 0.",
+            descricao: "Apaga todas as tarefas que se repetem (como o Apagar todas de Mais › Configurações › Opções). As tarefas ficam; só não voltam mais sozinhas. Para uma só, use resolvia_editar_tarefa com repetir_dias 0 (ou repetir_semana [] ou repetir_dia_mes 0).",
             entrada: obj({}),
             grava: true,
             apaga: true,
@@ -489,7 +499,7 @@ export class Ferramentas {
           texto: stripMark(i.summary),
           dias,
           pontos: on.points ? st.pointsFor(l.id, i.summary) || 0 : 0,
-          repete: rule ? rule.days : 0,
+          repete: rule ? intervalo(rule) : 0,
           comodo: on.rooms ? st.roomsFor(l.id, i.summary).map((id) => this.c.inventario.nameOf(id)).filter(Boolean).join(", ") : "",
           equipamento: on.equips ? st.equipsFor(l.id, i.summary).map((id) => (this.c.inventario.state.itens.find((x) => x.id === id) || {}).nome).filter(Boolean).join(", ") : "",
           externo: ext === true ? "sim" : ext || "",
@@ -534,7 +544,7 @@ export class Ferramentas {
     const CH = [
       ["controlar_prazos", "due_off", (v) => (v ? null : true), "controlar prazos"],
       ["pontos", "points_on", (v) => v, "pontos"],
-      ["repeticao", "repeat_on", (v) => v, "Repetir depois de concluir"],
+      ["repeticao", "repeat_on", (v) => v, "Repetir tarefas"],
       ["comodos", "rooms_on", (v) => v, "cômodos"],
       ["equipamentos", "equips_on", (v) => v, "equipamentos"],
       ["bens", "bens_on", (v) => v, "bens"],
@@ -600,7 +610,7 @@ export class Ferramentas {
   }
 
   async apagarRepeticoes(on) {
-    if (!on.repeat) throw err("Repetir depois de concluir está desligado no ResolvIA.");
+    if (!on.repeat) throw err("Repetir tarefas está desligado no ResolvIA.");
     const n = this.c.clearRules();
     return n ? `${n === 1 ? "1 repetição apagada" : `${n} repetições apagadas`}: as tarefas ficam, só não voltam mais sozinhas.` : "Não havia repetições.";
   }
@@ -746,8 +756,9 @@ export class Ferramentas {
     if (mirrored) out.cronologia = mirrored.tipo === "rotina" ? "rotina (vem do CronologIA)" : "manutenção (vem do CronologIA)";
     const rule = on.repeat ? this.ruleOf(list.id, item) : null;
     if (rule) {
-      out.repete = every(rule.days);
+      out.repete = rotulo(rule);
       if (rule.reopen_at) out.volta_em = ymd(new Date(rule.reopen_at));
+      if (rule.reopen_at && rule.next_due) out.proximo_prazo = rule.next_due;
     }
     const pts = on.points ? (mirrored ? mirrored.pontos : st.pointsFor(list.id, item.summary)) : 0;
     if (pts) out.pontos = pts;
@@ -827,13 +838,30 @@ export class Ferramentas {
       f.notes = String(a.notas).replace(/\r/g, "").trim().slice(0, 4000);
     }
     if (on.repeat) {
-      if (a.repetir_dias !== undefined && a.repetir_dias !== null) {
+      const given = ["repetir_dias", "repetir_semana", "repetir_dia_mes"].filter((k) => a[k] !== undefined && a[k] !== null);
+      if (given.length > 1) throw err("Use um só: repetir_dias, repetir_semana ou repetir_dia_mes.");
+      if (given[0] === "repetir_dias") {
         const n = Number(a.repetir_dias);
         if (!Number.isInteger(n) || n < (edit ? 0 : 1) || n > 365) throw err(`repetir_dias: de ${edit ? 0 : 1} a 365.`);
-        if (n && !has(list.features, F.UPDATE) && !has(list.features, F.CREATE)) throw err(`A lista ${list.name} não deixa repetir.`);
-        f.repeat = n;
+        f.repeat = { days: n };
+      } else if (given[0] === "repetir_semana") {
+        const dias = (Array.isArray(a.repetir_semana) ? a.repetir_semana : String(a.repetir_semana).split(",")).map((x) => String(x).trim()).filter(Boolean);
+        if (!dias.length && !edit) throw err('repetir_semana: os dias da semana, como ["segunda"].');
+        try {
+          f.repeat = dias.length ? fixa("semana", dias) : { days: 0 };
+        } catch {
+          throw err(`repetir_semana: os dias da semana (${SEMANA.join(", ")}).`);
+        }
+      } else if (given[0] === "repetir_dia_mes") {
+        const n = Number(a.repetir_dia_mes);
+        if (!Number.isInteger(n) || n < (edit ? 0 : 1) || n > 31) throw err(`repetir_dia_mes: de ${edit ? 0 : 1} a 31.`);
+        f.repeat = n ? { tipo: "mes", dia: n } : { days: 0 };
       }
-    } else off("repetir_dias", "Repetir depois de concluir está");
+      if (repeats(f.repeat) && !has(list.features, F.UPDATE) && !has(list.features, F.CREATE)) throw err(`A lista ${list.name} não deixa repetir.`);
+      // a fixed one on a task without a deadline starts on its first day (as on the screen)
+      const canDue = has(list.features, F.DUE_DATE) || has(list.features, F.DUE_DATETIME);
+      if (f.repeat && f.repeat.tipo && on.due && canDue && !("date" in f) && !(item && item.due)) f.date = primeira(f.repeat, ymd(this.now()));
+    } else for (const k of ["repetir_dias", "repetir_semana", "repetir_dia_mes"]) off(k, "Repetir tarefas está");
     if (on.points) {
       if (a.pontos !== undefined && a.pontos !== null) {
         const n = Number(a.pontos);
@@ -865,7 +893,7 @@ export class Ferramentas {
   /** What the app keeps for a task (repeat, points, rooms, equipment, Serviço externo), as the screen saves it. */
   saveExtras(list, summary, uid, f, previous = null) {
     const st = this.c.store;
-    if (f.repeat) this.c.recurring.setRule({ entity_id: list.id, uid, summary, days: f.repeat });
+    if (repeats(f.repeat)) this.c.recurring.setRule({ entity_id: list.id, uid, summary, ...f.repeat });
     if (f.points !== undefined) st.setPoints(list.id, summary, f.points, previous);
     if (f.rooms !== undefined) st.setRoom(list.id, summary, f.rooms, previous);
     if (f.equips !== undefined) {
@@ -1053,7 +1081,7 @@ export class Ferramentas {
   }
 
   async repeticoes(on, a = {}) {
-    if (!on.repeat) throw err("Repetir depois de concluir está desligado no ResolvIA.");
+    if (!on.repeat) throw err("Repetir tarefas está desligado no ResolvIA.");
     // 2.108.0 (o dono: "busca rápida de uma tarefa que se repete"): a mesma busca para a IA
     const q = fold(a.busca);
     const lists = await this.lists();
@@ -1065,9 +1093,9 @@ export class Ferramentas {
       for (const r of rules) {
         const item = items.find((i) => (r.uid ? i.uid === r.uid : i.status !== "completed" && i.summary === r.match));
         if (q && !fold(`${r.summary || r.match || ""} ${l.name}`).includes(q)) continue;
-        const row = { lista: l.name, texto: r.summary, repete: every(r.days), dias: r.days };
+        const row = { lista: l.name, texto: r.summary, repete: rotulo(r), ...(r.tipo ? {} : { dias: r.days }) };
         if (item) row.id = `${l.id}:${keyOf(item)}`;
-        row.situacao = r.reopen_at ? `concluída, volta em ${ymd(new Date(r.reopen_at))}` : "pendente";
+        row.situacao = r.reopen_at ? `concluída, volta em ${ymd(new Date(r.reopen_at))}${r.next_due ? ` com o prazo ${r.next_due}` : ""}` : "pendente";
         out.push(row);
       }
     }
@@ -1181,7 +1209,7 @@ export class Ferramentas {
       await this.c.call("add_item", data, target.id);
       const [made] = await this.newItems(target, beforeIds, [summary]);
       this.saveExtras(target, summary, made && made.uid, {
-        repeat: f.repeat !== undefined ? f.repeat : rule ? rule.days : 0,
+        repeat: f.repeat !== undefined ? f.repeat : rule ? specOf(rule) : undefined,
         points: f.points ?? had.points,
         rooms: f.rooms ?? had.rooms,
         equips: f.equips ?? had.equips,
@@ -1206,7 +1234,7 @@ export class Ferramentas {
     }
     const prev = data.rename ? item.summary : null;
     this.saveExtras(list, summary, item.uid, { ...(prev ? had : {}), ...f, repeat: undefined }, prev);
-    if (f.repeat !== undefined && f.repeat !== (rule ? rule.days : 0)) this.c.recurring.setRule({ entity_id: list.id, uid: item.uid, summary, days: f.repeat || null });
+    if (f.repeat !== undefined && !sameSpec(f.repeat, rule)) this.c.recurring.setRule({ entity_id: list.id, uid: item.uid, summary, ...f.repeat });
     this.c.changed();
     const now = this.extrasText(list, { ...item, summary, due: date ? (time ? `${date}T${time}:00` : date) : undefined }, on);
     return `Alterada em ${list.name}: ${summary}${now.length ? ` · ${now.join(" · ")}` : ""}. Antes: ${[item.summary, ...was].join(" · ")}. id: ${list.id}:${keyOf(item)}`;
@@ -1246,7 +1274,9 @@ export class Ferramentas {
         if (r.points) tail.push(`+${r.points} pontos para ${r.who}.`);
       }
       const rule = on.repeat ? this.ruleOf(list.id, item) : null;
-      if (rule) tail.push(`Repete ${every(rule.days)}: volta sozinha em ${ymd(new Date(this.c.recurring.reopenTime(this.c.now(), rule.days)))}.`);
+      if (rule && !rule.tipo) tail.push(`Repete ${rotulo(rule)}: volta sozinha em ${ymd(new Date(this.c.recurring.reopenTime(this.c.now(), rule.days)))}.`);
+      // a fixed one: the next day of it after the deadline (or after today), as the Recurring does
+      if (rule && rule.tipo) tail.push(`Repete ${rotulo(rule)}: volta sozinha para ${proxima(rule, (dueParts(item.due) || {}).date || ymd(new Date(this.c.now())))}.`);
       if (mirrored) tail.push("Vem do CronologIA: fica feita lá também.");
       return `Concluída: ${item.summary} (${list.name}).${tail.length ? ` ${tail.join(" ")}` : ""}`;
     }

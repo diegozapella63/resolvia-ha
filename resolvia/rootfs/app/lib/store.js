@@ -4,6 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import { fixa } from "./repete.js";
 
 const VERSION_EVERY = 10 * 60 * 1000;
 const MAX_VERSIONS = 3; // Versões anteriores: only the 3 newest copies are kept
@@ -49,7 +50,7 @@ const APP_FIELDS = {
   voice_engine: ["string", 80],
   // Mais > Configurações > Integrações > Recompensas: tasks can be worth points in the CronologIA scoreboard.
   points_on: ["boolean"],
-  // Mais > Configurações > Opções > Repetição: "Repetir depois de concluir" on (true) or off (false); unset = on when there are rules
+  // Mais > Configurações > Opções > Repetição: "Repetir tarefas" on (true) or off (false); unset = on when there are rules
   repeat_on: ["boolean"],
   // Mais > Configurações > Integrações > Usar IA: true = off (no import from messages and photos)
   ai_off: ["boolean"],
@@ -95,8 +96,15 @@ function checkAlert(p) {
 /** A repeating task from a file (import, restore): only the known fields, sane values. */
 function cleanRule(r, id) {
   if (!isObj(r) || typeof r.entity_id !== "string" || !/^todo\.[a-z0-9_]+$/.test(r.entity_id)) return null;
-  const days = Number(r.days);
-  if (!Number.isInteger(days) || days < 1 || days > 365) return null;
+  // 2.119.0: or a fixed one on the calendar (tipo semana with dias, tipo mes with dia; lib/repete.js)
+  let fx = null;
+  try {
+    fx = fixa(r.tipo, r.dias, r.dia);
+  } catch {
+    return null;
+  }
+  const days = fx ? null : Number(r.days);
+  if (!fx && (!Number.isInteger(days) || days < 1 || days > 365)) return null;
   const summary = str(r.summary, 255) || str(r.match, 255);
   if (!summary) return null;
   return {
@@ -107,6 +115,8 @@ function cleanRule(r, id) {
     summary,
     description: str(r.description, 4000),
     days,
+    ...(fx || {}),
+    ...(fx && num(r.completed_at) && /^\d{4}-\d{2}-\d{2}$/.test(String(r.next_due || "")) ? { next_due: r.next_due } : {}),
     completed_at: num(r.completed_at),
     reopen_at: num(r.completed_at) ? num(r.reopen_at) : null,
     due_time: str(r.due_time, 40),

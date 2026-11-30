@@ -11,6 +11,7 @@
 import { html, nothing, repeat, unsafeSVG } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
 import { F, has, plural, parseDue, dayDiff, dueInfo, colorVars } from "./util.js";
+import { intervalo } from "../../resolvia/rootfs/app/lib/repete.js";
 
 const icon = (name, cls = "") =>
   html`<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${unsafeSVG(ICONS[name] || ICONS["list-checks"])}</svg>`;
@@ -179,7 +180,7 @@ export const SuggestMixin = (Base) =>
             texto: i.summary || "",
             dias: this._ageOf(l, i, now),
             pontos: this._pointsOf(l.id, i.summary, i.uid) || 0,
-            repete: rule ? rule.days : 0,
+            repete: rule ? intervalo(rule) : 0,
             comodo: this._roomIdsOf(l.id, i.summary).map((id) => this._roomName(id)).filter(Boolean).join(", "),
             equipamento: this._equipIdsOf(l.id, i.summary).map((id) => (this._equipOf(id) || {}).nome).filter(Boolean).join(", "),
             externo: ((e) => (e === true ? "sim" : e || ""))(this._externalOf(l.id, i.summary)),

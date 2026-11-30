@@ -3518,6 +3518,41 @@ export const styles = css`
   .chip-row.grid.pts-row {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 6.6em), 1fr));
   }
+  /* 2.119.0: Repetir: o jeito (Não, Depois de concluir, Dias da semana, Dia do mês) e, embaixo, o que vale dele; os dias da
+     semana em bolinhas D S T Q Q S S, como na CronologIA */
+  .chip-row.grid.rep-modos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .chip-row.grid.rep-sub,
+  .field .wdp-row,
+  .field .rep-modos + .time-row {
+    margin-top: 10px;
+  }
+  .field .wdp-row {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 44px));
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .field .wdp {
+    aspect-ratio: 1;
+    width: 100%;
+    max-width: 44px;
+    border-radius: 50%;
+    border: 1.5px solid var(--rv-line-strong);
+    background: transparent;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--rv-text-2);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .field .wdp.on {
+    background: var(--rv-accent);
+    border-color: var(--rv-accent);
+    color: var(--rv-on-accent);
+  }
   /* 2.80.0: Personalizar › Opções: as chaves com a letra dos títulos de cima (Cor, Ícone) */
   /* 2.103.0 (o PADROES.md, Itens dentro de um campo; o dono escolheu o quadro recuado): os itens das Opções num quadro,
      recuado até depois do ícone do título, com a linha fina entre eles */

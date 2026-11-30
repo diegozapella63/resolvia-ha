@@ -56,14 +56,14 @@ async def main():
         # Mais › Configurações › Opções › Repetição: off by default without rules
         await pg.locator(".tab", has_text="Mais").click(); await pg.wait_for_timeout(300)
         await pg.locator(".more-row", has_text="Configurações").click(); await pg.wait_for_timeout(300); await pg.get_by_role("tab", name="Opções", exact=True).click(); await pg.wait_for_timeout(400)
-        sw = pg.locator("input[aria-label='Repetir depois de concluir']")
+        sw = pg.locator("input[aria-label='Repetir tarefas']")
         check(not await sw.is_checked(), "no rules yet: repetition starts off")
         await pg.screenshot(path=f"{SP}/shots/rvu-rules-off.png")
         # item sheet: no repeat field
         await open_casa(pg)
         row = pg.locator(".items .item", has_text="Passar pano")
         await row.locator(".it-body").click(); await pg.wait_for_timeout(400)
-        check(await pg.locator(".sheet .flabel", has_text="Repetir depois de concluir").count() == 0, "off: the item has no repeat field")
+        check(await pg.locator(".sheet .flabel", has_text="Repetir").count() == 0, "off: the item has no repeat field")
         await pg.locator(".sheet .icon-btn[aria-label='Fechar']").click(); await pg.wait_for_timeout(300)
         # on
         await pg.locator(".tab", has_text="Mais").click(); await pg.wait_for_timeout(300)
@@ -72,8 +72,8 @@ async def main():
         await wait_for(lambda: stored()["prefs"]["app"].get("repeat_on") is True, "switch saved on")
         await open_casa(pg)
         await row.locator(".it-body").click(); await pg.wait_for_timeout(400)
-        check(await pg.locator(".sheet .flabel", has_text="Repetir depois de concluir").count() == 1, "on: the field is back")
-        await pg.locator(".sheet .pick", has_text="2 dias").click()
+        check(await pg.locator(".sheet .flabel", has_text="Repetir").count() == 1, "on: the field is back")
+        await pg.locator(".sheet .pick", has_text="Depois de concluir").click(); await pg.locator(".sheet .pick", has_text="2 dias").click()
         await pg.locator(".sheet .btn.primary").click(); await pg.wait_for_timeout(800)
         await wait_for(lambda: any(r["days"] == 2 for r in stored()["rules"].values()), "rule saved")
         await wait_for(lambda: list(presence()["repete"].get("todo.casa", {}).values()) == [2], "the CronologIA learns it")

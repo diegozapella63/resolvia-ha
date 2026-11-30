@@ -1,9 +1,10 @@
-// "Repeat N days after completion".
-// Watches every to-do list; when an item with a rule gets completed, it is
-// scheduled to come back (status needs_action) at the start of the day N days
-// later. If the completed item was deleted meanwhile, it is created again.
+// "Repeat N days after completion" and, since 2.119.0, the fixed ones on the calendar (lib/repete.js: every Monday,
+// every 5th). Watches every to-do list; when an item with a rule gets completed, it is scheduled to come back (status
+// needs_action): N days later, or on the next day of the calendar (with the deadlines on, the day after it was done,
+// already with that next day as the deadline). If the completed item was deleted meanwhile, it is created again.
 import crypto from "node:crypto";
 import { EventEmitter } from "node:events";
+import { fixa, proxima, diasEntre } from "./repete.js";
 
 const F = { CREATE: 1, DELETE: 2, UPDATE: 4, DUE_DATE: 16, DUE_DATETIME: 32, DESCRIPTION: 64 };
 const has = (features, flag) => ((features || 0) & flag) === flag;
@@ -11,10 +12,30 @@ const pad = (n) => String(n).padStart(2, "0");
 const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const RETRY_MS = 5 * 60 * 1000;
 
+/** The kind of a rule: N days after done (days, no tipo) or a fixed one (tipo with dias or dia, days null). */
+function comoRepete(rule, fx, n) {
+  delete rule.tipo;
+  delete rule.dias;
+  delete rule.dia;
+  if (!fx) {
+    rule.days = n;
+    delete rule.next_due;
+    return;
+  }
+  rule.days = null;
+  Object.assign(rule, fx);
+}
+
 export class Recurring extends EventEmitter {
-  constructor({ ha, store, log, states, dayMs = 0, now = () => Date.now(), enabled = () => true }) {
+  constructor({ ha, store, log, states, dayMs = 0, now = () => Date.now(), enabled = () => true, prazos = null }) {
     super();
     this.enabled = enabled; // Mais > Configurações > Opções > Repetição: off = rules kept but paused (nothing comes back)
+    // 2.119.0: the list shows deadlines (a fixed rule then comes back the next day, with the next day of it as the deadline)
+    this.prazos = prazos || ((id) => {
+      const st = this.states.get(id);
+      const f = (st && st.attributes && st.attributes.supported_features) || 0;
+      return has(f, F.DUE_DATE) || has(f, F.DUE_DATETIME);
+    });
     this.ha = ha;
     this.store = store;
     this.log = log;
@@ -41,6 +62,24 @@ export class Recurring extends EventEmitter {
     if (this.dayMs) return fromMs + days * this.dayMs;
     const d = new Date(fromMs);
     return new Date(d.getFullYear(), d.getMonth(), d.getDate() + days, 0, 0, 0, 0).getTime();
+  }
+
+  /**
+   * When a rule done at `at` comes back (reopen_at) and, for a fixed one, its next day (next_due): the first day of the
+   * rule after the deadline of the item (or after the day it was done, without one). With the deadlines on, it comes
+   * back the next day already with that deadline; without, on that day.
+   */
+  _agendar(rule, at, item) {
+    if (!rule.tipo) {
+      rule.reopen_at = this.reopenTime(at, rule.days);
+      delete rule.next_due;
+      return;
+    }
+    const today = ymd(new Date(at));
+    const due = item && typeof item.due === "string" && /^\d{4}-\d{2}-\d{2}/.test(item.due) ? item.due.slice(0, 10) : null;
+    rule.next_due = proxima(rule, due || today);
+    const days = this.prazos(rule.entity_id) ? 1 : Math.max(1, diasEntre(today, rule.next_due));
+    rule.reopen_at = this.reopenTime(at, days);
   }
 
   _unavailable(entityId) {
@@ -86,13 +125,14 @@ export class Recurring extends EventEmitter {
       if (item.status === "completed" && !rule.completed_at && this.enabled()) {
         const now = this.now();
         rule.completed_at = now;
-        rule.reopen_at = this.reopenTime(now, rule.days);
+        this._agendar(rule, now, item);
         rule.due_time = item.due && item.due.length > 10 ? item.due : rule.due_time || null;
-        this.log.info(`"${rule.summary}" concluído, volta em ${new Date(rule.reopen_at).toLocaleString("pt-BR")}`);
+        this.log.info(`"${rule.summary}" concluído, volta em ${new Date(rule.reopen_at).toLocaleString("pt-BR")}${rule.next_due ? ` (prazo ${rule.next_due})` : ""}`);
         changed = true;
       } else if (item.status === "needs_action" && rule.completed_at) {
         rule.completed_at = null;
         rule.reopen_at = null;
+        delete rule.next_due;
         delete rule.retry_at;
         changed = true;
       }
@@ -109,16 +149,21 @@ export class Recurring extends EventEmitter {
     return n;
   }
 
-  /** Create, change or remove a rule. Without uid the rule binds to the next pending item with that summary. */
-  setRule({ entity_id, uid, summary, days }) {
+  /**
+   * Create, change or remove a rule. Without uid the rule binds to the next pending item with that summary.
+   * days (1–365): comes back N days after done; or tipo "semana" with dias (0–6) or tipo "mes" with dia (1–31), the
+   * fixed ones (2.119.0). Nothing (days 0 and no tipo) removes it.
+   */
+  setRule({ entity_id, uid, summary, days, tipo, dias, dia }) {
     if (typeof entity_id !== "string" || !entity_id.startsWith("todo.")) throw new Error("Not a to-do entity");
-    const n = days == null ? 0 : Number(days);
+    const fx = fixa(tipo, dias, dia);
+    const n = fx || days == null ? 0 : Number(days);
     if (!Number.isInteger(n) || n < 0 || n > 365) throw new Error("days must be between 1 and 365");
     if (!uid && (typeof summary !== "string" || !summary.trim())) throw new Error("uid or summary required");
     const existing = Object.values(this.rules).find(
       (r) => r.entity_id === entity_id && (uid ? r.uid === uid : r.match === summary),
     );
-    if (!n) {
+    if (!n && !fx) {
       if (existing) {
         delete this.rules[existing.id];
         this._changed();
@@ -126,8 +171,11 @@ export class Recurring extends EventEmitter {
       return null;
     }
     if (existing) {
-      existing.days = n;
-      if (existing.completed_at) existing.reopen_at = this.reopenTime(existing.completed_at, n);
+      comoRepete(existing, fx, n);
+      if (existing.completed_at) {
+        const items = this.items.get(entity_id) || [];
+        this._agendar(existing, existing.completed_at, existing.uid ? items.find((i) => i.uid === existing.uid) : null);
+      }
       this._changed();
       this.tick();
       return existing;
@@ -144,6 +192,7 @@ export class Recurring extends EventEmitter {
       reopen_at: null,
       created_at: this.now(),
     };
+    comoRepete(rule, fx, n);
     this.rules[rule.id] = rule;
     this._changed();
     const items = this.items.get(entity_id);
@@ -173,7 +222,8 @@ export class Recurring extends EventEmitter {
   }
 
   _dueFields(features, item, rule) {
-    const today = ymd(new Date(this.now()));
+    // a fixed rule comes back with its next day as the deadline (2.119.0)
+    const today = (rule.tipo && rule.next_due) || ymd(new Date(this.now()));
     const timed = (item && item.due && item.due.length > 10 && item.due) || rule.due_time;
     if (timed && has(features, F.DUE_DATETIME)) {
       const t = new Date(timed);
@@ -213,6 +263,7 @@ export class Recurring extends EventEmitter {
       }
       rule.completed_at = null;
       rule.reopen_at = null;
+      delete rule.next_due;
       delete rule.retry_at;
       this.log.info(`De volta: "${rule.summary}" (${rule.entity_id})`);
       this._changed();

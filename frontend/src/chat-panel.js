@@ -6,6 +6,7 @@ import { ICONS } from "./icons.js";
 import { renderChat, chatFiles, chatFresh } from "./chat.js";
 import { Recorder, micError, VOICE_RATE, VOICE_MAX_S } from "./voice.js";
 import { F, has, fold, parseDue, dueInfo, clip } from "./util.js";
+import { rotulo } from "../../resolvia/rootfs/app/lib/repete.js";
 
 const icon = (name, cls = "") =>
   html`<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${unsafeSVG(ICONS[name] || ICONS["list-checks"])}</svg>`;
@@ -256,7 +257,7 @@ export const ChatMixin = (Base) =>
                 externo: ((e) => (e === true ? "sim" : e || ""))(this._externalOf(l.id, i.summary)),
                 // 2.75.0: as notas do item e a repetição (volta N dias depois de concluída)
                 notas: clip(String(i.description || "").replace(/\s+/g, " ").trim(), 200),
-                repete: ((r) => (r && r.days ? `volta ${r.days} ${r.days === 1 ? "dia" : "dias"} depois de concluída` : ""))(this._ruleFor ? this._ruleFor(l.id, i) : null),
+                repete: ((r) => (r && r.tipo ? `repete ${rotulo(r)}` : r && r.days ? `volta ${r.days} ${r.days === 1 ? "dia" : "dias"} depois de concluída` : ""))(this._ruleFor ? this._ruleFor(l.id, i) : null),
               };
             }),
           };

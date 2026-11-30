@@ -15,6 +15,7 @@ import { Store, datesInfo, taskKey, PHOTO_RE, photoList } from "./lib/store.js";
 import { TaskSensors } from "./lib/sensors.js";
 import { pendencias, reportHtml, reportPdf, pdfName, listLooks } from "./lib/report.js";
 import { Recurring } from "./lib/recurring.js";
+import { intervalo } from "./lib/repete.js";
 import { AI, comLembrancas } from "./lib/ai.js";
 import * as memoriaIa from "./lib/memoria-ia.js";
 import { AiUsage } from "./lib/usage.js";
@@ -180,7 +181,13 @@ const repeatOn = () => {
   const v = store.prefs.app.repeat_on;
   return v === undefined ? Object.keys(store.rules || {}).length > 0 : v === true;
 };
-const recurring = new Recurring({ ha: haApp, store, log, states: todoStates, dayMs: DAY_MS, enabled: repeatOn });
+// 2.119.0: a list with deadlines on (a fixed repetition comes back the next day, already with its next day as the deadline)
+const prazosDe = (id) => {
+  const st = todoStates.get(id);
+  const f = Number(st && st.attributes && st.attributes.supported_features) || 0;
+  return store.prefs.app.due_off !== true && !!(f & F_DUE) && !datesInfo(store.prefs.lists[id], f);
+};
+const recurring = new Recurring({ ha: haApp, store, log, states: todoStates, dayMs: DAY_MS, enabled: repeatOn, prazos: prazosDe });
 const restore = new Restore({ ha: haApp, store, recurring, states: todoStates, log });
 const backups = new Backups({ dir: path.join(SHARE_DIR, "resolvia") });
 const placar = new Placar({ shareDir: SHARE_DIR });
@@ -740,8 +747,10 @@ function repeatMap() {
   const out = {};
   if (!repeatOn()) return out; // paused: nothing repeats
   for (const r of Object.values(store.rules || {})) {
-    if (!r || !r.uid || !(r.days > 0) || !isTodo(r.entity_id)) continue;
-    (out[r.entity_id] ||= {})[r.uid] = r.days;
+    // a fixed one (2.119.0) goes with about how many days between two returns (toda segunda: 7; todo dia 5: 30)
+    const n = intervalo(r);
+    if (!r || !r.uid || !(n > 0) || !isTodo(r.entity_id)) continue;
+    (out[r.entity_id] ||= {})[r.uid] = n;
   }
   return out;
 }
@@ -875,7 +884,7 @@ class Session {
       }
 
       case "resolvia/recurring/set": {
-        const rule = recurring.setRule({ entity_id: msg.entity_id, uid: msg.uid, summary: msg.summary, days: msg.days });
+        const rule = recurring.setRule({ entity_id: msg.entity_id, uid: msg.uid, summary: msg.summary, days: msg.days, tipo: msg.tipo, dias: msg.dias, dia: msg.dia });
         return this.result(id, rule);
       }
 

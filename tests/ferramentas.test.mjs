@@ -181,7 +181,7 @@ describe("ferramentas: the list", () => {
       assert.equal(x.apaga, ["apagar_tarefa", "tirar_fotos", "apagar_repeticoes"].includes(x.nome));
       assert.equal(x.grava, !["resumo", "tarefas", "repeticoes", "pontos", "ler_arquivo", "comece_por_aqui", "relatorio", "opcoes", "agora"].includes(x.nome));
     }
-    assert.deepEqual(Object.keys(t[4].entrada.properties), ["lista", "texto", "prazo", "horario", "notas", "repetir_dias", "pontos", "comodos", "equipamentos", "externo"]);
+    assert.deepEqual(Object.keys(t[4].entrada.properties), ["lista", "texto", "prazo", "horario", "notas", "repetir_dias", "repetir_semana", "repetir_dia_mes", "pontos", "comodos", "equipamentos", "externo"]);
     assert.deepEqual(t[4].entrada.required, ["lista", "texto"]);
     assert.ok("quem" in t[6].entrada.properties);
     assert.ok("quando" in t[1].entrada.properties && "comodo" in t[1].entrada.properties);
@@ -344,7 +344,7 @@ describe("ferramentas: repeticoes and pontos", () => {
     assert.deepEqual((await s.read("repeticoes", { busca: "PAO" })).repeticoes.map((x) => x.texto), ["Pão"]);
     assert.deepEqual((await s.read("repeticoes", { busca: "casa" })).repeticoes.map((x) => x.texto), ["Regar as plantas", "Passar pano", "Lavar o carro"]);
     assert.equal((await s.read("repeticoes", { busca: "nada disso" })).total, 0);
-    await setup({ on: OFF }).fails("repeticoes", {}, /Repetir depois de concluir está desligado/);
+    await setup({ on: OFF }).fails("repeticoes", {}, /Repetir tarefas está desligado/);
   });
   it("the scoreboard and what each task is worth (the tasks of the CronologIA too)", async () => {
     const s = setup({ placar: PLACAR });
@@ -418,7 +418,7 @@ describe("ferramentas: criar_tarefa", () => {
     assert.equal(s.calls.length, 0);
     const off = setup({ on: OFF });
     await off.fails("criar_tarefa", { lista: "Casa", texto: "x", prazo: "hoje" }, /Controlar prazos está desligado no ResolvIA/);
-    await off.fails("criar_tarefa", { lista: "Casa", texto: "x", repetir_dias: 7 }, /Repetir depois de concluir está desligado/);
+    await off.fails("criar_tarefa", { lista: "Casa", texto: "x", repetir_dias: 7 }, /Repetir tarefas está desligado/);
     await off.fails("criar_tarefa", { lista: "Casa", texto: "x", pontos: 5 }, /Usar recompensas está desligado/);
     await off.fails("criar_tarefa", { lista: "Casa", texto: "x", comodos: ["Sala"] }, /Usar cômodos está desligado/);
     await off.fails("criar_tarefa", { lista: "Casa", texto: "x", equipamentos: ["TV"] }, /Usar equipamentos está desligado/);
@@ -507,7 +507,7 @@ describe("ferramentas: editar_tarefa", () => {
   it("a task of the CronologIA is edited there; nothing to change is refused, saying what can", async () => {
     const s = setup({ placar: PLACAR });
     await s.fails("editar_tarefa", { id: "todo.casa:cr1", texto: "x" }, /Rotina da manhã vem do CronologIA: para editar, use o CronologIA/);
-    await s.fails("editar_tarefa", { id: "Passar pano" }, /Diga o que muda: texto, prazo, horario, notas, repetir_dias, pontos, comodos, equipamentos, externo, mover_para\./);
+    await s.fails("editar_tarefa", { id: "Passar pano" }, /Diga o que muda: texto, prazo, horario, notas, repetir_dias, repetir_semana, repetir_dia_mes, pontos, comodos, equipamentos, externo, mover_para\./);
     await setup({ on: OFF }).fails("editar_tarefa", { id: "Passar pano", lista: "Casa" }, /Diga o que muda: texto, notas, mover_para\./);
   });
 });
@@ -897,3 +897,55 @@ describe("2.105.0: agora, for the Agora of the CorrerIA", () => {
   });
 });
 
+describe("2.119.0: a repetição fixa pelas ferramentas", () => {
+  const regra = (s, nome) => Object.values(s.store.rules).find((x) => x.summary === nome);
+
+  it("criar_tarefa com repetir_semana: a regra fixa e o prazo no primeiro dia dela", async () => {
+    const s = setup();
+    const out = await s.run("criar_tarefa", { lista: "Casa", texto: "Lixo reciclável", repetir_semana: ["segunda"] });
+    assert.equal(s.item("todo.casa", "Lixo reciclável").due, "2026-11-09", "domingo 08/11: a primeira segunda");
+    const r = regra(s, "Lixo reciclável");
+    assert.deepEqual([r.tipo, r.dias, r.days], ["semana", [1], null]);
+    assert.match(out, /repete toda segunda/);
+  });
+
+  it("repetir_dia_mes: o prazo dado fica", async () => {
+    const s = setup();
+    await s.run("criar_tarefa", { lista: "Casa", texto: "Pagar a internet", prazo: "2026-11-20", repetir_dia_mes: 20 });
+    assert.equal(s.item("todo.casa", "Pagar a internet").due, "2026-11-20");
+    assert.deepEqual([regra(s, "Pagar a internet").tipo, regra(s, "Pagar a internet").dia], ["mes", 20]);
+  });
+
+  it("um tipo só, e o que não vale diz o que vale", async () => {
+    const s = setup();
+    await s.fails("criar_tarefa", { lista: "Casa", texto: "x", repetir_dias: 7, repetir_semana: ["segunda"] }, /Use um só: repetir_dias, repetir_semana ou repetir_dia_mes/);
+    await s.fails("criar_tarefa", { lista: "Casa", texto: "x", repetir_semana: ["feriado"] }, /repetir_semana: os dias da semana \(domingo, segunda/);
+    await s.fails("criar_tarefa", { lista: "Casa", texto: "x", repetir_semana: [] }, /repetir_semana: os dias da semana, como/);
+    await s.fails("criar_tarefa", { lista: "Casa", texto: "x", repetir_dia_mes: 32 }, /repetir_dia_mes: de 1 a 31/);
+    await s.fails("criar_tarefa", { lista: "Avisos do condomínio", texto: "x", repetir_dia_mes: 5 }, /não deixa/);
+    await setup({ on: OFF }).fails("criar_tarefa", { lista: "Casa", texto: "x", repetir_semana: ["segunda"] }, /Repetir tarefas está desligado/);
+  });
+
+  it("editar_tarefa troca o tipo e, com [] ou 0, para de repetir", async () => {
+    const s = setup();
+    await s.run("editar_tarefa", { id: "Regar as plantas", repetir_dias: 3 });
+    assert.equal(regra(s, "Regar as plantas").days, 3);
+    await s.run("editar_tarefa", { id: "Regar as plantas", repetir_semana: "segunda, quinta" });
+    assert.deepEqual([regra(s, "Regar as plantas").tipo, regra(s, "Regar as plantas").dias], ["semana", [1, 4]]);
+    assert.equal(s.item("todo.casa", "Regar as plantas").due, "2026-11-10", "com prazo, o prazo fica");
+    await s.run("editar_tarefa", { id: "Regar as plantas", repetir_dia_mes: 5 });
+    assert.deepEqual([regra(s, "Regar as plantas").tipo, regra(s, "Regar as plantas").dia], ["mes", 5]);
+    await s.run("editar_tarefa", { id: "Regar as plantas", repetir_semana: [] });
+    assert.equal(regra(s, "Regar as plantas"), undefined);
+  });
+
+  it("repeticoes diz o dia, e concluir diz para quando volta", async () => {
+    const s = setup();
+    await s.run("criar_tarefa", { lista: "Casa", texto: "Lixo reciclável", repetir_semana: ["segunda"] });
+    const row = (await s.read("repeticoes", {})).repeticoes.find((r) => r.texto === "Lixo reciclável");
+    assert.equal(row.repete, "toda segunda");
+    assert.equal("dias" in row, false);
+    const out = await s.run("concluir_tarefa", { id: "Lixo reciclável" });
+    assert.match(out, /Repete toda segunda: volta sozinha para 2026-11-16\./);
+  });
+});
