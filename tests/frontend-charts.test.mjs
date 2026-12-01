@@ -162,6 +162,12 @@ class Panel extends hostOf(RoomsMixin, ExternalMixin, ChartsMixin) {
   _renderPageHead(title, status, up) {
     return html`<header><h1>${title}</h1><p class="status">${status.text}</p>${up ? "‹ Mais" : ""}</header>`;
   }
+  // 2.112.0: o Abrir tudo e o Fechar tudo do painel (resolvia-panel.js › _dobrarTudo), que os Gráficos põem no alto da grade
+  // (como no tests/frontend-suggest.test.mjs, 2.117.0)
+  _dobrarTudo(...args) {
+    this.dobrar = args;
+    return "";
+  }
 }
 const ROOMS_STATE = (over = {}) => ({
   on: true,

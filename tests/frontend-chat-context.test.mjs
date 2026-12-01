@@ -3,7 +3,7 @@
 // pending items only, no due dates in a list whose dates are information, and no room, equipment, points or external service
 // when their option is off.
 import "./_lit.mjs";
-import { describe, it, mock } from "node:test";
+import { describe, it, mock, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { fakeHass, hostOf, click, labels } from "./_lit.mjs";
 import { Recorder, micError, VOICE_MAX_S } from "../frontend/src/voice.js";
@@ -121,6 +121,11 @@ describe("chat: the ready questions (2.75.0)", () => {
 });
 
 describe("chat: sending and the cards", () => {
+  // each test with its own conversation: the Node 25 or newer has a sessionStorage of its own, kept between the panels of
+  // the tests (the Node 22 of the GitHub has none, and each panel started empty)
+  beforeEach(() => {
+    globalThis.sessionStorage = { getItem: () => null, setItem() {} };
+  });
   const withHass = (answers, over = {}) => {
     const p = panel(over);
     p.hass = fakeHass(answers);

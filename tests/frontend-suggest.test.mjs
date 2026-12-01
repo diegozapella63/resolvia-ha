@@ -296,6 +296,62 @@ describe("suggest: the page", () => {
     assert.deepEqual(p.prefs.at(-1), { now_order: null });
     assert.doesNotMatch(text(p._renderCardsSheet()), /Voltar à ordem de sempre/);
   });
+  it("2.117.0: the handle drags a card by the pointer: the others make room, and the drop saves the new place", () => {
+    const p = dated();
+    p.hass.user = { id: "u-ana", name: "Ana" };
+    // the rows of Ordem dos cards, 40 px each, one under the other
+    const fila = (ids) => {
+      const parent = {};
+      const rows = ids.map((id, k) => ({
+        dataset: { card: id },
+        style: {},
+        parentElement: parent,
+        classList: { s: new Set(), add(...c) { c.forEach((x) => this.s.add(x)); }, remove(...c) { c.forEach((x) => this.s.delete(x)); } },
+        getBoundingClientRect: () => ({ top: k * 40, height: 40 }),
+      }));
+      parent.querySelectorAll = () => rows;
+      return rows;
+    };
+    const alca = (row) => {
+      const on = {};
+      return { on, closest: () => row, setPointerCapture() { throw new Error("sem captura"); }, addEventListener: (n, f) => (on[n] = f), removeEventListener: (n) => delete on[n] };
+    };
+    let rows = fila(["late", "today", "start"]);
+    let h = alca(rows[0]);
+    let parou = 0;
+    p._cardDragStart({ button: 0, preventDefault: () => parou++, currentTarget: h, clientY: 20, pointerId: 1 });
+    assert.equal(parou, 1);
+    assert.deepEqual([[...rows[0].classList.s], [...rows[1].classList.s], [...rows[2].classList.s]], [["dragging"], ["shifting"], ["shifting"]]);
+    h.on.pointermove({ clientY: 70 }); // down, past the middle of the second: the second goes up to make room
+    assert.deepEqual(rows.map((r) => r.style.transform), ["translateY(50px)", "translateY(-40px)", ""]);
+    h.on.pointerup();
+    assert.deepEqual(Object.keys(h.on), [], "the listeners go away");
+    assert.deepEqual(rows.map((r) => [r.style.transform, r.classList.s.size]), [["", 0], ["", 0], ["", 0]]);
+    assert.deepEqual(p._nowOrder().slice(0, 3), ["today", "late", "start"]);
+    // up: the third goes to the top, the two above go down
+    rows = fila(["today", "late", "start"]);
+    h = alca(rows[2]);
+    h.setPointerCapture = () => {};
+    p._cardDragStart({ button: 0, preventDefault() {}, currentTarget: h, clientY: 100, pointerId: 1 });
+    h.on.pointermove({ clientY: 10 });
+    assert.deepEqual(rows.map((r) => r.style.transform), ["translateY(40px)", "translateY(40px)", "translateY(-90px)"]);
+    h.on.pointercancel();
+    assert.deepEqual(p._nowOrder().slice(0, 3), ["start", "today", "late"]);
+    // dropped where it was: the order stays; another button or a single row: nothing starts
+    rows = fila(["start", "today", "late"]);
+    h = alca(rows[1]);
+    p._cardDragStart({ button: 0, preventDefault() {}, currentTarget: h, clientY: 60, pointerId: 1 });
+    h.on.pointermove({ clientY: 65 });
+    h.on.pointerup();
+    assert.deepEqual(p._nowOrder().slice(0, 3), ["start", "today", "late"]);
+    const n = p.prefs.length;
+    parou = 0;
+    p._cardDragStart({ button: 2, preventDefault: () => parou++, currentTarget: alca(rows[0]), clientY: 0 });
+    const so = fila(["late"]);
+    const h1 = alca(so[0]);
+    p._cardDragStart({ button: 0, preventDefault() {}, currentTarget: h1, clientY: 0 });
+    assert.deepEqual([parou, Object.keys(h1.on), so[0].classList.s.size, p.prefs.length], [0, [], 0, n]);
+  });
   it("2.106.0: Ordem dos cards with Controlar prazos off: only the cards that are on (the owner: \"se tá desligado, ocultar\")", () => {
     const p = new Panel([list("todo.casa", ["Varrer"])]);
     p._app_.due_off = true;
