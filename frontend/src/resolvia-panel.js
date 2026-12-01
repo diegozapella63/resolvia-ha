@@ -22,6 +22,7 @@ import { proxima, primeira, rotulo, DIAS_SEMANA } from "../../resolvia/rootfs/ap
 import "./teclas.js"; // 2.110.0: o Tab e as setas no computador (o mesmo arquivo em todos os apps)
 import "./abanova.js"; // a tela numa aba nova pelo botão do meio (o mesmo arquivo em todos os apps)
 import "./dobrartudo.js"; // 2.112.0: Abrir tudo e Fechar tudo (o mesmo arquivo em todos os apps)
+import { baixarNoTopo, nomeDoDia } from "./relatorio.js"; // 2.124.0: o relatório numa tela do app (o <rel-corpo>)
 import { swipeStart, swipeEnd, slideIn } from "./swipe.js";
 import { styles } from "./styles.js";
 import { usagePanel, usageStyles } from "./usage-panel.js";
@@ -73,7 +74,7 @@ import {
 // from resolvia/config.yaml, put here by the build (frontend/build.mjs); the only place the version is written
 // eslint-disable-next-line no-undef
 // 2.113.0: as telas que o painel do Home Assistant pode abrir pelo resto do endereço (/app/<slug>/<caminho>)
-const HA_TELAS = /^\/(minhas-listas|buscar|mais|listas|graficos|sobre|config(\/(integracoes|dados|aparencia|opcoes))?|lista\/todo\.[^/]+)$/;
+const HA_TELAS = /^\/(minhas-listas|buscar|mais|listas|graficos|relatorio|sobre|config(\/(integracoes|dados|aparencia|opcoes))?|lista\/todo\.[^/]+)$/;
 const VERSION = typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "dev";
 const THEME_KEY = "resolvia.theme";
 const LOCAL_PREFS_KEY = "resolvia.prefs";
@@ -151,7 +152,7 @@ const LISTAS_GRUPOS_KEY = "resolvia-listas-grupos";
 const WHO_KEY = "resolvia-busca-quem";
 // 2.117.0 (o dono: "se as opções aparecem na barra lateral na tela, não faz sentido aparecer no mais, ajustar isto em todos
 // os apps"): as linhas do Mais que são também uma linha da barra lateral; com ela à vista (o styles.js, 1000 px), ficam só lá
-const NA_LATERAL = ["/graficos", "relatorio"];
+const NA_LATERAL = ["/graficos", "/relatorio"];
 export const fieldKeyOf = (field) => {
   const l = field && field.querySelector(":scope > .flabel");
   return l ? l.textContent.trim().replace(/\s*\(.*\)$/, "").replace(/s$/, "") : "";
@@ -162,7 +163,7 @@ export const confirmIc = (label = "") =>
   /^Apagar/.test(label) ? "trash" : /^Restaurar/.test(label) ? "archive-restore" : /^Importar/.test(label) ? "upload" : /^Limpar/.test(label) ? "brush-cleaning" : /^Desligar/.test(label) ? "toggle-right" : "circle-alert";
 const quickIc = (label) => ({ Hoje: "sun", "Amanhã": "sunrise", Ontem: "undo-2" })[label] || "calendar-days";
 // the screens opened from the menu Mais: the bar keeps Mais lit, and "‹ Mais" goes back to the menu
-const IN_MORE = ["listas", "graficos", "config", "sobre"];
+const IN_MORE = ["listas", "graficos", "relatorio", "config", "sobre"];
 // Novo/Editar item › Horário: Dia todo, this one or another (2.48.0)
 const DEFAULT_TIME = "08:00";
 
@@ -393,6 +394,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     // what a closed field shows is read again after the elements inside it draw
     requestAnimationFrame(() => paintFieldVals(this.renderRoot));
     this._chatAfterRender();
+    this._repLoad(); // 2.124.0: a parte do relatório, na tela do relatório
     const view = this._view();
     // an address of Mais before 2.37 (/mais/dados): the new one in its place (/config/dados)
     if (view.old != null && changed.has("_path")) {
@@ -577,8 +579,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     // the panel of the Home Assistant passes by message, also to a screen that was already open
     if (!this._inHA()) {
       this._stopHaPath = watchHaPath((p) => {
-        // 2.113.0: também as telas da barra lateral (a aba nova do botão do meio do mouse)
-        if (p === "/relatorio") return this._openReport();
+        // 2.113.0: também as telas da barra lateral (a aba nova do botão do meio do mouse); 2.124.0: o /relatorio é uma delas
         const to = haLink(p) || (p === "/agora" ? { path: "", room: "" } : HA_TELAS.test(p) ? { path: p, room: "" } : null);
         if (!to) return;
         if (to.room) {
@@ -839,6 +840,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     if (p === "/mais") return { name: "more" };
     if (p === "/listas") return { name: "listas" };
     if (p === "/graficos") return { name: "graficos" };
+    if (p === "/relatorio") return { name: "relatorio" };
     if (p === "/sobre") return { name: "sobre" };
     if ((m = p.match(/^\/config(?:\/(integracoes|dados|aparencia|opcoes))?$/))) return { name: "config", tab: m[1] || "integracoes" };
     // the addresses of the tabs of Mais up to 2.36 and of Repetições in 2.37: the same screen, and updated()
@@ -901,19 +903,93 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
   /** A row of the menu Mais: its screen goes over the menu, so Back returns to it. */
   _openFromMenu(path) {
     this._haptic("light");
-    if (path === "relatorio") return this._openReport();
     this._go(path, false, { rvUp: true });
   }
 
   /**
-   * Mais › Relatório de pendências: the open tasks of the marked lists (the list can be changed there), as a page
-   * of the server, in the theme and the color of the app, ready to print or save as PDF (like the GerencIA).
+   * Mais › Relatório de pendências (2.124.0; o dono: "pq o relatório do inventaria trás e deixa o menu lateral e quando eu
+   * faço isso no do memoria e no do resolvia ele faz totalmente diferente?"; "Igual ao InventarIA"): uma tela do app
+   * (/relatorio), com a barra lateral e o ‹ Mais; o relatório é a parte que o servidor faz (relatorio?parte=1), no
+   * <rel-corpo> (relatorio.js), e o Baixar PDF continua o do servidor.
    */
   _openReport() {
+    if (this._view().name !== "relatorio") this._go("/relatorio");
+  }
+
+  /** As consultas do relatório: a parte da tela (com o tema) e o PDF (a lista escolhida e a cor do app). */
+  _repQuery(parte) {
+    const q = new URLSearchParams();
+    if (parte) q.set("parte", "1");
+    if (this._repLista) q.set("lista", this._repLista);
+    if (parte) q.set("tema", this._dark ? "escuro" : "claro");
+    q.set("cor", this._accent().fill);
+    return q.toString();
+  }
+
+  /** Busca a parte do relatório quando a tela abre ou a lista, o tema ou a cor mudam (sair da tela esquece: volta nova). */
+  _repLoad() {
+    if (this._view().name !== "relatorio") {
+      this._repKey = null;
+      return;
+    }
     const r = this.hass && this.hass.resolvia;
-    if (!r || !r.report) return this._showToast("Na prévia o relatório não abre. No app, ele abre pronto para imprimir.");
-    const q = new URLSearchParams({ tema: this._dark ? "escuro" : "claro", cor: this._accent().fill });
-    location.href = r.report(q.toString());
+    if (!r || !r.report) {
+      if (this._repKey !== "previa") {
+        this._repKey = "previa";
+        this._repHtml = `<p style="color:var(--rv-text-2,#888);margin:16px 0">Na prévia, o relatório não abre.</p>`;
+        this.requestUpdate();
+      }
+      return;
+    }
+    const key = this._repQuery(true);
+    if (this._repKey === key) return;
+    this._repKey = key;
+    if (!this._repHtml) this._repHtml = `<p style="color:var(--rv-text-2,#888);margin:16px 0">Abrindo o relatório…</p>`;
+    fetch(r.report(key))
+      .then((res) => (res.ok ? res.text() : Promise.reject(new Error(String(res.status)))))
+      .then((t) => {
+        if (this._repKey !== key) return;
+        this._repHtml = t;
+        this.requestUpdate();
+      })
+      .catch(() => {
+        if (this._repKey !== key) return;
+        this._repKey = null;
+        this._repHtml = `<p style="color:var(--rv-text-2,#888);margin:16px 0">Não deu para abrir o relatório. Tente de novo.</p>`;
+        this.requestUpdate();
+      });
+  }
+
+  /** O Baixar PDF: pela página do Home Assistant (o app do Android); na prévia, o aviso. */
+  _baixarPdf(e) {
+    const r = this.hass && this.hass.resolvia;
+    if (!r || !r.report) {
+      e.preventDefault();
+      return this._showToast("Na prévia o PDF não é baixado.");
+    }
+    if (baixarNoTopo(e)) this._showToast("Baixando o PDF…");
+  }
+
+  /** A tela do relatório (como a do InventarIA): o alto de toda tela com o ‹ Mais, a lista e o Baixar PDF, e o relatório. */
+  _renderReport() {
+    const r = this.hass && this.hass.resolvia;
+    const name = ((this.hass.user && this.hass.user.name) || "").trim().split(/\s+/)[0];
+    const marked = this._L.filter((l) => !l.hidden);
+    const pdf = r && r.report ? r.report(this._repQuery(false)).replace(/\/relatorio\?/, "/relatorio.pdf?") : "#";
+    return html`<section class="page relatorio-tela">
+      <header class="brand-head">
+        ${this._renderBrandRow(name)}
+        <button class="uplink" @click=${() => this._toMenu()}>${icon("chevron-left")}Mais</button>
+      </header>
+      <div class="rep-tools">
+        <select class="select" aria-label="Listas do relatório" .value=${this._repLista || ""} @change=${(e) => { this._repLista = e.target.value; this.requestUpdate(); }}>
+          <option value="" ?selected=${!this._repLista}>Todas as listas marcadas</option>
+          ${marked.map((l) => html`<option value=${l.id} ?selected=${this._repLista === l.id}>${l.name}</option>`)}
+        </select>
+        <a class="btn primary" href=${pdf} download=${nomeDoDia("pendencias")} @click=${(e) => this._baixarPdf(e)}>${icon("download")}Baixar PDF</a>
+      </div>
+      <rel-corpo class="rep-corpo" .html=${this._repHtml || ""}></rel-corpo>
+    </section>`;
   }
 
   // Arrastar para o lado: Sugestões ⇄ Buscar ⇄ Listas ⇄ Mais (a ordem da barra de baixo); dentro de uma lista, para a direita volta,
@@ -2512,6 +2588,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     else if (view.name === "more") page = this._renderMore();
     else if (view.name === "listas") page = this._renderMoreScreen("Listas", this._listsStatus(), this._renderListsTab());
     else if (view.name === "graficos") page = this._renderCharts();
+    else if (view.name === "relatorio") page = this._renderReport();
     else if (view.name === "sobre") page = this._renderMoreScreen("Sobre", null, aboutPage({ app: "ResolvIA", version: VERSION }));
     else if (view.name === "config") page = this._renderConfig();
     else page = this._renderSuggest();
@@ -2602,7 +2679,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     const sideQ = fold((this._sideQ || "").trim());
     const sideShown = sideQ ? lists.filter((l) => fold(l.name).includes(sideQ)) : lists;
     const lateCount = this._dueOn() ? lists.reduce((n, l) => n + l.late + l.today, 0) : 0;
-    const cur = view.name === "graficos" ? "graficos" : IN_MORE.includes(view.name) ? "more" : view.name;
+    const cur = view.name === "graficos" || view.name === "relatorio" ? view.name : IN_MORE.includes(view.name) ? "more" : view.name;
     // 2.113.0 (o dono: "Só pressionar Scroll do meio no menu lateral deveria abrir uma nova página"): o data-caminho do abanova.js
     const item = (name, path, label, ic, badge = 0, key = "") => html`<button class="side-link" data-caminho=${path || "/"} aria-current=${cur === name ? "page" : "false"} @click=${() => this._goTab(path)}>
       ${icon(ic)}<span>${label}</span>${badge ? html`<span class="side-badge">${badge > 99 ? "99+" : badge}</span>` : nothing}${key ? html`<kbd>${key}</kbd>` : nothing}
@@ -2614,7 +2691,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
         ${item("lists", "/minhas-listas", "Minhas listas", "list-checks")}
         ${'' /* 2.109.0 (o dono: "no caso do resolvia, mostrar os gráficos e o relatório"): na barra lateral também */}
         ${item("graficos", "/graficos", "Gráficos", "chart-bar")}
-        <button class="side-link" data-caminho="/relatorio" aria-current="false" @click=${() => this._openReport()}>${icon("clipboard-list")}<span>Relatório</span></button>
+        ${item("relatorio", "/relatorio", "Relatório", "clipboard-list")}
         ${item("more", "/mais", "Mais", "ellipsis")}
       </div>
       ${lists.length
@@ -3902,7 +3979,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     return [
       ["/listas", "list-checks", "Listas", "Nome, cor, ícone e quais aparecem."],
       ["/graficos", "chart-bar", "Gráficos", this._chartsLine()],
-      ["relatorio", "clipboard-list", "Relatório de pendências", "Para imprimir ou salvar em PDF."],
+      ["/relatorio", "clipboard-list", "Relatório de pendências", "Para imprimir ou salvar em PDF."],
       ["/config", "sliders-horizontal", "Configurações", cfg[0].toUpperCase() + cfg.slice(1)],
       ["/sobre", "info", "Sobre", "CorrerIA Code, os apps e o GitHub."],
     ];

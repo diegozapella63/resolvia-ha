@@ -1,5 +1,10 @@
 # Mudanças
 
+## 2.124.0
+
+- O **Relatório de pendências** virou uma tela do app, como no InventarIA: no computador, a barra lateral continua à vista; em cima ficam o **‹ Mais**, a lista e o **Baixar PDF**; o Voltar volta para a tela de onde você veio, sem sair do app nem carregar a página de novo. O relatório e o PDF continuam os mesmos.
+- No computador, o contorno do foco aparece só quando você anda pelo teclado (o Tab e as setas): na cor do app, com os cantos do botão, e por dentro nas linhas das listas. Um clique ou um toque não deixa mais o contorno em volta do que você tocou.
+- Passar o mouse não pinta mais nada: os dias e os meses do calendário, as cores da Aparência, os apps do Sobre e as opções das caixas de seleção ficam como estão (só a barra lateral continua com o fundo claro).
 ## 2.123.0
 
 - Toda busca tem o mesmo jeito, o do **Procurar** das Configurações: o fundo cinza dos campos, a lupa dentro e o X no fim. Dentro dela está escrito só **Procurar** (no Buscar, em Minhas listas, na barra lateral, no Equipamento, nas listas e na Memória da IA).

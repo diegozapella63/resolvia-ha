@@ -4868,4 +4868,48 @@ export const styles = css`
     outline: 2px solid var(--rv-accent);
     outline-offset: 2px;
   }
-`;
+
+  /* 2.124.0 (o PADROES.md, «O contorno do foco só com o teclado»; o dono: "percebi que o foco em vários campos fica muito
+     estranho"): o contorno só com o teclado (o data-foco="teclado" que o teclas.js põe no host), na cor do app, 2 px, com os
+     cantos do próprio elemento; nas linhas de lista, por dentro. Com o mouse e o dedo, e no foco que o app põe de volta
+     depois de desenhar a tela, nada (o campo de texto fica com a borda dele). */
+  .more-row:focus-visible,
+  .list-card:focus-visible,
+  .side-link:focus-visible,
+  .side-list:focus-visible,
+  .eq-row:focus-visible,
+  .grp-h:focus-visible {
+    outline-offset: -2px;
+  }
+  :host(:not([data-foco="teclado"])) :focus-visible,
+  :host(:not([data-foco="teclado"])) .switch input:focus-visible + .track {
+    outline: none !important;
+  }
+
+  /* 2.124.0 (o dono: "pq o relatório do inventaria trás e deixa o menu lateral…"; "Igual ao InventarIA"): a tela do
+     Relatório, como a do InventarIA: a lista e o Baixar PDF lado a lado, e o relatório embaixo (o <rel-corpo>) */
+  .rep-tools {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin: 14px 0 0;
+    max-width: 560px;
+  }
+  .rep-tools .btn {
+    justify-content: center;
+    min-width: 0;
+    text-decoration: none;
+  }
+  .rep-tools .select {
+    min-width: 0;
+    width: 100%;
+  }
+  @media (max-width: 420px) {
+    .rep-tools {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  rel-corpo {
+    display: block;
+    margin-top: 14px;
+  }`;

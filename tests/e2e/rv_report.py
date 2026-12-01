@@ -4,6 +4,10 @@
 # list can be changed there (one list; 2.46: never a hidden one); Voltar returns to the app.
 # 2.45.1: Baixar PDF in place of Imprimir (the app Home Assistant on the phone doesn't print a page): the PDF downloads.
 # 2.47.1: in a frame (as in Home Assistant), the download goes through the top page.
+# 2.124.0 (o dono: "pq o relatório do inventaria trás e deixa o menu lateral…"; "Igual ao InventarIA"): a screen of the
+# app (/relatorio), with the top of every screen (‹ Mais) and the side bar on the computer; the report is the part the
+# server makes (relatorio?parte=1) in the <rel-corpo>; the list and Baixar PDF on top; Voltar returns to where it was.
+# The page of the server stays (the frame check below).
 import os as _os
 RESOLVIA = _os.environ.get("E2E_RESOLVIA", "")
 import asyncio, os, subprocess, time, shutil, re
@@ -27,6 +31,11 @@ time.sleep(0.6)
 app = subprocess.Popen(["node", f"{REPO}/resolvia/rootfs/app/server.js"], env=dict(os.environ, TZ="America/Sao_Paulo", RESOLVIA_DEV="1", RESOLVIA_DEV_USER_ID="u-ana", HA_WS_URL=f"ws://127.0.0.1:{HA_PORT}/api/websocket", HA_TOKEN="test", DATA_DIR=DATA, SHARE_DIR=SHARE, PORT=APP_PORT), stdout=open(f"{SP}/rvrp_app.log", "w"), stderr=subprocess.STDOUT)
 time.sleep(1.2)
 
+
+PANEL = "document.querySelector('resolvia-panel')"
+VIEW = f"{PANEL}._view().name"
+
+
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(args=["--lang=pt-BR"])
@@ -42,71 +51,90 @@ async def main():
             await a.locator("nav .tab", has_text="Mais").click(); await pg.wait_for_timeout(500)
             row = a.locator(".more-row", has_text="Relatório de pendências")
             check(await row.count() == 1 and "Para imprimir ou salvar em PDF." in await row.inner_text(), f"{scheme}: the row in Mais")
-            await row.click(); await pg.wait_for_load_state("load"); await pg.wait_for_timeout(600)
-            check("/relatorio?" in pg.url and ("tema=escuro" if scheme == "dark" else "tema=claro") in pg.url and "cor=%23" in pg.url, f"{scheme}: the page, in the theme and color of the app ({pg.url})")
-            head = await pg.locator("header.cab").inner_text()
+            url0 = pg.url
+            await row.click(); await pg.wait_for_timeout(300)
+            # 2.124.0 (o dono: "pq o relatório do inventaria trás e deixa o menu lateral…"; "Igual ao InventarIA"): a screen
+            # of the app, without leaving it nor loading the page again
+            await pg.wait_for_selector("rel-corpo header.cab", timeout=8000)
+            check(pg.url == url0 and await pg.evaluate(VIEW) == "relatorio", f"{scheme}: a screen of the app, the same page ({pg.url})")
+            check(await a.locator(".brand-head .uplink", has_text="Mais").count() == 1 and await a.locator(".brand-head .head-row .eyebrow").count() == 1, f"{scheme}: the top of every screen, with ‹ Mais")
+            head = await pg.locator("rel-corpo header.cab").inner_text()
             check("ResolvIA" in head.replace("\n", "") and "Relatório de pendências" in head and "O que falta fazer" in head and re.search(r"\d\d/\d\d/\d{4} às \d\d:\d\d", head), f"{scheme}: the header ({head!r})")
-            check(await pg.locator("header.cab svg.ic").count() == 1, f"{scheme}: the icon of the app")
-            tiles = [t.replace("\n", " ") for t in await pg.locator(".resumo div").all_inner_texts()]
+            check(await pg.locator("rel-corpo header.cab svg.ic").count() == 1, f"{scheme}: the icon of the app")
+            tiles = [t.replace("\n", " ") for t in await pg.locator("rel-corpo .resumo div").all_inner_texts()]
             check(tiles and tiles[0].startswith("Pendentes"), f"{scheme}: the counts ({tiles})")
-            secs = [s.strip() for s in await pg.locator("section h2 span").all_inner_texts()]
+            secs = [s.strip() for s in await pg.locator("rel-corpo main > section h2 span").all_inner_texts()]
             check(len(secs) >= 2, f"{scheme}: a section per marked list ({secs})")
-            bg = await pg.evaluate("getComputedStyle(document.body).backgroundColor")
-            # 2.74.0: the background of the Home Assistant theme (outside it, the default one: #fafafa and #111111)
-            check(bg == ("rgb(17, 17, 17)" if scheme == "dark" else "rgb(250, 250, 250)"), f"{scheme}: the theme of the app ({bg})")
-            bx = [await pg.locator(sel).bounding_box() for sel in (".barra a:not(.pdf)", ".barra a.pdf")]
-            check(abs(bx[0]["width"] - bx[1]["width"]) < 1.5 and abs(bx[0]["height"] - bx[1]["height"]) < 1.5 and abs(bx[0]["y"] - bx[1]["y"]) < 1.5, f"{scheme}: Voltar and Baixar PDF side by side, the same size ({bx})")
-            check(await pg.locator(".barra button").count() == 0 and (await pg.locator(".barra a.pdf").inner_text()).strip() == "Baixar PDF", f"{scheme}: Baixar PDF, no Imprimir")
+            card = await pg.evaluate("getComputedStyle(document.querySelector('resolvia-panel').renderRoot.querySelector('rel-corpo').shadowRoot.querySelector('.cab')).backgroundColor")
+            lum = sum(int(x) for x in re.findall(r"\d+", card)[:3])
+            check(lum < 200 if scheme == "dark" else lum > 600, f"{scheme}: the theme of the app ({card})")
+            bx = [await a.locator(sel).bounding_box() for sel in (".rep-tools select", ".rep-tools a.btn")]
+            check(abs(bx[0]["width"] - bx[1]["width"]) < 1.5 and abs(bx[0]["height"] - bx[1]["height"]) < 1.5 and bx[1]["y"] > bx[0]["y"] + bx[0]["height"], f"{scheme}: on the phone, the list and Baixar PDF one under the other, the same size ({bx})")
+            check((await a.locator(".rep-tools a.btn").inner_text()).strip() == "Baixar PDF", f"{scheme}: Baixar PDF on top")
             async with pg.expect_download() as dl:
-                await pg.locator(".barra a.pdf").click()
+                await a.locator(".rep-tools a.btn").click()
             d = await dl.value
             path = await d.path()
             head = open(path, "rb").read(8)
             check(d.suggested_filename.startswith("pendencias-") and d.suggested_filename.endswith(".pdf") and head.startswith(b"%PDF-"), f"{scheme}: the PDF downloads ({d.suggested_filename}, {head})")
             # 2.47: the charts of Mais › Gráficos and, at the end, the mark of CorrerIA Code (as in Mais › Sobre)
-            titles = [t.strip() for t in await pg.locator(".graficos .g h3").all_inner_texts()]
+            titles = [t.strip() for t in await pg.locator("rel-corpo .graficos .g h3").all_inner_texts()]
             check(titles[:2] == ["Por lista", "Por prazo"], f"{scheme}: the charts by list and by deadline ({titles})")
-            bars = await pg.evaluate("[...document.querySelectorAll('.graficos .g:first-child .gl .bar i')].map(i => getComputedStyle(i).backgroundColor)")
+            bars = await pg.locator("rel-corpo .graficos .g:first-child .gl .bar i").evaluate_all("(l) => l.map(i => getComputedStyle(i).backgroundColor)")
             check(len(bars) >= 2 and len(set(bars)) == len(bars), f"{scheme}: each list in its color ({bars})")
-            names = [t.strip() for t in await pg.locator(".graficos .g:first-child .gl .nm b").all_inner_texts()]
+            names = [t.strip() for t in await pg.locator("rel-corpo .graficos .g:first-child .gl .nm b").all_inner_texts()]
             check("Shopping list" in names and not any(n.startswith("Notas e Rotinas") for n in names), f"{scheme}: the names of the app ({names})")
-            box = await pg.locator(".graficos").bounding_box()
+            box = await pg.locator("rel-corpo .graficos").bounding_box()
             check(box["width"] <= 360, f"{scheme}: the charts one under the other on the phone ({box['width']:.0f} px)")
-            marca = pg.locator("footer.marca")
+            marca = pg.locator("rel-corpo footer.marca")
             check(await marca.count() == 1 and " ".join((await marca.inner_text()).split()) == "CorrerIA Code DESENVOLVIMENTO DE SOFTWARES", f"{scheme}: at the end, CorrerIA Code ({await marca.inner_text()!r})")
-            ia = await pg.evaluate("[getComputedStyle(document.querySelector('.marca .nome i')).color, getComputedStyle(document.querySelector('.cab .wm b')).color, getComputedStyle(document.querySelector('.raio')).transform]")
+            ia = await pg.locator("rel-corpo .marca .nome i").evaluate("(i) => { const r = i.getRootNode(); return [getComputedStyle(i).color, getComputedStyle(r.querySelector('.cab .wm b')).color, getComputedStyle(r.querySelector('.raio')).transform, r.querySelector('main').lastElementChild.className]; }")
             check(ia[0] == ia[1] and ia[2] != "none", f"{scheme}: the IA in the color of the app, the lightning tilted ({ia})")
-            last = await pg.evaluate("document.querySelector('main').lastElementChild.className")
-            check(last == "marca", f"{scheme}: the mark is the last thing ({last})")
-            app_line = " ".join((await pg.locator(".cab .app").inner_text()).split())
+            check(ia[3] == "marca", f"{scheme}: the mark is the last thing ({ia[3]})")
+            app_line = " ".join((await pg.locator("rel-corpo .cab .app").inner_text()).split())
             check(app_line == "ResolvIA · listas de tarefas", f"{scheme}: the app and what it is, no name of the house ({app_line!r})")
             over = await pg.evaluate("document.documentElement.scrollWidth > innerWidth")
             check(not over, f"{scheme}: nothing past the edge at 390 px")
             await pg.screenshot(path=f"{SP}/shots/rvrp-{scheme}.png", full_page=True)
-            # one list: the select reloads with ?lista=
-            opts = await pg.locator(".barra select option").all_inner_texts()
+            # one list: the screen asks for it again
+            opts = await a.locator(".rep-tools select option").all_inner_texts()
             check(opts[0] == "Todas as listas marcadas" and len(opts) >= 3, f"{scheme}: Todas or one list ({opts})")
-            await pg.locator(".barra select").select_option(index=1); await pg.wait_for_load_state("load"); await pg.wait_for_timeout(500)
-            one = await pg.locator("main > section").count()
-            check("lista=todo." in pg.url and one == 1 and "na lista" in await pg.locator("header.cab").inner_text(), f"{scheme}: one list ({pg.url}, {one})")
-            # on paper: no buttons, the header stays, always light
-            await pg.emulate_media(media="print")
-            check(not await pg.locator(".barra").is_visible() and await pg.locator("header.cab").is_visible() and await pg.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(255, 255, 255)", f"{scheme}: on paper, the header without the buttons, white")
-            await pg.emulate_media(media="screen")
-            # Voltar: back to the app
-            await pg.locator(".barra a", has_text="Voltar").click(); await pg.wait_for_timeout(600)
-            if "/relatorio" in pg.url:
-                await pg.locator(".barra a", has_text="Voltar").click(); await pg.wait_for_timeout(600)
-            await pg.wait_for_timeout(1500)
-            check("/relatorio" not in pg.url and await pg.locator("resolvia-panel").count() == 1, f"{scheme}: Voltar returns to the app ({pg.url})")
-            # 2.89.4: and to the menu Mais, where the report was opened, not to the start
-            await pg.wait_for_timeout(900)
+            await a.locator(".rep-tools select").select_option(index=1); await pg.wait_for_timeout(1200)
+            one = await pg.locator("rel-corpo main > section").count()
+            check(one == 1 and "na lista" in await pg.locator("rel-corpo header.cab").inner_text(), f"{scheme}: one list ({one})")
+            href = await a.locator(".rep-tools a.btn").get_attribute("href")
+            check("/relatorio.pdf?" in href and "lista=todo." in href and "cor=%23" in href, f"{scheme}: the PDF of that list, in the color of the app ({href})")
+            # Voltar: back to the menu Mais, where the report was opened
+            await pg.go_back(); await pg.wait_for_timeout(700)
             titulo = await pg.evaluate("(() => { const p = document.querySelector('resolvia-panel'); const h = p && p.renderRoot.querySelector('h1'); return h ? h.textContent.trim() : ''; })()")
-            check(titulo == "Mais", f"{scheme}: back on the menu Mais ({titulo!r})")
+            check(pg.url == url0 and titulo == "Mais", f"{scheme}: Voltar goes back to the menu Mais ({titulo!r})")
             check(not errs, f"{scheme}: no page errors {errs}")
             await ctx.close()
-        # 2.47.1: in Home Assistant the report is in a frame, and the app Home Assistant on Android only downloads what the
-        # top page asks for: Baixar PDF puts the link there (as Home Assistant does with its backups) and clicks it
+        # 2.124.0: on the computer, the report keeps the side bar (Relatório marked) and Voltar goes back to where it was
+        ctx = await b.new_context(viewport={"width": 1280, "height": 900}, locale="pt-BR", timezone_id="America/Sao_Paulo")
+        pg = await ctx.new_page(); errs = []
+        pg.on("pageerror", lambda e: errs.append(str(e)))
+        await pg.goto(URL); await pg.wait_for_timeout(1800)
+        a = pg.locator("resolvia-panel")
+        await a.locator(".side .side-link", has_text="Relatório").click()
+        await pg.wait_for_selector("rel-corpo header.cab", timeout=8000)
+        cur = await a.locator('.side .side-link[aria-current="page"]').inner_text()
+        check(await a.locator(".side").is_visible() and cur.strip() == "Relatório", f"computer: the side bar stays, with Relatório marked ({cur!r})")
+        check(await a.locator(".more-menu").count() == 0 and await pg.locator("rel-corpo .graficos").count() == 1, "computer: the report on the screen")
+        bx = [await a.locator(sel).bounding_box() for sel in (".rep-tools select", ".rep-tools a.btn")]
+        check(abs(bx[0]["width"] - bx[1]["width"]) < 1.5 and abs(bx[0]["y"] - bx[1]["y"]) < 1.5, f"computer: the list and Baixar PDF side by side, the same size ({bx})")
+        # the focus: a click on Baixar PDF leaves no outline; the Tab draws it
+        await pg.locator("rel-corpo header.cab").click(); await a.evaluate("(el) => el.renderRoot.querySelector('.rep-tools a.btn').focus()"); await pg.wait_for_timeout(300)
+        foco = await pg.evaluate("(() => { let x = document.activeElement; while (x && x.shadowRoot && x.shadowRoot.activeElement) x = x.shadowRoot.activeElement; return [x && x.tagName, x && getComputedStyle(x).outlineStyle, document.querySelector('resolvia-panel').getAttribute('data-foco')]; })()")
+        check(foco[1] == "none" and foco[2] == "ponteiro", f"computer: after a click, no outline ({foco})")
+        await pg.keyboard.press("Shift+Tab"); await pg.keyboard.press("Shift+Tab"); await pg.wait_for_timeout(500)  # do Baixar PDF ao ‹ Mais
+        foco = await pg.evaluate("(() => { let x = document.activeElement; while (x && x.shadowRoot && x.shadowRoot.activeElement) x = x.shadowRoot.activeElement; const s = getComputedStyle(x); return [s.outlineStyle, s.outlineWidth, document.querySelector('resolvia-panel').getAttribute('data-foco'), x.tagName + '.' + x.className]; })()")
+        check(foco == ["solid", "2px", "teclado", "BUTTON.uplink"], f"computer: with the Tab, the outline ({foco})")
+        await pg.screenshot(path=f"{SP}/shots/rvrp-computador.png")
+        await pg.go_back(); await pg.wait_for_timeout(700)
+        check(await pg.evaluate(VIEW) == "home", f"computer: Voltar goes back to Agora ({await pg.evaluate(VIEW)})")
+        check(not errs, f"computer: no page errors {errs}")
+        await ctx.close()
         ctx = await b.new_context(viewport={"width": 390, "height": 844}, locale="pt-BR", timezone_id="America/Sao_Paulo", accept_downloads=True)
         pg = await ctx.new_page(); errs = []
         pg.on("pageerror", lambda e: errs.append(str(e)))
