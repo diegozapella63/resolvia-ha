@@ -65,26 +65,63 @@ async def main():
         sh = await a.locator(".sheet").bounding_box()
         check(sh and sh["y"] > 10 and abs((sh["x"] + sh["width"] / 2) - (272 + (1200 - 272) / 2)) < 4, f"Adicionar opens in the middle ({sh})")
         await a.locator(".sheet .icon-btn[aria-label='Fechar']").first.click(); await pg.wait_for_timeout(400)
-        # home like the InventarIA: numbers beside the notebook, sections instead of cards, groups side by side
-        check(await a.locator(".home-top .facts").is_visible() and await a.locator(".facts .fact-row").count() >= 3, "the numbers beside the notebook")
-        late = await a.locator(".fact-row", has_text="Atrasados").inner_text()
-        check("Pagar conta de luz" in late, f"Atrasados names the first late item ({late.splitlines()})")
-        # 2.97.0: the notebook page went to Agora; in Listas, only the numbers
-        check(await a.locator(".home-top .hero").count() == 0, "Listas: no notebook page")
+        # 2.97.0: the notebook page went to Agora; 2.125.0 (o dono: "essas infos devem aparecer do lado do card bonitão ali no
+        # agora, igual o inventaria faz"): the summary too, beside it; Minhas listas without them
+        check(await a.locator(".hero").count() == 0, "Listas: no notebook page")
+        check(await a.locator(".facts").count() == 0 and await a.locator(".home-top").count() == 0, "Listas: no summary (it went to Agora, 2.125.0)")
         bg = await a.locator(".panel.grp").first.evaluate("e => getComputedStyle(e).backgroundColor")
         bd = await a.locator(".panel.grp").first.evaluate("e => getComputedStyle(e).borderTopWidth")
         check(bg not in ("rgba(0, 0, 0, 0)", "transparent") and bd == "1px", f"2.109.0 (o PADROES.md): each section a card on the computer too ({bg}, {bd})")
         check(await a.locator(".grp-head h2").first.evaluate("e => parseFloat(getComputedStyle(e).fontSize)") >= 24, "big section titles")
-        # 2.111.0 (o dono: "aqui nas listas também"): os grupos um embaixo do outro, as listas e os números em duas colunas
+        # 2.111.0 (o dono: "aqui nas listas também"): os grupos um embaixo do outro, as listas em duas colunas
         g = await a.locator(".panel.grp").first.evaluate("e => getComputedStyle(e).gridTemplateColumns")
         check(len(g.split()) == 2, f"each group with its lists in two columns ({g})")
-        f = await a.locator(".facts").evaluate("e => getComputedStyle(e).gridTemplateColumns")
-        check(len(f.split()) == 2, f"the numbers in two columns ({f})")
         acts = [t.strip() for t in await a.locator(".top-acts .btn").all_inner_texts()]
         check(acts[-1] == "Adicionar item" and await a.locator(".top-acts .mic-top:not(.chat-top)").count() == 1, f"top right: Falar and the actions ({acts})")
         # 2.121.0 (o dono: "pode tirar o botão ler com IA, o adicionar item já tem o mesmo recurso")
         check(not any("Ler com IA" in t for t in acts), f"no Ler com IA at the top ({acts})")
         await pg.screenshot(path=f"{SP}/shots/rvdk-home.png")
+        # 2.125.0: Agora, like the Início of the InventarIA: the notebook page and, beside it, the summary in one column (a
+        # fact a row), in the middle of the page's height
+        await side.locator(".side-link", has_text="Agora").click(); await pg.wait_for_timeout(800)
+        hero = await a.locator(".home-top > .hero").bounding_box()
+        facts = await a.locator(".home-top > .facts").bounding_box()
+        check(hero and facts and facts["x"] >= hero["x"] + hero["width"] + 20, f"Agora: the summary beside the notebook page ({hero}, {facts})")
+        mid = lambda bx: bx["y"] + bx["height"] / 2
+        check(abs(mid(hero) - mid(facts)) <= 3, f"Agora: the summary in the middle of the page's height ({mid(hero):.1f}, {mid(facts):.1f})")
+        rows = a.locator(".home-top .fact-row")
+        boxes = [await rows.nth(k).bounding_box() for k in range(await rows.count())]
+        check(len(boxes) == 4 and len({round(bx["x"]) for bx in boxes}) == 1 and all(boxes[k + 1]["y"] >= boxes[k]["y"] + boxes[k]["height"] - 1 for k in range(3)),
+              f"Agora: one fact a row, one under the other ({[(round(bx['x']), round(bx['y'])) for bx in boxes]})")
+        fnames = [t.strip() for t in await rows.locator("dt").all_inner_texts()]
+        check(fnames == ["Atrasados", "Para hoje", "Próximo prazo", "Mais cheia"], f"Agora: the facts ({fnames})")
+        late = await rows.filter(has_text="Atrasados").inner_text()
+        check("Pagar conta de luz" in late, f"Atrasados names the first late item ({late.splitlines()})")
+        main = await a.locator("main").bounding_box()
+        wide = await pg.evaluate("() => document.documentElement.scrollWidth - innerWidth")
+        check(facts["x"] + facts["width"] <= main["x"] + main["width"] and wide <= 0, f"Agora: nothing wider than the screen ({facts}, {main}, {wide})")
+        await pg.screenshot(path=f"{SP}/shots/rvdk-agora.png")
+        # Atrasados and Para hoje: their card on this screen, opened if it was closed, in view (not the Agora again)
+        card = a.locator(".now-cards > .due-group[data-card='late']")
+        await card.locator(".mais-head").click(); await pg.wait_for_timeout(300)
+        check("fechada" in await card.get_attribute("class"), "the card Atrasados closed")
+        before = (await card.bounding_box())["y"]
+        await rows.filter(has_text="Atrasados").click(); await pg.wait_for_timeout(1000)
+        after = (await card.bounding_box())["y"]
+        check("fechada" not in await card.get_attribute("class"), "a tap on Atrasados opens its card")
+        check(before > 300 and abs(after) <= 2, f"and scrolls to it ({before:.0f} → {after:.0f})")
+        check("Agora" in await side.locator(".side-link[aria-current='page']").inner_text(), "still on Agora")
+        await pg.evaluate("() => scrollTo(0, 0)"); await pg.wait_for_timeout(300)
+        today = a.locator(".now-cards > .due-group[data-card='today']")
+        await rows.filter(has_text="Para hoje").press("Enter"); await pg.wait_for_timeout(1000)
+        check(abs((await today.bounding_box())["y"]) <= 2 and "Trocar filtro do ar" in await rows.filter(has_text="Para hoje").inner_text(), "Para hoje by the keyboard: its card in view")
+        await pg.evaluate("() => scrollTo(0, 0)"); await pg.wait_for_timeout(300)
+        # the dark theme: the same, in the colors of the theme
+        await pg.emulate_media(color_scheme="dark"); await pg.wait_for_timeout(500)
+        ink = await rows.first.locator("dd").first.evaluate("e => getComputedStyle(e).color")
+        check(sum(int(x) for x in ink[ink.index("(") + 1:ink.index(")")].split(",")[:3]) > 450, f"dark: the summary in light letters ({ink})")
+        await pg.screenshot(path=f"{SP}/shots/rvdk-agora-dark.png")
+        await pg.emulate_media(color_scheme="light"); await pg.wait_for_timeout(300)
         # sections
         await side.locator(".side-link", has_text="Buscar").click(); await pg.wait_for_timeout(500)
         check("Buscar" in await side.locator(".side-link[aria-current='page']").inner_text(), "Buscar")
@@ -95,8 +132,8 @@ async def main():
         await pg.set_viewport_size({"width": 390, "height": 844}); await pg.wait_for_timeout(500)
         check(not await side.is_visible() and await a.locator("nav .tabs").is_visible(), "390 px: no sidebar, the bottom tabs")
         check((await a.locator("main").bounding_box())["x"] == 0, "390 px: the page uses the whole width")
-        await a.locator(".tab", has_text="Listas").click(); await pg.wait_for_timeout(600)
-        check(not await a.locator(".facts").is_visible() and not await a.locator(".top-acts").is_visible(), "390 px: no numbers beside, no top actions")
+        await a.locator(".tab", has_text="Agora").click(); await pg.wait_for_timeout(600)
+        check(await a.locator(".home-top .hero").is_visible() and not await a.locator(".facts").is_visible() and not await a.locator(".top-acts").is_visible(), "390 px: the notebook page, without the summary beside it, no top actions")
         check(await a.locator(".head-row > .mic-top:not(.chat-top)").is_visible(), "390 px: Falar by the title, as before")
         bg = await a.locator(".panel").first.evaluate("e => getComputedStyle(e).backgroundColor")
         check(bg not in ("rgba(0, 0, 0, 0)", "transparent"), f"390 px: the cards, as before ({bg})")

@@ -4374,7 +4374,8 @@ export const styles = css`
     .groups.two > .panel {
       margin: 0;
     }
-    /* the notebook and, beside it, the numbers */
+    /* the notebook and, beside it, the numbers. 2.125.0 (o dono: "essas infos devem aparecer do lado do card bonitão ali no
+       agora, igual o inventaria faz"): no Agora, o resumo numa coluna só, uma linha por fato, no meio da altura da folha */
     .home-top {
       display: grid;
       grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
@@ -4382,23 +4383,16 @@ export const styles = css`
       align-items: center;
       margin: 6px 0 4px;
     }
-    .home-top.no-hero {
-      display: block;
-    }
-    .now-hero {
-      max-width: 540px;
-    }
     .home-top .hero {
       margin: 30px 4px 18px;
       max-width: 540px;
     }
     .facts {
       display: grid;
-      /* 2.111.0 (o dono: "aqui nas listas também"): Atrasados e Para hoje, Próximo prazo e Mais cheia, lado a lado */
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      column-gap: 28px;
-      margin: 0;
+      /* as mesmas margens da folha: o meio dos dois na mesma altura */
+      margin: 30px 0 18px;
       border-top: 1px solid var(--rv-line);
+      container-type: inline-size;
     }
     .fact-row {
       display: grid;
@@ -4452,6 +4446,18 @@ export const styles = css`
     }
     .fact-row .fv.late {
       color: var(--rv-late);
+    }
+    /* estreito (perto de 1000 px): o que é vai na linha de baixo, embaixo do nome, para não virar «Le…» */
+    @container (max-width: 420px) {
+      .fact-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        row-gap: 0;
+      }
+      .fact-row dd:not(.fv) {
+        grid-row: 2;
+        grid-column: 1 / -1;
+        padding-left: 44px;
+      }
     }
     .page .home-search {
       margin-top: 22px;

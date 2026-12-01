@@ -3,13 +3,13 @@
 import "./_lit.mjs";
 import { describe, it, beforeEach, afterEach, mock } from "node:test";
 import assert from "node:assert/strict";
-import { text, click, labels, controls, fakeHass, hostOf } from "./_lit.mjs";
+import { text, click, fire, labels, controls, render, fakeHass, hostOf } from "./_lit.mjs";
 import { html } from "../frontend/vendor/lit-all.min.js";
 import { SuggestMixin, ageText, NOW_CARDS, nowOrder } from "../frontend/src/suggest.js";
 import { PointsMixin } from "../frontend/src/points.js";
 import { RoomsMixin } from "../frontend/src/rooms.js";
 import { ExternalMixin } from "../frontend/src/external.js";
-import { F, colorById } from "../frontend/src/util.js";
+import { F, colorById, dueInfo } from "../frontend/src/util.js";
 import { local } from "./_helpers.mjs";
 
 const NOW = local(2026, 11, 2, 10);
@@ -20,7 +20,14 @@ const ymd = (d) => {
   return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
 };
 const RW = F.CREATE | F.UPDATE | F.DELETE;
-const list = (id, items, over = {}) => ({ id, name: id.replace("todo.", ""), icon: "list", color: colorById("vermelho"), features: RW, canDue: true, items: items.map((x, k) => (typeof x === "string" ? { uid: `${id}-${k}`, summary: x, status: "needs_action" } : { uid: `${id}-${k}`, status: "needs_action", ...x })), ...over });
+// pending and done counted as the panel does (resolvia-panel.js), for the summary of Agora (2.125.0)
+const list = (id, items, over = {}) => {
+  const its = items.map((x, k) => (typeof x === "string" ? { uid: `${id}-${k}`, summary: x, status: "needs_action" } : { uid: `${id}-${k}`, status: "needs_action", ...x }));
+  const done = its.filter((i) => i.status === "completed").length;
+  return { id, name: id.replace("todo.", ""), icon: "list", color: colorById("vermelho"), features: RW, canDue: true, items: its, pending: its.length - done, done, ...over };
+};
+// 2.125.0: the summary beside the notebook page with no deadline anywhere
+const SEM_PRAZOS = "Atrasados Nada atrasado Para hoje Nada para hoje Próximo prazo Sem prazos marcados";
 
 class Base extends hostOf(PointsMixin, RoomsMixin, ExternalMixin) {
   constructor(lists, answers = {}) {
@@ -69,6 +76,16 @@ class Base extends hostOf(PointsMixin, RoomsMixin, ExternalMixin) {
   // the groups of what is due come from the panel (resolvia-panel.js › _dueSections)
   _dueSections() {
     return this.due || { cards: {}, coming: "", comingN: 0, rows: [], late: 0, today: 0 };
+  }
+  // 2.125.0: what the summary of Agora uses from the panel: the open items with a date, soonest first
+  // (resolvia-panel.js › _dueRows), and the fold of a card (› _toggleFold)
+  _dueRows(lists) {
+    return lists
+      .flatMap((l) => l.items.filter((i) => i.status !== "completed" && i.due).map((i) => ({ l, i, d: dueInfo(i.due) })))
+      .sort((a, b) => a.d.at - b.d.at);
+  }
+  _toggleFold(head) {
+    (this.folded ||= []).push(head);
   }
 }
 const Panel = SuggestMixin(Base);
@@ -224,8 +241,8 @@ describe("suggest: the AI", () => {
 });
 
 describe("suggest: the page", () => {
-  it("nothing pending: the notebook page says it (2.97.0), without Ordem dos cards; without lists, Tudo em dia", () => {
-    assert.equal(text(new Panel([list("todo.a", [])])._renderSuggest()), "Agora Folha 0");
+  it("nothing pending: the notebook page says it (2.97.0), with the summary beside it (2.125.0), without Ordem dos cards; without lists, Tudo em dia", () => {
+    assert.equal(text(new Panel([list("todo.a", [])])._renderSuggest()), `Agora Folha 0 ${SEM_PRAZOS} Mais cheia Tudo resolvido`);
     assert.equal(text(new Panel([])._renderSuggest()), "Agora Nada pendente Tudo em dia");
   });
   it("Comece por aqui with the reasons; no card Compras (2.106.0): the shopping items there like the others", () => {
@@ -233,7 +250,7 @@ describe("suggest: the page", () => {
     p._ages = { "todo.mercado": { "todo.mercado-0": ago(15) } };
     const v = p._renderSuggest();
     const t = text(v);
-    assert.match(t, /^Agora Folha 5 Comece por aqui 5 leite \(Na lista há 2 semanas · Faltam 2 para zerar a lista\)/);
+    assert.ok(t.startsWith(`Agora Folha 5 ${SEM_PRAZOS} Mais cheia casa 2 pendentes Comece por aqui 5 leite (Na lista há 2 semanas · Faltam 2 para zerar a lista)`), t);
     assert.match(t, /alface \(É o último da lista\)/);
     assert.doesNotMatch(t, /Compras/);
     assert.doesNotMatch(t, /Sugerir com IA/, "AI off: no button");
@@ -256,13 +273,70 @@ describe("suggest: the page", () => {
   };
   it("2.48.0: the start of the app: late and today first, then Comece por aqui (without them), then the rest of what is due", () => {
     const t = text(dated()._renderSuggest());
-    assert.match(t, /^Agora Folha 4 Atrasados 1 Comece por aqui 2 Varrer .* Lavar .* Próximos 7 dias 1 Voltam sozinhas 1 Ordem dos cards$/);
+    assert.match(t, /^Agora Folha 4 Atrasados Pagar luz 1 .* Mais cheia casa 4 pendentes Atrasados 1 Comece por aqui 2 Varrer .* Lavar .* Próximos 7 dias 1 Voltam sozinhas 1 Ordem dos cards$/);
     assert.doesNotMatch(t, /Comece por aqui.*Pagar luz/, "a late one is not repeated in Comece por aqui");
   });
   it("2.48.0: nothing pending but a task that comes back by itself: it shows", () => {
     const p = new Panel([list("todo.a", [])]);
     p.due = { cards: {}, coming: html`<div>Voltam sozinhas 1</div>`, comingN: 1, rows: [], late: 0, today: 0 };
-    assert.match(text(p._renderSuggest()), /^Agora Folha 0 Voltam sozinhas 1 Ordem dos cards$/);
+    assert.equal(text(p._renderSuggest()), `Agora Folha 0 ${SEM_PRAZOS} Mais cheia Tudo resolvido Voltam sozinhas 1 Ordem dos cards`);
+  });
+  it("2.125.0: the summary of the lists beside the notebook page (the owner: \"essas infos devem aparecer do lado do card bonitão ali no agora, igual o inventaria faz\")", () => {
+    const p = dated();
+    const { html: h } = render(p._renderSuggest());
+    // the notebook page and the summary in the same .home-top, before the cards
+    assert.match(h, /<div class="home-top"><div class="hero">Folha 4<\/div><dl class="facts">/);
+    assert.ok(h.indexOf('class="home-top"') < h.indexOf('class="now-cards"'));
+    const facts = p._renderHomeFacts(p._visible());
+    // one row a fact: what is late (the first one and how many), for today, the next deadline (its day) and the fullest list
+    const linhas = controls(facts).map((c) => c.text);
+    assert.deepEqual(linhas, ["Atrasados Pagar luz 1", "Para hoje Nada para hoje", `Próximo prazo Consertar ${dueInfo(ymd(3)).text}`, "Mais cheia casa 4 pendentes"]);
+    // what is there is a link (Tab stops); what says nothing is not
+    assert.deepEqual(controls(facts).map((c) => /role="(\w+)"/.exec(c.attrs)[1] + /tabindex="(-?\d)"/.exec(c.attrs)[1]), ["link0", "group-1", "link0", "link0"]);
+    assert.match(render(facts).html, /<span class="sec-ic late"/, "Atrasados in the color of late");
+  });
+  it("2.125.0: Atrasados and Para hoje go to their card on the same screen, opening it; Próximo prazo and Mais cheia open the list", () => {
+    const p = new Panel([list("todo.casa", [{ summary: "Pagar luz", due: ymd(-1) }, { summary: "Regar", due: ymd(0) }, "Varrer"]), list("todo.pets", [{ summary: "Vacina", due: ymd(5) }])]);
+    const head = { cabeca: true };
+    const visto = [];
+    let fechado = true;
+    const card = { classList: { contains: (c) => c === "fechada" && fechado }, querySelector: (sel) => (sel === ":scope > .mais-head" ? head : null), scrollIntoView: (o) => visto.push(o) };
+    const pedidos = [];
+    p.renderRoot = { querySelector: (sel) => (pedidos.push(sel), card) };
+    const facts = p._renderHomeFacts(p._visible());
+    // closed: it opens (the tap on its heading) and comes into view
+    click(facts, "Atrasados Pagar luz 1");
+    assert.deepEqual(pedidos, ['.now-cards > .due-group[data-card="late"]']);
+    assert.deepEqual(p.folded, [head]);
+    assert.deepEqual(visto, [{ block: "start", behavior: "smooth" }]);
+    assert.equal(p.went, undefined, "it stays on Agora");
+    // open: only into view; by the keyboard, the Enter
+    fechado = false;
+    fire(facts, "Para hoje Regar 1", "keydown", { key: "Enter" });
+    fire(facts, "Para hoje Regar 1", "keydown", { key: "a" });
+    assert.deepEqual(pedidos.at(-1), '.now-cards > .due-group[data-card="today"]');
+    assert.deepEqual([p.folded.length, visto.length], [1, 2]);
+    // the other two open the list
+    click(facts, `Próximo prazo Vacina ${dueInfo(ymd(5)).text}`);
+    assert.equal(p.went, "/lista/todo.pets");
+    click(facts, "Mais cheia casa 3 pendentes");
+    assert.equal(p.went, "/lista/todo.casa");
+    // no card on the screen (or no screen yet): nothing happens
+    p.renderRoot = { querySelector: () => null };
+    click(facts, "Atrasados Pagar luz 1");
+    p.renderRoot = null;
+    click(facts, "Atrasados Pagar luz 1");
+    assert.deepEqual([p.folded.length, visto.length], [1, 2]);
+  });
+  it("2.125.0: a fact with nothing to show does nothing on a tap; with Controlar prazos off, Mais cheia and Resolvidos", () => {
+    const p = new Panel([list("todo.casa", ["Varrer", { summary: "Lavar", status: "completed" }]), list("todo.pets", [{ summary: "Banho", status: "completed" }])]);
+    const facts = p._renderHomeFacts(p._visible());
+    p.renderRoot = { querySelector: () => assert.fail("no card is looked for") };
+    click(facts, "Atrasados Nada atrasado");
+    fire(facts, "Para hoje Nada para hoje", "keydown", { key: "Enter" });
+    assert.equal(p.went, undefined);
+    p._app_.due_off = true;
+    assert.equal(text(p._renderHomeFacts(p._visible())), "Mais cheia casa 1 pendente Resolvidos 2 itens feitos");
   });
   it("2.60.0: nowOrder: every card, without repeats or unknowns; one missing goes after the one before it by default", () => {
     assert.deepEqual(nowOrder(null), NOW_CARDS);

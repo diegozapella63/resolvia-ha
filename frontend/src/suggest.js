@@ -371,6 +371,48 @@ export const SuggestMixin = (Base) =>
       `;
     }
 
+    /**
+     * O resumo das listas (no computador, ao lado da folha do caderno, como os fatos do InventarIA): o que está atrasado,
+     * para hoje, o próximo prazo e a lista mais cheia. 2.125.0 (o dono: "essas infos devem aparecer do lado do card
+     * bonitão ali no agora, igual o inventaria faz"): saiu de Minhas listas e veio para o Agora; Atrasados e Para hoje
+     * levam ao cartão deles na mesma tela (_toCard), o Próximo prazo e a Mais cheia abrem a lista.
+     */
+    _renderHomeFacts(lists) {
+      const rows = this._dueOn() ? this._dueRows(lists) : [];
+      const late = rows.filter((r) => r.d.overdue);
+      const today = rows.filter((r) => !r.d.overdue && r.d.diff === 0);
+      const next = rows.find((r) => !r.d.overdue && r.d.diff > 0);
+      const full = [...lists].filter((l) => l.pending > 0).sort((a, b) => b.pending - a.pending)[0];
+      const done = lists.reduce((n, l) => n + l.done, 0);
+      const facts = [];
+      const fact = (ic, tone, label, value, right, go) => facts.push({ ic, tone, label, value, right, go });
+      if (this._dueOn()) {
+        fact("circle-alert", late.length ? "late" : "", "Atrasados", late.length ? late[0].i.summary : "Nada atrasado", late.length ? String(late.length) : "", late.length ? () => this._toCard("late") : null);
+        fact("clock", today.length ? "today" : "", "Para hoje", today.length ? today[0].i.summary : "Nada para hoje", today.length ? String(today.length) : "", today.length ? () => this._toCard("today") : null);
+        fact("calendar-clock", "", "Próximo prazo", next ? next.i.summary : "Sem prazos marcados", next ? next.d.text : "", next ? () => this._go(`/lista/${next.l.id}`) : null);
+      }
+      fact("list-checks", "", "Mais cheia", full ? full.name : "Tudo resolvido", full ? plural(full.pending, "pendente", "pendentes") : "", full ? () => this._go(`/lista/${full.id}`) : null);
+      if (!this._dueOn()) fact("circle-check", "", "Resolvidos", plural(done, "item feito", "itens feitos"), "", null);
+      return html`<dl class="facts">
+        ${facts.map(
+          (f) => html`<div class="fact-row ${f.go ? "go" : ""}" role=${f.go ? "link" : "group"} tabindex=${f.go ? "0" : "-1"} @click=${f.go || (() => {})} @keydown=${(e) => f.go && e.key === "Enter" && f.go()}>
+            <dt><span class="sec-ic ${f.tone}" aria-hidden="true">${icon(f.ic)}</span>${f.label}</dt>
+            <dd>${f.value}</dd>
+            <dd class="fv ${f.tone}">${f.right}</dd>
+          </div>`,
+        )}
+      </dl>`;
+    }
+
+    /** 2.125.0: um cartão do Agora (Atrasados, Hoje) pelo resumo: aberto, se estava fechado, e à vista. */
+    _toCard(id) {
+      const card = this.renderRoot && this.renderRoot.querySelector(`.now-cards > .due-group[data-card="${id}"]`);
+      if (!card) return;
+      const head = card.querySelector(":scope > .mais-head");
+      if (head && card.classList.contains("fechada")) this._toggleFold(head);
+      card.scrollIntoView({ block: "start", behavior: "smooth" });
+    }
+
     _renderSuggest() {
       const due = this._dueSections();
       const s = this._suggestions(new Set(due.rows.map((r) => r.i)));
@@ -380,7 +422,7 @@ export const SuggestMixin = (Base) =>
       if (due.today) bits.push(`${due.today} para hoje`);
       const any = s.pending || due.comingN;
       // 2.97.0: a folha do caderno (o olá e quantos pendentes) no alto, no lugar da linha embaixo do título; tudo resolvido,
-      // a própria folha diz
+      // a própria folha diz. 2.125.0: no computador, o resumo das listas ao lado dela (no celular, o .facts fica escondido)
       const listed = this._visible().length > 0;
       const cards = due.cards || {};
       const parts = {
@@ -393,7 +435,7 @@ export const SuggestMixin = (Base) =>
       return html`
         <section class="page">
           ${this._renderPageHead("Agora", listed ? null : { text: "Nada pendente" })}
-          ${listed ? this._renderHero() : nothing}
+          ${listed ? html`<div class="home-top">${this._renderHero()}${this._renderHomeFacts(this._visible())}</div>` : nothing}
           ${any
             ? html`${/* 2.120.0 (o dono, com o print do Agora com o Comece por aqui: "opção de abrir e fechar tudo aqui também"):
                  já com um cartão */ ""}${this._dobrarTudo(".now-cards .panel > .mais-head", true, 1)}<div class="now-cards">${this._nowOrder().map((id) => parts[id] || nothing)}</div>

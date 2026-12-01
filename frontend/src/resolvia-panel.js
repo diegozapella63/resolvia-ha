@@ -2837,8 +2837,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
       <section class="page">
         ${this._renderPageHead("Minhas listas", null)}
 
-        ${this._L.length ? html`<div class="home-top no-hero">${this._renderHomeFacts(lists)}</div>` : nothing}
-
+        ${/* 2.125.0: o resumo (Atrasados, Para hoje, Próximo prazo, Mais cheia) foi para o Agora, ao lado do caderno */ ""}
         ${this._L.length ? html`<div class="busca-linha home-linha">${this._renderHomeSearch()}${this._dobrarTudo(".panel.grp > .grp-head", false)}</div>` : nothing}
         ${this._L.length && ops.length > 1 ? html`<div class="panel alto-lista">${this._renderListasAgrupar(ops, how)}</div>` : nothing}
 
@@ -3355,37 +3354,6 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
       }
     }
     return rows.sort((a, b) => a.d.at - b.d.at);
-  }
-
-  /**
-   * Computador: beside the notebook, like the facts of the InventarIA: what is late, for today,
-   * the next deadline and the fullest list. A tap opens it.
-   */
-  _renderHomeFacts(lists) {
-    const rows = this._dueOn() ? this._dueRows(lists) : [];
-    const late = rows.filter((r) => r.d.overdue);
-    const today = rows.filter((r) => !r.d.overdue && r.d.diff === 0);
-    const next = rows.find((r) => !r.d.overdue && r.d.diff > 0);
-    const full = [...lists].filter((l) => l.pending > 0).sort((a, b) => b.pending - a.pending)[0];
-    const done = lists.reduce((n, l) => n + l.done, 0);
-    const facts = [];
-    const fact = (ic, tone, label, value, right, go) => facts.push({ ic, tone, label, value, right, go });
-    if (this._dueOn()) {
-      fact("circle-alert", late.length ? "late" : "", "Atrasados", late.length ? late[0].i.summary : "Nada atrasado", late.length ? String(late.length) : "", late.length ? () => this._goTab("") : null);
-      fact("clock", today.length ? "today" : "", "Para hoje", today.length ? today[0].i.summary : "Nada para hoje", today.length ? String(today.length) : "", today.length ? () => this._goTab("") : null);
-      fact("calendar-clock", "", "Próximo prazo", next ? next.i.summary : "Sem prazos marcados", next ? next.d.text : "", next ? () => this._go(`/lista/${next.l.id}`) : null);
-    }
-    fact("list-checks", "", "Mais cheia", full ? full.name : "Tudo resolvido", full ? plural(full.pending, "pendente", "pendentes") : "", full ? () => this._go(`/lista/${full.id}`) : null);
-    if (!this._dueOn()) fact("circle-check", "", "Resolvidos", plural(done, "item feito", "itens feitos"), "", null);
-    return html`<dl class="facts">
-      ${facts.map(
-        (f) => html`<div class="fact-row ${f.go ? "go" : ""}" role=${f.go ? "link" : "group"} tabindex=${f.go ? "0" : "-1"} @click=${f.go || (() => {})} @keydown=${(e) => f.go && e.key === "Enter" && f.go()}>
-          <dt><span class="sec-ic ${f.tone}" aria-hidden="true">${icon(f.ic)}</span>${f.label}</dt>
-          <dd>${f.value}</dd>
-          <dd class="fv ${f.tone}">${f.right}</dd>
-        </div>`,
-      )}
-    </dl>`;
   }
 
   /** The heading of a card of Agora: the icon, the title and the count (like Comece por aqui and Compras). */

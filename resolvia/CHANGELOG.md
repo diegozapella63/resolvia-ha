@@ -1,5 +1,11 @@
 # Mudanças
 
+## 2.125.0
+
+- No computador, o resumo das listas (**Atrasados**, **Para hoje**, **Próximo prazo** e **Mais cheia**) fica no **Agora**, ao lado da folha do caderno, como no Início do InventarIA: um embaixo do outro, na altura do meio da folha. Também aparece com tudo resolvido.
+- No Agora, tocar em **Atrasados** ou em **Para hoje** leva ao cartão deles na mesma tela e abre o cartão, se estava fechado. **Próximo prazo** e **Mais cheia** continuam abrindo a lista.
+- **Minhas listas** fica sem o resumo, que agora está no Agora. No celular nada muda.
+
 ## 2.124.1
 
 - Abrir um item voltou a funcionar: desde a 2.124.0, o **Novo item** e o **Editar item** não abriam (a janela ficava sem aparecer).
