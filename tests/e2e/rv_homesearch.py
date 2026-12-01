@@ -31,6 +31,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
         pg = await b.new_page(viewport={"width": 1200, "height": 800})
+        pg.set_default_timeout(8000)
         errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
         await pg.goto("http://127.0.0.1:8099/?aba=listas"); await pg.wait_for_timeout(1800)
         a = pg.locator("resolvia-panel")
@@ -75,6 +76,7 @@ async def main():
         await pg.screenshot(path=f"{SP}/shots/rvhs-sugestoes.png")
         # the phone: no automatic focus (the keyboard would cover the screen), no key hint
         ph2 = await b.new_page(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True)
+        ph2.set_default_timeout(8000)
         await ph2.goto("http://127.0.0.1:8099/?aba=listas"); await ph2.wait_for_timeout(1800)
         b2 = ph2.locator("resolvia-panel")
         check(not await b2.locator("form.home-search kbd").is_visible(), "phone: no / hint")

@@ -51,7 +51,9 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
         ctxA = await b.new_context(viewport={"width": 412, "height": 892}, device_scale_factor=2, color_scheme="dark")
+        ctxA.set_default_timeout(8000)
         ctxB = await b.new_context(viewport={"width": 412, "height": 892}, device_scale_factor=2, color_scheme="dark")
+        ctxB.set_default_timeout(8000)
         A = await ctxA.new_page(); B = await ctxB.new_page()
         errs = []
         for pg in (A, B): pg.on("pageerror", lambda e: errs.append(str(e)))

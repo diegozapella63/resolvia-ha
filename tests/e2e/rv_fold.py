@@ -33,6 +33,7 @@ async def main():
         errs = []
         for scheme in ("dark", "light"):
             ctx = await b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=1, color_scheme=scheme, has_touch=True)
+            ctx.set_default_timeout(8000)
             pg = await ctx.new_page()
             pg.on("pageerror", lambda e: errs.append(str(e)))
             pg.on("console", lambda m: m.type == "error" and errs.append(m.text))

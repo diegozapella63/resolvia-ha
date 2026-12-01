@@ -33,6 +33,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
         pg = await b.new_page(viewport={"width": 412, "height": 892}, device_scale_factor=2, color_scheme="dark")
+        pg.set_default_timeout(8000)
         errs = []
         pg.on("pageerror", lambda e: errs.append(str(e)))
         await pg.goto(LISTAS); await pg.wait_for_timeout(1500)

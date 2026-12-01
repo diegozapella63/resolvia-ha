@@ -12,6 +12,8 @@ Os visuais cobrem: itens (adicionar, colar várias linhas, editar, prazo e horá
 
 `tests/run.sh` (ou `npm test`) roda as duas primeiras (só Node 22, sem instalar nada; uns 30 segundos); `tests/run.sh tests/store.test.mjs` roda só um arquivo. `tests/version.test.mjs` confere que a versão está escrita só no `resolvia/config.yaml` e que o build a levou ao servidor (`lib/version.js`), à tela e à prévia. Os visuais precisam de `python3` e `pip install playwright && playwright install chromium`, e dos outros apps da família ao lado deste repositório (`../cronologia-ha`, `../inventario-ha`, `../gerencia-ha`) ou nas variáveis `E2E_*`; um teste que precisa de um app que não está lá é pulado. As capturas ficam em `$E2E_TMP/shots`.
 
+Um clique ou uma leitura que não acha o que procura desiste em 8 s (o `set_default_timeout(8000)` de cada página ou contexto; o padrão do Playwright é 30 s); um download espera até 30 s, com o motivo ao lado. No GitHub, os visuais rodam em 4 máquinas ao mesmo tempo: `E2E_PARTE=k E2E_PARTES=n tests/e2e/run.sh` roda um script a cada n, a partir do k-ésimo.
+
 `npm run test:coverage` mostra quanto do código os testes percorrem.
 
 ## Peças que ajudam

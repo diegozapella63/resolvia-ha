@@ -65,6 +65,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
         ctx = await b.new_context(viewport={"width": 412, "height": 892}, device_scale_factor=2, color_scheme="dark", has_touch=True, accept_downloads=True)
+        ctx.set_default_timeout(8000)
         pg = await ctx.new_page()
         errs = []
         pg.on("console", lambda m: m.type == "error" and errs.append(m.text))
@@ -129,7 +130,7 @@ async def main():
         panel = pg.locator("#dados")
         check(await panel.count() == 1, "Dados panel in Mais")
         check(await panel.locator(".btn", has_text="Baixar ZIP").get_attribute("href") == URL + "api/export/zip", "ZIP button points to the export")
-        async with pg.expect_download() as dl:
+        async with pg.expect_download(timeout=30000) as dl:  # um download: o arquivo é feito no servidor e pode passar dos 8 s
             await panel.locator(".btn", has_text="Baixar CSV").click()
         d = await dl.value
         check(d.suggested_filename.startswith("resolvia-") and d.suggested_filename.endswith(".csv"), "CSV download from the button")

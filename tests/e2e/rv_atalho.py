@@ -37,6 +37,7 @@ async def main():
         app = start("a1b2c3d4-resolvia")
         for scheme, w in (("dark", 390), ("light", 320)):
             ctx = await b.new_context(viewport={"width": w, "height": 844}, device_scale_factor=2, color_scheme=scheme)
+            ctx.set_default_timeout(8000)
             await ctx.grant_permissions(["clipboard-read", "clipboard-write"], origin="http://127.0.0.1:8099")
             pg = await ctx.new_page()
             errs = []
@@ -63,6 +64,7 @@ async def main():
         # outside Home Assistant: no card
         app = start(None)
         pg = await b.new_page(viewport={"width": 390, "height": 844})
+        pg.set_default_timeout(8000)
         await pg.goto("http://127.0.0.1:8099/"); await pg.wait_for_timeout(1300)
         await opcoes(pg)
         check(await pg.locator("resolvia-panel .panel.shortcut").count() == (1 if _os.uname().nodename.endswith("-resolvia") else 0), "outside Home Assistant: no Atalho no celular")

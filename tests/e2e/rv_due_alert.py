@@ -42,6 +42,7 @@ async def main():
         b = await p.chromium.launch()
         for k, (scheme, w) in enumerate((("dark", 390), ("light", 320), ("dark", 1280))):
             ctx = await b.new_context(viewport={"width": w, "height": 844 if w < 1000 else 900}, device_scale_factor=2, color_scheme=scheme, has_touch=w < 1000)
+            ctx.set_default_timeout(8000)
             pg = await ctx.new_page(); errs = []
             pg.on("pageerror", lambda e: errs.append(str(e)))
             await pg.goto(LISTAS); await pg.wait_for_timeout(1500)
@@ -132,6 +133,7 @@ async def main():
             await ctx.close()
         # De quem é: the list Casa is Beto's; my Testar (Ana) no longer has it
         ctx = await b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, color_scheme="dark", has_touch=True)
+        ctx.set_default_timeout(8000)
         pg = await ctx.new_page(); errs = []
         pg.on("pageerror", lambda e: errs.append(str(e)))
         await pg.goto(LISTAS); await pg.wait_for_timeout(1500)
@@ -192,6 +194,7 @@ async def main():
         await ctx.close()
         # ?aba=prazos (the tap on the alert): the app opens on Sugestões (2.48.0; Prazos before), with what is due
         ctx = await b.new_context(viewport={"width": 390, "height": 844})
+        ctx.set_default_timeout(8000)
         pg = await ctx.new_page()
         await pg.goto(URL + "?aba=prazos"); await pg.wait_for_timeout(1500)
         a = pg.locator("resolvia-panel")

@@ -31,6 +31,7 @@ async def main():
         errs = []
         for w, scheme in ((390, "dark"), (320, "light")):
             ctx = await b.new_context(viewport={"width": w, "height": 844}, device_scale_factor=1, color_scheme=scheme, has_touch=True)
+            ctx.set_default_timeout(8000)
             pg = await ctx.new_page()
             pg.on("pageerror", lambda e: errs.append(str(e)))
             await pg.goto(URL); await pg.wait_for_timeout(1500)

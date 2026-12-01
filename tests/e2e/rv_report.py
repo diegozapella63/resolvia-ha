@@ -41,6 +41,7 @@ async def main():
         b = await p.chromium.launch(args=["--lang=pt-BR"])
         for scheme in ("light", "dark"):
             ctx = await b.new_context(viewport={"width": 390, "height": 844}, color_scheme=scheme, locale="pt-BR", timezone_id="America/Sao_Paulo", device_scale_factor=2, accept_downloads=True)
+            ctx.set_default_timeout(8000)
             pg = await ctx.new_page(); errs = []
             pg.on("pageerror", lambda e: errs.append(str(e)))
             await pg.goto(LISTAS); await pg.wait_for_timeout(1800)
@@ -71,7 +72,7 @@ async def main():
             bx = [await a.locator(sel).bounding_box() for sel in (".rep-tools select", ".rep-tools a.btn")]
             check(abs(bx[0]["width"] - bx[1]["width"]) < 1.5 and abs(bx[0]["height"] - bx[1]["height"]) < 1.5 and bx[1]["y"] > bx[0]["y"] + bx[0]["height"], f"{scheme}: on the phone, the list and Baixar PDF one under the other, the same size ({bx})")
             check((await a.locator(".rep-tools a.btn").inner_text()).strip() == "Baixar PDF", f"{scheme}: Baixar PDF on top")
-            async with pg.expect_download() as dl:
+            async with pg.expect_download(timeout=30000) as dl:  # um download: o arquivo é feito no servidor e pode passar dos 8 s
                 await a.locator(".rep-tools a.btn").click()
             d = await dl.value
             path = await d.path()
@@ -112,6 +113,7 @@ async def main():
             await ctx.close()
         # 2.124.0: on the computer, the report keeps the side bar (Relatório marked) and Voltar goes back to where it was
         ctx = await b.new_context(viewport={"width": 1280, "height": 900}, locale="pt-BR", timezone_id="America/Sao_Paulo")
+        ctx.set_default_timeout(8000)
         pg = await ctx.new_page(); errs = []
         pg.on("pageerror", lambda e: errs.append(str(e)))
         await pg.goto(URL); await pg.wait_for_timeout(1800)
@@ -136,6 +138,7 @@ async def main():
         check(not errs, f"computer: no page errors {errs}")
         await ctx.close()
         ctx = await b.new_context(viewport={"width": 390, "height": 844}, locale="pt-BR", timezone_id="America/Sao_Paulo", accept_downloads=True)
+        ctx.set_default_timeout(8000)
         pg = await ctx.new_page(); errs = []
         pg.on("pageerror", lambda e: errs.append(str(e)))
         await pg.goto(LISTAS); await pg.wait_for_timeout(800)
@@ -143,7 +146,7 @@ async def main():
           document.addEventListener('click', (e) => { if (e.target.download) window.__top = [e.target.href, e.target.download, e.target.target]; }, true); }""")
         await pg.wait_for_timeout(1200)
         fr = pg.frame_locator("#ha")
-        async with pg.expect_download() as dl:
+        async with pg.expect_download(timeout=30000) as dl:  # um download: o arquivo é feito no servidor e pode passar dos 8 s
             await fr.locator(".barra a.pdf").click()
         d = await dl.value
         top = await pg.evaluate("window.__top")
