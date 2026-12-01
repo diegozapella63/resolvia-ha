@@ -9,7 +9,6 @@ import "./_lit.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import vm from "node:vm";
 import { render } from "./_lit.mjs";
 import { BuscaMixin, buscaStyles } from "../frontend/src/busca.js";
 import { campoRecusado } from "../frontend/src/teclado.js";
@@ -93,29 +92,7 @@ test("2.123.0: campoRecusado: o foco só no computador; no celular, só a rolage
   assert.equal(campoRecusado(null, win(true)), "");
 });
 
-test("2.123.0: o Abrir tudo e o Fechar tudo ficam fora do Tab (dobrartudo.js, igual em todos os apps)", () => {
-  const ctx = { window: {} };
-  ctx.window.requestAnimationFrame = (f) => f();
-  vm.runInNewContext(ler("frontend/src/dobrartudo.js"), ctx);
-  const attrs = {};
-  const b = {
-    hidden: true,
-    title: "",
-    innerHTML: "",
-    getAttribute: (k) => (k in attrs ? attrs[k] : null),
-    setAttribute: (k, v) => (attrs[k] = String(v)),
-    hasAttribute: (k) => k in attrs,
-    getRootNode: () => raiz,
-  };
-  const h = { getAttribute: () => "true", hasAttribute: () => true, getClientRects: () => [1] };
-  const raiz = { querySelectorAll: (sel) => (sel === ".dobrar-tudo" ? [b] : [h, h]) };
-  ctx.window.dobrarTudo.rotular(raiz);
-  assert.equal(attrs.tabindex, "-1");
-  assert.equal(b.hidden, false);
-  assert.match(b.innerHTML, /Fechar tudo/);
-  // o botão que o arquivo põe nas janelas também
-  assert.match(ler("frontend/src/dobrartudo.js"), /b\.className = "dobrar-tudo";\s+b\.tabIndex = -1;/);
-});
+// 2.123.0: o Abrir tudo e o Fechar tudo fora do Tab: no tests/dobrartudo.test.mjs (pelo import, que a cobertura conta).
 
 test("2.123.0: o X da janela, a alça de arrastar e a lixeira de uma linha ficam fora do Tab", () => {
   let x = 0;
