@@ -1,5 +1,9 @@
 # Mudanças
 
+## 2.124.1
+
+- Abrir um item voltou a funcionar: desde a 2.124.0, o **Novo item** e o **Editar item** não abriam (a janela ficava sem aparecer).
+
 ## 2.124.0
 
 - O **Relatório de pendências** virou uma tela do app, como no InventarIA: no computador, a barra lateral continua à vista; em cima ficam o **‹ Mais**, a lista e o **Baixar PDF**; o Voltar volta para a tela de onde você veio, sem sair do app nem carregar a página de novo. O relatório e o PDF continuam os mesmos.

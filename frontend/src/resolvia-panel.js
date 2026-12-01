@@ -926,35 +926,38 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     return q.toString();
   }
 
-  /** Busca a parte do relatório quando a tela abre ou a lista, o tema ou a cor mudam (sair da tela esquece: volta nova). */
+  /**
+   * Busca a parte do relatório quando a tela abre ou a lista, o tema ou a cor mudam (sair da tela esquece: volta nova).
+   * 2.124.1: a chave é o `_repChave`; com o nome `_repKey` ela tomava o lugar do `_repKey(f)` da repetição e nenhum item abria.
+   */
   _repLoad() {
     if (this._view().name !== "relatorio") {
-      this._repKey = null;
+      this._repChave = null;
       return;
     }
     const r = this.hass && this.hass.resolvia;
     if (!r || !r.report) {
-      if (this._repKey !== "previa") {
-        this._repKey = "previa";
+      if (this._repChave !== "previa") {
+        this._repChave = "previa";
         this._repHtml = `<p style="color:var(--rv-text-2,#888);margin:16px 0">Na prévia, o relatório não abre.</p>`;
         this.requestUpdate();
       }
       return;
     }
     const key = this._repQuery(true);
-    if (this._repKey === key) return;
-    this._repKey = key;
+    if (this._repChave === key) return;
+    this._repChave = key;
     if (!this._repHtml) this._repHtml = `<p style="color:var(--rv-text-2,#888);margin:16px 0">Abrindo o relatório…</p>`;
     fetch(r.report(key))
       .then((res) => (res.ok ? res.text() : Promise.reject(new Error(String(res.status)))))
       .then((t) => {
-        if (this._repKey !== key) return;
+        if (this._repChave !== key) return;
         this._repHtml = t;
         this.requestUpdate();
       })
       .catch(() => {
-        if (this._repKey !== key) return;
-        this._repKey = null;
+        if (this._repChave !== key) return;
+        this._repChave = null;
         this._repHtml = `<p style="color:var(--rv-text-2,#888);margin:16px 0">Não deu para abrir o relatório. Tente de novo.</p>`;
         this.requestUpdate();
       });
