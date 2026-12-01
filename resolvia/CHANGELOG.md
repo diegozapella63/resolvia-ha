@@ -1,5 +1,9 @@
 # Mudanças
 
+## 2.122.0
+
+- A IA e o CorrerIA leem quantas tarefas abertas cada pessoa tem (pelo **De quem é** das listas; as listas de todos contam como da casa), com as atrasadas e as de hoje. Com isso, o CorrerIA 1.79.0 tem o quadro **Tarefas por pessoa**.
+
 ## 2.121.1
 
 - No computador, a barra de rolagem ficou fina e discreta, sem as setas, na cor do tema.

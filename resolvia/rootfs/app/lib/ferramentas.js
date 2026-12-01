@@ -318,6 +318,16 @@ export function toolList(on) {
       entrada: obj({}),
       grava: false,
     },
+    // 2.122.0 (o dono, aos quadros novos do CorrerIA: "Todos"): as tarefas abertas de cada pessoa, em números
+    {
+      nome: "por_pessoa",
+      titulo: "Tarefas por pessoa",
+      descricao:
+        "Quantas tarefas abertas cada pessoa tem, pelo De quem é das listas (as listas de todos vão em da_casa), contadas como no Agora: só as listas visíveis, sem as concluídas" +
+        `${on.due ? ", com as atrasadas e as de hoje" : ""}. Use para "quem tem mais coisa para fazer?".`,
+      entrada: obj({}),
+      grava: false,
+    },
   );
   return tools.map((t) => ({ ...t, apaga: !!t.apaga }));
 }
@@ -418,6 +428,7 @@ export class Ferramentas {
       ler_arquivo: () => this.lerArquivo(a, anexo),
       alterar_tarefas: () => this.alterarVarias(a, on),
       agora: () => this.agora(on),
+      por_pessoa: () => this.porPessoa(on),
     }[String(nome || "")];
     if (!run) throw new FerramentaDesconhecida(nome);
     return run();
@@ -949,6 +960,32 @@ export class Ferramentas {
     }
     itens.sort((a, b) => a.o - b.o || a.at - b.at);
     return json({ linhas: itens.slice(0, AGORA_MAX).map((x) => x.l), total: itens.length });
+  }
+
+  /**
+   * 2.122.0 (o dono, aos quadros novos do CorrerIA: "Todos"): as tarefas abertas pelo dono da lista (o De quem é; as listas
+   * de todos, e todas com o De quem é desligado, vão em da_casa), contadas como no Agora da tela (o _renderHero e o Agrupar
+   * por De quem é): só as listas visíveis, sem as concluídas e sem as de nome vazio; atrasadas e hoje como no resumo, só com
+   * o Controlar prazos ligado e nas listas em que a data é prazo (senão 0). As que vêm do CronologIA contam (estão na lista).
+   * {pessoas: [{nome, pendentes, atrasadas, hoje}], da_casa: {pendentes, atrasadas, hoje}}, as pessoas de A a Z.
+   */
+  async porPessoa(on) {
+    const now = this.now();
+    const pessoas = new Map();
+    const daCasa = { pendentes: 0, atrasadas: 0, hoje: 0 };
+    for (const l of (await this.lists()).filter((x) => !x.hidden)) {
+      const k = fold(l.owner);
+      if (k && !pessoas.has(k)) pessoas.set(k, { nome: line(l.owner, 60), pendentes: 0, atrasadas: 0, hoje: 0 });
+      const g = k ? pessoas.get(k) : daCasa;
+      for (const i of await this.items(l)) {
+        if (i.status === "completed" || !String(i.summary).trim()) continue;
+        g.pendentes++;
+        const d = on.due && l.due && i.due ? dueText(i.due, now.getTime()) : null;
+        if (d && d.late) g.atrasadas++;
+        else if (d && d.days === 0) g.hoje++;
+      }
+    }
+    return json({ pessoas: [...pessoas.values()].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")), da_casa: daCasa });
   }
 
   async resumo(on, pessoa) {
