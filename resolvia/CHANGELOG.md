@@ -1,8 +1,14 @@
 # Mudanças
 
+## 2.123.0
+
+- Toda busca tem o mesmo jeito, o do **Procurar** das Configurações: o fundo cinza dos campos, a lupa dentro e o X no fim. Dentro dela está escrito só **Procurar** (no Buscar, em Minhas listas, na barra lateral, no Equipamento, nas listas e na Memória da IA).
+- O **Item** de uma tarefa tem a borda na cor do app: é o campo que não pode ficar vazio. Salvar sem ele deixa a borda vermelha até você escrever; no computador, o cursor vai para ele, e no celular o teclado não abre sozinho.
+- No computador, o Tab não para mais no **Abrir tudo** e no **Fechar tudo**, no X das janelas (o Esc fecha), na alça de arrastar nem na lixeira de uma frase da Memória da IA.
+
 ## 2.122.0
 
-- A IA e o CorrerIA leem quantas tarefas abertas cada pessoa tem (pelo **De quem é** das listas; as listas de todos contam como da casa), com as atrasadas e as de hoje. Com isso, o CorrerIA 1.79.0 tem o quadro **Tarefas por pessoa**.
+- A IA e o CorrerIA leem quantas tarefas abertas cada pessoa tem (pelo **De quem é** das listas; as listas de todos contam como da casa), com as atrasadas e as de hoje. Com isso, o CorrerIA 1.79.0 tem o quadro **Quem faz o quê** e a etapa de mesmo nome nas rondas.
 
 ## 2.121.1
 

@@ -157,7 +157,7 @@ describe("rooms: on the screen", () => {
     assert.deepEqual([p._form.rooms, p._form.room], [["cozinha", "quarto"], "cozinha"]);
     assert.equal(p._allRooms(p._form.rooms), true);
     assert.equal(todosOn(p._renderRoomField(p._form)), true, "Todos lit");
-    assert.match(JSON.stringify(p._renderEquipField(p._form)), /Buscar equipamento…/, "the equipment search is the whole house");
+    assert.match(JSON.stringify(p._renderEquipField(p._form)), /Procurar equipamento/, "the equipment search is the whole house");
     click(p._renderRoomField(p._form), "Todos");
     assert.deepEqual([p._form.rooms, p._form.room], [[], null]);
     assert.equal(text(p._renderRoomTag("todo.casa", { summary: "A" })), "Todos os cômodos");

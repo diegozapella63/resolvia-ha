@@ -36,8 +36,11 @@ async def main():
         a = pg.locator("resolvia-panel")
         box = a.locator("form.home-search input")
         check(await box.count() == 1, "the home has the Buscar box")
-        ph = await box.get_attribute("placeholder")
-        check(ph.startswith("Buscar entre ") and "itens" in ph, f"placeholder with the number of items ({ph})")
+        ph = await box.get_attribute("aria-label")
+        check(ph.startswith("Procurar entre ") and "itens" in ph and await box.get_attribute("placeholder") == "Procurar", f"2.123.0: Procurar inside, the number of items in the name ({ph})")
+        # 2.123.0 (o PADROES.md, «Toda busca igual»): o fundo cinza, os cantos e a altura do Procurar das Configurações
+        fundo = await a.locator("form.home-search").evaluate("f => [getComputedStyle(f).backgroundColor, getComputedStyle(f).borderRadius, f.offsetHeight]")
+        check(fundo[0] not in ("rgb(255, 255, 255)", "rgba(0, 0, 0, 0)") and fundo[1] == "12px" and fundo[2] == 50, f"the gray, the corners and the height of the fields ({fundo})")
         check(await a.locator("form.home-search kbd").is_visible(), "with the / key on the computer")
         # typing: Buscar opens with the text, and the cursor goes on there
         await box.click(); await pg.keyboard.type("Pa")

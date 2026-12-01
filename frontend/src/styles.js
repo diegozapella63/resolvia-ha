@@ -1495,16 +1495,26 @@ export const styles = css`
   }
 
   /* ---------- search ---------- */
+  /* 2.123.0 (o PADROES.md, «Toda busca igual»; o dono: "o buscar deve ser aquele com fundo mais cinza, isso vale para todos
+     os apps"): a busca do Buscar e a de Minhas listas com o visual do Procurar das Configurações (o .busca-rapida do
+     busca.js): o fundo cinza, a borda fina, os cantos de 12 px, 50 px e a lupa dentro, à esquerda */
   .search-box {
     display: flex;
     align-items: center;
     gap: 10px;
-    background: var(--rv-surface);
-    border: 1.5px solid var(--rv-line-strong);
-    border-radius: 18px;
-    padding: 4px 6px 4px 16px;
+    box-sizing: border-box;
+    min-height: 50px;
+    background: var(--rv-surface-2);
+    border: 1px solid var(--rv-line-strong);
+    border-radius: 12px;
+    padding: 0 4px 0 14px;
     margin-bottom: 14px;
     color: var(--rv-muted);
+  }
+  .search-box > .i {
+    width: 18px;
+    height: 18px;
+    flex: none;
   }
   .search-box:focus-within {
     border-color: var(--rv-accent);
@@ -1583,6 +1593,7 @@ export const styles = css`
     margin-bottom: 12px;
   }
   /* 2.117.0: o Procurar das listas da barra lateral (o dono: "um botão procurar aqui igual no correria") */
+  /* 2.123.0 («Toda busca igual»): o fundo cinza, a borda e os cantos do Procurar das Configurações */
   .side-busca {
     display: flex;
     align-items: center;
@@ -1590,14 +1601,17 @@ export const styles = css`
     margin: 0 4px 8px;
     padding: 0 10px;
     min-height: 40px;
-    border: 1px solid var(--rv-line);
-    border-radius: 10px;
-    background: var(--rv-surface);
+    border: 1px solid var(--rv-line-strong);
+    border-radius: 12px;
+    background: var(--rv-surface-2);
     color: var(--rv-muted);
   }
+  .side-busca:focus-within {
+    border-color: var(--rv-accent);
+  }
   .side-busca .i {
-    width: 16px;
-    height: 16px;
+    width: 18px;
+    height: 18px;
     flex: none;
   }
   .side-busca input {
@@ -2327,6 +2341,23 @@ export const styles = css`
   .field textarea:focus,
   .field input:focus {
     border-color: var(--rv-accent);
+  }
+  /* 2.123.0 (o PADROES.md, «Campo obrigatório»; o dono: "campos obrigatórios deve ter talvez uma borda diferente"): o
+     campo que o Salvar recusa vazio tem a borda na cor do app, com a mesma espessura; recusado (aria-invalid), a borda
+     vermelha, a do Apagar, até a pessoa escrever */
+  .field textarea[aria-required="true"],
+  .field input[aria-required="true"] {
+    border-color: color-mix(in srgb, var(--rv-accent) 55%, var(--rv-line-strong));
+  }
+  .field textarea[aria-required="true"]:focus,
+  .field input[aria-required="true"]:focus {
+    border-color: var(--rv-accent);
+  }
+  .field textarea[aria-invalid="true"],
+  .field input[aria-invalid="true"],
+  .field textarea[aria-invalid="true"]:focus,
+  .field input[aria-invalid="true"]:focus {
+    border-color: var(--rv-late);
   }
   .field .time-row {
     display: flex;

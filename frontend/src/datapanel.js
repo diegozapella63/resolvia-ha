@@ -182,7 +182,7 @@ export const DataMixin = (Base) =>
       return html`
         <div class="sheet-head">
           <h3 class="display">${icon("archive", "sh-ic")}Backups</h3>
-          <button class="icon-btn" @click=${() => this._fechar()} aria-label="Fechar">${icon("x")}</button>
+          <button class="icon-btn" tabindex="-1" @click=${() => this._fechar()} aria-label="Fechar">${icon("x")}</button>
         </div>
         ${!b
           ? html`<div class="imp-loading"><span class="spin">${icon("loader-circle")}</span><span>Carregando…</span></div>`
@@ -206,7 +206,7 @@ export const DataMixin = (Base) =>
       return html`
         <div class="sheet-head">
           <h3 class="display">${icon("archive-restore", "sh-ic")}Versões anteriores</h3>
-          <button class="icon-btn" @click=${() => this._fechar()} aria-label="Fechar">${icon("x")}</button>
+          <button class="icon-btn" tabindex="-1" @click=${() => this._fechar()} aria-label="Fechar">${icon("x")}</button>
         </div>
         ${f.error
           ? html`<div class="imp-error">${icon("circle-alert")}<span>${f.error}</span></div>`

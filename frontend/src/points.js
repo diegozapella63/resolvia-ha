@@ -164,7 +164,7 @@ export const PointsMixin = (Base) =>
       return html`
         <div class="sheet-head">
           <h3 class="display">${icon("trophy", "sh-ic")}Quem fez?</h3>
-          <button class="icon-btn" @click=${() => f.run("")} aria-label="Fechar">${icon("x")}</button>
+          <button class="icon-btn" tabindex="-1" @click=${() => f.run("")} aria-label="Fechar">${icon("x")}</button>
         </div>
         <p class="sheet-note top">${clip(f.title || "", 40)} · <b>+${f.points} pontos</b></p>
         <div class="who-grid">

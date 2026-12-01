@@ -353,7 +353,7 @@ export const SuggestMixin = (Base) =>
       return html`
         <div class="sheet-head">
           <h3 class="display">${icon("grip-vertical", "sh-ic")}Ordem dos cards</h3>
-          <button class="icon-btn" @click=${() => this._fechar()} aria-label="Fechar">${icon("x")}</button>
+          <button class="icon-btn" tabindex="-1" @click=${() => this._fechar()} aria-label="Fechar">${icon("x")}</button>
         </div>
         <p class="sheet-note top">A ordem da Agora, só para você.</p>
         <ol class="now-cards">
@@ -363,7 +363,7 @@ export const SuggestMixin = (Base) =>
             return html`<li class="row nc-row ${sub ? "off" : ""}" data-card=${id}>
               <span class="mais-ic ${id === "late" ? "late" : ""}" aria-hidden="true">${icon(ic)}</span>
               <div class="grow"><div class="label">${name}</div>${sub ? html`<div class="hint">${sub}</div>` : nothing}</div>
-              ${vis.length > 1 ? html`<button class="grip" aria-label="Arrastar ${name}" title="Arrastar para mudar a ordem" @pointerdown=${(e) => this._cardDragStart(e)} @click=${(e) => e.preventDefault()}>${icon("grip-vertical")}</button>` : nothing}
+              ${vis.length > 1 ? html`<button class="grip" tabindex="-1" aria-label="Arrastar ${name}" title="Arrastar para mudar a ordem" @pointerdown=${(e) => this._cardDragStart(e)} @click=${(e) => e.preventDefault()}>${icon("grip-vertical")}</button>` : nothing}
             </li>`;
           })}
         </ol>

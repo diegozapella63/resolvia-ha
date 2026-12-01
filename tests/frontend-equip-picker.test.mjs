@@ -117,14 +117,16 @@ describe("renderEquipPicker", () => {
     const { t, rows } = picker({});
     assert.equal(rows, 0);
     assert.match(t, /Escolha o cômodo ou busque entre 8 equipamentos\./);
-    assert.match(t, /placeholder=Buscar equipamento…|placeholder=\s*Buscar equipamento…/);
+    // 2.123.0 (o PADROES.md, «Toda busca igual»): dentro, só «Procurar»; o nome diz o quê
+    assert.match(t, /placeholder="?Procurar"? aria-label="?Procurar equipamento"?/);
     assert.match(picker({ items: [ITEMS[0]] }).t, /entre 1 equipamento\./);
   });
 
   it("a room: its items, the search placeholder names it", () => {
     const { t, rows } = picker({ room: "cozinha", roomName: "Cozinha" });
     assert.equal(rows, 3);
-    assert.match(t, /Buscar em Cozinha…/);
+    assert.match(t, /aria-label="?Procurar em Cozinha"?/);
+    assert.doesNotMatch(t, /Buscar/);
     assert.doesNotMatch(t, /Em outros cômodos/);
     assert.doesNotMatch(t, /eq-hint/);
   });

@@ -38,7 +38,7 @@ async def main():
         # Mais › Listas: o campo no alto, o filtro pelo nome
         await go("/listas")
         campo = a.locator("#busca-listas")
-        check(await campo.count() == 1 and await campo.get_attribute("placeholder") == "Procurar lista", "Mais › Listas: the field on top")
+        check(await campo.count() == 1 and await campo.get_attribute("placeholder") == "Procurar" and await campo.get_attribute("aria-label") == "Procurar lista", "Mais › Listas: the field on top (2.123.0: Procurar inside, the name says what)")
         check(await campo.evaluate("i => i.offsetHeight") == 50, "the field is 50 px")
         check(await a.locator(".busca-x").count() == 0, "nothing written: no X")
         n_todas = len(await vis(".lists-panel .row .label"))

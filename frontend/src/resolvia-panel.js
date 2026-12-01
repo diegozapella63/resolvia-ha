@@ -16,6 +16,7 @@ import { GuardaMixin, guardaStyles } from "./guarda.js";
 import { ensureFonts } from "./fonts.js";
 import { appIcon } from "./appicon.js";
 import { offFold } from "./offfold.js";
+import { campoRecusado } from "./teclado.js"; // 2.123.0: o campo obrigatório recusado (o foco só no computador)
 // 2.119.0: a repetição fixa (toda segunda, todo dia 5): as mesmas regras do servidor
 import { proxima, primeira, rotulo, DIAS_SEMANA } from "../../resolvia/rootfs/app/lib/repete.js";
 import "./teclas.js"; // 2.110.0: o Tab e as setas no computador (o mesmo arquivo em todos os apps)
@@ -184,6 +185,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     _toast: { state: true },
     _query: { state: true },
     _sideQ: { state: true }, // 2.117.0: o Procurar das listas da barra lateral
+    _falta: { state: true }, // 2.123.0: o campo obrigatório que o Salvar recusou vazio (a borda vermelha)
     _searchDone: { state: true },
     _searchRooms: { state: true },
     _searchEquips: { state: true },
@@ -1098,6 +1100,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     const wasOpen = !!this._sheet;
     this._sheet = sheet;
     this._form = form;
+    this._falta = "";
     this._guardaAbriu(); // 2.108.0: o que era, para perguntar antes de fechar sem salvar
     // 2.110.0: no computador, o foco vai para a janela (não para um campo: o Tab seguinte é o primeiro dela), e não fica
     // na tela de trás
@@ -1165,6 +1168,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     this._parentSheet = { sheet: this._sheet, form: this._form, guarda: this._guarda };
     this._sheet = sheet;
     this._form = form;
+    this._falta = "";
     this._guardaAbriu();
     // troca: a entrada da câmera (que já saiu da tela) vira a desta janela, sem entrada nova
     const st = { ...(history.state || {}), rvSheet: true, rvSub: true, rvOver: false, rvCam: false };
@@ -2094,6 +2098,16 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     this._loadPoints();
   }
 
+  /** 2.123.0 (o PADROES.md, «Campo obrigatório»; o dono: "o foco deve ir para o campo obrigatório quando rodado em desktop,
+   *  no celular nunca ir para o campo automático, pois isso iria disparar o teclado do celular"): o Salvar recusou o campo
+   *  vazio (o data-obrigatorio dele); ele fica com a borda vermelha (aria-invalid, até a pessoa escrever) e, no computador,
+   *  com o foco; no celular, nunca o foco: só a rolagem até ele, quando está fora da tela. */
+  async _recusar(campo) {
+    this._falta = campo;
+    await this.updateComplete;
+    campoRecusado(this.renderRoot && this.renderRoot.querySelector(`.sheet [data-obrigatorio="${campo}"]`));
+  }
+
   _setForm(changes) {
     // a date the person chose is not the one the repetition filled in (2.119.0)
     if ("date" in changes && !("dateAuto" in changes)) changes = { ...changes, dateAuto: false };
@@ -2183,11 +2197,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
   async _saveItem() {
     const f = this._form;
     const summary = (f.summary || "").trim();
-    if (!summary) {
-      const ta = this.renderRoot.querySelector(".sheet textarea");
-      if (ta) ta.focus();
-      return;
-    }
+    if (!summary) return this._recusar("summary");
     const description = (f.description || "").trim();
     const target = this._list(f.target);
     const rep = this._repSpec(f);
@@ -2798,7 +2808,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
       this._toSearch();
     }}>
       ${icon("search")}
-      <input type="search" name="q" placeholder=${n ? `Buscar entre ${plural(n, "item", "itens")}` : "Buscar nas listas"} aria-label="Buscar nas listas" autocomplete="off" enterkeyhint="search" @input=${(e) => {
+      <input type="search" name="q" placeholder="Procurar" aria-label=${n ? `Procurar entre ${plural(n, "item", "itens")}` : "Procurar nas listas"} autocomplete="off" enterkeyhint="search" @input=${(e) => {
         if (!e.target.value.trim()) return;
         this._query = e.target.value;
         e.target.value = "";
@@ -3111,7 +3121,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     return html`
       <div class="sheet-head">
         <h3 class="display">${icon("arrow-right-left", "sh-ic")}Mover ${n} ${n === 1 ? "item" : "itens"} para</h3>
-        <button class="icon-btn" @click=${() => this._fechar()} aria-label="Fechar">${icon("x")}</button>
+        <button class="icon-btn" tabindex="-1" @click=${() => this._fechar()} aria-label="Fechar">${icon("x")}</button>
       </div>
       ${targets.length
         ? html`<div class="chip-row grid">${targets.map((t) => html`<button class="pick list" style=${colorVars(t.color, this._dark)} @click=${() => this._moveSelected(t.id)}><span class="dot"></span><span>${clip(t.name, 26)}</span></button>`)}</div>`
@@ -3245,7 +3255,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
             : nothing}
         </div>
         ${opts.draggable
-          ? html`<button class="grip" aria-label="Arrastar para reordenar" @pointerdown=${(e) => this._dragStart(e, l, item)} @click=${(e) => e.preventDefault()}>${icon("grip-vertical")}</button>`
+          ? html`<button class="grip" tabindex="-1" aria-label="Arrastar para reordenar" @pointerdown=${(e) => this._dragStart(e, l, item)} @click=${(e) => e.preventDefault()}>${icon("grip-vertical")}</button>`
           : nothing}
       </div>
     `;
@@ -3551,7 +3561,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
         ${this._renderPageHead("Buscar", null)}
         <label class="search-box">
           ${icon("search")}
-          <input type="search" data-q="buscar" placeholder="Buscar em todas as listas" .value=${this._query} @input=${(e) => (this._query = e.target.value)} enterkeyhint="search" aria-label="Buscar" />
+          <input type="search" data-q="buscar" placeholder="Procurar" .value=${this._query} @input=${(e) => (this._query = e.target.value)} enterkeyhint="search" aria-label="Procurar em todas as listas" />
           ${this._query ? html`<button class="icon-btn" style="width:40px;height:40px" @click=${() => (this._query = "")} aria-label="Limpar">${icon("x")}</button>` : nothing}
         </label>
         ${'' /* 2.117.0 (o dono: "colocar os filtros e o agrupar por dentro de algum card para ficar com as bordas padrões dos
@@ -3705,7 +3715,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     return html`
       <div class="sheet-head">
         <h3 class="display">${icon("pencil", "sh-ic")}Alterar ${n} ${n === 1 ? "item" : "itens"}</h3>
-        <button class="icon-btn" @click=${() => this._fechar()} aria-label="Fechar">${icon("x")}</button>
+        <button class="icon-btn" tabindex="-1" @click=${() => this._fechar()} aria-label="Fechar">${icon("x")}</button>
       </div>
       ${canDate
         ? html`<div class="field" data-f="prazo">
@@ -4436,7 +4446,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     return html`
       <div class="sheet-head">
         <h3 class="display">${icon(m.tipo === "rotina" ? "house" : "wrench", "sh-ic")}${m.tipo === "rotina" ? "Rotina da casa" : "Manutenção"}</h3>
-        <button class="icon-btn" @click=${() => this._fechar()} aria-label="Fechar">${icon("x")}</button>
+        <button class="icon-btn" tabindex="-1" @click=${() => this._fechar()} aria-label="Fechar">${icon("x")}</button>
       </div>
       <div class="ro-item">
         <b>${f.summary}</b>
@@ -4527,7 +4537,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     return html`
       <div class="sheet-head">
         <h3 class="display">${icon(f.mode === "add" ? "plus" : "pencil", "sh-ic")}${f.mode === "add" ? "Novo item" : "Editar item"}</h3>
-        <button class="icon-btn" @click=${() => this._fechar()} aria-label="Fechar">${icon("x")}</button>
+        <button class="icon-btn" tabindex="-1" @click=${() => this._fechar()} aria-label="Fechar">${icon("x")}</button>
       </div>
       ${f.mode === "add" && this._canImport()
         ? // 2.83.0: as fotos da tarefa ficam aqui em cima, no mesmo bloco: ler com a IA numa linha, anexar na outra
@@ -4544,7 +4554,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
         : nothing}
       <label class="field">
         <span class="flabel">${icon("pencil", "lbl-ic")}Item</span>
-        <textarea rows="2" .value=${f.summary} @input=${(e) => this._setForm({ summary: e.target.value })} @keydown=${(e) => e.key === "Enter" && !e.shiftKey && (e.preventDefault(), this._saveItem())} placeholder="O que precisa ser resolvido?"></textarea>
+        <textarea rows="2" data-obrigatorio="summary" aria-required="true" aria-invalid=${this._falta === "summary" ? "true" : "false"} .value=${f.summary} @input=${(e) => ((this._falta = ""), this._setForm({ summary: e.target.value }))} @keydown=${(e) => e.key === "Enter" && !e.shiftKey && (e.preventDefault(), this._saveItem())} placeholder="O que precisa ser resolvido?"></textarea>
       </label>
       ${f.mode === "add" && this._canImport() ? nothing : this._renderPhotosField(f)}
       ${this._renderWhere(f)}
@@ -4675,7 +4685,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     const head = (title, back) => html`<div class="sheet-head">
       ${back ? html`<button class="icon-btn back" @click=${back} aria-label="Voltar">${icon("chevron-left")}</button>` : nothing}
       <h3 class="display">${icon({ Falar: "mic", "Lendo…": "scan-text", "Revisar itens": "list-checks" }[title] || "list-plus", "sh-ic")}${title}</h3>
-      <button class="icon-btn" @click=${() => this._fechar()} aria-label="Fechar">${icon("x")}</button>
+      <button class="icon-btn" tabindex="-1" @click=${() => this._fechar()} aria-label="Fechar">${icon("x")}</button>
     </div>`;
     const toPick = () => {
       this._importToken = 0;
@@ -4848,7 +4858,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     return html`
       <div class="sheet-head">
         <h3 class="display">${icon("sliders-horizontal", "sh-ic")}Personalizar</h3>
-        <button class="icon-btn" @click=${() => this._fechar()} aria-label="Fechar">${icon("x")}</button>
+        <button class="icon-btn" tabindex="-1" @click=${() => this._fechar()} aria-label="Fechar">${icon("x")}</button>
       </div>
       <label class="field">
         <span class="flabel">${icon("pencil", "lbl-ic")}Nome</span>
