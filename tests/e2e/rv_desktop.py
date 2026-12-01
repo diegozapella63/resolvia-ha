@@ -31,7 +31,7 @@ async def main():
         a = pg.locator("resolvia-panel"); side = a.locator("aside.side")
         check(await side.is_visible() and not await a.locator("nav .tabs").is_visible(), "1200 px: sidebar, no bottom tabs")
         links = [t.strip() for t in await side.locator(".side-link > span:not(.side-badge)").all_inner_texts()]
-        check(links == ["Agora", "Buscar", "Listas", "Gráficos", "Relatório", "Mais"], f"the sections, Sugestões first and Buscar by it (2.50.0); Gráficos and Relatório (2.109.0) ({links})")
+        check(links == ["Agora", "Buscar", "Minhas listas", "Gráficos", "Relatório", "Mais"], f"the sections, Sugestões first and Buscar by it (2.50.0); Gráficos and Relatório (2.109.0); Minhas listas (2.112.0) ({links})")
         badge = side.locator(".side-link", has_text="Agora").locator(".side-badge")
         check(await badge.count() == 1 and int(await badge.inner_text()) > 0, "Sugestões with the badge of late and today")
         names = [t.strip() for t in await side.locator(".side-list .sl-name").all_inner_texts()]
@@ -60,7 +60,8 @@ async def main():
         # Adicionar item at the top right (like the InventarIA): a window in the middle
         check(await side.locator(".side-add").count() == 0, "no Adicionar on the sidebar: it is at the top right")
         await side.locator(".side-link", has_text="Listas").click(); await pg.wait_for_timeout(600)
-        await a.locator(".top-acts .btn.primary", has_text="Adicionar item").click(); await pg.wait_for_timeout(600)
+        # 2.112.0: o Adicionar item é o laranja (.btn.nova)
+        await a.locator(".top-acts .btn.nova", has_text="Adicionar item").click(); await pg.wait_for_timeout(600)
         sh = await a.locator(".sheet").bounding_box()
         check(sh and sh["y"] > 10 and abs((sh["x"] + sh["width"] / 2) - (272 + (1200 - 272) / 2)) < 4, f"Adicionar opens in the middle ({sh})")
         await a.locator(".sheet .icon-btn[aria-label='Fechar']").first.click(); await pg.wait_for_timeout(400)

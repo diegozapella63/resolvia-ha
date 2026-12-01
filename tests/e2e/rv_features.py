@@ -104,7 +104,8 @@ async def main():
         await nf.locator("textarea").fill(""); await pg.wait_for_timeout(100)
         await pg.locator(".sheet .pick", has_text="Amanhã").click(); await pg.wait_for_timeout(150)
         check(await pg.locator(".sheet .field", has=pg.locator(".flabel", has_text="Horário")).count() == 1, "Casa: a deadline can have a time")
-        await close(); await pg.wait_for_timeout(300)
+        # 2.108.0: com uma mudança (o prazo), o X pergunta «Salvar as mudanças?»; Descartar fecha sem salvar
+        await close(); await pg.locator(".sair-descartar").click(); await pg.wait_for_timeout(300)
 
         # ---- Lista de compras: reorder, but no dates and no notes
         check(await open_list("Lista de compras") == "Lista de compras", "Lista de compras opens")

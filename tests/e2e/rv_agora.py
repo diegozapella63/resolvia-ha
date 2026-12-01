@@ -1,7 +1,7 @@
 # ResolvIA 2.60.0: Sugestões is now Agora (the tab, the side bar and the title); each card of what is due has its icon
-# (Atrasados in red); Ordem dos cards at the end of Agora, like the CronologIA: each person their order, Subir and
-# Descer, kept after a reload, Voltar à ordem de sempre; the Back of the phone closes the sheet. Also: Verificar de
-# novo at the width of the card on the phone (250 px on the computer) and the text fields that keep the size the
+# (Atrasados in red); Ordem dos cards at the end of Agora, like the CronologIA: each person their order (2.117.0: dragging
+# the grip), kept after a reload, Voltar à ordem de sempre; the Back of the phone closes the sheet. Also: Verificar de
+# novo at the width of the card on the phone (280 px on the computer, 2.109.0) and the text fields that keep the size the
 # person left them (textareas.js, the same file in every app), but not the box of the Conversa.
 import os as _os
 RESOLVIA = _os.environ.get("E2E_RESOLVIA", "")
@@ -82,11 +82,14 @@ async def main():
         rows = [" ".join(t.split()) for t in await sheet.locator(".nc-row").all_inner_texts()]
         check(rows[0] == "Atrasados" and rows[2] == "Comece por aqui" and len(rows) in (6, 7) and not any(r.startswith("Compras") for r in rows), f"every card in the sheet, no Compras (2.106.0) ({rows})")
         check("Sem nada agora" in " ".join(rows), "the ones with nothing now say so")
-        ultimo = rows[-1].split(" Sem")[0]
-        check(await sheet.get_by_role("button", name="Subir Atrasados").is_disabled() and await sheet.get_by_role("button", name=f"Descer {ultimo}").is_disabled(), "the first can't go up, the last can't go down")
+        # 2.117.0: arrastar e soltar pela alça, no lugar do Subir e do Descer
+        check(await sheet.locator(".nc-row .grip").count() == len(rows) and await sheet.get_by_role("button", name="Subir Atrasados").count() == 0, "each card with the grip to drag, no Subir and Descer (2.117.0)")
         await pg.screenshot(path=f"{SP}/shots/rvag-ordem-390.png")
-        await sheet.get_by_role("button", name="Subir Comece por aqui").click(); await pg.wait_for_timeout(300)
-        await sheet.get_by_role("button", name="Subir Comece por aqui").click(); await pg.wait_for_timeout(300)
+        grip = await sheet.locator(".nc-row[data-card=start] .grip").bounding_box()
+        top = await sheet.locator(".nc-row").first.bounding_box()
+        await pg.mouse.move(grip["x"] + grip["width"] / 2, grip["y"] + grip["height"] / 2); await pg.mouse.down()
+        await pg.mouse.move(grip["x"] + grip["width"] / 2, top["y"] + 4, steps=14); await pg.mouse.up()
+        await sheet.locator(".nc-row").first.and_(sheet.locator("[data-card=start]")).wait_for()
         rows = [" ".join(t.split()).split(" Sem")[0] for t in await sheet.locator(".nc-row").all_inner_texts()]
         check(rows[:3] == ["Comece por aqui", "Atrasados", "Hoje"], f"Comece por aqui went to the top ({rows[:3]})")
         check(await sheet.locator(".now-reset").count() == 1, "Voltar à ordem de sempre appears")
@@ -135,7 +138,7 @@ async def main():
             check(await box.evaluate("(e) => getComputedStyle(e).resize") == "none", "the Conversa box stays out")
         await ctx.close()
 
-        # the computer: Verificar de novo with 250 px, Agora in the side bar
+        # the computer: Verificar de novo with 280 px (2.109.0), Agora in the side bar
         ctx = await b.new_context(viewport={"width": 1280, "height": 900}, color_scheme="light", timezone_id=TZ)
         ctx.set_default_timeout(8000)
         pg = await ctx.new_page()
@@ -143,11 +146,11 @@ async def main():
         a = pg.locator("resolvia-panel")
         await pg.goto(URL); await pg.wait_for_timeout(1300)
         links = [t.strip().split("\n")[0] for t in await a.locator(".side-link").all_inner_texts()]
-        check(links == ["Agora", "Buscar", "Listas", "Gráficos", "Relatório", "Mais"], f"the side bar: Agora first; 2.109.0: Gráficos and Relatório ({links})")
+        check(links == ["Agora", "Buscar", "Minhas listas", "Gráficos", "Relatório", "Mais"], f"the side bar: Agora first; 2.109.0: Gráficos and Relatório; 2.112.0: Minhas listas ({links})")
         await pg.screenshot(path=f"{SP}/shots/rvag-agora-pc.png")
         await a.evaluate("(el) => el._go('/config')"); await pg.wait_for_timeout(900)
         w = await pg.evaluate(WIDTHS, ".ai-actions .btn")
-        check(w and all(x == 250 for x, _ in w), f"computer: Verificar de novo with 250 px ({w})")
+        check(w and all(x == 280 for x, _ in w), f"computer: Verificar de novo with 280 px, like the other buttons (2.109.0) ({w})")
         check(not errs, f"no page errors {errs[:3]}")
         await b.close()
 try:

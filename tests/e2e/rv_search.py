@@ -49,7 +49,8 @@ async def main():
 
         await pg.goto(URL); await pg.wait_for_timeout(1300)
         await pg.locator(".tab", has_text="Buscar").click(); await pg.wait_for_timeout(400)
-        check(await pg.locator(".page-title").inner_text() == "Buscar" and "Em 4 listas" in await pg.locator(".brand-head .status").inner_text(), "Buscar: in the 4 lists")
+        # 2.108.2 e 2.110.0: sem a linha «Em 4 listas» embaixo do título (a .status só sem conexão)
+        check(await pg.locator(".page-title").inner_text() == "Buscar" and await pg.locator(".brand-head .status").count() == 0, "Buscar: no status line under the title")
         check(await sub() == "9 pendentes" and await pg.locator(".page .panel.items").count() == 4, f"empty: everything pending, by list, like the InventarIA (2.51.0) ({await sub()})")
 
         # one word, two lists; highlighted; the list names as headings
@@ -128,15 +129,15 @@ async def main():
         n_all = len(await groups())
         await who.filter(has_text="Ana").click(); await pg.wait_for_timeout(300)
         g = [x.lower() for x in await groups()]
-        check("casa" in g and not any("shopping list" in x for x in g) and len(g) == n_all - 1 and "Em 3 listas" in await pg.locator(".brand-head .status").inner_text(),
-              f"Ana: her lists and everyone's, without Beto's ({g})")
+        # 2.108.2: sem a linha «Em N listas»; os grupos dizem quais listas
+        check("casa" in g and not any("shopping list" in x for x in g) and len(g) == n_all - 1, f"Ana: her lists and everyone's, without Beto's ({g})")
         await pg.screenshot(path=f"{SP}/shots/rvs-quem.png")
         await who.filter(has_text="Beto").click(); await pg.wait_for_timeout(300)
         g = [x.lower() for x in await groups()]
         check("casa" not in g and any("shopping list" in x for x in g), f"Beto: his lists and everyone's ({g})")
         # 2.72.0: a choice lasts while the app is open; opening again, it starts on who uses the app
         await who.filter(has_text="Todos").click(); await pg.wait_for_timeout(300)
-        check(len(await groups()) == n_all and "Em 4 listas" in await pg.locator(".brand-head .status").inner_text(), "Todos: every list again")
+        check(len(await groups()) == n_all, "Todos: every list again")
         await pg.locator(".tab", has_text="Agora").click(); await pg.wait_for_timeout(400)
         await pg.locator(".tab", has_text="Buscar").click(); await pg.wait_for_timeout(400)
         check((await pg.locator(".who-filter .pick.on").inner_text()).strip() == "Todos", "Todos lasts while the app is open")

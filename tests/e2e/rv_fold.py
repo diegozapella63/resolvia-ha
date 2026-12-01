@@ -93,7 +93,9 @@ async def main():
                 check(not await trazer.locator(".imp-tiles").first.is_visible() and not await trazer.locator(".photo-tiles").is_visible(), f"{scheme}: Fotos e mensagens closed")
             kept = await pg.evaluate("() => JSON.parse(localStorage.getItem('resolvia-campos') || '[]')")
             check("Prazo" in kept, f"{scheme}: kept on the device ({kept})")
-            await a.locator(".sheet .icon-btn[aria-label=Fechar]").click(); await pg.wait_for_timeout(400)
+            # 2.108.0: o Amanhã é uma mudança: o X pergunta «Salvar as mudanças?», e o Descartar fecha
+            await a.locator(".sheet .icon-btn[aria-label=Fechar]").click()
+            await a.locator(".sair-descartar").click(); await pg.wait_for_timeout(400)
             await a.locator("nav .tab.fab").click(); await pg.wait_for_timeout(600)
             check(await prazo.locator(":scope > .flabel").get_attribute("aria-expanded") == "false", f"{scheme}: opened again, Prazo still closed")
             await prazo.locator(":scope > .flabel").click(); await pg.wait_for_timeout(200)

@@ -170,12 +170,17 @@ async def main():
                     over = await a.evaluate(OVER)
                     check(not over, f"{scheme} {w} px {p}: nothing past the edge {over}")
                     if p == "/mais":
-                        check(await a.locator(".more-row:visible").count() == 5, f"{scheme} {w} px: the five rows of the menu on screen")
+                        # 2.117.0: com a barra lateral (1000 px ou mais), os Gráficos e o Relatório ficam só nela
+                        want = 3 if w >= 1000 else 5
+                        rows_on = await a.locator(".more-row:visible").count()
+                        check(rows_on == want, f"{scheme} {w} px: the {want} rows of the menu on screen ({rows_on})")
                     if p.startswith("/config"):
                         check(await a.locator(".more-tabs button:visible").count() == 4 and await a.locator(".uplink:visible").count() == 1, f"{scheme} {w} px {p}: ‹ Mais and the four tabs on screen")
                     if w >= 1000:
+                        # 2.109.0: os Gráficos têm a linha deles na barra lateral
                         cur = await a.locator(".side-link[aria-current='page']").inner_text()
-                        check(cur.strip() == "Mais", f"{scheme} computer {p}: Mais lit in the sidebar")
+                        lit_want = "Gráficos" if p == "/graficos" else "Mais"
+                        check(cur.strip() == lit_want, f"{scheme} computer {p}: {lit_want} lit in the sidebar ({cur.strip()})")
                     shot = {(390, "/mais"): "menu", (390, "/config"): "config", (390, "/listas"): "listas", (320, "/config/dados"): "dados-320", (320, "/mais"): "menu-320", (1200, "/mais"): "menu-pc", (1200, "/config"): "config-pc", (390, "/graficos"): "graficos"}.get((w, p))
                     if shot: await pg.screenshot(path=f"{SP}/shots/rvmn-{shot}-{scheme}.png")
                 await a.evaluate("(el) => el._go('')")

@@ -257,8 +257,9 @@ async def main():
                     boxes = {i: await a.locator(f"#{i}").bounding_box() for i in ("g-listas", "g-rooms", "g-equips", "g-prazos", "g-quem")}
                     xs = sorted({round(bx["x"]) for bx in boxes.values()})
                     check(len(xs) == 2 and len({round(bx["width"]) for bx in boxes.values()}) == 1 and boxes["g-listas"]["y"] == min(bx["y"] for bx in boxes.values()), f"{scheme} computer: two columns of the same width, Por lista first ({boxes})")
+                    # 2.109.0: os Gráficos têm a linha deles na barra lateral (antes, o Mais)
                     cur = await a.locator(".side-link[aria-current='page']").inner_text()
-                    check(cur.strip() == "Mais", f"{scheme} computer: Mais lit in the sidebar")
+                    check(cur.strip() == "Gráficos", f"{scheme} computer: Gráficos lit in the sidebar ({cur.strip()})")
                 await shot(pg, a, f"rvg-{w}-{scheme}")
             await ctx.close()
         check(not errs, f"no page errors {errs[:3]}")

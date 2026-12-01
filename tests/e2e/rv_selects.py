@@ -109,20 +109,28 @@ async def main():
             await a.locator(".more-row", has_text="Configurações").click(); await pg.wait_for_timeout(500)
             await tap(pg, sel); await tap(pg, pg.locator(".ss-opt").first); await pg.wait_for_timeout(800)
             check(prefs().get("voice_engine") in (None, ""), f"{scheme}: automatic again")
-            # ---- the report: the same sheet, no hidden lists
+            # ---- the report (2.124.0: a tela do app, com a lista na .rep-tools): the same sheet, no hidden lists
             await a.locator(".tab", has_text="Mais").click(); await pg.wait_for_timeout(400)
-            await a.locator(".more-row", has_text="Relatório de pendências").click(); await pg.wait_for_load_state("load"); await pg.wait_for_timeout(700)
-            rsel = pg.locator(".barra select")
+            await a.locator(".more-row", has_text="Relatório de pendências").click()
+            await pg.locator("rel-corpo main > section").first.wait_for()
+            rsel = a.locator(".rep-tools select")
             names = await rsel.locator("option").all_inner_texts()
             check(hidden and hidden not in names and not any("oculta" in n for n in names), f"{scheme}: the report doesn't offer the hidden list ({hidden}: {names})")
             await tap(pg, rsel)
             sheet = pg.locator(".ss-wrap.in .ss-sheet")
-            check(await sheet.count() == 1 and (await sheet.locator(".ss-head b").inner_text()).strip() == "Listas", f"{scheme}: the report opens the sheet too")
+            ss_t = (await sheet.locator(".ss-head b").inner_text()).strip()
+            check(await sheet.count() == 1 and ss_t == "Listas do relatório", f"{scheme}: the report opens the sheet too ({ss_t})")
             bg = await sheet.evaluate("(s) => getComputedStyle(s).backgroundColor")
             check(bg == ("rgb(28, 28, 28)" if scheme == "dark" else "rgb(255, 255, 255)"), f"{scheme}: in the colors of the page ({bg})")
             await pg.screenshot(path=f"{SP}/shots/rvss-report-{scheme}.png")
-            await tap(pg, sheet.locator(".ss-opt").nth(1)); await pg.wait_for_load_state("load"); await pg.wait_for_timeout(700)
-            check("lista=todo." in pg.url and await pg.locator("main > section").count() == 1, f"{scheme}: one list ({pg.url})")
+            await tap(pg, sheet.locator(".ss-opt").nth(1))
+            try:
+                await pg.wait_for_function("() => document.querySelector('resolvia-panel').renderRoot.querySelector('rel-corpo').shadowRoot.querySelectorAll('main > section').length === 1")
+                one = True
+            except Exception:
+                one = False
+            lista = await a.evaluate("(el) => el._repLista || ''")
+            check(one and lista.startswith("todo."), f"{scheme}: one list ({lista})")
             check(not errs, f"{scheme}: no page errors {errs}")
             await ctx.close()
         # ---- a computer: a card in the middle; the mouse and the keyboard

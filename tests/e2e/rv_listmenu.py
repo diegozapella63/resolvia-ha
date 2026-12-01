@@ -115,8 +115,9 @@ async def main():
         got = await cards()
         check("Casa" not in got and "Shopping list" in got, f"hidden from the start screen, the others still there ({got})")
         await go("/listas")
-        mais = await a.locator(".page").first.inner_text()
-        check("1 oculta" in mais, "Mais › Listas counts it as hidden")
+        # 2.110.0: sem a linha «N listas · 1 oculta» embaixo do título; a oculta fica em Inativas (1), no fim
+        inativas = " ".join((await a.locator(".page .inact-head[data-fold='mais-listas']").inner_text()).split())
+        check(inativas == "Inativas (1)", f"Mais › Listas counts it as hidden ({inativas})")
         await personalizar()
         mostrar = sheet.locator(".row:has(.label:text-is('Mostrar no início')) input")
         check(not await mostrar.is_checked(), "Personalizar: Mostrar no início off")

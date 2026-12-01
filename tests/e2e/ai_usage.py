@@ -84,7 +84,8 @@ async def run(app):
             if app == "resolvia":
                 await root.locator(".tab", has_text="Buscar").click(); await pg.wait_for_timeout(400)
                 st = await root.locator(".page").first.inner_text()
-                check("acentos" not in st and "Em " in st, "ResolvIA: Buscar without the accents note")
+                # 2.108.2: o Buscar não tem mais a linha «Em N listas» embaixo do título
+                check("acentos" not in st and "Buscar" in st, "ResolvIA: Buscar without the accents note")
             check(not errs, f"{name}: no page errors {errs}")
             await b.close()
     finally:

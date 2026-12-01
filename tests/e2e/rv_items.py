@@ -214,7 +214,9 @@ async def main():
         # Sem prazo, and the notes cleared
         await open_edit("Comprar pilhas AA")
         await pg.locator(".sheet .pick", has_text="Sem prazo").click()
-        await tas.nth(1).fill("")
+        # 2.107.4 («nada abre o teclado sozinho»): no celular, o foco num campo só vem do toque nele; o fill("") apaga com o
+        # Delete, que precisa do foco
+        await tas.nth(1).click(); await tas.nth(1).fill("")
         await pg.locator(".sheet .btn.primary").click(); await pg.wait_for_timeout(700)
         it = await item("Comprar pilhas AA")
         check("due" not in it and "description" not in it, f"no deadline, no notes ({it})")
@@ -224,11 +226,14 @@ async def main():
         await tas.nth(0).fill("Comprar pilhas AAA"); await tas.nth(0).press("Enter"); await pg.wait_for_timeout(700)
         check(await pg.locator(".sheet").count() == 0 and await item("Comprar pilhas AAA"), "Enter in the text saves")
         await open_edit("Comprar pilhas AAA")
-        await tas.nth(0).fill("Não salvar isto"); await tas.nth(0).press("Escape"); await pg.wait_for_timeout(400)
-        check(await pg.locator(".sheet").count() == 0 and await item("Comprar pilhas AAA"), "Escape closes without saving")
+        # 2.108.0: com uma mudança, o Esc e o toque fora perguntam «Salvar as mudanças?»; o Descartar fecha sem salvar
+        await tas.nth(0).fill("Não salvar isto"); await tas.nth(0).press("Escape")
+        await pg.locator(".sair-descartar").click(); await pg.wait_for_timeout(400)
+        check(await pg.locator(".sheet").count() == 0 and await item("Comprar pilhas AAA"), "Escape asks, and Descartar closes without saving")
         await open_edit("Comprar pilhas AAA")
-        await tas.nth(0).fill("Nem isto"); await pg.locator(".scrim").click(position={"x": 200, "y": 60}); await pg.wait_for_timeout(400)
-        check(await pg.locator(".sheet").count() == 0 and await item("Comprar pilhas AAA"), "tapping outside closes without saving")
+        await tas.nth(0).fill("Nem isto"); await pg.locator(".scrim").click(position={"x": 200, "y": 60})
+        await pg.locator(".sair-descartar").click(); await pg.wait_for_timeout(400)
+        check(await pg.locator(".sheet").count() == 0 and await item("Comprar pilhas AAA"), "tapping outside asks, and Descartar closes without saving")
 
         # ---- complete, Desfazer, uncheck
         await row("Comprar pilhas AAA").locator(".check").click(); await pg.wait_for_timeout(250)

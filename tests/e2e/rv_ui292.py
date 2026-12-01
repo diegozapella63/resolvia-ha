@@ -110,7 +110,9 @@ async def main():
         await pg.locator(".sheet .imp-tile", has_text="Colar mensagem").click(); await pg.wait_for_timeout(400)
         check("Colar mensagem" in await pg.locator(".sheet h3").inner_text(), "Colar mensagem opens the paste step")
         await pg.locator(".sheet .icon-btn.back").click(); await pg.wait_for_timeout(300)
-        check(await pg.locator(".sheet .imp-tile").count() == 3, "the import sheet uses the same tiles")
+        # 2.114.0: aberto do Novo item, o Colar mensagem é uma janela por cima dele, e a seta volta para o Novo item
+        h3 = (await pg.locator(".sheet h3").last.inner_text()).strip()
+        check("Novo item" in h3 and await pg.locator(".sheet .imp-tiles:not(.photo-tiles) .imp-tile").count() == 3, f"the arrow goes back to Novo item, with the same tiles ({h3})")
         await pg.screenshot(path=f"{SP}/shots/rvu-import.png")
         check(not errs, f"no page errors {errs}")
         await b.close()

@@ -141,11 +141,12 @@ async def main():
         # the item sheet: Equipamento, grouped by room; picking it fills the room
         await a.evaluate("(el) => el._openAdd('todo.casa')"); await pg.wait_for_timeout(400)
         eq = sheet.locator(".field:has(.flabel:text-is('Equipamento')), .field:has(.flabel:text-is('Equipamentos'))")
-        check(await eq.locator("input[aria-label='Buscar equipamento']").count() == 1 and "busque entre 3 equipamentos" in await eq.inner_text(), "Equipamento: a search, and how many there are")
+        # 2.123.0: toda busca diz só «Procurar»; o aria-label diz o quê
+        check(await eq.locator("input[aria-label='Procurar equipamento']").count() == 1 and "busque entre 3 equipamentos" in await eq.inner_text(), "Equipamento: a search, and how many there are")
         # a room chosen: only its items
         await sheet.locator(".pick.room", has_text="Cozinha").click(); await pg.wait_for_timeout(200)
         names = [t.strip() for t in await eq.locator(".eq-row b").all_inner_texts()]
-        check(names == ["Geladeira"] and await eq.locator("input").get_attribute("placeholder") == "Buscar em Cozinha…", f"Cozinha: only its items ({names})")
+        check(names == ["Geladeira"] and await eq.locator("input").get_attribute("aria-label") == "Procurar em Cozinha", f"Cozinha: only its items ({names})")
         await eq.screenshot(path=f"{T}/picker-room.png")
         await eq.locator("input").fill("chuv"); await pg.wait_for_timeout(200)
         await eq.screenshot(path=f"{T}/picker-other.png")

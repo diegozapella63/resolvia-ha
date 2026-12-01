@@ -99,8 +99,14 @@ async def main():
         await pg.go_back(); await pg.wait_for_timeout(700)
         check(await a.locator(".sair-caixa").count() == 1 and await a.locator(".sheet").count() == 1, "Back with a change asks (the window stays)")
         await pg.go_back(); await pg.wait_for_timeout(700)
-        check(await a.locator(".sair-caixa").count() == 0 and await a.locator(".sheet").count() == 1, "Back again closes the question and keeps editing")
-        await pg.go_back(); await pg.wait_for_timeout(700)
+        # 2.114.0 (o dono: "O voltar deve fechar a tela"): o Voltar de novo, com a pergunta aberta, fecha a janela sem salvar
+        check(await a.locator(".sair-caixa").count() == 0 and await a.locator(".sheet").count() == 0, "Back again, with the question open, closes the window")
+        check(await a.evaluate("el => el._list('todo.casa').name") != "Casa nova", "Back did not save")
+        check(await a.evaluate("el => el._view().name") == "listas", "still on Listas after Back")
+        # Descartar pela pergunta
+        await a.evaluate("el => el._openCustomize(el._list('todo.casa'))"); await pg.wait_for_timeout(400)
+        await a.evaluate("el => el._setForm({ name: 'Casa nova' })"); await pg.wait_for_timeout(200)
+        await a.locator(".sheet .icon-btn[aria-label='Fechar']").first.click()
         await a.locator(".sair-descartar").click(); await pg.wait_for_timeout(600)
         check(await a.locator(".sheet").count() == 0, "Descartar closes")
         check(await a.evaluate("el => el._list('todo.casa').name") != "Casa nova", "Descartar did not save")
