@@ -1,5 +1,9 @@
 # Mudanças
 
+## 2.126.1
+
+- Correção: no celular, o teclado não abre mais sozinho logo depois que uma janela abre. Havia um instante em que o app ainda conseguia pôr o cursor num campo sem você tocar nele.
+
 ## 2.126.0
 
 - **Adicionar pelo CorrerIA**: com **Usar com o CorrerIA** ligado, o **Adicionar** do CorrerIA abre a janela do **Novo item** daqui por cima dele, a mesma do + do app. **Adicionar** salva no Home Assistant e o CorrerIA diz «Salvo no ResolvIA». O X e o Voltar fecham sem salvar; se você mudou algo, antes vem a pergunta **Salvar as mudanças?**
