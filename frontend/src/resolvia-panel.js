@@ -3308,6 +3308,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
             <div class="it-text">${item.summary || ""}</div>
             ${this._roomIdOf(l.id, item.summary) || this._equipIdOf(l.id, item.summary) || this._externalOf(l.id, item.summary) ? html`<div class="chips">${this._renderExternalTag(l.id, item)} ${this._renderRoomTag(l.id, item)} ${this._renderEquipTag(l.id, item)}</div>` : nothing}
           </div>
+          ${this._renderPointsTag(l.id, item)}
         </div>
       `;
     }
@@ -3320,7 +3321,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
           <div class="it-text">${this._renderText(item.summary || "", opts.query)}</div>
           ${stripMark(item.description) ? html`<div class="it-desc">${this._renderText(stripMark(item.description), opts.query)}</div>` : nothing}
           ${opts.why ? html`<div class="it-why">${icon(opts.whyIcon || "lightbulb")}<span>${opts.why}</span></div>` : nothing}
-          ${due || opts.showList || rule || this._pointsOf(l.id, item.summary, item.uid) || this._roomIdOf(l.id, item.summary) || this._equipIdOf(l.id, item.summary) || this._externalOf(l.id, item.summary) || this._photosOf(l.id, item.summary).length
+          ${due || opts.showList || rule || this._roomIdOf(l.id, item.summary) || this._equipIdOf(l.id, item.summary) || this._externalOf(l.id, item.summary) || this._photosOf(l.id, item.summary).length
             ? html`<div class="chips">
                 ${opts.showList ? html`<span class="tag list">${l.icon ? icon(l.icon) : nothing}${clip(l.name, 24)}</span>` : nothing}
                 ${this._renderExternalTag(l.id, item)} ${this._renderRoomTag(l.id, item)} ${this._renderEquipTag(l.id, item)} ${this._renderPhotoTag(l.id, item)}
@@ -3329,10 +3330,11 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
                     ? html`<span class="tag info" title=${l.canDue ? "Prazos desligados: a data é só informação" : "Data da integração, não é prazo"}>${icon("clock-fading")}${due.text}</span>`
                     : html`<span class="tag ${due.tone === "late" ? "late" : due.tone === "today" ? "today" : ""}">${icon(due.time ? "clock" : "calendar")}${due.text}</span>`
                   : nothing}
-                ${rep} ${this._renderPointsTag(l.id, item)}
+                ${rep}
               </div>`
             : nothing}
         </div>
+        ${/* 2.125.1: os pontos do lado do nome, antes da alça, como na CronologIA */ ""}${this._renderPointsTag(l.id, item)}
         ${opts.draggable
           ? html`<button class="grip" tabindex="-1" aria-label="Arrastar para reordenar" @pointerdown=${(e) => this._dragStart(e, l, item)} @click=${(e) => e.preventDefault()}>${icon("grip-vertical")}</button>`
           : nothing}
@@ -4856,7 +4858,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
           }}>${icon("plus")}<span>Adicionar linha</span></button>
         </div>
         ${ai.images
-          ? html`<div class="more-row">
+          ? html`<div class="mais-fotos">
               <button class="pick" @click=${() => this._pickFiles("photos")}>${icon("images")}<span>Mais fotos</span></button>
               <button class="pick" @click=${() => this._openCamera()}>${icon("scan-text")}<span>Digitalizar mais</span></button>
             </div>`

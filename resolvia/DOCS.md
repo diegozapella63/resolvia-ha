@@ -161,7 +161,7 @@ Depende da integração da lista. A Lista de tarefas local aceita tudo (prazo, h
 Com o **CronologIA** no mesmo Home Assistant, a integração com o ResolvIA ligada lá (CronologIA › Mais › Integrações › Tarefas do ResolvIA › Usar a integração, desligada por padrão desde a 1.16.0) e o placar ligado (CronologIA › Recompensas), as tarefas daqui podem valer pontos:
 
 1. Em **Mais › Configurações › Integrações › Recompensas**, ligue **Usar recompensas** (começa desligado; desligado, o card mostra só a chave e nada vai para o placar). Ligado, aparece se o placar do CronologIA foi encontrado, quem participa e para quem vão os pontos neste usuário.
-2. Abra uma tarefa e escolha **Pontos para quem concluir** (+5, +10, +20, +30, +50 ou outro valor). A tarefa passa a mostrar o troféu com os pontos.
+2. Abra uma tarefa e escolha **Pontos para quem concluir** (+5, +10, +20, +30, +50 ou outro valor). A tarefa passa a mostrar os pontos (**+10**, em dourado) do lado do nome, como na CronologIA: na lista, no Buscar e no Agora.
 3. Ao concluir, os pontos vão para o placar: para a pessoa ligada ao seu usuário do Home Assistant, ou para quem você escolher em **Quem fez?**. Com duas pessoas no placar, o aviso de baixo tem **Foi** e o nome da outra, para trocar; desmarcar a tarefa tira os pontos do dia.
 
 Os pontos ficam pelo nome da tarefa em cada lista, então valem também quando uma tarefa que se repete volta. A mesma tarefa no mesmo dia conta uma vez só, mesmo concluída no CronologIA. Concluir pela Alexa ou pela tela padrão do Home Assistant não dá pontos (o app não sabe quem foi).

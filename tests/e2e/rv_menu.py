@@ -40,6 +40,24 @@ OVER = """(el) => {
   return bad.slice(0, 4);
 }"""
 
+# 2.125.1: where each row of the menu Mais starts and ends (the thin line above it, or the top of the card past its
+# padding, and the line below it, or the bottom of the card before its padding), where its content (the icon and the
+# text) is, and the padding of the card above the first row and below the last
+MENU_GEO = """(el) => {
+  const card = el.renderRoot.querySelector(".more-menu");
+  const c = card.getBoundingClientRect(), cs = getComputedStyle(card);
+  const px = (v) => parseFloat(v) || 0;
+  const top = c.top + px(cs.borderTopWidth) + px(cs.paddingTop), bottom = c.bottom - px(cs.borderBottomWidth) - px(cs.paddingBottom);
+  const rows = [...card.querySelectorAll(".more-row")].filter((r) => r.offsetParent);
+  return { pad: [px(cs.paddingTop), px(cs.paddingBottom)], rows: rows.map((r, k) => {
+    const b = r.getBoundingClientRect();
+    const ic = r.querySelector(".mais-ic").getBoundingClientRect(), mb = r.querySelector(".mb").getBoundingClientRect();
+    const sep1 = k ? b.top + px(getComputedStyle(r).borderTopWidth) : top;
+    const sep2 = k < rows.length - 1 ? rows[k + 1].getBoundingClientRect().top : bottom;
+    return { sep1, sep2, top: Math.min(ic.top, mb.top), bottom: Math.max(ic.bottom, mb.bottom) };
+  }) };
+}"""
+
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
@@ -174,6 +192,18 @@ async def main():
                         want = 3 if w >= 1000 else 5
                         rows_on = await a.locator(".more-row:visible").count()
                         check(rows_on == want, f"{scheme} {w} px: the {want} rows of the menu on screen ({rows_on})")
+                        # 2.125.1 (o dono: "a tela de mais do resolvia está com os caras desalinhados, veja… do correria,
+                        # tudo alinhado certinho"): every row the same height, the icon and the text in its middle (the same
+                        # space above and below, to the thin line or to the edge of the card), the card ending after the last
+                        g = await a.evaluate(MENU_GEO)
+                        alto = [round(r["sep2"] - r["sep1"], 1) for r in g["rows"]]
+                        folga = [(round(r["top"] - r["sep1"], 1), round(r["sep2"] - r["bottom"], 1)) for r in g["rows"]]
+                        # the same height for the same content (on the phone a long line can take two lines of text)
+                        por_texto = {}
+                        for r, h in zip(g["rows"], alto): por_texto.setdefault(round(r["bottom"] - r["top"]), []).append(h)
+                        iguais = all(max(hs) - min(hs) <= 1 for hs in por_texto.values()) and (w < 1000 or len(por_texto) == 1)
+                        check(iguais and all(abs(c - b_) <= 2 for c, b_ in folga), f"{scheme} {w} px: the rows of Mais the same height, the content in the middle ({alto}, {folga})")
+                        check(g["pad"][0] == g["pad"][1] <= 8, f"{scheme} {w} px: the card of Mais ends right after the last row ({g['pad']})")
                     if p.startswith("/config"):
                         check(await a.locator(".more-tabs button:visible").count() == 4 and await a.locator(".uplink:visible").count() == 1, f"{scheme} {w} px {p}: ‹ Mais and the four tabs on screen")
                     if w >= 1000:

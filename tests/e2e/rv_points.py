@@ -102,7 +102,13 @@ async def main():
         check(stored()["points"] == {"todo.casa": {"passar pano na casa": 10}}, f"points saved ({stored().get('points')})")
         check(presence()["pontos"] == {"todo.casa": {"passar pano na casa": 10}}, "and published for the CronologIA")
         row = A.locator(".items .item", has_text="Passar pano")
-        check((await row.locator(".tag.pts").inner_text()).strip() == "+10", "+10 chip on the task")
+        # 2.125.1 (o dono: "se eu coloco os pontos, deve mostrar do lado +5 +150, etc... igual o cronologia e o correria
+        # mostram"): the golden +N to the right of the name, before the handle, on the line of the name; not among the tags
+        check((await row.locator(":scope > .pts").inner_text()).strip() == "+10" and await row.locator(".chips .pts").count() == 0, "+10 beside the name of the task (2.125.1)")
+        geo = await row.evaluate("(r) => { const b = (s) => r.querySelector(s).getBoundingClientRect(); const p = b(':scope > .pts'), t = b('.it-text'), g = b('.grip'); return { p: [p.left, p.right, p.top], t: [t.right, t.top], g: g.left }; }")
+        check(geo["p"][0] >= geo["t"][0] and geo["p"][1] <= geo["g"] + 1 and abs(geo["p"][2] - geo["t"][1]) <= 4, f"right of the name, before the handle, on its line ({geo})")
+        ink = await row.locator(":scope > .pts").evaluate("(e) => getComputedStyle(e).color")
+        check(ink == "rgb(242, 193, 78)", f"golden, like the CronologIA (dark theme: {ink})")
         # complete as Davi
         await row.locator(".check").click()
         await wait_for(lambda: any(e["data"].get("acao") == "somar" and e["data"].get("quem") == "Davi" and e["data"].get("pontos") == 10 and e["data"]["chave"].startswith("resolvia|todo.casa|") and e["data"]["chave"].endswith(today) for e in events()), "completing sends +10 for Davi to the CronologIA")
@@ -145,6 +151,19 @@ async def main():
         await A.locator(".sheet").get_by_role("button", name="+5", exact=True).click()
         await A.locator(".sheet .btn.primary").click(); await A.wait_for_timeout(900)
         check(stored()["points"]["todo.casa"].get("lavar a louca") == 5, "points on a new item")
+        # 2.125.1: a long name on the phone: the name breaks the line, the +150 stays whole beside it (it never shrinks)
+        longo = "Lavar o quintal inteiro, varrer as folhas e recolher os brinquedos do cachorro"
+        el = A.locator("resolvia-panel")
+        await el.evaluate("(el, t) => el._call('add_item', { item: t }, 'todo.casa')", longo); await A.wait_for_timeout(800)
+        await el.evaluate("(el, t) => el._setTaskPoints('todo.casa', t, 150)", longo); await A.wait_for_timeout(800)
+        lrow = A.locator(".items .item", has_text="Lavar o quintal")
+        g = await lrow.evaluate("(r) => { const b = (s) => r.querySelector(s).getBoundingClientRect(); const p = b(':scope > .pts'), t = b('.it-text'); return { txt: r.querySelector(':scope > .pts').textContent.trim(), p: [p.left, p.right, p.width], t: [t.right, t.height], row: r.getBoundingClientRect().right, lh: parseFloat(getComputedStyle(r.querySelector('.it-text')).lineHeight), wide: document.documentElement.scrollWidth - innerWidth }; }")
+        check(g["txt"] == "+150" and g["p"][2] >= 46 and g["p"][0] >= g["t"][0] and g["p"][1] <= g["row"] and g["t"][1] > g["lh"] * 1.5 and g["wide"] <= 0, f"412 px, a long name: it breaks the line and +150 stays whole beside it ({g})")
+        await lrow.scroll_into_view_if_needed(); await A.screenshot(path=f"{SP}/shots/rvp-pontos-lado.png")
+        # the same on Agora (the rows of Comece por aqui and of the deadlines)
+        await A.locator(".tab", has_text="Agora").click(); await A.wait_for_timeout(700)
+        now = [t.strip() for t in await A.locator(".now-cards .item > .pts").all_inner_texts()]
+        check("+20" in now, f"Agora: the points beside the name too (Trocar filtro do ar, for today: {now})")
         # Dados: the points go in the export
         snap = json.loads(urllib.request.urlopen(URL + "api/export/json").read())
         check(snap.get("points", {}).get("todo.casa", {}).get("lavar a louca") == 5, "points in the JSON export")
@@ -156,7 +175,7 @@ async def main():
         check(presence()["pontos"] == {}, "off: nothing published")
         await A.goto(LISTAS); await A.wait_for_timeout(1000)
         await A.locator(".list-card", has_text="Casa").click(); await A.wait_for_timeout(500)
-        check(await A.locator(".tag.pts").count() == 0, "off: no chips")
+        check(await A.locator(".item > .pts").count() == 0 and await A.locator(".tag.pts").count() == 0, "off: no points on the rows (2.125.1)")
         n0 = len(events())
         await A.locator(".items .item:not(.done)", has_text="Lavar a louça").locator(".check").click(); await A.wait_for_timeout(1000)
         check(len(events()) == n0, "off: completing sends nothing")

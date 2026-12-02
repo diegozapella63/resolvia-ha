@@ -893,6 +893,29 @@ export const styles = css`
   :host([dark]) .tag.pts {
     color: #f2c14e;
   }
+  /* 2.125.1 (o dono: "se eu coloco os pontos, deve mostrar do lado +5 +150… igual o cronologia e o correria mostram"): na
+     linha da tarefa, à direita do nome e antes da alça, o +N dourado da CronologIA; nunca encolhe (o nome quebra a linha) */
+  .item > .pts {
+    flex: none;
+    min-width: 46px;
+    padding: 1px 8px;
+    border-radius: 10px;
+    text-align: center;
+    font-family: var(--rv-display);
+    font-weight: 700;
+    font-size: 15px;
+    line-height: 20px;
+    background: color-mix(in srgb, #e0a100 18%, transparent);
+    color: #9a6b00;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  :host([dark]) .item > .pts {
+    color: #f2c14e;
+  }
+  .item.done > .pts {
+    opacity: 0.55;
+  }
   .who-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
@@ -3242,7 +3265,9 @@ export const styles = css`
     background: rgba(255, 255, 255, 0.18);
     color: rgba(255, 255, 255, 0.6);
   }
-  .more-row {
+  /* the Mais fotos and the Digitalizar mais of Ler com IA. 2.125.1: era .more-row, o nome das linhas do Mais, e esta regra
+     (que vinha depois) passava por cima delas: a margem de -6 px em cima e 18 px embaixo deixava o conteúdo no alto */
+  .mais-fotos {
     display: flex;
     gap: 8px;
     flex-wrap: wrap;

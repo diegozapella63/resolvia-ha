@@ -123,9 +123,12 @@ export const PointsMixin = (Base) =>
 
     // ---------------------------------------------------------------- render
 
+    /** 2.125.1 (o dono: "se eu coloco os pontos, deve mostrar do lado +5 +150, etc... igual o cronologia e o correria
+     *  mostram"): na linha da tarefa, à direita do nome e antes da alça, o +N dourado da CronologIA (o .pts); só quando a
+     *  tarefa dá pontos agora (as Recompensas ligadas e o placar do CronologIA ativo). */
     _renderPointsTag(listId, item) {
       const n = this._pointsOf(listId, item.summary, item.uid);
-      return n ? html`<span class="tag pts" title="${n} pontos para quem concluir">${icon("trophy")}+${n}</span>` : nothing;
+      return n ? html`<span class="pts" title="${n} pontos para quem concluir" aria-label="${n} pontos">+${n}</span>` : nothing;
     }
 
     /** Item sheet: Pontos para quem concluir (when the points are on). */

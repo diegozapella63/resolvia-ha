@@ -2,7 +2,7 @@
 import "./_lit.mjs";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { text, click, fire, labels, controls, fakeHass, hostOf } from "./_lit.mjs";
+import { text, click, fire, labels, controls, render, fakeHass, hostOf } from "./_lit.mjs";
 import { PointsMixin, POINT_PICKS, stripMark, markOf } from "../frontend/src/points.js";
 
 const Panel = hostOf(PointsMixin);
@@ -163,6 +163,16 @@ describe("points: on the screen", () => {
     assert.equal(text(panel()._renderPointsTag("todo.casa", { summary: "Lavar louça" })), "+10");
     assert.equal(text(panel()._renderPointsTag("todo.casa", { summary: "x" })), "");
     assert.equal(text(panel(pts({ on: false }))._renderPointsTag("todo.casa", { summary: "Lavar louça" })), "");
+  });
+  it("2.125.1: the +N beside the name, like the CronologIA (the owner: \"deve mostrar do lado +5 +150, etc... igual o cronologia e o correria mostram\")", () => {
+    // the golden .pts of the row, only the number (no trophy), saying what it is
+    assert.equal(render(panel()._renderPointsTag("todo.casa", { summary: "Tirar o lixo" })).html, '<span class="pts" title="5 pontos para quem concluir" aria-label="5 pontos">+5</span>');
+    assert.equal(text(panel(pts({ points: { "todo.casa": { "trocar a caixa d'agua": 150 } } }))._renderPointsTag("todo.casa", { summary: "Trocar a caixa d'água" })), "+150");
+    // a task of the CronologIA: its own points
+    assert.equal(text(panel()._renderPointsTag("todo.casa", { summary: "qualquer", uid: "u9" })), "+30");
+    // Recompensas off, or the scoreboard of the CronologIA off: nothing on the row
+    assert.equal(render(panel(pts({ on: false }))._renderPointsTag("todo.casa", { summary: "Tirar o lixo" })).html, "");
+    assert.equal(render(panel(pts({ placar: { ...PLACAR, ativo: false } }))._renderPointsTag("todo.casa", { summary: "qualquer", uid: "u9" })).html, "");
   });
   it("the item sheet field: hidden for tasks of the CronologIA and with points off", () => {
     assert.equal(text(panel()._renderPointsField({ mirrored: true })), "");

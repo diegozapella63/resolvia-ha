@@ -1,5 +1,10 @@
 # Mudanças
 
+## 2.125.1
+
+- **Mais**: as linhas (Listas, Configurações, Sobre…) ficaram alinhadas, com o ícone, o nome e a frase no meio da linha e o mesmo espaço em cima e embaixo; o cartão termina logo depois da última. Antes o conteúdo ficava colado no alto, com um vão embaixo.
+- Uma tarefa que vale pontos mostra o **+5**, **+150**… dourado do lado do nome, antes da alça, como na CronologIA: na lista, no Buscar e no Agora. Só com as **Recompensas** ligadas e o placar do CronologIA ativo. Um nome longo quebra a linha, e os pontos continuam inteiros do lado.
+
 ## 2.125.0
 
 - No computador, o resumo das listas (**Atrasados**, **Para hoje**, **Próximo prazo** e **Mais cheia**) fica no **Agora**, ao lado da folha do caderno, como no Início do InventarIA: um embaixo do outro, na altura do meio da folha. Também aparece com tudo resolvido.
