@@ -8,6 +8,30 @@ import asyncio, subprocess, os, json, time, shutil, re
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 from playwright.async_api import async_playwright
+from playwright.async_api import Locator as _Locator, Page as _Page
+
+# 2.126.1: no celular, o tecladoCalmo só deixa o app pôr o foco num campo depois do toque nele; o fill punha o foco sem tocar,
+# e o texto se perdia. Antes do fill, o toque no campo, como a pessoa faz.
+_loc_fill, _pg_fill = _Locator.fill, _Page.fill
+
+
+async def _loc_fill_toque(self, valor, **kw):
+    try:
+        await self.dispatch_event("pointerdown", {"pointerType": "touch"}, timeout=kw.get("timeout"))
+    except Exception:
+        pass
+    return await _loc_fill(self, valor, **kw)
+
+
+async def _pg_fill_toque(self, seletor, valor, **kw):
+    try:
+        await self.dispatch_event(seletor, "pointerdown", {"pointerType": "touch"}, timeout=kw.get("timeout"))
+    except Exception:
+        pass
+    return await _pg_fill(self, seletor, valor, **kw)
+
+
+_Locator.fill, _Page.fill = _loc_fill_toque, _pg_fill_toque
 SP = _os.environ["E2E_TMP"]
 REPO = RESOLVIA
 HA_PORT = _os.environ.get("E2E_HA_PORT", "8123")

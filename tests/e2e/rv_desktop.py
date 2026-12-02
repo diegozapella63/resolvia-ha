@@ -85,10 +85,11 @@ async def main():
         # fact a row), in the middle of the page's height
         await side.locator(".side-link", has_text="Agora").click(); await pg.wait_for_timeout(800)
         hero = await a.locator(".home-top > .hero").bounding_box()
-        facts = await a.locator(".home-top > .facts").bounding_box()
+        facts = await a.locator(".home-top > .home-side > .facts").bounding_box()  # 2.127.0: com o Procurar em cima, no .home-side
         check(hero and facts and facts["x"] >= hero["x"] + hero["width"] + 20, f"Agora: the summary beside the notebook page ({hero}, {facts})")
         mid = lambda bx: bx["y"] + bx["height"] / 2
-        check(abs(mid(hero) - mid(facts)) <= 3, f"Agora: the summary in the middle of the page's height ({mid(hero):.1f}, {mid(facts):.1f})")
+        lado = await a.locator(".home-top > .home-side").bounding_box()  # 2.127.0: o Procurar e o resumo, juntos, no meio da folha
+        check(abs(mid(hero) - mid(lado)) <= 3, f"Agora: the summary in the middle of the page's height ({mid(hero):.1f}, {mid(lado):.1f})")
         rows = a.locator(".home-top .fact-row")
         boxes = [await rows.nth(k).bounding_box() for k in range(await rows.count())]
         check(len(boxes) == 4 and len({round(bx["x"]) for bx in boxes}) == 1 and all(boxes[k + 1]["y"] >= boxes[k]["y"] + boxes[k]["height"] - 1 for k in range(3)),
