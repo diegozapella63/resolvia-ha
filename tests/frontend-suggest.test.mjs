@@ -65,6 +65,10 @@ class Base extends hostOf(PointsMixin, RoomsMixin, ExternalMixin) {
     const n = this._visible().reduce((k, l) => k + l.items.filter((i) => i.status !== "completed").length, 0);
     return html`<div class="hero">Folha ${n}</div>`;
   }
+  // 2.127.0: the Procurar of the panel (resolvia-panel.js › _renderHomeSearch), above the summary
+  _renderHomeSearch() {
+    return html`<form class="home-search"></form>`;  // sem texto: as contas do texto da tela ficam as mesmas
+  }
   _go(path) {
     this.went = path;
   }
@@ -285,7 +289,7 @@ describe("suggest: the page", () => {
     const p = dated();
     const { html: h } = render(p._renderSuggest());
     // the notebook page and the summary in the same .home-top, before the cards
-    assert.match(h, /<div class="home-top"><div class="hero">Folha 4<\/div><dl class="facts">/);
+    assert.match(h, /<div class="home-top"><div class="hero">Folha 4<\/div><div class="home-side"><form class="home-search"><\/form><dl class="facts">/); // 2.127.0: o Procurar em cima do resumo
     assert.ok(h.indexOf('class="home-top"') < h.indexOf('class="now-cards"'));
     const facts = p._renderHomeFacts(p._visible());
     // one row a fact: what is late (the first one and how many), for today, the next deadline (its day) and the fullest list
