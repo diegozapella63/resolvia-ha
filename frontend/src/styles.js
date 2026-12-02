@@ -3336,6 +3336,31 @@ export const styles = css`
     top: calc(16px + env(safe-area-inset-top, 0px));
     bottom: auto;
   }
+  /* 2.126.0 (o Adicionar do CorrerIA, ?novo=item&janela=1): a página é a janela (o CorrerIA põe a moldura): na página toda,
+     com o fundo do cartão, sem a sombra escura atrás e sem a alça */
+  .root.janela .scrim,
+  .root.janela .sheet .grab {
+    display: none;
+  }
+  .root.janela .sheet,
+  .root.janela .janela-vazia {
+    position: fixed;
+    inset: 0;
+    max-width: none;
+    max-height: none;
+    height: auto;
+    margin: 0;
+    overflow-y: auto;
+    background: var(--rv-surface);
+    border-radius: 0;
+    box-shadow: none;
+    animation: none;
+    padding: 18px 20px calc(22px + env(safe-area-inset-bottom, 0px));
+  }
+  .root.janela .toast,
+  .root.janela .toast.has-sheet {
+    left: 50%;
+  }
 
   @media (min-width: 700px) {
     .page {

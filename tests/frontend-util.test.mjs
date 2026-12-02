@@ -379,6 +379,14 @@ describe("2.86.1: the rest of the address the Home Assistant panel passes by mes
     assert.equal(haLink("/config"), null);
     assert.equal(haLink(""), null);
   });
+  it("2.126.0: haLink /novo/<tipo> (o Adicionar do CorrerIA sem a tela do app): o app com a janela de cadastro do tipo", () => {
+    assert.deepEqual(haLink("/novo/item"), { novo: "item" });
+    assert.deepEqual(haLink("/novo/consumivel"), { novo: "consumivel" }, "um tipo que o app não tem também vem (o app não abre nada)");
+    assert.equal(haLink("/novo/"), null);
+    assert.equal(haLink("/novo/Item"), null);
+    assert.equal(haLink("/novo/item/outra"), null);
+    assert.equal(haLink(`/novo/${"a".repeat(21)}`), null);
+  });
 });
 
 describe("deeplink: ?aba= opens a tab once", async () => {

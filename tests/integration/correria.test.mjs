@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { Stack, waitFor, items, rawPost, APP_VERSION } from "./_harness.mjs";
+import { TIPOS } from "../../frontend/src/janela.js";
 
 const ROUTE = "/api/integracao/ferramentas";
 const CASA = "todo.casa";
@@ -65,7 +66,8 @@ describe("CorrerIA on", () => {
 
   it("writes the file of the contract (600) with its own key, kept in /data/correria.key (600)", async () => {
     const j = await waitFor(() => fs.existsSync(file()) && conn(), { what: "correria.json" });
-    assert.deepEqual(Object.keys(j), ["app", "nome", "assunto", "url", "ip_url", "chave", "versao", "ferramentas", "gravado_em"]);
+    // 2.126.0: os novos (o Adicionar do CorrerIA) depois do endereço; a tela só depois de o app ser aberto pelo ingress
+    assert.deepEqual(Object.keys(j), ["app", "nome", "assunto", "url", "ip_url", "novos", "chave", "versao", "ferramentas", "gravado_em"]);
     assert.deepEqual([j.app, j.nome, j.url, j.ip_url, j.versao, j.ferramentas], ["resolvia", "ResolvIA", "http://resolvia.local:8099", null, APP_VERSION, ROUTE]);
     assert.equal(fs.statSync(file()).mode & 0o777, 0o600);
     const keyFile = path.join(stack.dirs.data, "correria.key");
@@ -238,6 +240,64 @@ describe("CorrerIA on", () => {
     assert.equal(res.status, 200);
     assert.equal(fs.existsSync(file()), false);
     assert.equal((await c.call("resolvia/correria/get")).on, false);
+  });
+});
+
+// 2.126.0 (o dono, no CorrerIA: "não queria escrever as telas do zero no correria para inserir, ele deveria abrir a tela do
+// próprio app"): o correria.json diz a tela do app no navegador (o X-Ingress-Path) e o que o + daqui cria pela janela.
+describe("2.126.0: o Adicionar do CorrerIA (a tela e os novos no correria.json)", () => {
+  const TELA = "/api/hassio_ingress/Tk3n-Ab_12345678";
+  const OUTRA = "/api/hassio_ingress/Zz9-novoToken_0001";
+  const ITEM = [{ tipo: "item", nome: "Item", ic: "list-checks" }];
+  const telaTxt = () => path.join(stack.dirs.data, "tela.txt");
+  before(() => c.call("resolvia/prefs/set_app", { prefs: { correria_on: true } }));
+
+  it("novos: o Item (o mesmo tipo que a janela da tela abre); a tela fica de fora enquanto o app não foi aberto pelo ingress", async () => {
+    const j = await waitFor(() => fs.existsSync(file()) && conn(), { what: "correria.json" });
+    assert.deepEqual(j.novos, ITEM);
+    assert.deepEqual(j.novos.map((n) => n.tipo), TIPOS);
+    assert.equal("tela" in j, false);
+    assert.equal(fs.existsSync(telaTxt()), false);
+  });
+
+  it("a tela: o X-Ingress-Path dos pedidos da tela, guardado em /data/tela.txt (600); mudou, o arquivo é gravado de novo", async () => {
+    assert.equal((await fetch(`${stack.appUrl}/`, { headers: { "x-ingress-path": `${TELA}/` } })).status, 200);
+    const j = await waitFor(() => conn().tela === TELA && conn(), { what: "a tela no correria.json" });
+    assert.deepEqual(Object.keys(j), ["app", "nome", "assunto", "url", "ip_url", "tela", "novos", "chave", "versao", "ferramentas", "gravado_em"]);
+    assert.deepEqual(j.novos, ITEM);
+    assert.equal(fs.readFileSync(telaTxt(), "utf8"), TELA);
+    if (process.platform !== "win32") assert.equal(fs.statSync(telaTxt()).mode & 0o777, 0o600);
+    // o ingress trocou o endereço (um token novo): o novo, por qualquer pedido da tela
+    await fetch(`${stack.appUrl}/resolvia.js`, { headers: { "x-ingress-path": OUTRA } });
+    await waitFor(() => conn().tela === OUTRA, { what: "o endereço novo" });
+    assert.equal(fs.readFileSync(telaTxt(), "utf8"), OUTRA);
+    // o que não é um endereço do ingress, e um pedido sem o cabeçalho, não mudam nada
+    await fetch(`${stack.appUrl}/`, { headers: { "x-ingress-path": "/outra/coisa" } });
+    await fetch(`${stack.appUrl}/`, { headers: { "x-ingress-path": "/api/hassio_ingress/../../etc" } });
+    await fetch(`${stack.appUrl}/`);
+    assert.equal(conn().tela, OUTRA);
+    assert.equal(fs.readFileSync(telaTxt(), "utf8"), OUTRA);
+  });
+
+  it("com as opções desligadas ou ligadas, o Item continua (ele não depende de opção); desligado, o arquivo sai; ligado de novo, a tela e os novos voltam", async () => {
+    await c.call("resolvia/prefs/set_app", { prefs: { due_off: true, points_on: false, repeat_on: false, rooms_on: false, equips_on: false, bens_on: false, owners_on: false, ai_off: true } });
+    await c.call("resolvia/prefs/set_app", { prefs: { correria_on: null } });
+    assert.equal(fs.existsSync(file()), false);
+    await c.call("resolvia/prefs/set_app", { prefs: { correria_on: true } });
+    assert.deepEqual([conn().tela, conn().novos], [OUTRA, ITEM]);
+    await c.call("resolvia/prefs/set_app", { prefs: { due_off: null, points_on: true, repeat_on: true, rooms_on: true, equips_on: true, ai_off: null } });
+    await c.call("resolvia/prefs/set_app", { prefs: { correria_on: null } });
+    await c.call("resolvia/prefs/set_app", { prefs: { correria_on: true } });
+    assert.deepEqual([conn().tela, conn().novos], [OUTRA, ITEM]);
+  });
+
+  it("depois de reiniciar, a tela guardada vai no arquivo antes de a tela ser aberta de novo", async () => {
+    await new Promise((r) => setTimeout(r, 600)); // as preferências no disco (o Store grava 400 ms depois; no Windows, o stop não espera)
+    fs.rmSync(file());
+    await stack.restartApp();
+    c = await stack.client();
+    const j = await waitFor(() => fs.existsSync(file()) && conn(), { what: "correria.json depois de reiniciar" });
+    assert.deepEqual([j.tela, j.novos], [OUTRA, ITEM]);
   });
 });
 

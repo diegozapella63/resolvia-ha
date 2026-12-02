@@ -60,8 +60,11 @@ export function watchHaPath(onPath, win = typeof window === "undefined" ? null :
   return () => win.removeEventListener("message", on);
 }
 
-/** The screen of a rest of address: /buscar, /buscar/comodo/<name> (the Buscar on a room), /minhas-listas; or null. */
+/** The screen of a rest of address: /buscar, /buscar/comodo/<name> (the Buscar on a room), /minhas-listas; or null.
+ *  2.126.0: /novo/<tipo> (o Adicionar do CorrerIA sem a tela do app): {novo: tipo}, o app com a janela de cadastro aberta. */
 export function haLink(p) {
+  const novo = /^\/novo\/([a-z_]{1,20})$/.exec(p || "");
+  if (novo) return { novo: novo[1] };
   const m = /^\/buscar(?:\/comodo\/(.+))?$/.exec(p || "");
   if (m) {
     let room = m[1] || "";

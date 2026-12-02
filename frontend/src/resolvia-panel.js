@@ -13,6 +13,7 @@ import { ICONS } from "./icons.js";
 import { MemoriaIaMixin, memoriaIaStyles } from "./memoria-ia.js";
 import { BuscaMixin, buscaStyles } from "./busca.js";
 import { GuardaMixin, guardaStyles } from "./guarda.js";
+import { JanelaMixin } from "./janela.js"; // 2.126.0: a janela de cadastro sozinha, no Adicionar do CorrerIA
 import { ensureFonts } from "./fonts.js";
 import { appIcon } from "./appicon.js";
 import { offFold } from "./offfold.js";
@@ -167,7 +168,7 @@ const IN_MORE = ["listas", "graficos", "relatorio", "config", "sobre"];
 // Novo/Editar item › Horário: Dia todo, this one or another (2.48.0)
 const DEFAULT_TIME = "08:00";
 
-class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin(ExternalMixin(ChatMixin(RoomsMixin(SuggestMixin(PointsMixin(DataMixin(LitElement)))))))))))) {
+class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin(ExternalMixin(ChatMixin(RoomsMixin(SuggestMixin(PointsMixin(DataMixin(LitElement))))))))))))) {
   static properties = {
     _photoView: { state: true }, // 2.81.0: a photo of a task opened big
     _busca: { state: true }, // 2.108.0: a busca rápida aberta ({chave: texto})
@@ -228,6 +229,11 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     this._prefs = { lists: {}, app: {} };
     this._prefsLoaded = false;
     this._prefsRemote = false;
+    // 2.126.0: ?novo=item&janela=1 (o Adicionar do CorrerIA): só a janela de cadastro, e o histórico na memória da página
+    // (antes de qualquer entrada)
+    this._janelaLer();
+    // a janela de cadastro espera as preferências (as listas ocultas): o fim do _loadPrefs
+    this._prefsPronto = new Promise((r) => (this._prefsFim = r));
     // 2.89.4: coming back from a page of the server (the Relatório), the app loads again: it opens where it was (the
     // place is in the history entry), not at the start
     this._path = (history.state && history.state.rvPath) || "";
@@ -395,6 +401,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     requestAnimationFrame(() => paintFieldVals(this.renderRoot));
     this._chatAfterRender();
     this._repLoad(); // 2.124.0: a parte do relatório, na tela do relatório
+    this._janelaVer(); // 2.126.0: os avisos da janela de cadastro sozinha (pronto, fechou)
     const view = this._view();
     // an address of Mais before 2.37 (/mais/dados): the new one in its place (/config/dados)
     if (view.old != null && changed.has("_path")) {
@@ -568,6 +575,11 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
       if (head) this._toggleFold(head);
       else this._toggleField(lab);
     });
+    // 2.126.0: a janela de cadastro sozinha (o Adicionar do CorrerIA): nada de abas nem de links do Home Assistant
+    if (this._janela) {
+      this._janelaComeca();
+      return;
+    }
     // the alert of Prazos (Avisar o que vence hoje) opens the app on Sugestões
     const tab = openTab();
     // Listas over the start (Voltar goes to it); the alert of Prazos opens the start itself
@@ -582,6 +594,8 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
         // 2.113.0: também as telas da barra lateral (a aba nova do botão do meio do mouse); 2.124.0: o /relatorio é uma delas
         const to = haLink(p) || (p === "/agora" ? { path: "", room: "" } : HA_TELAS.test(p) ? { path: p, room: "" } : null);
         if (!to) return;
+        // 2.126.0: /novo/item (o CorrerIA sem a tela do app): o app normal, com a janela de cadastro aberta
+        if (to.novo) return void this._novoPeloCaminho(to.novo);
         if (to.room) {
           this._openRoom = to.room;
           this._searchGroup = "comodo";
@@ -777,6 +791,19 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
       this._prefs = store.get(LOCAL_PREFS_KEY, { lists: {}, app: {} });
       this._prefsRemote = false;
     }
+    this._prefsFim();
+  }
+
+  /** 2.126.0: a janela de cadastro (o Adicionar do CorrerIA e o /novo/item) abre com as listas e as preferências já lidas. */
+  async _novoPronto() {
+    await this._prefsPronto;
+    await this.updateComplete;
+  }
+
+  /** O + desta tela: o Item, na lista da tela (numa lista, ela; fora, a última usada). */
+  _novoAbre() {
+    const v = this._view();
+    this._openAdd(v.name === "list" ? v.id : null);
   }
 
   async _saveListPrefs(id, changes) {
@@ -2127,6 +2154,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     if (!target || !items.length) return;
     store.set(LAST_LIST_KEY, target.id);
     this._releaseImages();
+    this._janelaSalva();
     this._closeSheet();
     this._haptic("success");
     let n = 0;
@@ -2139,6 +2167,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
         if (it.equip && this._equipsOn()) await this._setTaskEquip(it.dest, it.text.trim(), it.equip);
       } else break;
     }
+    if (this._janelaSalvou(n > 0, n === 1 ? items[0].text.trim() : plural(n, "item", "itens"), () => this._openSheet("import", f))) return;
     if (!n) return;
     const one = used.size === 1 ? this._list([...used][0]) : null;
     this._showToast(`${plural(n, "item adicionado", "itens adicionados")} ${one ? `em ${clip(one.name, 24)}` : `em ${used.size} listas`}`);
@@ -2284,6 +2313,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     if (f.mode === "add") {
       if (!target) return;
       store.set(LAST_LIST_KEY, target.id);
+      this._janelaSalva(); // 2.126.0: na janela do CorrerIA, o salvo vem depois (sem o fechou)
       this._closeSheet();
       this._haptic("light");
       const ok = await this._addFull(target, { summary, description, date: f.date, time: f.time });
@@ -2292,6 +2322,8 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
       if (ok) await this._saveTaskPlace(target.id, summary, f);
       if (ok) await this._saveTaskExternal(target.id, summary, f);
       if (ok) await this._saveTaskPhotos(target.id, summary, { ...f, photosOrig: [] });
+      // na janela do CorrerIA: o salvo (e, sem dar certo, a janela de novo, com o que estava)
+      if (this._janelaSalvou(ok, summary, () => this._openSheet("item", f))) return;
       if (ok && this._view().id !== target.id) this._showToast(`Adicionado em ${clip(target.name, 28)}`);
       return;
     }
@@ -2584,6 +2616,13 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
     const style =
       `--rv-accent:${local.fill};--rv-accent-ink:${dark ? local.fill : local.ink};` +
       `--rv-accent-soft:${hexToRgba(local.fill, dark ? 0.18 : 0.14)};--rv-accent-ink-light:${local.ink};`;
+    const extras = html`${this._renderSheet()} ${this._renderToast()} ${this._renderCamera()} ${this._renderPhotoView()}
+        ${this._canImport()
+          ? html`<input id="rv-photos" class="sr" type="file" accept="image/*,application/pdf" ?multiple=${!this._isHaAndroid()} tabindex="-1" aria-hidden="true" @change=${(e) => this._onFiles(e)} @cancel=${() => this._sobraSai()} />
+              <input id="rv-scan" class="sr" type="file" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true" @change=${(e) => this._onFiles(e)} @cancel=${() => this._sobraSai()} />`
+          : nothing}`;
+    // 2.126.0 (o Adicionar do CorrerIA): a página é só a janela, sem a barra de baixo, a lateral, o alto e a tela atrás
+    if (this._janela) return html`<div class="root janela" style=${style}>${this._renderJanelaVazia()} ${extras}</div>`;
     let page;
     if (view.name === "list") page = this._renderList(view.id);
     else if (view.name === "lists") page = this._renderLists();
@@ -2612,11 +2651,7 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
           <main @touchstart=${(e) => this._onSwipeStart(e)} @touchend=${(e) => this._onSwipeEnd(e)}>${page}</main>
           ${this._renderNav(view)}
         </div>
-        ${this._renderSheet()} ${this._renderToast()} ${this._renderCamera()} ${this._renderPhotoView()}
-        ${this._canImport()
-          ? html`<input id="rv-photos" class="sr" type="file" accept="image/*,application/pdf" ?multiple=${!this._isHaAndroid()} tabindex="-1" aria-hidden="true" @change=${(e) => this._onFiles(e)} @cancel=${() => this._sobraSai()} />
-              <input id="rv-scan" class="sr" type="file" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true" @change=${(e) => this._onFiles(e)} @cancel=${() => this._sobraSai()} />`
-          : nothing}
+        ${extras}
       </div>
     `;
   }
@@ -4445,6 +4480,16 @@ class ResolviaPanel extends GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(
   }
 
   // ---------- sheets
+
+  /** 2.126.0: a janela de cadastro sozinha sem onde criar: o porquê e o Fechar (o fechou para o CorrerIA). */
+  _renderJanelaVazia() {
+    if (this._janela.fase !== "vazia") return nothing;
+    return html`<div class="janela-vazia">
+      <div class="sheet-head"><h3 class="display">${icon("plus", "sh-ic")}Novo item</h3></div>
+      <p class="sheet-note with-icon">${icon("circle-alert")}<span>Nenhuma lista aceita itens novos.</span></p>
+      <div class="sheet-actions"><button class="btn outline" @click=${() => this._janelaOrdem()}>${icon("x")}Fechar</button></div>
+    </div>`;
+  }
 
   _renderSheet() {
     if (!this._sheet) return nothing;

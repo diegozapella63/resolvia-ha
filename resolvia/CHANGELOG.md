@@ -1,5 +1,10 @@
 # Mudanças
 
+## 2.126.0
+
+- **Adicionar pelo CorrerIA**: com **Usar com o CorrerIA** ligado, o **Adicionar** do CorrerIA abre a janela do **Novo item** daqui por cima dele, a mesma do + do app. **Adicionar** salva no Home Assistant e o CorrerIA diz «Salvo no ResolvIA». O X e o Voltar fecham sem salvar; se você mudou algo, antes vem a pergunta **Salvar as mudanças?**
+- O CorrerIA aprende o endereço do ResolvIA quando você abre o ResolvIA. Antes disso, o Adicionar leva ao app, com o Novo item já aberto.
+
 ## 2.125.1
 
 - **Mais**: as linhas (Listas, Configurações, Sobre…) ficaram alinhadas, com o ícone, o nome e a frase no meio da linha e o mesmo espaço em cima e embaixo; o cartão termina logo depois da última. Antes o conteúdo ficava colado no alto, com um vão embaixo.

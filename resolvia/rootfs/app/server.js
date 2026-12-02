@@ -26,7 +26,7 @@ import { Inventario } from "./lib/inventario.js";
 import { Voice, readRaw, MAX_VOICE_BYTES } from "./lib/voice.js";
 import { snapshot, toCSV, backupZip, parseImport, Backups, listVersions, readVersion, fileStamp } from "./lib/data.js";
 import { DueAlert, ingressUrl } from "./lib/duealert.js";
-import { Correria, ROTA as ROTA_CORRERIA } from "./lib/correria.js";
+import { Correria, ROTA as ROTA_CORRERIA, lembrarTela, telaGuardada } from "./lib/correria.js";
 import { Ferramentas, INSTRUCOES } from "./lib/ferramentas.js";
 import { VERSION } from "./lib/version.js"; // from resolvia/config.yaml, by the build
 
@@ -324,10 +324,17 @@ const correriaOn = () => store.prefs.app.correria_on === true;
 // 1 memória só, da casa, de todos os apps da família: na pasta share do Home Assistant, fora da pasta de cada app
 const MEMORIA_ARQ = process.env.MEMORIA_IA_ARQ || path.join(SHARE_DIR, "familia", "memoria_ia.json");
 comLembrancas(() => memoriaIa.memoriaTexto(MEMORIA_ARQ));
+// 2.126.0, o Adicionar do CorrerIA (o dono: "não queria escrever as telas do zero no correria para inserir, ele deveria
+// abrir a tela do próprio app"): o correria.json diz a tela do app no navegador (tela: o X-Ingress-Path, guardado em
+// /data/tela.txt; sem ela ainda, o app nunca foi aberto, fica de fora) e o que o + daqui cria pela janela de cadastro
+// (novos, na ordem do +): o Item, que não depende de opção nenhuma. O CorrerIA abre <tela>/?novo=item&janela=1 (janela.js).
+const TELA_ARQ = path.join(DATA_DIR, "tela.txt");
+const NOVOS = [{ tipo: "item", nome: "Item", ic: "list-checks" }];
 const correria = new Correria({
   about: { app: "resolvia", nome: "ResolvIA", assunto: "listas de tarefas da casa: o que fazer, prazos, compras, repetição e pontos" },
   dir: path.join(SHARE_DIR, "resolvia"), dataDir: DATA_DIR, port: PORT, version: VERSION, log, enabled: correriaOn,
   url: process.env.RESOLVIA_URL_INTERNA || "",
+  extra: () => ({ tela: telaGuardada(TELA_ARQ) || undefined, novos: NOVOS }),
 });
 /** The lists for the tools, in the order of the app, with the names and what each one takes. */
 /** 2.101.0: a list of shopping, as the screen sees it (the icon chosen, or the one the name gives: guessIcon of util.js). */
@@ -1389,6 +1396,8 @@ const server = http.createServer((req, res) => {
     res.writeHead(403).end("Forbidden");
     return;
   }
+  // 2.126.0: a tela no navegador (o ingress diz a cada pedido); mudou, o correria.json é gravado de novo
+  if (lembrarTela(req.headers, TELA_ARQ).mudou) correria.publish();
   const url = new URL(req.url, "http://x");
   if (url.pathname === "/api/extract" && req.method === "POST") return handleExtract(req, res);
   if (url.pathname === "/api/chat" && req.method === "POST") return handleChat(req, res);
