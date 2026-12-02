@@ -111,11 +111,15 @@ async def main():
         check("fechada" not in await card.get_attribute("class"), "a tap on Atrasados opens its card")
         check(before > 300 and abs(after) <= 2, f"and scrolls to it ({before:.0f} → {after:.0f})")
         check("Agora" in await side.locator(".side-link[aria-current='page']").inner_text(), "still on Agora")
-        await pg.evaluate("() => scrollTo(0, 0)"); await pg.wait_for_timeout(300)
+        # back to the top (the page scrolls inside the app, not the window)
+        topo = "e => e.scrollIntoView({ block: 'end' })"
+        await a.locator(".home-top").evaluate(topo); await pg.wait_for_timeout(400)
         today = a.locator(".now-cards > .due-group[data-card='today']")
+        before = (await today.bounding_box())["y"]
         await rows.filter(has_text="Para hoje").press("Enter"); await pg.wait_for_timeout(1000)
-        check(abs((await today.bounding_box())["y"]) <= 2 and "Trocar filtro do ar" in await rows.filter(has_text="Para hoje").inner_text(), "Para hoje by the keyboard: its card in view")
-        await pg.evaluate("() => scrollTo(0, 0)"); await pg.wait_for_timeout(300)
+        after = (await today.bounding_box())["y"]
+        check(before > 300 and abs(after) <= 2 and "Trocar filtro do ar" in await rows.filter(has_text="Para hoje").inner_text(), f"Para hoje by the keyboard: its card in view ({before:.0f} → {after:.0f})")
+        await a.locator(".home-top").evaluate(topo); await pg.wait_for_timeout(400)
         # the dark theme: the same, in the colors of the theme
         await pg.emulate_media(color_scheme="dark"); await pg.wait_for_timeout(500)
         ink = await rows.first.locator("dd").first.evaluate("e => getComputedStyle(e).color")
