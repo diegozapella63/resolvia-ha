@@ -204,9 +204,9 @@ describe("points: on the screen", () => {
     const outro = controls(p._renderPointsField({ points: 7 })).find((c) => c.text === "Outro");
     assert.match(outro.attrs, /class="pick on"/);
   });
-  it("the hint follows the scoreboard: off, or the integration off in the CronologIA", () => {
-    assert.match(text(panel(pts({ placar: { ...PLACAR, ativo: false } }))._renderPointsField({ points: 5 })), /O placar do CronologIA está desligado\./);
-    assert.match(text(panel(pts({ placar: { desligado: true } }))._renderPointsField({ points: 5 })), /A integração com o ResolvIA está desligada no CronologIA\./);
+  it("2.127.0: with the points not reaching the scoreboard (placar off, integration off in the CronologIA, no CronologIA), no field", () => {
+    // o dono, com o print do campo e o aviso «A integração com o ResolvIA está desligada no CronologIA»: os pontos não valem, então nem aparecem
+    for (const placar of [{ ...PLACAR, ativo: false }, { desligado: true }, null]) assert.equal(text(panel(pts({ placar }))._renderPointsField({ points: 5 })), "");
   });
 });
 
@@ -219,6 +219,21 @@ describe("points: Mais › Configurações › Integrações › Recompensas", (
     assert.doesNotMatch(text(v), /Conectado/);
     await fire(v, "Usar recompensas", "change", { target: { checked: true } });
     assert.deepEqual(p.prefs, [{ points_on: true }]);
+  });
+  it("2.127.0: off, and the scoreboard can't take the points: the switch is locked, saying what to turn on first", () => {
+    // o dono: "nem deixar eu habilitar o uso de pontos no resolvia se a integração está desligada"
+    const casos = [
+      [{ desligado: true, versao: "1.30" }, /Ligue antes em CronologIA › Mais › Configurações › Integrações › Tarefas do ResolvIA\./],
+      [{ ...PLACAR, ativo: false }, /Ligue antes o placar em CronologIA › Recompensas\./],
+      [null, /Precisa do CronologIA no mesmo Home Assistant/],
+    ];
+    for (const [placar, frase] of casos) {
+      const v = panel(pts({ on: false, placar }))._renderRewardsPanel();
+      assert.match(text(v), frase);
+      assert.match(controls(v).find((c) => /Usar recompensas/.test(c.attrs || "") || c.text === "Usar recompensas").attrs, /disabled/);
+    }
+    // ligada, a chave continua solta (para desligar)
+    assert.doesNotMatch(controls(panel(pts({ placar: { desligado: true } }))._renderRewardsPanel()).find((c) => /Usar recompensas/.test(c.attrs || "")).attrs, /disabled/);
   });
   it("on: how many tasks are worth points, and the state of the scoreboard", () => {
     assert.match(text(panel()._renderRewardsPanel()), /2 tarefas valem pontos\. Conectado ao placar do CronologIA 1\.37\.2 Ana × Beto · fecha a cada 15 dias\. Neste usuário, os pontos vão para Ana\./);

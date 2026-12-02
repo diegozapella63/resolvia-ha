@@ -1332,6 +1332,15 @@ export const styles = css`
     width: 100%;
     box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
   }
+  /* 2.127.0: na seleção de uma lista, o Mover e o Alterar lado a lado, do mesmo tamanho */
+  .sel-bar.dois {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .sel-bar.dois .btn.outline {
+    background: var(--rv-surface);
+  }
   .it-body {
     flex: 1;
     min-width: 0;
@@ -4436,6 +4445,17 @@ export const styles = css`
     .home-top .hero {
       margin: 30px 4px 18px;
       max-width: 540px;
+    }
+    /* 2.127.0: o Procurar em cima do resumo, os dois juntos ao lado da folha */
+    .home-side {
+      margin: 30px 0 18px;
+      min-width: 0;
+    }
+    .page .home-side > .home-search {
+      margin: 0 0 18px;
+    }
+    .home-side > .facts {
+      margin: 0;
     }
     .facts {
       display: grid;

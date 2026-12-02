@@ -435,7 +435,9 @@ export const SuggestMixin = (Base) =>
       return html`
         <section class="page">
           ${this._renderPageHead("Agora", listed ? null : { text: "Nada pendente" })}
-          ${listed ? html`<div class="home-top">${this._renderHero()}${this._renderHomeFacts(this._visible())}</div>` : nothing}
+          ${/* 2.127.0 (o dono, com o print do Agora: "coloca o procurar aqui exatamente igual o inventaria faz"): o Procurar
+            (o _renderHomeSearch das Listas, que leva ao Buscar) em cima do resumo, como o .homesearch do Início do InventarIA */ ""}
+          ${listed ? html`<div class="home-top">${this._renderHero()}<div class="home-side">${this._renderHomeSearch()}${this._renderHomeFacts(this._visible())}</div></div>` : nothing}
           ${any
             ? html`${/* 2.120.0 (o dono, com o print do Agora com o Comece por aqui: "opção de abrir e fechar tudo aqui também"):
                  já com um cartão */ ""}${this._dobrarTudo(".now-cards .panel > .mais-head", true, 1)}<div class="now-cards">${this._nowOrder().map((id) => parts[id] || nothing)}</div>

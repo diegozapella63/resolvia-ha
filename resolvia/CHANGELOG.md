@@ -1,5 +1,12 @@
 # Mudanças
 
+## 2.127.0
+
+- Na seleção de uma lista, ao lado do **Mover**, o **Alterar**: muda de uma vez o prazo, quem faz, a lista e os pontos dos itens escolhidos. Cada campo começa em Manter.
+- No Alterar (também o do Buscar), os **Pontos para quem concluir**.
+- No **Agora**, o **Procurar** em cima do resumo (Atrasados, Para hoje…), ao lado da folha, como no Início do InventarIA; no celular, embaixo da folha. Escreveu, abre o **Buscar**.
+- A chave **Usar recompensas** só liga quando o placar do CronologIA recebe os pontos daqui. Desligada, ela fica parada e diz o que ligar antes no CronologIA. Sem o placar, a tarefa também não mostra o campo dos pontos, porque eles não iriam para lugar nenhum.
+
 ## 2.126.1
 
 - Correção: no celular, o teclado não abre mais sozinho logo depois que uma janela abre. Havia um instante em que o app ainda conseguia pôr o cursor num campo sem você tocar nele.
@@ -29,6 +36,7 @@
 - O **Relatório de pendências** virou uma tela do app, como no InventarIA: no computador, a barra lateral continua à vista; em cima ficam o **‹ Mais**, a lista e o **Baixar PDF**; o Voltar volta para a tela de onde você veio, sem sair do app nem carregar a página de novo. O relatório e o PDF continuam os mesmos.
 - No computador, o contorno do foco aparece só quando você anda pelo teclado (o Tab e as setas): na cor do app, com os cantos do botão, e por dentro nas linhas das listas. Um clique ou um toque não deixa mais o contorno em volta do que você tocou.
 - Passar o mouse não pinta mais nada: os dias e os meses do calendário, as cores da Aparência, os apps do Sobre e as opções das caixas de seleção ficam como estão (só a barra lateral continua com o fundo claro).
+
 ## 2.123.0
 
 - Toda busca tem o mesmo jeito, o do **Procurar** das Configurações: o fundo cinza dos campos, a lupa dentro e o X no fim. Dentro dela está escrito só **Procurar** (no Buscar, em Minhas listas, na barra lateral, no Equipamento, nas listas e na Memória da IA).

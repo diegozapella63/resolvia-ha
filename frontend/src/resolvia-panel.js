@@ -31,7 +31,7 @@ import { renderEquipPicker, equipPickerStyles } from "./equip-picker.js";
 import { themePicker, colorPicker, lookStyles, colorOfDay } from "./look.js";
 import { unsafeCSS } from "../vendor/lit-all.min.js";
 import { DataMixin } from "./datapanel.js";
-import { PointsMixin, stripMark, markOf } from "./points.js";
+import { PointsMixin, stripMark, markOf, POINT_PICKS } from "./points.js";
 import { SuggestMixin, DUE_GROUPS } from "./suggest.js";
 import { RoomsMixin } from "./rooms.js";
 import { ChatMixin } from "./chat-panel.js";
@@ -3219,8 +3219,9 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
           <button class="text-btn" @click=${() => (this._sel = { ...this._sel, keys: all ? new Set() : new Set(rows.map(keyOf)) })}>${icon(all ? "x" : "square-check-big")}${all ? "Nenhum" : "Todos"}</button>
         </div>
         <div class="panel items">${repeat(rows, keyOf, (i) => this._renderItem(l, i, { selecting: true, selected: this._sel.keys.has(keyOf(i)) }))}</div>
-        <div class="sel-bar">
-          <button class="btn primary" ?disabled=${!n} @click=${() => this._openSheet("move", { listId: l.id })}>${icon("arrow-right-left")}Mover para outra lista</button>
+        <div class="sel-bar dois">
+          <button class="btn outline" ?disabled=${!n} @click=${() => this._openSheet("move", { listId: l.id })}>${icon("arrow-right-left")}Mover</button>
+          <button class="btn primary" ?disabled=${!n} @click=${() => this._openBulk()}>${icon("pencil")}${n ? `Alterar ${n} ${n === 1 ? "item" : "itens"}` : "Alterar"}</button>
         </div>
       </section>
     `;
@@ -3746,6 +3747,12 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
 
   /** The selected items that are still there and pending: [{l, i}]. */
   _bulkRows() {
+    // 2.127.0 (o dono, na seleção de uma lista: "opção para alteração em massa, além de transferir de lista… alterar
+    // prazo, quem faz, lista e pontos"): o mesmo Alterar do Buscar, com os itens selecionados da lista
+    if (!this._bsel && this._sel) {
+      const l = this._list(this._sel.listId);
+      return l ? (l.items || []).filter((i) => !isDone(i) && this._sel.keys.has(keyOf(i)) && !this._bulkLocked(l, i)).map((i) => ({ l, i })) : [];
+    }
     if (!this._bsel) return [];
     const out = [];
     for (const l of this._visible()) for (const i of l.items || []) if (!isDone(i) && this._bsel.keys.has(this._bkey(l, i)) && !this._bulkLocked(l, i)) out.push({ l, i });
@@ -3754,7 +3761,7 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
 
   /** Alterar N itens: each field starts on Manter (nothing changes until another choice). */
   _openBulk() {
-    this._openSheet("bulk", { where: null, setDue: false, date: null, time: null, setRooms: false, rooms: [], setEquips: false, equips: [], equipQ: "", equipMore: false, equipAdding: false, setExt: false, ext: null, target: null });
+    this._openSheet("bulk", { where: null, setDue: false, date: null, time: null, setRooms: false, rooms: [], setEquips: false, equips: [], equipQ: "", equipMore: false, equipAdding: false, setExt: false, ext: null, target: null, setPts: false, pts: 0, ptsCustom: false });
   }
 
   /**
@@ -3783,7 +3790,7 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
     };
     const e = f.setExt ? f.ext : null;
     const targets = this._L.filter((t) => has(t.features, F.CREATE) && !t.unavailable && !t.hidden);
-    const changed = f.setDue || f.setRooms || f.setEquips || f.setExt || !!f.target;
+    const changed = f.setDue || f.setRooms || f.setEquips || f.setExt || !!f.target || !!f.setPts;
     // 2.80.0: with the area Bens, Manter | Nenhum | Casa | Bens first, as in the item (the rooms and the items only after Casa or Bens)
     const bensId = (this._roomsOn() || eqOn) ? this._bensId() : null;
     const where = bensId ? f.where || null : "casa";
@@ -3900,6 +3907,23 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
             </div>
           </div>`
         : nothing}
+      ${this._ptsActive()
+        ? html`<div class="field" data-f="pontos">
+            <span class="flabel">${icon("trophy", "lbl-ic")}Pontos para quem concluir</span>
+            <div class="chip-row grid pts-row">
+              ${keep(!f.setPts, () => this._setForm({ setPts: false, pts: 0, ptsCustom: false }))}
+              <button class="pick ${f.setPts && !f.pts && !f.ptsCustom ? "on" : ""}" @click=${() => this._setForm({ setPts: true, pts: 0, ptsCustom: false })}>${icon("x")}<span>Sem pontos</span></button>
+              ${POINT_PICKS.map((v) => html`<button class="pick ${f.setPts && f.pts === v && !f.ptsCustom ? "on" : ""}" @click=${() => this._setForm({ setPts: true, pts: v, ptsCustom: false })}>${icon("trophy")}<span>+${v}</span></button>`)}
+              <button class="pick ${f.setPts && f.ptsCustom ? "on" : ""}" @click=${() => this._setForm({ setPts: true, ptsCustom: true, pts: f.pts || 15 })}>${icon("trophy")}<span>Outro</span></button>
+            </div>
+            ${f.setPts && f.ptsCustom
+              ? html`<div class="time-row">
+                  <input type="number" inputmode="numeric" min="1" max="1000" class="num" aria-label="Pontos" .value=${String(f.pts || "")} @input=${(e) => this._setForm({ pts: Math.max(0, Math.min(1000, parseInt(e.target.value, 10) || 0)) })} />
+                  <span class="tl">pontos</span>
+                </div>`
+              : nothing}
+          </div>`
+        : nothing}
       <div class="sheet-actions">
         <button class="btn primary" ?disabled=${!changed} @click=${() => this._applyBulk()}>${icon("check")}Aplicar</button>
       </div>
@@ -3914,9 +3938,12 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
   async _applyBulk() {
     const f = this._form;
     const rows = this._bulkRows();
+    const daLista = !this._bsel && !!this._sel;
     this._closeSheet();
-    this._endBulk();
+    if (daLista) this._endSelect();
+    else this._endBulk();
     if (!rows.length) return;
+    const pts = f.setPts && this._ptsActive() ? Math.max(0, Math.min(1000, f.pts || 0)) : null;
     const target = f.target ? this._list(f.target) : null;
     const due = f.setDue && this._dueOn() ? { date: f.date || null, time: f.date ? f.time || null : null } : null;
     const eqOn = this._equipsOn();
@@ -3940,6 +3967,7 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
       if (due && !canDue) skip = true;
       if (target && target.id !== l.id) {
         if (has(l.features, F.DELETE) && (await this._moveItem(l, i, target, due && canDue ? due : null))) {
+          if (pts != null) await this._setTaskPoints(target.id, summary, pts);
           if (!moved.has(l.id)) moved.set(l.id, []);
           moved.get(l.id).push(keyOf(i));
           if (!skip) whole++;
@@ -3947,6 +3975,7 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
         }
         skip = true;
       }
+      if (pts != null && pts !== this._rawPoints(l.id, summary)) await this._setTaskPoints(l.id, summary, pts);
       if (due && canDue && has(l.features, F.UPDATE)) {
         const before = parseDue(i.due);
         if ((before ? before.date : null) !== due.date || (before ? before.time : null) !== due.time) {

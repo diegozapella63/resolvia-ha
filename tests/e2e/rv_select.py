@@ -11,6 +11,9 @@ SP = _os.environ["E2E_TMP"]; REPO = RESOLVIA
 DATA, SHARE = f"{SP}/rvs-data", f"{SP}/rvs-share"
 for d in (DATA, SHARE): shutil.rmtree(d, ignore_errors=True)
 os.makedirs(SHARE); os.makedirs(DATA)
+# 2.127.0: o Pontos do Alterar só com o placar do CronologIA recebendo os pontos (como no rv_points)
+os.makedirs(f"{SHARE}/cronologia")
+json.dump({"app": "CronologIA", "versao": "1.6.0", "gravado_em": time.strftime("%Y-%m-%dT%H:%M:%S-03:00"), "placar": {"ativo": True, "periodo": "semana", "participantes": ["Ana", "Beto"], "usuarios": {"u-ana": "Ana", "u-beto": "Beto"}}}, open(f"{SHARE}/cronologia/integracao.json", "w"))
 n_ok, failed = 0, []
 def check(c, label):
     global n_ok
@@ -30,7 +33,7 @@ async def main():
         pg.set_default_timeout(8000)
         errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
         await pg.goto("http://127.0.0.1:8099/?aba=listas"); await pg.wait_for_timeout(2000)
-        await pg.evaluate(WS, [{"type": "resolvia/points/set", "entity_id": "todo.casa", "summary": "Pagar conta de luz", "points": 10}])
+        await pg.evaluate(WS, [{"type": "resolvia/prefs/set_app", "prefs": {"points_on": True}}, {"type": "resolvia/points/set", "entity_id": "todo.casa", "summary": "Pagar conta de luz", "points": 10}])
         await pg.reload(); await pg.wait_for_timeout(1800)
         a = pg.locator("resolvia-panel"); sheet = a.locator(".sheet")
         await a.evaluate("(el) => el._go('/lista/todo.casa')"); await pg.wait_for_timeout(800)
@@ -41,8 +44,12 @@ async def main():
         head = (await a.locator(".sel-head h1").inner_text()).strip()
         rows = a.locator(".item.selecting")
         check(head == "Selecionar" and await rows.count() == 3 and await a.locator(".progress").count() == 0, f"selecting: the pending items, nothing else ({head}, {await rows.count()})")
-        mover = a.locator(".sel-bar .btn")
-        check(await mover.is_disabled(), "Mover off with nothing selected")
+        mover = a.locator(".sel-bar .btn.outline", has_text="Mover")
+        alterar = a.locator(".sel-bar .btn.primary", has_text="Alterar")
+        check(await mover.is_disabled() and await alterar.is_disabled(), "Mover and Alterar off with nothing selected")
+        # 2.127.0 (o dono: "opção para alteração em massa, além de transferir de lista"): o Mover e o Alterar lado a lado, do mesmo tamanho
+        bm, ba = await mover.bounding_box(), await alterar.bounding_box()
+        check(abs(bm["width"] - ba["width"]) < 2 and abs(bm["y"] - ba["y"]) < 2, f"Mover and Alterar side by side, same width ({bm['width']:.0f}/{ba['width']:.0f})")
         await rows.filter(has_text="Pagar conta de luz").click(); await pg.wait_for_timeout(150)
         await rows.filter(has_text="Trocar filtro do ar").locator(".check").click(); await pg.wait_for_timeout(150)
         check((await a.locator(".sel-head h1").inner_text()).strip() == "2 selecionados" and await a.locator(".item.selecting.picked").count() == 2 and await mover.is_enabled(), "two picked (row or circle): 2 selecionados, Mover on")
@@ -76,6 +83,18 @@ async def main():
         check(got.get("Pagar conta de luz") is True and got.get("Trocar filtro do ar") is True, "in Google Tasks, with their dates")
         pts = stored().get("points", {})
         check(pts.get("todo.google_tasks", {}).get("pagar conta de luz") == 10 and "pagar conta de luz" not in pts.get("todo.casa", {}), f"the points went along ({pts})")
+        # 2.127.0: o Alterar na seleção de uma lista: prazo, quem faz, lista e pontos (cada um começa em Manter)
+        await a.locator(".item", has_text="Pagar conta de luz").locator(".it-body").click(button="right"); await pg.wait_for_timeout(300)
+        await alterar.click(); await pg.wait_for_timeout(400)
+        check((await sheet.locator(".sheet-head h3").inner_text()).strip() == "Alterar 1 item", "Alterar 1 item")
+        campos = [await sheet.locator(f'.field[data-f="{k}"]').count() for k in ("pontos",)]
+        check(campos == [1] and await sheet.locator('.field[data-f="pontos"] .pick.keep.on').count() == 1, "Pontos, starting on Manter")
+        await sheet.screenshot(path=f"{SP}/shots/rvs-alterar.png")
+        await sheet.locator('.field[data-f="pontos"] .pick', has_text="+20").click(); await pg.wait_for_timeout(150)
+        await sheet.locator(".sheet-actions .btn.primary", has_text="Aplicar").click(); await pg.wait_for_timeout(1500)
+        pts = stored().get("points", {})
+        check(pts.get("todo.google_tasks", {}).get("pagar conta de luz") == 20, f"the points changed to 20 ({pts.get('todo.google_tasks')})")
+        check(await a.locator(".item.selecting").count() == 0, "the selection is over after Aplicar")
         check(not errs, f"no page errors {errs[:2]}")
         await b.close()
 try:

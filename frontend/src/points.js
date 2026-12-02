@@ -36,6 +36,13 @@ export const PointsMixin = (Base) =>
       return !!(p && p.on && p.placar && p.placar.ativo);
     }
 
+    /** 2.127.0 (o dono: "nem deixar eu habilitar o uso de pontos no resolvia se a integração está desligada"): o placar do
+     *  CronologIA recebe os pontos daqui (achado, a integração ligada lá e o placar ativo). */
+    _ptsPode() {
+      const pl = this._pts && this._pts.placar;
+      return !!(pl && pl.ativo && !pl.desligado);
+    }
+
     /** What a task is set to be worth (even with the scoreboard off). */
     _rawPoints(listId, summary) {
       const map = this._pts && this._pts.points && this._pts.points[listId];
@@ -134,7 +141,8 @@ export const PointsMixin = (Base) =>
     /** Item sheet: Pontos para quem concluir (when the points are on). */
     _renderPointsField(f) {
       if (f.mirrored) return nothing;
-      if (!(this._pts && this._pts.on)) return nothing;
+      // 2.127.0: só quando os pontos valem (as Recompensas ligadas e o placar do CronologIA recebendo); senão o campo some
+      if (!this._ptsActive()) return nothing;
       const pl = this._pts.placar;
       const n = f.points || 0;
       const custom = f.pointsCustom || (n > 0 && !POINT_PICKS.includes(n));
@@ -151,13 +159,7 @@ export const PointsMixin = (Base) =>
               <span class="tl">pontos</span>
             </div>`
           : nothing}
-        ${n
-          ? html`<div class="field-hint">${icon("trophy")}<span>${pl && pl.ativo
-              ? `Quem concluir ganha ${n} pontos no placar do CronologIA (${pl.participantes.join(" × ")}).`
-              : pl && pl.desligado
-                ? "A integração com o ResolvIA está desligada no CronologIA."
-                : "O placar do CronologIA está desligado."}</span></div>`
-          : nothing}
+        ${n ? html`<div class="field-hint">${icon("trophy")}<span>Quem concluir ganha ${n} pontos no placar do CronologIA (${pl.participantes.join(" × ")}).</span></div>` : nothing}
       </div>`;
     }
 
@@ -191,9 +193,15 @@ export const PointsMixin = (Base) =>
               ? n
                 ? `${plural(n, "tarefa vale", "tarefas valem")} pontos.`
                 : "Abra um item e escolha “Pontos para quem concluir”."
-              : "Cada tarefa pode valer pontos para quem concluir."}</div>
+              : !this._ptsPode()
+                ? !pl
+                  ? "Precisa do CronologIA no mesmo Home Assistant, com o placar das Recompensas."
+                  : pl.desligado
+                    ? "Ligue antes em CronologIA › Mais › Configurações › Integrações › Tarefas do ResolvIA."
+                    : "Ligue antes o placar em CronologIA › Recompensas."
+                : "Cada tarefa pode valer pontos para quem concluir."}</div>
           </div>
-          <label class="switch"><input type="checkbox" role="switch" .checked=${on} @change=${(e) => this._setPointsOn(e.target.checked)} aria-label="Usar recompensas" /><span class="track"></span></label>
+          <label class="switch"><input type="checkbox" role="switch" .checked=${on} ?disabled=${!on && !this._ptsPode()} @change=${(e) => this._setPointsOn(e.target.checked)} aria-label="Usar recompensas" /><span class="track"></span></label>
         </div>`;
       if (!on) {
         return html`<div class="panel" id="recompensas">
