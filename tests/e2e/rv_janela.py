@@ -4,7 +4,9 @@
 # ordem de fechar. Confere: só a janela de cadastro, na página toda; o pronto, o salvo (salvando de verdade no Home
 # Assistant) e o fechou; a ordem fechar sem e com mudança («Salvar as mudanças?»); nenhuma entrada no histórico (nem com a
 # janela de dentro, nem com a caixa do Outro horário); um tipo que o app não tem; e o /novo/item pelo painel do Home
-# Assistant (o app normal, com a janela aberta e a entrada de sempre).
+# Assistant (o app normal, com a janela aberta e a entrada de sempre). 2.128.0 (o dono, no CorrerIA: "a parte do resolvia
+# coloca para adicionar categorias também, alem do item"): a Lista, ?novo=lista&janela=1 (a janela Nova lista), salvando
+# de verdade; o nome repetido; quem não administra o Home Assistant (a página em volta com o hass do Beto).
 import os as _os
 CRONOLOGIA = _os.environ.get("E2E_CRONOLOGIA", "")
 RESOLVIA = _os.environ.get("E2E_RESOLVIA", "")
@@ -32,7 +34,7 @@ time.sleep(1.2)
 
 # a página em volta (o CorrerIA): o quadro, os avisos que chegam e, como o painel do Home Assistant, o resto do endereço
 MOLDURA = """<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
-<body style="margin:0"><iframe id="q" title="ResolvIA" style="display:block;border:0;width:100vw;height:100vh" src="%SRC%"></iframe>
+<body style="margin:0">%ANTES%<iframe id="q" title="ResolvIA" style="display:block;border:0;width:100vw;height:100vh" src="%SRC%"></iframe>
 <script>
 window.msgs = [];
 const q = document.getElementById("q");
@@ -49,7 +51,9 @@ window.fechar = () => q.contentWindow.postMessage({ novo: "fechar" }, location.o
 async def moldura(route):
     u = urllib.parse.urlparse(route.request.url)
     qs = urllib.parse.parse_qs(u.query)
-    html = MOLDURA.replace("%SRC%", qs.get("src", ["/"])[0]).replace("%ROTA%", json.dumps(qs.get("rota", [""])[0]))
+    # 2.128.0: beto=1, a página em volta com um <home-assistant> de quem não administra (o parentHass do app-hass.js)
+    antes = "<script>const h = document.createElement('home-assistant'); h.hass = { user: { name: 'Beto', is_admin: false } }; document.body.appendChild(h);</script>" if qs.get("beto") else ""
+    html = MOLDURA.replace("%SRC%", qs.get("src", ["/"])[0]).replace("%ROTA%", json.dumps(qs.get("rota", [""])[0])).replace("%ANTES%", antes)
     await route.fulfill(status=200, content_type="text/html; charset=utf-8", body=html)
 
 async def wait_for(fn, label, tries=40):
@@ -60,8 +64,8 @@ async def wait_for(fn, label, tries=40):
         await asyncio.sleep(0.25)
     check(False, label)
 
-async def abrir(pg, src, rota=""):
-    await pg.goto(f"{ORIGEM}/moldura?" + urllib.parse.urlencode({"src": src, "rota": rota}))
+async def abrir(pg, src, rota="", beto=False):
+    await pg.goto(f"{ORIGEM}/moldura?" + urllib.parse.urlencode({"src": src, "rota": rota, **({"beto": "1"} if beto else {})}))
     el = await pg.locator("#q").element_handle()
     fr = await el.content_frame()
     await fr.wait_for_load_state()
@@ -148,6 +152,34 @@ async def main():
         fr = await abrir(pg, "/?novo=bem&janela=1")
         await wait_for(lambda: _tem(pg, {"novo": "fechou", "tipo": "bem", "erro": "tipo"}), "um tipo que o app não tem: fechou com o erro")
         check(await fr.locator(".sheet").count() == 0 and len(await avisos(pg)) == 1, "nada aberto, nenhum pronto")
+        # --- 2.128.0: a Lista (a janela Nova lista), salvando de verdade no Home Assistant
+        fr = await abrir(pg, "/?novo=lista&janela=1")
+        await wait_for(lambda: _tem(pg, {"novo": "pronto", "tipo": "lista"}), "lista: pronto")
+        check("Nova lista" in await fr.locator(".sheet h3").first.inner_text(), "a janela Nova lista")
+        check(await fr.locator(".sheet .swatches .sw.on").count() == 1, "a cor já escolhida (a menos usada)")
+        h_quadro, h_alto = await fr.evaluate(HIST), await pg.evaluate(HIST)
+        await fr.locator(".sheet .sheet-actions .btn.primary").click(); await pg.wait_for_timeout(300)
+        check(await fr.locator(".sheet textarea[aria-invalid=true]").count() == 1 and await avisos(pg) == [{"novo": "pronto", "tipo": "lista"}], "Nome vazio: recusado, a janela fica")
+        await fr.locator(".sheet textarea[data-obrigatorio=name]").fill("Viagem de Exemplo")
+        await fr.locator(".sheet .swatches .sw[aria-label=Turquesa]").click()
+        await pg.screenshot(path=f"{SHOTS}/rv_janela_lista.png")
+        await fr.locator(".sheet .sheet-actions .btn.primary").click()
+        await wait_for(lambda: _tem(pg, {"novo": "salvo", "tipo": "lista", "nome": "Viagem de Exemplo"}), "lista: salvo, com o nome")
+        check(await avisos(pg) == [{"novo": "pronto", "tipo": "lista"}, {"novo": "salvo", "tipo": "lista", "nome": "Viagem de Exemplo"}], f"lista: sem o fechou ({await avisos(pg)})")
+        await wait_for(lambda: fr.evaluate("() => document.querySelector('resolvia-panel')._L.some((l) => l.id === 'todo.viagem_de_exemplo' && l.color && l.color.id === 'turquesa')"), "a lista nova no app, em turquesa")
+        check([await fr.evaluate(HIST), await pg.evaluate(HIST)] == [h_quadro, h_alto], "lista: nenhuma entrada no histórico")
+        # o nome repetido: o aviso e a janela de novo, com o que estava
+        fr = await abrir(pg, "/?novo=lista&janela=1")
+        await wait_for(lambda: _tem(pg, {"novo": "pronto", "tipo": "lista"}), "lista: pronto (nome repetido)")
+        await fr.locator(".sheet textarea[data-obrigatorio=name]").fill("viagem de exemplo")
+        await fr.locator(".sheet .sheet-actions .btn.primary").click()
+        await wait_for(lambda: _repetida(fr), "nome repetido: a janela de novo, com o nome")
+        check(await avisos(pg) == [{"novo": "pronto", "tipo": "lista"}], f"nome repetido: sem salvo nem fechou ({await avisos(pg)})")
+        # quem não administra o Home Assistant: a janela sozinha diz o porquê
+        fr = await abrir(pg, "/?novo=lista&janela=1", beto=True)
+        await wait_for(lambda: _tem(pg, {"novo": "pronto", "tipo": "lista"}), "Beto: pronto")
+        txt = await fr.locator(".janela-vazia").inner_text()
+        check("Nova lista" in txt and "Só quem administra o Home Assistant cria listas." in txt and await fr.locator(".sheet").count() == 0, f"Beto: sem a janela, com o porquê ({txt!r})")
         # --- computador e escuro
         await pg.set_viewport_size({"width": 1280, "height": 860})
         await pg.emulate_media(color_scheme="dark")
@@ -174,6 +206,10 @@ async def main():
 
 async def _tem(pg, aviso):
     return aviso in await avisos(pg)
+
+async def _repetida(fr):
+    campo = fr.locator(".sheet textarea[data-obrigatorio=name]")
+    return await campo.count() == 1 and await campo.input_value() == "viagem de exemplo" and "Já existe a lista" in await fr.locator("body").evaluate("() => document.querySelector('resolvia-panel').shadowRoot.textContent")
 
 try: asyncio.run(main())
 finally:

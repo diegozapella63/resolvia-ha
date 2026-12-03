@@ -329,7 +329,9 @@ comLembrancas(() => memoriaIa.memoriaTexto(MEMORIA_ARQ));
 // /data/tela.txt; sem ela ainda, o app nunca foi aberto, fica de fora) e o que o + daqui cria pela janela de cadastro
 // (novos, na ordem do +): o Item, que não depende de opção nenhuma. O CorrerIA abre <tela>/?novo=item&janela=1 (janela.js).
 const TELA_ARQ = path.join(DATA_DIR, "tela.txt");
-const NOVOS = [{ tipo: "item", nome: "Item", ic: "list-checks" }];
+// 2.128.0 (o dono, no CorrerIA: "a parte do resolvia coloca para adicionar categorias também, alem do item"; aqui a
+// categoria de uma tarefa é a lista dela): a Lista (a janela Nova lista), só com o acesso ao Home Assistant que a cria.
+const NOVOS = [{ tipo: "item", nome: "Item", ic: "list-checks" }, ...(TOKEN ? [{ tipo: "lista", nome: "Lista", ic: "list-plus" }] : [])];
 const correria = new Correria({
   about: { app: "resolvia", nome: "ResolvIA", assunto: "listas de tarefas da casa: o que fazer, prazos, compras, repetição e pontos" },
   dir: path.join(SHARE_DIR, "resolvia"), dataDir: DATA_DIR, port: PORT, version: VERSION, log, enabled: correriaOn,
@@ -375,6 +377,16 @@ async function createList(name) {
     await new Promise((r) => setTimeout(r, 300));
   }
   return "";
+}
+/**
+ * 2.128.0: whether the user of the screen administers Home Assistant (only they create lists there, as on the screen).
+ * Without the user (the dev mode), yes in RESOLVIA_DEV; a failure reading the users is a no.
+ */
+async function isAdmin(userId) {
+  if (!userId) return DEV;
+  const users = await ha.send({ type: "config/auth/list" }).catch(() => []);
+  const u = (users || []).find((x) => x.id === userId);
+  return !!(u && (u.is_owner || (u.group_ids || []).includes("system-admin")));
 }
 /** The user of Home Assistant of a person ({id: "person.ana"}), for who is who in the scoreboard. */
 async function userOf(pessoa) {
@@ -897,6 +909,17 @@ class Session {
 
       case "resolvia/prefs/get":
         return this.result(id, store.prefs);
+      // 2.128.0: Nova lista (a janela da tela e o Adicionar do CorrerIA): a mesma nova_lista das ferramentas, só para quem
+      // administra o Home Assistant
+      case "resolvia/lists/create": {
+        if (!(await isAdmin(this.user.id))) return this.error(id, "unauthorized", "Só quem administra o Home Assistant cria listas.");
+        const cor = typeof msg.color === "string" && msg.color ? { cor: msg.color } : {};
+        // a tela diz o nome, sem o id da lista no Home Assistant
+        const texto = await ferramentas.novaLista({ nome: msg.name, ...cor }).catch((e) => {
+          throw Object.assign(e, { message: String(e.message).replace(/ \(todo\.[^)]*\)/g, "") });
+        });
+        return this.result(id, { texto });
+      }
       // Avisar o que vence hoje: who gets it (each person; phone: has one tied in Home Assistant; me: the one using the app), and Testar on mine
       case "resolvia/due_alert/people":
         return this.result(id, (await dueAlert.recipients()).map((r) => ({ id: r.id, name: r.name, phone: r.phones.length > 0, me: !!(this.user.id && r.user_id === this.user.id) })));

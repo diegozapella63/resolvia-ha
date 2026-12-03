@@ -81,7 +81,7 @@ describe("o endereço da janela", () => {
   });
 
   it("o que o + daqui cria pela janela: o Item", () => {
-    assert.deepEqual(TIPOS, ["item"]);
+    assert.deepEqual(TIPOS, ["item", "lista"]); // 2.128.0: a Lista (a Nova lista)
   });
 });
 

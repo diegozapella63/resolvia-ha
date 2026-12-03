@@ -16,7 +16,7 @@
 // _novoPronto() quando a tela já tem o que precisa para abrir (as listas, as preferências).
 
 /** O que o + daqui cria pela janela de cadastro, na ordem do menu + (o servidor publica a mesma lista em «novos»). */
-export const TIPOS = ["item"];
+export const TIPOS = ["item", "lista"]; // 2.128.0: a Lista (a Nova lista)
 
 /** {tipo, janela} do endereço (?novo=item&janela=1), ou null. */
 export function novoPedido(href) {

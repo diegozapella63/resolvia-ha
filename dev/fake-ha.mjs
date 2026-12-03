@@ -96,6 +96,15 @@ const devices = [
   { id: "dev_phone_ana", name: "Pixel 8", name_by_user: "Celular Ana", identifiers: [["mobile_app", "a1b2c3"]] },
 ];
 
+// 2.128.0: the users of Home Assistant (config/auth/list): Ana administers it, Beto does not
+const users = [
+  { id: "u-ana", name: "Ana", is_owner: true, is_active: true, system_generated: false, group_ids: ["system-admin"] },
+  { id: "u-beto", name: "Beto", is_owner: false, is_active: true, system_generated: false, group_ids: ["system-users"] },
+];
+// 2.128.0: the lists created by the config flow of local_todo (Adicionar integração › Lista de tarefas local), by entry
+const entries = new Map(); // entry_id -> entity_id
+const flows = new Set();
+
 const conns = new Set();
 const stateOf = (id) => {
   const l = lists[id];
@@ -334,6 +343,10 @@ class Conn {
           });
         case "config/device_registry/list":
           return ok(devices);
+        case "config/auth/list":
+          return ok(users);
+        case "config/entity_registry/list":
+          return ok([...entries].map(([entry, ei]) => ({ entity_id: ei, config_entry_id: entry, platform: "local_todo" })));
         case "subscribe_events":
           this.subs.set(msg.id, !msg.event_type || msg.event_type === "state_changed" ? { type: "state" } : { type: "bus", event_type: msg.event_type });
           return ok();
@@ -466,6 +479,33 @@ const server = http.createServer((req, res) => {
     for (const c of conns) for (const [sid, sub] of c.subs) if (sub.type === "state") c.event(sid, { event_type: "state_changed", data: { entity_id: dl[1], new_state: null } });
     res.writeHead(had ? 200 : 404, { "content-type": "application/json" });
     return res.end("{}");
+  }
+  // 2.128.0: REST, the config flow of local_todo: POST /api/config/config_entries/flow {handler} → {flow_id}; POST
+  // /api/config/config_entries/flow/<id> {todo_list_name} → the list todo.<name> (FAKE_FLOW_ABORT=1: the flow aborts)
+  const cf = req.url.match(/^\/api\/config\/config_entries\/flow(?:\/([a-z0-9]+))?$/);
+  if (cf && req.method === "POST") {
+    let body = "";
+    req.on("data", (c) => (body += c));
+    req.on("end", () => {
+      const b = JSON.parse(body || "{}");
+      const send = (code, obj) => res.writeHead(code, { "content-type": "application/json" }).end(JSON.stringify(obj));
+      if (!cf[1]) {
+        if (b.handler !== "local_todo") return send(400, { message: "Invalid handler specified" });
+        const flow_id = `f${seq++}`;
+        flows.add(flow_id);
+        return send(200, { type: "form", flow_id, handler: "local_todo", step_id: "user" });
+      }
+      if (!flows.delete(cf[1])) return send(404, { message: "Invalid flow specified" });
+      if (process.env.FAKE_FLOW_ABORT === "1") return send(200, { type: "abort", flow_id: cf[1], reason: "already_configured" });
+      const slug = String(b.todo_list_name || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+      const ei = `todo.${slug}`;
+      const entry_id = `e${seq++}`;
+      lists[ei] = { name: b.todo_list_name, device: null, en: b.todo_list_name, features: 127, items: [] };
+      entries.set(entry_id, ei);
+      changed(ei);
+      return send(200, { type: "create_entry", flow_id: cf[1], title: b.todo_list_name, result: { entry_id } });
+    });
+    return;
   }
   // POST /dev/fire {event_type, data}: an event from another app (the CronologIA, an automation)
   if (req.url === "/dev/fire" && req.method === "POST") {

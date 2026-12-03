@@ -248,11 +248,12 @@ describe("CorrerIA on", () => {
 describe("2.126.0: o Adicionar do CorrerIA (a tela e os novos no correria.json)", () => {
   const TELA = "/api/hassio_ingress/Tk3n-Ab_12345678";
   const OUTRA = "/api/hassio_ingress/Zz9-novoToken_0001";
-  const ITEM = [{ tipo: "item", nome: "Item", ic: "list-checks" }];
+  // 2.128.0: e a Lista (a janela Nova lista), com o acesso ao Home Assistant
+  const ITEM = [{ tipo: "item", nome: "Item", ic: "list-checks" }, { tipo: "lista", nome: "Lista", ic: "list-plus" }];
   const telaTxt = () => path.join(stack.dirs.data, "tela.txt");
   before(() => c.call("resolvia/prefs/set_app", { prefs: { correria_on: true } }));
 
-  it("novos: o Item (o mesmo tipo que a janela da tela abre); a tela fica de fora enquanto o app não foi aberto pelo ingress", async () => {
+  it("novos: o Item e a Lista (os mesmos tipos que a janela da tela abre); a tela fica de fora enquanto o app não foi aberto pelo ingress", async () => {
     const j = await waitFor(() => fs.existsSync(file()) && conn(), { what: "correria.json" });
     assert.deepEqual(j.novos, ITEM);
     assert.deepEqual(j.novos.map((n) => n.tipo), TIPOS);
@@ -279,7 +280,7 @@ describe("2.126.0: o Adicionar do CorrerIA (a tela e os novos no correria.json)"
     assert.equal(fs.readFileSync(telaTxt(), "utf8"), OUTRA);
   });
 
-  it("com as opções desligadas ou ligadas, o Item continua (ele não depende de opção); desligado, o arquivo sai; ligado de novo, a tela e os novos voltam", async () => {
+  it("com as opções desligadas ou ligadas, o Item e a Lista continuam (não dependem de opção); desligado, o arquivo sai; ligado de novo, a tela e os novos voltam", async () => {
     await c.call("resolvia/prefs/set_app", { prefs: { due_off: true, points_on: false, repeat_on: false, rooms_on: false, equips_on: false, bens_on: false, owners_on: false, ai_off: true } });
     await c.call("resolvia/prefs/set_app", { prefs: { correria_on: null } });
     assert.equal(fs.existsSync(file()), false);
@@ -298,6 +299,50 @@ describe("2.126.0: o Adicionar do CorrerIA (a tela e os novos no correria.json)"
     c = await stack.client();
     const j = await waitFor(() => fs.existsSync(file()) && conn(), { what: "correria.json depois de reiniciar" });
     assert.deepEqual([j.tela, j.novos], [OUTRA, ITEM]);
+  });
+});
+
+// 2.128.0 (o dono, no CorrerIA: "a parte do resolvia coloca para adicionar categorias também, alem do item"; aqui a
+// categoria de uma tarefa é a lista dela): a janela Nova lista cria a Lista de tarefas local pelo resolvia/lists/create,
+// a mesma nova_lista das ferramentas, só para quem administra o Home Assistant.
+describe("2.128.0: Nova lista (resolvia/lists/create)", () => {
+  const prefsDe = async (id) => ((await c.call("resolvia/prefs/get")).lists || {})[id] || {};
+
+  it("cria a lista no Home Assistant (o config flow do local_todo), com a cor", async () => {
+    const r = await c.call("resolvia/lists/create", { name: "Viagem de Exemplo", color: "turquesa" });
+    assert.deepEqual(r, { texto: "Lista criada: Viagem de Exemplo (todo.viagem_de_exemplo), turquesa." });
+    assert.equal((await prefsDe("todo.viagem_de_exemplo")).color, "turquesa");
+  });
+
+  it("sem cor, a lista fica com a cor de sempre; o nome repetido (sem o id da lista), vazio ou a cor fora da paleta dizem o que fazer", async () => {
+    assert.deepEqual(await c.call("resolvia/lists/create", { name: "Jardim de Exemplo" }), { texto: "Lista criada: Jardim de Exemplo (todo.jardim_de_exemplo)." });
+    assert.equal((await prefsDe("todo.jardim_de_exemplo")).color, undefined);
+    await assert.rejects(c.call("resolvia/lists/create", { name: "viagem de exemplo" }), { message: "Já existe a lista Viagem de Exemplo." });
+    await assert.rejects(c.call("resolvia/lists/create", { name: "   " }), { message: "Falta o nome da lista." });
+    await assert.rejects(c.call("resolvia/lists/create", { name: "Mais uma", color: "roxo" }), { message: /^cor: vermelho, / });
+  });
+
+  it("só quem administra o Home Assistant: o Beto não cria; a Ana cria", async () => {
+    const beto = await stack.client({ "x-remote-user-id": "u-beto" });
+    await assert.rejects(beto.call("resolvia/lists/create", { name: "Do Beto" }), { code: "unauthorized", message: "Só quem administra o Home Assistant cria listas." });
+    const quem = await stack.client({ "x-remote-user-id": "u-quem" });
+    await assert.rejects(quem.call("resolvia/lists/create", { name: "De ninguém" }), { code: "unauthorized" });
+    const ana = await stack.client({ "x-remote-user-id": "u-ana" });
+    assert.deepEqual(await ana.call("resolvia/lists/create", { name: "Da Ana" }), { texto: "Lista criada: Da Ana (todo.da_ana)." });
+  });
+});
+
+describe("2.128.0: Nova lista com o Home Assistant recusando", () => {
+  let st;
+  before(async () => {
+    st = new Stack({ fakeEnv: { FAKE_FLOW_ABORT: "1" } });
+    await st.start();
+  });
+  after(() => st && st.stop());
+
+  it("o config flow que não cria diz o que fazer", async () => {
+    const cl = await st.client();
+    await assert.rejects(cl.call("resolvia/lists/create", { name: "Exemplo" }), { message: /^O Home Assistant não criou a lista \(already_configured\)\. Crie em Configurações/ });
   });
 });
 

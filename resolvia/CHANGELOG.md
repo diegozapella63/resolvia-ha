@@ -1,5 +1,10 @@
 # Mudanças
 
+## 2.128.0
+
+- No **Adicionar** do CorrerIA, o ResolvIA tem também **Lista**: abre aqui a janela **Nova lista**, com o Nome e a Cor. A nova vem com a cor que menos listas usam. **Adicionar** cria a lista de tarefas no Home Assistant.
+- Só quem administra o Home Assistant cria listas. Para as outras pessoas, a janela diz isso.
+
 ## 2.127.0
 
 - Na seleção de uma lista, ao lado do **Mover**, o **Alterar**: muda de uma vez o prazo, quem faz, a lista e os pontos dos itens escolhidos. Cada campo começa em Manter.

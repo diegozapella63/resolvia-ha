@@ -800,10 +800,46 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
     await this.updateComplete;
   }
 
-  /** O + desta tela: o Item, na lista da tela (numa lista, ela; fora, a última usada). */
-  _novoAbre() {
+  /** O + desta tela: o Item, na lista da tela (numa lista, ela; fora, a última usada). 2.128.0: a Lista (a Nova lista). */
+  _novoAbre(tipo) {
+    if (tipo === "lista") return this._openNovaLista();
     const v = this._view();
     this._openAdd(v.name === "list" ? v.id : null);
+  }
+
+  /** 2.128.0 (o dono, no CorrerIA: "a parte do resolvia coloca para adicionar categorias também, alem do item"; aqui a
+   *  categoria de uma tarefa é a lista dela): a janela Nova lista (o Nome e a Cor; a nova vem com a cor menos usada), que
+   *  cria a Lista de tarefas local pelo servidor. Só para quem administra o Home Assistant e com o servidor do app (sem
+   *  ele, a janela não abre e a janela sozinha diz o porquê). */
+  _openNovaLista() {
+    if (!this._canNewList() || !this._prefsRemote) return;
+    this._openSheet("lista", { name: "", color: this._corMenosUsada() });
+  }
+
+  /** A cor da paleta que menos listas usam (no empate, a primeira da paleta). */
+  _corMenosUsada() {
+    const n = new Map(PALETTE.map((c) => [c.id, 0]));
+    for (const l of this._L) if (l.color && n.has(l.color.id)) n.set(l.color.id, n.get(l.color.id) + 1);
+    return PALETTE.reduce((a, c) => (n.get(c.id) < n.get(a.id) ? c : a)).id;
+  }
+
+  async _saveNovaLista() {
+    const f = this._form;
+    const name = (f.name || "").trim();
+    if (!name) return this._recusar("name");
+    this._janelaSalva(); // na janela do CorrerIA, o salvo vem depois (sem o fechou)
+    this._closeSheet();
+    let ok = false;
+    try {
+      await this.hass.callWS({ type: "resolvia/lists/create", name, color: f.color || null });
+      ok = true;
+      await this._loadPrefs(); // a cor da lista nova, que o servidor guardou
+    } catch (e) {
+      this._showToast((e && e.message) || "Não consegui criar a lista");
+    }
+    // na janela do CorrerIA: o salvo com o nome (sem dar certo, a janela de novo, com o que estava)
+    if (this._janelaSalvou(ok, name, () => this._openSheet("lista", f))) return;
+    if (ok) this._showToast(`Lista criada: ${clip(name, 28)}`);
   }
 
   async _saveListPrefs(id, changes) {
@@ -4513,9 +4549,11 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
   /** 2.126.0: a janela de cadastro sozinha sem onde criar: o porquê e o Fechar (o fechou para o CorrerIA). */
   _renderJanelaVazia() {
     if (this._janela.fase !== "vazia") return nothing;
+    // 2.128.0: a Nova lista sem quem administra o Home Assistant
+    const lista = this._janela.tipo === "lista";
     return html`<div class="janela-vazia">
-      <div class="sheet-head"><h3 class="display">${icon("plus", "sh-ic")}Novo item</h3></div>
-      <p class="sheet-note with-icon">${icon("circle-alert")}<span>Nenhuma lista aceita itens novos.</span></p>
+      <div class="sheet-head"><h3 class="display">${icon(lista ? "list-plus" : "plus", "sh-ic")}${lista ? "Nova lista" : "Novo item"}</h3></div>
+      <p class="sheet-note with-icon">${icon("circle-alert")}<span>${lista ? "Só quem administra o Home Assistant cria listas." : "Nenhuma lista aceita itens novos."}</span></p>
       <div class="sheet-actions"><button class="btn outline" @click=${() => this._janelaOrdem()}>${icon("x")}Fechar</button></div>
     </div>`;
   }
@@ -4534,6 +4572,7 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
     else if (this._sheet === "bulk") body = this._renderBulkSheet();
     else if (this._sheet === "chat") body = this._renderChatSheet();
     else if (this._sheet === "cards") body = this._renderCardsSheet();
+    else if (this._sheet === "lista") body = this._renderNovaLista();
     return html`
       <div class="scrim ${this._sheet === "chat" ? "chat-scrim" : ""}" @click=${() => this._fechar()}></div>
       <div class="sheet ${this._sheet === "chat" ? "sheet-chat" : ""}" tabindex="-1" role="dialog" aria-modal="true" style=${this._sheetStyle()} @keydown=${(e) => e.key === "Escape" && this._fechar()}>
@@ -4546,7 +4585,31 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
 
   /** 2.108.0: as janelas com Salvar (a pergunta antes de fechar sem salvar) e o que salva cada uma. */
   _guardaSalvar(sheet) {
-    return { item: "_saveItem", customize: "_saveCustomize", bulk: "_applyBulk" }[sheet] || "";
+    return { item: "_saveItem", customize: "_saveCustomize", bulk: "_applyBulk", lista: "_saveNovaLista" }[sheet] || "";
+  }
+
+  /** 2.128.0: a janela Nova lista (o Adicionar do CorrerIA e o /novo/lista): o Nome e a Cor, como a de uma categoria. */
+  _renderNovaLista() {
+    const f = this._form;
+    return html`
+      <div class="sheet-head">
+        <h3 class="display">${icon("list-plus", "sh-ic")}Nova lista</h3>
+        <button class="icon-btn" tabindex="-1" @click=${() => this._fechar()} aria-label="Fechar">${icon("x")}</button>
+      </div>
+      <label class="field">
+        <span class="flabel">${icon("pencil", "lbl-ic")}Nome</span>
+        <textarea rows="1" data-obrigatorio="name" aria-required="true" aria-invalid=${this._falta === "name" ? "true" : "false"} .value=${f.name} @input=${(e) => ((this._falta = ""), this._setForm({ name: e.target.value }))} @keydown=${(e) => e.key === "Enter" && !e.shiftKey && (e.preventDefault(), this._saveNovaLista())} placeholder="Nome da lista"></textarea>
+      </label>
+      <div class="field">
+        <span class="flabel">${icon("palette", "lbl-ic")}Cor</span>
+        <div class="swatches">
+          ${PALETTE.map((c) => html`<button class="sw ${f.color === c.id ? "on" : ""}" style="--c:${c.fill}" aria-label=${c.label} @click=${() => this._setForm({ color: c.id })}>${f.color === c.id ? icon("check") : nothing}</button>`)}
+        </div>
+      </div>
+      <div class="sheet-actions">
+        <button class="btn primary" @click=${() => this._saveNovaLista()}>${icon("plus")}Adicionar</button>
+      </div>
+    `;
   }
 
   _sheetStyle() {
