@@ -1,5 +1,10 @@
 # Mudanças
 
+## 2.129.0
+
+- As escolhas em barra (o **Tema**, o **Agrupar por**, as abas das **Configurações**) são botões com borda, do mesmo tamanho, lado a lado; a marcada fica cheia na cor do app, como nas outras escolhas.
+- As grades de escolhas (os **Pontos**, as datas) esticam até a borda, sem vão no fim da linha.
+
 ## 2.128.0
 
 - No **Adicionar** do CorrerIA, o ResolvIA tem também **Lista**: abre aqui a janela **Nova lista**, com o Nome e a Cor. A nova vem com a cor que menos listas usam. **Adicionar** cria a lista de tarefas no Home Assistant.
