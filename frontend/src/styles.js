@@ -1277,21 +1277,18 @@ export const styles = css`
     align-self: center;
   }
   /* Buscar: how many, and Selecionar (2.51.0); selecting: X, how many, Todos/Nenhum */
-  /* 2.97.0 (PADROES.md): a contagem em 15 px, cinza; o Selecionar na cor do app. 2.131.0 (o dono: "hora uma tela mostra o
-     botão de selecionar na esquerda, hora na direita… padronizar tudo na esquerda, em todos os apps"): o Selecionar na
-     ponta esquerda, o Abrir tudo colado nele e a contagem na ponta direita */
+  /* 2.97.0 (PADROES.md): a contagem à esquerda, em 15 px, cinza; o Selecionar à direita, na cor do app */
   .res-head {
     display: flex;
     align-items: center;
-    justify-content: flex-start;
+    justify-content: space-between;
     gap: 8px;
     margin: 4px 2px 12px;
     min-height: 40px;
   }
   .res-head .page-sub {
-    margin: 0 0 0 auto;
+    margin: 0;
     font-size: 15px;
-    text-align: right;
   }
   .res-head .text-btn {
     font-size: 15px;
@@ -2477,8 +2474,11 @@ export const styles = css`
   .sheet .dobrar-linha.dt-janela {
     margin: -6px 0 8px;
   }
-  .res-head > .text-btn + .dobrar-tudo {
-    margin-left: 10px;
+  .res-head .dobrar-tudo {
+    margin-left: auto;
+  }
+  .res-head .dobrar-tudo:not([hidden]) + .text-btn {
+    margin-left: 18px;
   }
   /* PADROES.md (o dono: "Botões de novo/adicionar xxxxx deve ter uma cor fixa entre os apps, pode ser cor laranja que não
      temos em nossos temas"): o Nova <coisa> e o Adicionar <coisa> das telas em laranja, #d9480f, fora da paleta */

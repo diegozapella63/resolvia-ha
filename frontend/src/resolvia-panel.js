@@ -3060,9 +3060,9 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
             : pending.length
               ? html`${this._renderListAgrupar(l, pending)}
                   <div class="res-head">
-                    ${canDelete ? html`<button class="text-btn sel-start" @click=${() => this._startSelect(l)}>${icon("square-check-big")}Selecionar</button>` : nothing}
-                    ${this._dobrarTudo(".grp-h, .done-toggle", false, 1)}
                     <p class="page-sub">${plural(pending.filter((i) => !isDone(i)).length, "pendente", "pendentes")}</p>
+                    ${this._dobrarTudo(".grp-h, .done-toggle", false, 1)}
+                    ${canDelete ? html`<button class="text-btn" @click=${() => this._startSelect(l)}>${icon("square-check-big")}Selecionar</button>` : nothing}
                   </div>${this._listGroupNow(pending)
                   ? this._renderListGroups(l, pending, { selectable: canDelete, drag: canMove && canUpdate && !this._buscando("itens") })
                   : html`<div class="panel items">
@@ -3682,9 +3682,9 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
           <button class="text-btn" ?disabled=${!shown.length} @click=${() => (this._bsel = { ...this._bsel, keys: all ? new Set() : new Set([...this._bsel.keys, ...shown]) })}>${icon(all ? "x" : "square-check-big")}${all ? "Nenhum" : "Todos"}</button>
         </div>`
       : html`<div class="res-head">
-          ${count ? html`<button class="text-btn sel-start" @click=${() => this._startBulk()}>${icon("square-check-big")}Selecionar</button>` : nothing}
-          ${this._dobrarTudo(".grp-h", false)}
           <p class="page-sub">${needle ? plural(count, "resultado", "resultados") : this._searchDone ? plural(count, "item", "itens") : plural(count, "pendente", "pendentes")}</p>
+          ${this._dobrarTudo(".grp-h", false)}
+          ${count ? html`<button class="text-btn" @click=${() => this._startBulk()}>${icon("square-check-big")}Selecionar</button>` : nothing}
         </div>`;
     return html`
       <section class="page ${selecting ? "selecting-page" : ""}">

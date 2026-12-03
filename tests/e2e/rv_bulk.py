@@ -65,7 +65,7 @@ async def main():
         sub = (await a.locator(".res-head .page-sub").inner_text()).strip()
         groups = await a.locator(".page .panel.items .grp-h b").all_text_contents()
         check(sub == "15 pendentes" and len(groups) == 8, f"Buscar opens with everything pending, by list ({sub}, {groups})")
-        check(await a.locator(".res-head .text-btn", has_text="Selecionar").count() == 1, "Selecionar on the line of the count (2.131.0: at the left)")
+        check(await a.locator(".res-head .text-btn", has_text="Selecionar").count() == 1, "Selecionar at the right of the count")
         await a.locator(".search-box input").fill("pão"); await pg.wait_for_timeout(300)
         check((await a.locator(".res-head .page-sub").inner_text()).strip() == "1 resultado", "a word narrows it")
         await a.locator(".search-box input").fill(""); await pg.wait_for_timeout(300)

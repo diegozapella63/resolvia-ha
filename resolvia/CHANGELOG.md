@@ -1,5 +1,9 @@
 # Mudanças
 
+## 2.132.0
+
+- O **Selecionar** volta para a direita da linha da contagem, como era; a contagem fica à esquerda, e o **Abrir tudo** e o **Fechar tudo**, logo à esquerda do Selecionar. No Selecionar, a marca de cada item continua na ponta esquerda da linha, o lugar dela em todos os apps.
+
 ## 2.131.0
 
 - Na linha da contagem (a tela de uma lista e o Buscar), o **Selecionar** fica à esquerda, como em todos os apps; o **Abrir tudo** e o **Fechar tudo** vêm logo depois dele, e a contagem vai para a direita.
