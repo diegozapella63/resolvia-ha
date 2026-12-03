@@ -1,5 +1,9 @@
 # Mudanças
 
+## 2.131.0
+
+- Na linha da contagem (a tela de uma lista e o Buscar), o **Selecionar** fica à esquerda, como em todos os apps; o **Abrir tudo** e o **Fechar tudo** vêm logo depois dele, e a contagem vai para a direita.
+
 ## 2.130.0
 
 - Tocar no ícone ou no nome do app, no alto ou na barra lateral, leva ao **Agora**.
