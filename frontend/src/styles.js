@@ -4324,8 +4324,9 @@ export const styles = css`
       border-top: 0;
       box-shadow: none;
     }
+    /* 2.134.0 (o dono: "quero que a tela inteira se adeque a tela do notebook, igual o correria faz"; "os outros ficam presos e sobram os lados"): a tela na largura toda, ao lado da barra lateral, como a Conversa do CorrerIA */
     .page {
-      max-width: 1040px;
+      max-width: none;
       padding: 28px 40px 72px;
     }
     .head-row {
