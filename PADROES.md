@@ -80,8 +80,11 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
   (o balão redondo, `message-circle`) e o **Falar** (o microfone): círculos de 44 px, o fundo na cor do app clarinha, o
   ícone de 22 px na cor do app, 8 px entre os dois; o Conversar só com o Usar IA ligado e o Falar só com uma fala para
   texto. O Falar abre o «adicionar falando» do app (o nome: «Falar: adicionar … falando»), não a Conversa. Embaixo, o
-  título da tela (34 px, condensado, peso 700) com o ícone num quadrado. No computador, os dois vão com as ações da tela,
-  à direita, com o nome ao lado do ícone (o dono: "em tela grande os botões lá de cima com labels e não só o ícone"), e o
+  título da tela (34 px, condensado, peso 700) com o ícone num quadrado. O ícone e o nome do app (no alto e na barra
+  lateral) são um botão que leva à tela inicial (o Agora; no CorrerIA, a Conversa ou, sem a IA, os Gráficos; o dono:
+  "quando eu clicar no ícone (vale para todos apps) ir para a janela inicial"). No computador, os dois vão com as ações
+  da tela, à direita, com o nome ao lado do ícone (o dono: "em tela grande os botões lá de cima com labels e não só o
+  ícone"), e o
   **Adicionar** vai junto, depois deles, à direita (o dono: "No resolvia em tela grande o adicionar fica no lado direito e
   no memória no lado esquerdo, deixa do lado direito também"); a barra lateral fica só com as telas. O
   CorrerIA, que abre na Conversa, tem o mesmo alto, com os botões dele no lugar dos dois. Embaixo do título, nenhuma linha

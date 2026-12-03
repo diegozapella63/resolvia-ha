@@ -2759,7 +2759,7 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
       ${icon(ic)}<span>${label}</span>${badge ? html`<span class="side-badge">${badge > 99 ? "99+" : badge}</span>` : nothing}${key ? html`<kbd>${key}</kbd>` : nothing}
     </button>`;
     return html`<aside class="side" aria-label="Navegação">
-      <div class="side-brand">${appIcon()}Resolv<span>IA</span></div>
+      ${this._marca("side-brand")}
       <div class="side-nav">
         ${item("home", "", "Agora", "clock", lateCount)} ${item("search", "/buscar", "Buscar", "search", 0, "/")}
         ${item("lists", "/minhas-listas", "Minhas listas", "list-checks")}
@@ -2815,9 +2815,17 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
     </header>`;
   }
 
+  /**
+   * 2.130.0 (o dono: "quando eu clicar no ícone (vale para todos apps) ir para a janela inicial"): o ícone e o nome do
+   * app, no alto e na barra lateral, levam ao Agora.
+   */
+  _marca(cls) {
+    return html`<button type="button" class="${cls} marca" tabindex="-1" aria-label="Ir para o Agora" title="Agora" @click=${() => this._goTab("")}>${appIcon()}Resolv<span>IA</span></button>`;
+  }
+
   /** The top line of every screen (PADROES.md, «O alto das telas»): the app, the hello, Conversar and Falar. */
   _renderBrandRow(name, micList = undefined) {
-    return html`<div class="head-row"><p class="eyebrow"><span class="brand">${appIcon()}Resolv<span>IA</span></span>${name ? html`<span class="sep"> · </span>Olá, ${name}` : ""}</p>${this._renderChatBtn()}${this._renderMicBtn(micList)}${this._renderTopActs()}</div>`;
+    return html`<div class="head-row"><p class="eyebrow">${this._marca("brand")}${name ? html`<span class="sep"> · </span>Olá, ${name}` : ""}</p>${this._renderChatBtn()}${this._renderMicBtn(micList)}${this._renderTopActs()}</div>`;
   }
 
   // ---------- home

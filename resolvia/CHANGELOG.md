@@ -1,5 +1,9 @@
 # Mudanças
 
+## 2.130.0
+
+- Tocar no ícone ou no nome do app, no alto ou na barra lateral, leva ao **Agora**.
+
 ## 2.129.0
 
 - As escolhas em barra (o **Tema**, o **Agrupar por**, as abas das **Configurações**) são botões com borda, do mesmo tamanho, lado a lado; a marcada fica cheia na cor do app, como nas outras escolhas.

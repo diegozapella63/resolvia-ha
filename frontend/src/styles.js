@@ -4014,6 +4014,20 @@ export const styles = css`
   .side-brand span {
     color: var(--rv-accent-ink);
   }
+  /* 2.130.0: o ícone e o nome do app são um botão que leva ao Agora */
+  button.marca {
+    background: none;
+    border: 0;
+    cursor: pointer;
+    text-align: left;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button.brand.marca {
+    padding: 0;
+  }
+  button.side-brand.marca {
+    display: block;
+  }
   .side-add {
     flex: none;
     width: 100%;
