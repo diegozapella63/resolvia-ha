@@ -1,5 +1,9 @@
 # Mudanças
 
+## 2.134.1
+
+- No computador, os botões do alto (Conversar, Falar, Adicionar) têm todos a mesma altura e o nome com a mesma letra. Sem lugar para o nome, o botão redondo fica do mesmo tamanho. O texto do **Adicionar** voltou a ficar branco no laranja.
+
 ## 2.134.0
 
 - No computador, as telas usam a largura toda da janela, como no CorrerIA: os lados não sobram mais vazios. As janelas continuam do tamanho delas.
