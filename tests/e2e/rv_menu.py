@@ -157,7 +157,7 @@ async def main():
         await tab("Listas")
         check(await view() == "lists" and await depth() == 1, "Listas in the bar on a screen of Mais: in the place of Mais")
         await tab("Mais"); await rows.nth(3).click(); await pg.wait_for_timeout(450)
-        await tab("Buscar")
+        await tab("Tarefas")
         check(await view() == "search" and await depth() == 1, "Buscar in the bar on a screen of Mais: in the place of Mais")
         await pg.go_back(); await pg.wait_for_timeout(450)
         check(await view() == "home", "and Back from there: the start, not the menu")

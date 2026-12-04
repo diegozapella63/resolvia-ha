@@ -106,7 +106,7 @@ async def main():
         check(await wait_until(lambda: stored()["prefs"]["lists"].get("todo.notas_e_rotinas_do_alexa_to_do_list") == {"hidden": True}), "hidden from Mais › Listas: saved")
         await home()
         check("To-do list" not in await cards(), f"hidden: not on the home ({await cards()})")
-        await tab("Buscar")
+        await tab("Tarefas")
         check(await pg.locator(".brand-head .status").count() == 0, "2.108.2: Buscar without the status line under the title")
         await pg.locator(".tab.fab").click(); await pg.wait_for_timeout(400)
         check("To-do list" not in [t.strip() for t in await pg.locator(".sheet .pick.list").all_inner_texts()], "+ does not offer the hidden list")

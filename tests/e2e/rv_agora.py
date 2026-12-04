@@ -54,7 +54,7 @@ async def main():
 
         # Agora: the tab, the title and the icon
         tabs = [t.strip().split("\n")[0] for t in await a.locator("nav .tab").all_inner_texts()]
-        check(tabs == ["Agora", "Buscar", "", "Listas", "Mais"], f"the first tab is Agora ({tabs})")
+        check(tabs == ["Agora", "Tarefas", "", "Listas", "Mais"], f"the first tab is Agora ({tabs})")
         # 2.61.0: Adicionar only with the + (the name in the aria-label), in every app of the family
         fab = a.locator("nav .tab.fab")
         check(await fab.get_attribute("aria-label") == "Adicionar item" and await fab.locator("svg").count() == 1, "Adicionar: only the +")
@@ -146,7 +146,7 @@ async def main():
         a = pg.locator("resolvia-panel")
         await pg.goto(URL); await pg.wait_for_timeout(1300)
         links = [t.strip().split("\n")[0] for t in await a.locator(".side-link").all_inner_texts()]
-        check(links == ["Agora", "Buscar", "Minhas listas", "Gráficos", "Relatório", "Mais"], f"the side bar: Agora first; 2.109.0: Gráficos and Relatório; 2.112.0: Minhas listas ({links})")
+        check(links == ["Agora", "Tarefas", "Minhas listas", "Gráficos", "Relatório", "Mais"], f"the side bar: Agora first; 2.109.0: Gráficos and Relatório; 2.112.0: Minhas listas ({links})")
         await pg.screenshot(path=f"{SP}/shots/rvag-agora-pc.png")
         await a.evaluate("(el) => el._go('/config')"); await pg.wait_for_timeout(900)
         w = await pg.evaluate(WIDTHS, ".ai-actions .btn")

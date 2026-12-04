@@ -1,5 +1,12 @@
 # Mudanças
 
+## 2.135.0
+
+- O **Buscar** agora se chama **Tarefas**, na barra de baixo e na barra lateral: é a tela com as tarefas de todas as listas.
+- Em **Minhas listas**, o **Procurar** filtra as listas pelo nome ali mesmo, sem ir para as Tarefas.
+- No **Personalizar** de uma lista, o **Mostrar no início** diz o que faz, como o Controlar prazos.
+- Saiu o aviso «O aviso de prazos vai só para o celular de…» embaixo do **De quem é**: quem recebe já está nas Configurações.
+
 ## 2.134.1
 
 - No computador, os botões do alto (Conversar, Falar, Adicionar) têm todos a mesma altura e o nome com a mesma letra. Sem lugar para o nome, o botão redondo fica do mesmo tamanho. O texto do **Adicionar** voltou a ficar branco no laranja.

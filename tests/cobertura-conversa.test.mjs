@@ -46,8 +46,8 @@ describe("Conversa: onde a pessoa está, dito para a IA", () => {
     const tela = (view, more = {}) => Object.assign(panel({ view }), more)._chatScreen();
     assert.equal(tela({ name: "list", id: "todo.casa" }), 'a lista "Casa"');
     assert.equal(tela({ name: "list", id: "todo.sumiu" }), "uma lista", "a lista que saiu enquanto a tela estava aberta");
-    assert.equal(tela({ name: "search" }), "Buscar");
-    assert.equal(tela({ name: "search" }, { _query: "lâmpada" }), 'Buscar, procurando "lâmpada"');
+    assert.equal(tela({ name: "search" }), "Tarefas");
+    assert.equal(tela({ name: "search" }, { _query: "lâmpada" }), 'Tarefas, procurando "lâmpada"');
     assert.match(tela({ name: "lists" }), /^Listas \(todas as listas/);
     assert.match(tela({ name: "more" }), /^Mais \(o menu: Listas, Gráficos, Configurações e Sobre\)/);
     assert.match(tela({ name: "sobre" }), /^Mais › Sobre \(CorrerIA Code/);

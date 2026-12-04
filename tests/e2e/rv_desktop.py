@@ -31,7 +31,7 @@ async def main():
         a = pg.locator("resolvia-panel"); side = a.locator("aside.side")
         check(await side.is_visible() and not await a.locator("nav .tabs").is_visible(), "1200 px: sidebar, no bottom tabs")
         links = [t.strip() for t in await side.locator(".side-link > span:not(.side-badge)").all_inner_texts()]
-        check(links == ["Agora", "Buscar", "Minhas listas", "Gráficos", "Relatório", "Mais"], f"the sections, Sugestões first and Buscar by it (2.50.0); Gráficos and Relatório (2.109.0); Minhas listas (2.112.0) ({links})")
+        check(links == ["Agora", "Tarefas", "Minhas listas", "Gráficos", "Relatório", "Mais"], f"the sections, Sugestões first and Buscar by it (2.50.0); Gráficos and Relatório (2.109.0); Minhas listas (2.112.0) ({links})")
         badge = side.locator(".side-link", has_text="Agora").locator(".side-badge")
         check(await badge.count() == 1 and int(await badge.inner_text()) > 0, "Sugestões with the badge of late and today")
         names = [t.strip() for t in await side.locator(".side-list .sl-name").all_inner_texts()]
@@ -128,8 +128,8 @@ async def main():
         await pg.screenshot(path=f"{SP}/shots/rvdk-agora-dark.png")
         await pg.emulate_media(color_scheme="light"); await pg.wait_for_timeout(300)
         # sections
-        await side.locator(".side-link", has_text="Buscar").click(); await pg.wait_for_timeout(500)
-        check("Buscar" in await side.locator(".side-link[aria-current='page']").inner_text(), "Buscar")
+        await side.locator(".side-link", has_text="Tarefas").click(); await pg.wait_for_timeout(500)
+        check("Tarefas" in await side.locator(".side-link[aria-current='page']").inner_text(), "Buscar")
         await side.locator(".side-link", has_text="Mais").click(); await pg.wait_for_timeout(500)
         check("Mais" in await side.locator(".side-link[aria-current='page']").inner_text(), "Mais")
         check((await side.locator(".side-foot").inner_text()).startswith("ResolvIA 2."), "the version at the bottom")

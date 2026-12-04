@@ -85,7 +85,7 @@ const icon = (name, cls = "") =>
   html`<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${unsafeSVG(ICONS[name] || ICONS["list-checks"])}</svg>`;
 
 // 2.65.0 (padrão da família): o título de cada tela com o ícone (o da aba de baixo ou o da linha do Mais), como as seções
-const PAGE_IC = { Agora: "clock", Buscar: "search", "Minhas listas": "list-todo", Mais: "ellipsis", Listas: "list-checks", "Gráficos": "chart-bar", "Configurações": "sliders-horizontal", Sobre: "info" };
+const PAGE_IC = { Agora: "clock", Tarefas: "square-check-big", "Minhas listas": "list-todo", Mais: "ellipsis", Listas: "list-checks", "Gráficos": "chart-bar", "Configurações": "sliders-horizontal", Sobre: "info" };
 const store = {
   get(key, fallback) {
     try {
@@ -2734,7 +2734,7 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
     return html`
       <nav>
         <div class="tabs">
-          ${tab("home", "", "Agora", "clock", lateCount)} ${tab("search", "/buscar", "Buscar", "search")}
+          ${tab("home", "", "Agora", "clock", lateCount)} ${tab("search", "/buscar", "Tarefas", "square-check-big")}
           <button class="tab fab" @click=${() => this._addHere(view)} aria-label=${view.name === "listas" && this._canNewList() ? "Nova lista" : "Adicionar item"}>
             <span class="pill">${icon("plus")}</span>
           </button>
@@ -2761,7 +2761,7 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
     return html`<aside class="side" aria-label="Navegação">
       ${this._marca("side-brand")}
       <div class="side-nav">
-        ${item("home", "", "Agora", "clock", lateCount)} ${item("search", "/buscar", "Buscar", "search", 0, "/")}
+        ${item("home", "", "Agora", "clock", lateCount)} ${item("search", "/buscar", "Tarefas", "square-check-big", 0, "/")}
         ${item("lists", "/minhas-listas", "Minhas listas", "list-checks")}
         ${'' /* 2.109.0 (o dono: "no caso do resolvia, mostrar os gráficos e o relatório"): na barra lateral também */}
         ${item("graficos", "/graficos", "Gráficos", "chart-bar")}
@@ -2903,9 +2903,12 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
   }
 
   _renderLists() {
-    const lists = this._byPending(this._visible());
+    // 2.135.0 (o dono: "o procurar daqui deve procurar só dentro do minhas listas"): o Procurar filtra as listas aqui
+    // mesmo, pelo nome, e não leva mais às Tarefas
+    const casa = (l) => this._casa("minhas", l.name);
+    const lists = this._byPending(this._visible()).filter(casa);
     // the ones hidden (Ocultar do início) at the end, folded under Inativas
-    const off = this._L.filter((l) => l.hidden);
+    const off = this._L.filter((l) => l.hidden).filter(casa);
     const ops = this._listasAgruparOps();
     const how = this._listasAgruparNow(ops);
     const groups = listasGrupos(lists, off, how); // util.js
@@ -2917,7 +2920,7 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
         ${this._renderPageHead("Minhas listas", null)}
 
         ${/* 2.125.0: o resumo (Atrasados, Para hoje, Próximo prazo, Mais cheia) foi para o Agora, ao lado do caderno */ ""}
-        ${this._L.length ? html`<div class="busca-linha home-linha">${this._renderHomeSearch()}${this._dobrarTudo(".panel.grp > .grp-head", false)}</div>` : nothing}
+        ${this._L.length ? this._buscaCampo("minhas", "Procurar nas listas", !lists.length && !off.length, "Nenhuma lista com esse nome.", this._dobrarTudo(".panel.grp > .grp-head", false)) : nothing}
         ${this._L.length && ops.length > 1 ? html`<div class="panel alto-lista">${this._renderListasAgrupar(ops, how)}</div>` : nothing}
 
         ${this._L.length === 0
@@ -3688,7 +3691,7 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
         </div>`;
     return html`
       <section class="page ${selecting ? "selecting-page" : ""}">
-        ${this._renderPageHead("Buscar", null)}
+        ${'' /* 2.135.0 (o dono: "renomear buscar para Tarefas") */}${this._renderPageHead("Tarefas", null)}
         <label class="search-box">
           ${icon("search")}
           <input type="search" data-q="buscar" placeholder="Procurar" .value=${this._query} @input=${(e) => (this._query = e.target.value)} enterkeyhint="search" aria-label="Procurar em todas as listas" />
@@ -5080,7 +5083,11 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
         <span class="flabel">${icon("sliders-horizontal", "lbl-ic")}Opções</span>
         <div class="opt-rows">
       <div class="row">
-        <div class="grow"><div class="label">${icon("eye", "lbl-ic")}Mostrar no início</div></div>
+        <div class="grow">
+          <div class="label">${icon("eye", "lbl-ic")}Mostrar no início</div>
+          ${'' /* 2.135.0 (o dono: "mostrar no inicio logo abaixo colocar o que ele faz, igual o controlar prazos") */}
+          <div class="hint" style="white-space:normal">A lista aparece no Agora, nas Tarefas e na barra lateral.</div>
+        </div>
         <label class="switch"><input type="checkbox" role="switch" .checked=${!f.hidden} @change=${(e) => this._setForm({ hidden: !e.target.checked })} aria-label="Mostrar no início" /><span class="track"></span></label>
       </div>
       ${!this._dueOn()
@@ -5123,9 +5130,7 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
           return html`<button class="pick ${on ? "on" : ""}" role="radio" aria-checked=${on ? "true" : "false"} @click=${() => this._setForm({ owner: n })}>${icon(n ? "user-round" : "users")}<span>${n || "Todos"}</span></button>`;
         })}
       </div>
-      ${f.owner && this._dueOn() && this._app("due_alert", false) === true
-        ? html`<span class="field-hint">${icon("info")}<span>O aviso de prazos vai só para o celular de ${f.owner}.</span></span>`
-        : nothing}
+      ${'' /* 2.135.0 (o dono: "tirar fora essa o aviso de prazos vai só para xxxx, isso já está definido na config"): sem o aviso */}
     </div>`;
   }
 

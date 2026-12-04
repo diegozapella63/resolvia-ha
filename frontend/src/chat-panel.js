@@ -207,7 +207,7 @@ export const ChatMixin = (Base) =>
         const l = this._list(v.id);
         return l ? `a lista "${l.name}"` : "uma lista";
       }
-      if (v.name === "search") return this._query ? `Buscar, procurando "${this._query}"` : "Buscar";
+      if (v.name === "search") return this._query ? `Tarefas, procurando "${this._query}"` : "Tarefas";
       if (v.name === "lists") return "Listas (todas as listas, com o que falta em cada uma)";
       if (v.name === "more") return "Mais (o menu: Listas, Gráficos, Configurações e Sobre)";
       if (v.name === "sobre") return "Mais › Sobre (CorrerIA Code, quem faz o app, os outros apps da família e o GitHub)";

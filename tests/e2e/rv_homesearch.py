@@ -35,6 +35,20 @@ async def main():
         errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
         await pg.goto("http://127.0.0.1:8099/?aba=listas"); await pg.wait_for_timeout(1800)
         a = pg.locator("resolvia-panel")
+        # 2.135.0 (o dono: "o procurar daqui deve procurar só dentro do minhas listas"): em Minhas listas, o Procurar filtra
+        # as listas pelo nome, ali mesmo, sem ir às Tarefas
+        check(await a.locator("form.home-search").count() == 0 and await a.locator("#busca-minhas").count() == 1, "Minhas listas: its own Procurar")
+        nomes = await pg.evaluate("() => document.querySelector('resolvia-panel')._visible().map(l => l.name)")
+        alvo = nomes[0]
+        await a.locator("#busca-minhas").fill(alvo[:5]); await pg.wait_for_timeout(400)
+        cards = [t.strip() for t in await a.locator(".list-card .lc-title").all_inner_texts()]
+        check(await a.locator("input[data-q='buscar']").count() == 0, "it stays in Minhas listas")
+        check(cards and all(alvo[:5].lower() in c.lower() for c in cards), f"only the lists with the name ({alvo[:5]}: {cards})")
+        await a.locator("#busca-minhas").fill("zzzz nada"); await pg.wait_for_timeout(300)
+        check("Nenhuma lista com esse nome." in await a.locator(".page").inner_text(), "nothing: says so")
+        await a.locator("#busca-minhas").fill(""); await pg.wait_for_timeout(300)
+        # the box of the Agora still opens the Tarefas
+        await a.locator(".side-link", has_text="Agora").click(); await pg.wait_for_timeout(1200)
         box = a.locator("form.home-search input")
         check(await box.count() == 1, "the home has the Buscar box")
         ph = await box.get_attribute("aria-label")
@@ -55,9 +69,9 @@ async def main():
         check("Passar pano" in await a.locator(".page").inner_text(), "and it finds the item")
         # the sidebar: Buscar puts the cursor in the box (computer)
         await a.locator(".side-link", has_text="Listas").click(); await pg.wait_for_timeout(500)
-        await a.locator(".side-link", has_text="Buscar").click(); await pg.wait_for_timeout(500)
+        await a.locator(".side-link", has_text="Tarefas").click(); await pg.wait_for_timeout(500)
         check(await pg.evaluate(FOCUSED) == "buscar", "Buscar from the sidebar: the cursor already in the box")
-        check(await a.locator(".side-link", has_text="Buscar").locator("kbd").inner_text() == "/", "the sidebar shows the / key")
+        check(await a.locator(".side-link", has_text="Tarefas").locator("kbd").inner_text() == "/", "the sidebar shows the / key")
         # "/" from anywhere
         await a.locator(".side-link", has_text="Mais").click(); await pg.wait_for_timeout(500)
         await a.locator(".page-title").first.click(); await pg.keyboard.press("/"); await pg.wait_for_timeout(600)
@@ -77,10 +91,10 @@ async def main():
         # the phone: no automatic focus (the keyboard would cover the screen), no key hint
         ph2 = await b.new_page(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True)
         ph2.set_default_timeout(8000)
-        await ph2.goto("http://127.0.0.1:8099/?aba=listas"); await ph2.wait_for_timeout(1800)
+        await ph2.goto("http://127.0.0.1:8099/"); await ph2.wait_for_timeout(1800)
         b2 = ph2.locator("resolvia-panel")
         check(not await b2.locator("form.home-search kbd").is_visible(), "phone: no / hint")
-        await b2.locator("nav .tab", has_text="Buscar").tap(); await ph2.wait_for_timeout(600)
+        await b2.locator("nav .tab", has_text="Tarefas").tap(); await ph2.wait_for_timeout(600)
         foc = await ph2.evaluate(FOCUSED)
         check(foc != "buscar", f"phone: Buscar does not pop the keyboard by itself ({foc})")
         check(not errs, f"no page errors {errs}")

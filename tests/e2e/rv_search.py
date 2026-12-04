@@ -48,9 +48,9 @@ async def main():
             await box.fill(q); await pg.wait_for_timeout(250)
 
         await pg.goto(URL); await pg.wait_for_timeout(1300)
-        await pg.locator(".tab", has_text="Buscar").click(); await pg.wait_for_timeout(400)
+        await pg.locator(".tab", has_text="Tarefas").click(); await pg.wait_for_timeout(400)
         # 2.108.2 e 2.110.0: sem a linha «Em 4 listas» embaixo do título (a .status só sem conexão)
-        check(await pg.locator(".page-title").inner_text() == "Buscar" and await pg.locator(".brand-head .status").count() == 0, "Buscar: no status line under the title")
+        check(await pg.locator(".page-title").inner_text() == "Tarefas" and await pg.locator(".brand-head .status").count() == 0, "Buscar: no status line under the title")
         check(await sub() == "9 pendentes" and await pg.locator(".page .panel.items").count() == 4, f"empty: everything pending, by list, like the InventarIA (2.51.0) ({await sub()})")
 
         # one word, two lists; highlighted; the list names as headings
@@ -116,12 +116,12 @@ async def main():
         for eid, quem in ((CASA, "Ana"), (SHOP, "Beto")):
             await ws({"type": "resolvia/prefs/set_list", "entity_id": eid, "prefs": {"owner": quem}})
         await pg.goto(URL); await pg.wait_for_timeout(1300)
-        await pg.locator(".tab", has_text="Buscar").click(); await pg.wait_for_timeout(400)
+        await pg.locator(".tab", has_text="Tarefas").click(); await pg.wait_for_timeout(400)
         # 2.79.0: De quem é is an option (Opções › Exibição, off until turned on): off, no filter, even with a list of a person
         check(await pg.locator(".who-filter").count() == 0, "2.79.0: De quem é off in Opções: no De quem é in Buscar, even with a list of a person")
         await ws({"type": "resolvia/prefs/set_app", "prefs": {"owners_on": True}})
         await pg.goto(URL); await pg.wait_for_timeout(1300)
-        await pg.locator(".tab", has_text="Buscar").click(); await pg.wait_for_timeout(400)
+        await pg.locator(".tab", has_text="Tarefas").click(); await pg.wait_for_timeout(400)
         who = pg.locator(".who-filter .pick")
         check([t.strip() for t in await who.all_inner_texts()] == ["Todos", "Ana", "Beto"] and (await pg.locator(".who-filter .pick.on").inner_text()).strip() == "Beto"
               and await pg.locator("#incluir-quem svg.lbl-ic").count() == 1, f"De quem é: Todos and each person, with its icon; 2.69.0: never chosen, it starts on who uses the app ({await who.all_inner_texts()})")
@@ -139,15 +139,15 @@ async def main():
         await who.filter(has_text="Todos").click(); await pg.wait_for_timeout(300)
         check(len(await groups()) == n_all, "Todos: every list again")
         await pg.locator(".tab", has_text="Agora").click(); await pg.wait_for_timeout(400)
-        await pg.locator(".tab", has_text="Buscar").click(); await pg.wait_for_timeout(400)
+        await pg.locator(".tab", has_text="Tarefas").click(); await pg.wait_for_timeout(400)
         check((await pg.locator(".who-filter .pick.on").inner_text()).strip() == "Todos", "Todos lasts while the app is open")
         await pg.reload(); await pg.wait_for_timeout(1300)
-        await pg.locator(".tab", has_text="Buscar").click(); await pg.wait_for_timeout(400)
+        await pg.locator(".tab", has_text="Tarefas").click(); await pg.wait_for_timeout(400)
         check((await pg.locator(".who-filter .pick.on").inner_text()).strip() == "Beto" and "casa" not in [x.lower() for x in await groups()],
               "opening again: back on who uses the app (only his lists and everyone's)")
         check(await pg.evaluate("localStorage.getItem('resolvia-busca-quem')") in (None, "null"), "nothing kept on the device")
         await pg.locator(".tab", has_text="Agora").click(); await pg.wait_for_timeout(400)  # (the app reopens on the last tab)
-        await pg.locator(".tab", has_text="Buscar").click(); await pg.wait_for_timeout(400)
+        await pg.locator(".tab", has_text="Tarefas").click(); await pg.wait_for_timeout(400)
         # Back leaves Buscar
         await pg.go_back(); await pg.wait_for_timeout(500)
         check(await pg.locator(".page-title").inner_text() == "Agora", "Back goes to the start (Sugestões)")

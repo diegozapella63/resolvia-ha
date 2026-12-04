@@ -51,7 +51,7 @@ async def main():
         pg.on("pageerror", lambda e: errs.append(str(e)))
         await pg.goto("http://127.0.0.1:8099/?aba=listas"); await pg.wait_for_timeout(1200)
         # Buscar: no keyboard popping up
-        await pg.locator(".tab", has_text="Buscar").click(); await pg.wait_for_timeout(500)
+        await pg.locator(".tab", has_text="Tarefas").click(); await pg.wait_for_timeout(500)
         focused = await pg.evaluate("() => { const r = document.querySelector('resolvia-panel') || document.querySelector('*'); const deep = (d) => d.activeElement && d.activeElement.shadowRoot ? deep(d.activeElement.shadowRoot) : d.activeElement; const a = deep(document); return a ? a.tagName + ':' + (a.type || '') : ''; }")
         check("search" not in focused.lower(), f"Buscar opens without focusing the search box ({focused})")
         # Mais › Configurações › Opções › Repetição: off by default without rules

@@ -61,7 +61,7 @@ async def main():
         a = pg.locator("resolvia-panel"); sheet = a.locator(".sheet")
         async def items(eid):
             return {i["summary"]: i for i in (await ws([{"type": "todo/item/list", "entity_id": eid}]))[0]["items"]}
-        await a.locator("nav .tab", has_text="Buscar").click(); await pg.wait_for_timeout(500)
+        await a.locator("nav .tab", has_text="Tarefas").click(); await pg.wait_for_timeout(500)
         sub = (await a.locator(".res-head .page-sub").inner_text()).strip()
         groups = await a.locator(".page .panel.items .grp-h b").all_text_contents()
         check(sub == "15 pendentes" and len(groups) == 8, f"Buscar opens with everything pending, by list ({sub}, {groups})")
@@ -165,7 +165,7 @@ async def main():
         await ws([{"type": "resolvia/prefs/set_app", "prefs": {"due_off": True, "rooms_on": False, "ext_off": True}}])
         await pg.wait_for_timeout(1500)
         await pg.reload(); await pg.wait_for_timeout(1800)
-        await a.locator("nav .tab", has_text="Buscar").click(); await pg.wait_for_timeout(500)
+        await a.locator("nav .tab", has_text="Tarefas").click(); await pg.wait_for_timeout(500)
         await a.locator(".res-head .text-btn", has_text="Selecionar").click(); await pg.wait_for_timeout(200)
         await a.locator(".item.selecting", has_text="Queijo").click(); await pg.wait_for_timeout(120)
         await a.locator(".sel-bar .btn.primary").click(); await pg.wait_for_timeout(400)
@@ -181,7 +181,7 @@ async def main():
         check(await a.locator(".item.selecting.picked").count() == 1 and await a.locator(".sel-bar").count() == 1, "selecting again, one picked")
         await a.locator("nav .tab", has_text="Listas").click(); await pg.wait_for_timeout(500)
         check(await a.locator(".sel-bar").count() == 0, "another tab: no Alterar bar")
-        await a.locator("nav .tab", has_text="Buscar").click(); await pg.wait_for_timeout(500)
+        await a.locator("nav .tab", has_text="Tarefas").click(); await pg.wait_for_timeout(500)
         check(await a.locator(".item.selecting").count() == 0 and await a.locator(".sel-bar").count() == 0 and await a.locator(".res-head .text-btn", has_text="Selecionar").count() == 1
               and await a.evaluate("(el) => el._bsel") is None, "2.79.0: back in Buscar: nothing selected, and Selecionar again")
         check(not errs, f"no page errors {errs[:3]}")

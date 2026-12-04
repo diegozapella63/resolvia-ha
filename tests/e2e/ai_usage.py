@@ -82,10 +82,10 @@ async def run(app):
             await root.locator("input[aria-label='Usar IA']").uncheck(); await pg.wait_for_timeout(800)
             check(await root.locator("#uso-ia").count() == 0, f"{name}: with Usar IA off the panel is hidden")
             if app == "resolvia":
-                await root.locator(".tab", has_text="Buscar").click(); await pg.wait_for_timeout(400)
+                await root.locator(".tab", has_text="Tarefas").click(); await pg.wait_for_timeout(400)
                 st = await root.locator(".page").first.inner_text()
                 # 2.108.2: o Buscar não tem mais a linha «Em N listas» embaixo do título
-                check("acentos" not in st and "Buscar" in st, "ResolvIA: Buscar without the accents note")
+                check("acentos" not in st and "Tarefas" in st, "ResolvIA: Buscar without the accents note")
             check(not errs, f"{name}: no page errors {errs}")
             await b.close()
     finally:

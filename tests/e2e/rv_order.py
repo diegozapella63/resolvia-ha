@@ -58,14 +58,14 @@ async def main():
             ps = [int(t) if t.strip().isdigit() else 0 for t in await pg.locator(".panel.grp").nth(g).locator(".lc-num").all_inner_texts()]
             check(ps == sorted(ps, reverse=True), f"group {g}: more pending first ({ps})")
         # Buscar: hide Problem List in Mais › Listas
-        total_before = await pg.locator(".home-search input").get_attribute("aria-label")
+        total_before = await pg.evaluate("() => document.querySelector('resolvia-panel')._visible().length")  # 2.135.0: a busca de Minhas listas filtra as listas
         await pg.locator(".tab", has_text="Mais").click(); await pg.wait_for_timeout(400)
         await pg.locator(".more-row", has_text="Listas").click(); await pg.wait_for_timeout(400)
         await pg.locator("input[aria-label='Mostrar Problem List']").click(); await pg.wait_for_timeout(800)
         await pg.locator(".tab", has_text="Listas").click(); await pg.wait_for_timeout(600)
-        total_after = await pg.locator(".home-search input").get_attribute("aria-label")
-        check(total_before != total_after, f"Procurar entre N itens: without the hidden list ({total_before} -> {total_after})")
-        await pg.locator(".tab", has_text="Buscar").click(); await pg.wait_for_timeout(500)
+        total_after = await pg.evaluate("() => document.querySelector('resolvia-panel')._visible().length")
+        check(total_before != total_after, f"the lists of Buscar: without the hidden list ({total_before} -> {total_after})")
+        await pg.locator(".tab", has_text="Tarefas").click(); await pg.wait_for_timeout(500)
         hidden_item = await pg.evaluate("() => { const l = document.querySelector('resolvia-panel')._L.find(x => x.name === 'Problem List'); return l && l.items && l.items[0] ? l.items[0].summary : ''; }")
         await pg.locator(".search-box input").first.fill(hidden_item[:8]); await pg.wait_for_timeout(500)
         txt = await pg.locator(".page").first.inner_text()
