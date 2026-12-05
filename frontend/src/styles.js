@@ -452,6 +452,15 @@ export const styles = css`
     min-width: 0;
     margin: 0;
   }
+  /* 2.136.0: o Abrir tudo e o Fechar tudo à direita de toda busca (o Agora, o Buscar) */
+  .page .busca-linha > .search-box {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+  }
+  .home-side > .busca-linha.agora-linha {
+    margin: 0 0 16px;
+  }
   /* computer only: the actions at the top right and the numbers beside the notebook */
   .top-acts,
   .facts {
@@ -5118,5 +5127,10 @@ export const styles = css`
   }
   .btn.nova.sm {
     color: #fff;
+  }
+  @media (min-width: 1000px) {
+    .page .home-side > .busca-linha.agora-linha {
+      margin: 0 0 18px;
+    }
   }
 `;

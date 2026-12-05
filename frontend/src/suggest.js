@@ -437,10 +437,12 @@ export const SuggestMixin = (Base) =>
           ${this._renderPageHead("Agora", listed ? null : { text: "Nada pendente" })}
           ${/* 2.127.0 (o dono, com o print do Agora: "coloca o procurar aqui exatamente igual o inventaria faz"): o Procurar
             (o _renderHomeSearch das Listas, que leva ao Buscar) em cima do resumo, como o .homesearch do Início do InventarIA */ ""}
-          ${listed ? html`<div class="home-top">${this._renderHero()}<div class="home-side">${this._renderHomeSearch()}${this._renderHomeFacts(this._visible())}</div></div>` : nothing}
+          ${/* 2.136.0 (o dono: "Em todos os buscar e selecionar que tem padroniza o fechar e abrir ao lado do campo procurar"):
+            o Abrir tudo e o Fechar tudo dos cartões à direita do Procurar; sem o Procurar, no fim da linha fina */ ""}
+          ${listed ? html`<div class="home-top">${this._renderHero()}<div class="home-side">${any ? html`<div class="busca-linha agora-linha">${this._renderHomeSearch()}${this._dobrarTudo(".now-cards .panel > .mais-head", false, 1)}</div>` : this._renderHomeSearch()}${this._renderHomeFacts(this._visible())}</div></div>` : nothing}
           ${any
             ? html`${/* 2.120.0 (o dono, com o print do Agora com o Comece por aqui: "opção de abrir e fechar tudo aqui também"):
-                 já com um cartão */ ""}${this._dobrarTudo(".now-cards .panel > .mais-head", true, 1)}<div class="now-cards">${this._nowOrder().map((id) => parts[id] || nothing)}</div>
+                 já com um cartão */ ""}${listed ? nothing : this._dobrarTudo(".now-cards .panel > .mais-head", true, 1)}<div class="now-cards">${this._nowOrder().map((id) => parts[id] || nothing)}</div>
                 <button class="add-line now-order" @click=${() => this._openSheet("cards")}>${icon("sliders-horizontal")}Ordem dos cards</button>`
             : listed
             ? nothing

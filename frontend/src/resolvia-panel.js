@@ -3055,7 +3055,9 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
              desta lista */ ""}
         ${/* 2.120.0 (o dono: "o fechar tudo e abrir tudo deve ficar do lado do selecionar"): o Abrir tudo e o Fechar tudo dos
              grupos e dos concluídos saem da linha da busca e vão para a linha da contagem, como no Buscar; já com um grupo */ ""}
-        ${l.items && l.items.length > 1 ? this._buscaCampo("itens", "Procurar item", !!items && !items.length, "Nenhum item com isso.") : nothing}
+        ${/* 2.136.0 (o dono: "Em todos os buscar e selecionar que tem padroniza o fechar e abrir ao lado do campo procurar"):
+             com a busca, o Abrir tudo e o Fechar tudo ficam à direita dela; sem a busca (um item só), na linha da contagem */ ""}
+        ${l.items && l.items.length > 1 ? this._buscaCampo("itens", "Procurar item", !!items && !items.length, "Nenhum item com isso.", this._dobrarTudo(".grp-h, .done-toggle", false, 1)) : nothing}
         ${l.unavailable
           ? html`<div class="panel"><div class="empty"><div class="em-icon">${icon("circle-alert")}</div><h3>Lista indisponível</h3><p>O Home Assistant não está conseguindo falar com a integração desta lista agora.</p></div></div>`
           : !items
@@ -3064,7 +3066,7 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
               ? html`${this._renderListAgrupar(l, pending)}
                   <div class="res-head">
                     <p class="page-sub">${plural(pending.filter((i) => !isDone(i)).length, "pendente", "pendentes")}</p>
-                    ${this._dobrarTudo(".grp-h, .done-toggle", false, 1)}
+                    ${l.items && l.items.length > 1 ? nothing : this._dobrarTudo(".grp-h, .done-toggle", false, 1)}
                     ${canDelete ? html`<button class="text-btn" @click=${() => this._startSelect(l)}>${icon("square-check-big")}Selecionar</button>` : nothing}
                   </div>${this._listGroupNow(pending)
                   ? this._renderListGroups(l, pending, { selectable: canDelete, drag: canMove && canUpdate && !this._buscando("itens") })
@@ -3686,17 +3688,20 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
         </div>`
       : html`<div class="res-head">
           <p class="page-sub">${needle ? plural(count, "resultado", "resultados") : this._searchDone ? plural(count, "item", "itens") : plural(count, "pendente", "pendentes")}</p>
-          ${this._dobrarTudo(".grp-h", false)}
           ${count ? html`<button class="text-btn" @click=${() => this._startBulk()}>${icon("square-check-big")}Selecionar</button>` : nothing}
         </div>`;
     return html`
       <section class="page ${selecting ? "selecting-page" : ""}">
         ${'' /* 2.135.0 (o dono: "renomear buscar para Tarefas") */}${this._renderPageHead("Tarefas", null)}
+        ${/* 2.136.0: o Abrir tudo e o Fechar tudo dos grupos à direita do Procurar (saíram da linha da contagem) */ ""}
+        <div class="busca-linha">
         <label class="search-box">
           ${icon("search")}
           <input type="search" data-q="buscar" placeholder="Procurar" .value=${this._query} @input=${(e) => (this._query = e.target.value)} enterkeyhint="search" aria-label="Procurar em todas as listas" />
           ${this._query ? html`<button class="icon-btn" style="width:40px;height:40px" @click=${() => (this._query = "")} aria-label="Limpar">${icon("x")}</button>` : nothing}
         </label>
+        ${selecting ? nothing : this._dobrarTudo(".grp-h", false)}
+        </div>
         ${'' /* 2.117.0 (o dono: "colocar os filtros e o agrupar por dentro de algum card para ficar com as bordas padrões dos
            apps"): o Filtros e o Agrupar por num cartão só (.panel.alto-lista) */}
         <div class="panel alto-lista">

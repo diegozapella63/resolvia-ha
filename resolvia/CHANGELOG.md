@@ -1,5 +1,9 @@
 # Mudanças
 
+## 2.136.0
+
+- O **Fechar tudo** (ou **Abrir tudo**) fica à direita do Procurar no Agora, em Tarefas e dentro de uma lista. Antes ficava ao lado do Selecionar ou numa linha sozinha.
+
 ## 2.135.1
 
 - Nas **Configurações**, as abas (Integrações, Dados, Aparência, Opções) voltam a ser uma barra, como no CorrerIA: o fundo cinza e a aba escolhida um tom acima, sem a cor do app.
