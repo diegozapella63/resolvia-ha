@@ -4402,7 +4402,7 @@ export const styles = css`
       min-height: 44px;
     }
     .page > .brand-head {
-      margin-bottom: 26px;
+      margin-bottom: 18px;
     }
     /* 2.133.0 (o dono: "deixar o cabeçalho dos outros apps igual do correria, onde ele se adequa ao tamanho da tela, do
        zoom"): como o alto do CorrerIA, o Olá e o título numa coluna, do tamanho deles, e os botões no resto, à direita, da
@@ -4562,15 +4562,15 @@ export const styles = css`
       grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
       gap: 40px;
       align-items: center;
-      margin: 6px 0 4px;
+      margin: 0 0 18px;
     }
     .home-top .hero {
-      margin: 30px 4px 18px;
+      margin: 0 4px;
       max-width: 540px;
     }
     /* 2.127.0: o Procurar em cima do resumo, os dois juntos ao lado da folha */
     .home-side {
-      margin: 30px 0 18px;
+      margin: 0;
       min-width: 0;
     }
     .page .home-side > .home-search {
@@ -4660,7 +4660,7 @@ export const styles = css`
       margin: 22px 0 40px;
     }
     .page .busca-linha.home-linha:has(+ .alto-lista) {
-      margin-bottom: 14px;
+      margin-bottom: 18px;
     }
     .panel.alto-lista + .groups {
       margin-top: 8px;
@@ -5131,6 +5131,38 @@ export const styles = css`
   @media (min-width: 1000px) {
     .page .home-side > .busca-linha.agora-linha {
       margin: 0 0 18px;
+    }
+  }
+  /* 2.137.0 (o PADROES.md, «Espaçamentos»; o dono: "espaçamentos devem ter um padrão"): entre dois blocos de uma tela, 18 px
+     (a busca, o cartão do Filtros e do Agrupar por, as abas, cada cartão); a linha sem cartão (a da contagem com o
+     Selecionar, a do Abrir tudo sozinha), a 8 px do bloco de cima e do de baixo, porque os botões dela já têm o respiro */
+  .panel.alto-lista {
+    margin-bottom: 18px;
+  }
+  .panel.alto-lista + .groups {
+    margin-top: 0;
+  }
+  .page > .res-head {
+    margin: -10px 2px 8px;
+  }
+  .page > .dobrar-linha {
+    margin: -10px 0 8px;
+  }
+  .tabs-wrap {
+    margin-bottom: 18px;
+  }
+  .page > .progress {
+    margin-bottom: 18px;
+  }
+  .page > .done-head {
+    margin-top: -10px;
+  }
+  .home-side > .busca-linha.agora-linha {
+    margin-bottom: 18px;
+  }
+  @media (max-width: 999px) {
+    .hero {
+      margin-bottom: 24px;  /* a folha inclinada: o canto mais baixo fica a 18 px da busca */
     }
   }
 `;

@@ -1,5 +1,10 @@
 # Mudanças
 
+## 2.137.0
+
+- Os espaços entre as partes de cada tela ficaram iguais: 18 px entre um bloco e outro (o título, a busca, o cartão dos Filtros e do Agrupar por, as abas, os cartões e os grupos), no celular e no computador.
+- A linha da contagem com o Selecionar e a do Abrir tudo ficam com o mesmo espaço em cima e embaixo.
+
 ## 2.136.0
 
 - O **Fechar tudo** (ou **Abrir tudo**) fica à direita do Procurar no Agora, em Tarefas e dentro de uma lista. Antes ficava ao lado do Selecionar ou numa linha sozinha.
