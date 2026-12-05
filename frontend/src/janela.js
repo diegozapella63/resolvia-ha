@@ -29,7 +29,18 @@ export function novoPedido(href) {
   const tipo = String(u.searchParams.get("novo") || "").trim().slice(0, 40);
   // 2.139.0: &equipamento=<id do item do InventarIA> (a Nova tarefa da ficha de um item de lá): o item já escolhido
   const equip = String(u.searchParams.get("equipamento") || "").trim();
-  return tipo ? { tipo, janela: u.searchParams.get("janela") === "1", ...(/^[A-Za-z0-9_.:-]{1,80}$/.test(equip) ? { equip } : {}) } : null;
+  // 2.140.0: &editar=<o uid ou o nome da tarefa>&lista=<todo.x> (o toque numa tarefa da ficha de um item do InventarIA): a
+  // janela da tarefa, para mudar, resolver ou apagar
+  const editar = String(u.searchParams.get("editar") || "").trim().slice(0, 255);
+  const lista = String(u.searchParams.get("lista") || "").trim();
+  return tipo
+    ? {
+        tipo,
+        janela: u.searchParams.get("janela") === "1",
+        ...(/^[A-Za-z0-9_.:-]{1,80}$/.test(equip) ? { equip } : {}),
+        ...(editar && /^todo\.[a-z0-9_]{1,80}$/.test(lista) ? { editar, lista } : {}),
+      }
+    : null;
 }
 
 /** Um aviso para a página em volta: só a de cima, só com a mesma origem. False fora de um quadro. */
@@ -120,7 +131,7 @@ export const JanelaMixin = (Base) =>
     _janelaLer(win = window) {
       const p = novoPedido(win.location.href);
       this._janelaWin = win;
-      this._janela = p && p.janela ? { tipo: p.tipo, fase: "abrindo", ultimo: null, salvando: false, equip: p.equip || "" } : null;
+      this._janela = p && p.janela ? { tipo: p.tipo, fase: "abrindo", ultimo: null, salvando: false, equip: p.equip || "", editar: p.editar || "", lista: p.lista || "" } : null;
       if (this._janela) this._janela.hist = historicoNaMemoria(win);
     }
 

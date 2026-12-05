@@ -799,18 +799,34 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
     await this._prefsPronto;
     // 2.139.0: com o item do InventarIA no endereço, espera os itens chegarem (até 4 s), para ele já vir escolhido
     for (let i = 0; i < 40 && this._janela && this._janela.equip && this._rooms === undefined && this.hass && this.hass.resolvia; i++) await new Promise((r) => setTimeout(r, 100));
+    // 2.140.0: a tarefa a editar, com os itens da lista dela já lidos (até 4 s)
+    for (let i = 0; i < 40 && this._janela && this._janela.editar && this.hass && !(this._list(this._janela.lista) || {}).items; i++) await new Promise((r) => setTimeout(r, 100));
     await this.updateComplete;
   }
 
   /** O + desta tela: o Item, na lista da tela (numa lista, ela; fora, a última usada). 2.128.0: a Lista (a Nova lista). */
   _novoAbre(tipo) {
     if (tipo === "lista") return this._openNovaLista();
+    // 2.140.0 (o dono, no InventarIA: "eu poder clicar ali na tarefa e abrir as alterações dela"): a janela da tarefa, pelo
+    // uid ou pelo nome; sem ela (já resolvida, apagada), a janela vazia diz o porquê
+    if (this._janela && this._janela.editar) {
+      const l = this._list(this._janela.lista);
+      const it = this._tarefaDaJanela(l, this._janela.editar);
+      if (it && has(l.features, F.UPDATE)) this._openEdit(l, it);
+      return;
+    }
     const v = this._view();
     // 2.139.0 (o dono: "No inventaria o adicionar do Resolvia deve abrir o próprio novo item do resolvia"): a Nova tarefa da
     // ficha de um item do InventarIA vem com o item já escolhido (o Onde, Casa ou Bens, e o cômodo saem dele)
     const eq = this._janela && this._janela.equip;
     const extra = eq && this._equipsOn() && this._equipOf(eq) ? { equips: [eq] } : {};
     this._openAdd(v.name === "list" ? v.id : null, extra);
+  }
+
+  /** 2.140.0: a tarefa aberta da lista pelo uid ou, sem ele, pelo nome (a primeira: as de mesmo nome são uma só aqui). */
+  _tarefaDaJanela(l, chave) {
+    const abertas = ((l && l.items) || []).filter((i) => i.status !== "completed");
+    return abertas.find((i) => i.uid === chave) || abertas.find((i) => i.summary === chave) || null;
   }
 
   /** 2.128.0 (o dono, no CorrerIA: "a parte do resolvia coloca para adicionar categorias também, alem do item"; aqui a
@@ -2375,6 +2391,8 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
       this._closeSheet();
       return;
     }
+    // 2.140.0: na janela do InventarIA, o salvo vem depois de gravar (sem o fechou)
+    this._janelaSalva();
 
     if (target && target.id !== list.id) {
       this._closeSheet();
@@ -2393,8 +2411,9 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
         if ((f.photos || []).length) await this._setTaskPhotos(target.id, summary, f.photos);
         if ((f.photosOrig || []).length) await this._setTaskPhotos(list.id, item.summary, []);
         await this._call("remove_item", { item: [f.key] }, list.id);
+        if (this._janelaSalvou(true, summary)) return;
         this._showToast(`Movido para ${clip(target.name, 28)}`);
-      }
+      } else this._janelaSalvou(false, "", () => this._openEdit(list, item));
       return;
     }
 
@@ -2419,16 +2438,19 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
       await this._setRule(list.id, { uid: item.uid, summary, ...(rep || { days: null }) });
       if (rep) this._showToast(`Repete ${rotulo(rep)}${rep.tipo ? "" : " depois de concluir"}`);
     }
+    let ok = true;
     if (Object.keys(data).length > 1) {
       if (data.rename) this._patchItem(list.id, f.key, { summary });
-      await this._call("update_item", data, list.id);
+      ok = (await this._call("update_item", data, list.id)) !== false;
     }
+    this._janelaSalvou(ok, summary, () => this._openEdit(list, item));
   }
 
   async _deleteItem() {
     const f = this._form;
     const list = this._list(f.listId);
     const item = list && list.items && list.items.find((i) => keyOf(i) === f.key);
+    if (list && item) this._janelaSalva(); // 2.140.0: na janela do InventarIA, o salvo depois de apagar
     this._closeSheet();
     if (!list || !item) return;
     this._setItems(
@@ -2439,8 +2461,10 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
     const ok = await this._call("remove_item", { item: [f.key] }, list.id);
     if (!ok) {
       this._setItems(list.id, list.items);
+      this._janelaSalvou(false, "", () => this._openEdit(list, item));
       return;
     }
+    if (this._janelaSalvou(true, item.summary)) return;
     const due = parseDue(item.due);
     // Desfazer adds it again: only where the list takes new items
     this._showToast(
@@ -4573,9 +4597,12 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
     if (this._janela.fase !== "vazia") return nothing;
     // 2.128.0: a Nova lista sem quem administra o Home Assistant
     const lista = this._janela.tipo === "lista";
+    const editar = !!this._janela.editar; // 2.140.0: a tarefa que não está mais aberta
+    const titulo = editar ? "Tarefa" : lista ? "Nova lista" : "Novo item";
+    const porque = editar ? "Essa tarefa não está mais aberta nessa lista." : lista ? "Só quem administra o Home Assistant cria listas." : "Nenhuma lista aceita itens novos.";
     return html`<div class="janela-vazia">
-      <div class="sheet-head"><h3 class="display">${icon(lista ? "list-plus" : "plus", "sh-ic")}${lista ? "Nova lista" : "Novo item"}</h3></div>
-      <p class="sheet-note with-icon">${icon("circle-alert")}<span>${lista ? "Só quem administra o Home Assistant cria listas." : "Nenhuma lista aceita itens novos."}</span></p>
+      <div class="sheet-head"><h3 class="display">${icon(editar ? "pencil" : lista ? "list-plus" : "plus", "sh-ic")}${titulo}</h3></div>
+      <p class="sheet-note with-icon">${icon("circle-alert")}<span>${porque}</span></p>
       <div class="sheet-actions"><button class="btn outline" @click=${() => this._janelaOrdem()}>${icon("x")}Fechar</button></div>
     </div>`;
   }

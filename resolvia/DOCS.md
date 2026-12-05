@@ -191,7 +191,7 @@ No **InventarIA** (1.48.0 ou mais novo), a ficha de cada item mostra as tarefas 
 
 No **Buscar**, digitar o cômodo ou o equipamento (o nome ou a zona) traz as tarefas ligadas a eles; em **Filtros**, os botões **Cômodos** e **Equipamentos** ligam e desligam isso (só aparecem com a opção ligada).
 
-Na ficha de um item do InventarIA (1.152.0 ou mais novo), **Nova tarefa** abre esta mesma janela **Novo item**, já com o item escolhido (e o Onde e o cômodo dele). Para isso o ResolvIA precisa ter sido aberto uma vez depois de atualizar: é quando ele aprende o próprio endereço.
+Na ficha de um item do InventarIA (1.152.0 ou mais novo), **Nova tarefa** abre esta mesma janela **Novo item**, já com o item escolhido (e o Onde e o cômodo dele). Para isso o ResolvIA precisa ter sido aberto uma vez depois de atualizar: é quando ele aprende o próprio endereço. Tocar numa tarefa da ficha (InventarIA 1.156.0 ou mais novo) abre a janela **Editar item** dela; o ✓ ao lado conclui a tarefa sem sair do InventarIA.
 
 Os cômodos e os itens vêm do InventarIA (só leitura, pela rede interna dos apps, com a chave que ele grava em `share/inventario`). O ResolvIA guarda os cômodos e os equipamentos de cada tarefa pelo nome dela, junto com os pontos, e eles entram no exportar e no backup.
 

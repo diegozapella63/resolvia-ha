@@ -1,5 +1,9 @@
 # Mudanças
 
+## 2.140.0
+
+- Na ficha de um item do InventarIA, tocar numa tarefa abre a janela **Editar item** daqui, com a tarefa. Salvar ou apagar ali atualiza a ficha.
+
 ## 2.139.1
 
 - **Relatório**: a tela mostra o título, com o ícone, como as outras.
