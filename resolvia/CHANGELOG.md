@@ -1,5 +1,9 @@
 # Mudanças
 
+## 2.138.1
+
+- Nas Configurações, o **Abrir tudo** e o **Fechar tudo** ficam à vista também numa aba com um cartão só: eles valem para os cartões de todas as abas.
+
 ## 2.138.0
 
 - Embaixo do título de toda tela, uma linha divisória. Na tela de uma lista, ela mostra quanto já foi resolvido, sem o texto «0 de 4 resolvidos».
