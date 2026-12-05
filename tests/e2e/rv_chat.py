@@ -189,6 +189,9 @@ async def main():
         await chooser.set_files(files=[{"name": "nota.png", "mimeType": "image/png", "buffer": png}])
         await wait_for(lambda: chat.locator(".chat-file").count(), "the photo chosen, before sending")
         check(await chat.locator(".chat-menu").count() == 0 and await chat.locator(".chat-send").count() == 1, "the menu closes; with a file, Enviar")
+        # 2.143.0 (o dono: "se eu coloco uma foto mesmo assim puder mandar um áudio junto?"): the microphone beside Enviar
+        check(await chat.locator(".chat-falar2").count() == 1, "with a file and the box empty, Falar beside Enviar")
+        check(await chat.locator(".chat-mais").count() == 1, "Adicionar mais under the file")
         await box.fill("o que diz?"); await box.press("Enter")
         await wait_for(lambda: answered(7), "the photo goes with the question")
         ia = await chat.locator(".chat-msg.ia .chat-bubble").last.inner_text()
@@ -196,18 +199,30 @@ async def main():
         arq = [t.strip() for t in await chat.locator(".chat-msg.me .chat-arq").all_inner_texts()]
         check(arq == ["nota.png"] and await chat.locator(".chat-file").count() == 0, f"its name in the question; the box clean ({arq})")
         check(not os.listdir(f"{SP}/rvh-media/resolvia/ia-temp"), "the file is removed after the AI reads")
-        # Escolher arquivo: a PDF, alone; ✕ takes it out
+        # Escolher arquivo: several at once (o dono: "pode enviar vários arquivos de uma vez e não só um por um");
+        # Adicionar mais opens the same chooser; ✕ takes each out
         await clipb.click(); await pg.wait_for_timeout(200)
         async with pg.expect_file_chooser() as fc:
             await chat.locator(".chat-op", has_text="Escolher arquivo").click()
         chooser = await fc.value
-        check(not chooser.is_multiple(), "a file at a time")
-        await chooser.set_files(files=[{"name": "manual.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 manual"}])
-        await wait_for(lambda: chat.locator(".chat-file .chat-pdf").count(), "the PDF chosen")
-        check((await chat.locator(".chat-file-n").inner_text()).strip() == "manual.pdf", "with its name")
+        check(chooser.is_multiple(), "Escolher arquivo: several at once")
+        await chooser.set_files(files=[{"name": "manual.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 manual"},
+                                       {"name": "garantia.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 garantia"}])
+        await wait_for(lambda: chat.locator(".chat-file .chat-pdf").count(), "the PDFs chosen")
+        await pg.wait_for_timeout(300)
+        nomes = [t.strip() for t in await chat.locator(".chat-file-n").all_inner_texts()]
+        check(nomes == ["manual.pdf", "garantia.pdf"], f"the two, with their names ({nomes})")
+        async with pg.expect_file_chooser() as fc:
+            await chat.locator(".chat-mais").click()
+        chooser = await fc.value
+        check(chooser.is_multiple() and await chooser.element.get_attribute("accept") == "image/*,application/pdf", "Adicionar mais: Escolher arquivo again")
+        await chooser.set_files(files=[{"name": "nota.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 nota"}])
+        await pg.wait_for_timeout(400)
+        check(await chat.locator(".chat-file").count() == 3, "a third one")
         await pg.screenshot(path=f"{SP}/shots/rvh-pdf.png")
-        await chat.locator(".chat-file .icon-btn").click(); await pg.wait_for_timeout(200)
-        check(await chat.locator(".chat-file").count() == 0 and await chat.locator(".chat-mic").count() == 1, "✕ takes it out (the microphone again)")
+        for _ in range(3):
+            await chat.locator(".chat-file .icon-btn").first.click(); await pg.wait_for_timeout(200)
+        check(await chat.locator(".chat-file").count() == 0 and await chat.locator(".chat-mic").count() == 1, "✕ takes them out (the microphone again)")
         # Tirar foto: the camera of the app, titled Tirar foto; Pronto puts the photo in the Conversa
         await clipb.click(); await pg.wait_for_timeout(200)
         await chat.locator(".chat-op", has_text="Tirar foto").click(); await pg.wait_for_timeout(1500)

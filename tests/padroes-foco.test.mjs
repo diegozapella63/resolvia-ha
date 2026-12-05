@@ -73,7 +73,9 @@ test("2.124.0: o relatório é uma tela do app (o /relatorio, a barra lateral, o
   assert.ok(p.includes('<rel-corpo class="rep-corpo" .html=${this._repHtml || ""}></rel-corpo>'));
   assert.ok(!/location\.href = r\.report/.test(p), "sem sair do app");
   const tela = p.slice(p.indexOf("  _renderReport() {"), p.indexOf("  // Arrastar para o lado"));
-  assert.ok(tela.includes('<button class="uplink" @click=${() => this._toMenu()}>${icon("chevron-left")}Mais</button>'));
+  // 2.139.1: o alto de toda tela, com o título; o ‹ Mais só sem a barra lateral
+  assert.ok(tela.includes('${this._renderPageHead("Relatório", null, "lateral")}'));
+  assert.ok(p.includes('<button class="uplink ${up === "lateral" ? "na-lateral" : ""}" @click=${() => this._toMenu()}>${icon("chevron-left")}Mais</button>'));
   assert.ok(tela.indexOf("Baixar PDF") < tela.indexOf("<rel-corpo"), "o Baixar PDF em cima");
 });
 

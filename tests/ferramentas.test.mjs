@@ -5,7 +5,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { Ferramentas, toolList, parseDate, parseTime, INSTRUCOES, ErroFerramenta, FerramentaDesconhecida } from "../resolvia/rootfs/app/lib/ferramentas.js";
+import { Ferramentas, toolList, parseDate, parseTime, INSTRUCOES, ErroFerramenta, FerramentaDesconhecida, fotosDe } from "../resolvia/rootfs/app/lib/ferramentas.js";
 import { Store } from "../resolvia/rootfs/app/lib/store.js";
 import { Recurring } from "../resolvia/rootfs/app/lib/recurring.js";
 import { Placar } from "../resolvia/rootfs/app/lib/placar.js";
@@ -644,6 +644,48 @@ describe("ferramentas: anexar_foto (2.82.0)", () => {
     for (let i = 0; i < 4; i++) await s.run("anexar_foto", { id: "todo.casa:u6" }, { anexo: foto() });
     await s.fails("anexar_foto", { id: "todo.casa:u6" }, /já tem 6 fotos, o máximo/, { anexo: foto() });
     assert.equal(s.fotos.length, 6, "nothing kept when it is refused");
+  });
+});
+
+describe("ferramentas: as fotos ao criar e ao mudar (2.141.0)", () => {
+  // o dono: "cadastrar tarefa xxxx, daí eu mando com a imagem, mas a imagem não é gravada"
+  const JPG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(200, 7)]);
+  const foto = (buf = JPG) => ({ tipo: "image/jpeg", nome: "f.jpg", b64: "data:image/jpeg;base64," + buf.toString("base64") });
+  it("fotosDe: the list (or the one), up to six; nothing that is not a photo; the bad ones say why", () => {
+    assert.deepEqual(fotosDe(null, null), []);
+    assert.deepEqual(fotosDe({ b64: 5 }, []), []);
+    assert.deepEqual(fotosDe(null, ["x", null, { b64: "" }]), []);
+    assert.equal(fotosDe(foto(), null).length, 1);
+    assert.equal(fotosDe(foto(), Array(9).fill(foto())).length, 6, "the list wins over the one, up to six");
+    const [ruim] = fotosDe(foto(Buffer.alloc(300, 1)));
+    assert.match(ruim.erro, /precisa ser JPEG/);
+    assert.ok(fotosDe(foto())[0].jpg.equals(JPG));
+  });
+  it("criar_tarefa and editar_tarefa receive the photos when there are some (anexo_opcional); without them, as before", async () => {
+    const s = setup();
+    for (const n of ["criar_tarefa", "editar_tarefa"]) {
+      const def = s.tools.lista().find((t) => t.nome === n);
+      assert.deepEqual([def.anexo, def.anexo_opcional], [["image/jpeg"], true], n);
+    }
+    const txt = await s.run("criar_tarefa", { lista: "casa", texto: "Trocar a lâmpada" }, { anexo: foto(), anexos: [foto(), foto()] });
+    assert.match(txt, /^Criada em Casa: Trocar a lâmpada/);
+    assert.match(txt, /\n2 fotos guardadas em Trocar a lâmpada \(Casa\): agora tem 2 fotos\./);
+    assert.equal(s.store.photosFor("todo.casa", "Trocar a lâmpada").length, 2);
+    assert.doesNotMatch(await s.run("criar_tarefa", { lista: "casa", texto: "Varrer a garagem" }), /guardada/);
+    // only the photos: the task does not change
+    assert.equal(await s.run("editar_tarefa", { id: "Trocar a lâmpada" }, { anexo: foto() }), "Foto guardada em Trocar a lâmpada (Casa): agora tem 3 fotos.");
+    // a change and the photos
+    const mud = await s.run("editar_tarefa", { id: "Trocar a lâmpada", texto: "Trocar a lâmpada da sala" }, { anexos: [foto(), foto(), foto(), foto()] });
+    assert.match(mud, /^Alterada em Casa: Trocar a lâmpada da sala/);
+    assert.match(mud, /3 fotos guardadas em Trocar a lâmpada da sala \(Casa\): agora tem 6 fotos\. 1 não coube \(até 6 por tarefa\)\./);
+    assert.match(await s.run("editar_tarefa", { id: "Trocar a lâmpada da sala" }, { anexo: foto() }), /Nenhuma foto coube em Trocar a lâmpada da sala: a tarefa já tem 6, o máximo\./);
+    await s.fails("editar_tarefa", { id: "Trocar a lâmpada da sala" }, /Diga o que muda/);
+  });
+  it("anexar_foto with several: the good ones go, the bad ones are told", async () => {
+    const s = setup();
+    const txt = await s.run("anexar_foto", { id: "todo.casa:u6" }, { anexos: [foto(), foto(Buffer.alloc(300, 1)), foto()] });
+    assert.equal(txt, "2 fotos guardadas em Lavar o carro (Casa): agora tem 2 fotos. Uma foto ficou de fora: A foto precisa ser JPEG. Peça para a pessoa mandar como foto, não como arquivo.");
+    await s.fails("anexar_foto", { id: "todo.casa:u6" }, /precisa ser JPEG/, { anexos: [foto(Buffer.alloc(300, 1)), foto(Buffer.alloc(300, 2))] });
   });
 });
 

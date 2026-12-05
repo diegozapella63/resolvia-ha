@@ -275,8 +275,11 @@ describe("with the fake AI", () => {
       assert.deepEqual(fs.readdirSync(path.join(stack.dirs.media, "resolvia", "ia-temp")), [], "the files are removed after");
       const bad = await chat({ messages: [{ role: "user", text: "oi" }], context, files: [{ data: "eA==", mime: "text/plain" }] });
       assert.deepEqual([bad.status, bad.body.code], [400, "invalid_format"]);
-      const many = await chat({ messages: [{ role: "user", text: "oi" }], context, files: Array(5).fill({ data: jpg, mime: "image/jpeg" }) });
-      assert.match(many.body.error, /No máximo 4/);
+      // 2.143.0: up to 6, the PDFs together with the photos
+      const six = await chat({ messages: [{ role: "user", text: "oi" }], context, files: [...Array(5).fill({ data: jpg, mime: "image/jpeg" }), { data: Buffer.from("%PDF-1.4 x").toString("base64"), mime: "application/pdf", nome: "a.pdf" }] });
+      assert.equal(six.status, 200, JSON.stringify(six.body));
+      const many = await chat({ messages: [{ role: "user", text: "oi" }], context, files: Array(7).fill({ data: jpg, mime: "image/jpeg" }) });
+      assert.match(many.body.error, /No máximo 6/);
       // the names stay in the conversation; the next turn goes without the files
       const next = await c.call("resolvia/ai/chat", { messages: [{ role: "user", text: "o que é isto?", anexos: ["nota.jpg"] }, { role: "ia", text: "Uma nota." }, { role: "user", text: "e agora?" }], context });
       assert.match(next.reply, /e agora\?/);

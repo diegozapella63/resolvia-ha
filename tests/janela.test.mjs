@@ -78,6 +78,9 @@ describe("o endereço da janela", () => {
     assert.equal(novoPedido(`${TELA}/?novo=&janela=1`), null);
     assert.equal(novoPedido("não é um endereço"), null);
     assert.equal(novoPedido(`${TELA}/?novo=${"x".repeat(90)}&janela=1`).tipo.length, 40);
+    // 2.139.0: a Nova tarefa da ficha de um item do InventarIA já vem com o item; um id estranho fica de fora
+    assert.deepEqual(novoPedido(`${TELA}/?novo=item&janela=1&equipamento=i-geladeira_01`), { tipo: "item", janela: true, equip: "i-geladeira_01" });
+    assert.deepEqual(novoPedido(`${TELA}/?novo=item&janela=1&equipamento=${encodeURIComponent("<x>")}`), { tipo: "item", janela: true });
   });
 
   it("o que o + daqui cria pela janela: o Item", () => {

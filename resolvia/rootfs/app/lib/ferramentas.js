@@ -50,9 +50,10 @@ export const INSTRUCOES =
 /** A wrong argument (400): the message says what is accepted, so the AI can try again. */
 /** 2.141.0: as fotos que o CorrerIA mandou (anexos, todas; ou só o anexo): [{jpg}] ou [{erro}] de cada uma, até 6. */
 export function fotosDe(anexo, anexos) {
-  const lista = (Array.isArray(anexos) && anexos.length ? anexos : anexo ? [anexo] : []).slice(0, 6);
+  const tem = (x) => !!x && typeof x === "object" && typeof x.b64 === "string" && !!x.b64;
+  const lista = (Array.isArray(anexos) && anexos.length ? anexos : [anexo]).filter(tem).slice(0, 6);
   return lista.map((x) => {
-    const b64 = x && typeof x === "object" && typeof x.b64 === "string" ? x.b64.replace(/^data:[^,]*,/, "") : "";
+    const b64 = x.b64.replace(/^data:[^,]*,/, "");
     const jpg = Buffer.from(b64, "base64");
     if (jpg.length < 100 || jpg[0] !== 0xff || jpg[1] !== 0xd8) return { erro: "A foto precisa ser JPEG. Peça para a pessoa mandar como foto, não como arquivo." };
     if (jpg.length > 4 * 1024 * 1024) return { erro: "A foto é grande demais (até 4 MB). Peça uma foto menor." };

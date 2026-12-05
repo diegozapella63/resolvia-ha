@@ -178,7 +178,7 @@ describe("points: on the screen", () => {
     assert.equal(text(panel()._renderPointsField({ mirrored: true })), "");
     assert.equal(text(panel(pts({ on: false }))._renderPointsField({})), "");
   });
-  it("the item sheet field: picks, Outro and what the points do", () => {
+  it("the item sheet field: picks and Outro (2.138.0: without the phrase under it)", () => {
     const p = panel();
     p._form = { points: 0 };
     let f = p._renderPointsField(p._form);
@@ -187,7 +187,7 @@ describe("points: on the screen", () => {
     click(f, "+20");
     assert.equal(p._form.points, 20);
     f = p._renderPointsField(p._form);
-    assert.match(text(f), /Quem concluir ganha 20 pontos no placar do CronologIA \(Ana × Beto\)\./);
+    assert.doesNotMatch(text(f), /Quem concluir/, "2.138.0 (o dono: \"Tirar esse cara que eu selecionei\")");
     click(f, "Outro");
     assert.deepEqual([p._form.points, p._form.pointsCustom], [20, true]);
     f = p._renderPointsField(p._form);

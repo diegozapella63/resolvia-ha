@@ -186,14 +186,15 @@ describe("chat: sending and the cards", () => {
     await p._chatDo(5, 0);
   });
 
-  it("the camera's photos join the files (up to 4) and open the chat; the button only with Usar IA on", () => {
+  it("the camera's photos join the files (up to 6) and open the chat; the button only with Usar IA on", () => {
     const p = withHass({});
     p._openChat = () => (p._sheet = "chat");
     p._chatAddShots([{ data: "a", url: "u1" }, { data: "b", url: "u2" }]);
     assert.deepEqual(p._chatState().files.map((f) => f.nome), ["Foto 1.jpg", "Foto 2.jpg"]);
     assert.equal(p._sheet, "chat");
-    p._chatAddShots([1, 2, 3].map((n) => ({ data: String(n) })));
-    assert.equal(p._chatState().files.length, 4);
+    p._chatAddShots([1, 2, 3, 4, 5].map((n) => ({ data: String(n) })));
+    assert.equal(p._chatState().files.length, 6);
+    assert.equal(p._chatState().error, "Até 6 arquivos por mensagem.");
     assert.notEqual(p._renderChatBtn(), nothing);
     p._app_.ai_off = true;
     assert.equal(p._renderChatBtn(), nothing);
@@ -340,7 +341,7 @@ describe("chat: what is kept, the window and the clip", () => {
       mk(true)._chatAttach("fotos");
       assert.equal(made[1].multiple, false, "the Home Assistant app on Android drops what multiple chose");
       p._chatAttach("arquivo");
-      assert.deepEqual([made[2].accept, made[2].multiple], ["image/*,application/pdf", false]);
+      assert.deepEqual([made[2].accept, made[2].multiple], ["image/*,application/pdf", true], "Escolher arquivo: several at once too");
       made[2].files = null;
       made[2].on.change();
       assert.deepEqual([made[2].removed, added.length], [1, 1], "nothing chosen: the field leaves the page and nothing is added");

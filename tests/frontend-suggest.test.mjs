@@ -259,8 +259,8 @@ describe("suggest: the page", () => {
     assert.doesNotMatch(t, /Compras/);
     assert.doesNotMatch(t, /Sugerir com IA/, "AI off: no button");
     // 2.120.0 (o dono, com o print do Agora com o Comece por aqui: "opção de abrir e fechar tudo aqui também"): o Abrir
-    // tudo e o Fechar tudo dos cartões, numa linha dele, já com um cartão só
-    assert.deepEqual(p.dobrar, [".now-cards .panel > .mais-head", true, 1]);
+    // tudo e o Fechar tudo dos cartões, já com um cartão só; 2.136.0: ao lado do Procurar, sem a linha própria
+    assert.deepEqual(p.dobrar, [".now-cards .panel > .mais-head", false, 1]);
   });
   const dated = () => {
     const p = new Panel([list("todo.casa", [{ summary: "Pagar luz", due: ymd(-1) }, "Varrer", "Lavar", { summary: "Consertar", due: ymd(3) }])]);
@@ -289,7 +289,7 @@ describe("suggest: the page", () => {
     const p = dated();
     const { html: h } = render(p._renderSuggest());
     // the notebook page and the summary in the same .home-top, before the cards
-    assert.match(h, /<div class="home-top"><div class="hero">Folha 4<\/div><div class="home-side"><form class="home-search"><\/form><dl class="facts">/); // 2.127.0: o Procurar em cima do resumo
+    assert.match(h, /<div class="home-top"><div class="hero">Folha 4<\/div><div class="home-side"><div class="busca-linha agora-linha"><form class="home-search"><\/form>.*?<\/div><dl class="facts">/); // 2.127.0: o Procurar em cima do resumo; 2.136.0: com o Abrir tudo ao lado
     assert.ok(h.indexOf('class="home-top"') < h.indexOf('class="now-cards"'));
     const facts = p._renderHomeFacts(p._visible());
     // one row a fact: what is late (the first one and how many), for today, the next deadline (its day) and the fullest list

@@ -9,10 +9,11 @@ const css = readFileSync(new URL("../frontend/src/styles.js", import.meta.url), 
 
 describe("o Procurar no Agora", () => {
   it("em cima do resumo, os dois no .home-side ao lado da folha", () => {
-    assert.match(sug, /<div class="home-top">\$\{this\._renderHero\(\)\}<div class="home-side">\$\{this\._renderHomeSearch\(\)\}\$\{this\._renderHomeFacts\(this\._visible\(\)\)\}<\/div><\/div>/);
+    // 2.136.0: com cartões, o Abrir tudo ao lado do Procurar, na .busca-linha.agora-linha
+    assert.match(sug, /<div class="home-top">\$\{this\._renderHero\(\)\}<div class="home-side">\$\{any \? html`<div class="busca-linha agora-linha">\$\{this\._renderHomeSearch\(\)\}\$\{this\._dobrarTudo\([^)]*\)\}<\/div>` : this\._renderHomeSearch\(\)\}\$\{this\._renderHomeFacts\(this\._visible\(\)\)\}<\/div><\/div>/);
   });
-  it("no computador, o .home-side com as margens da folha e o resumo sem a margem dele", () => {
-    assert.match(css, /\.home-side \{\s*margin: 30px 0 18px;/);
+  it("no computador, o .home-side sem margem (2.137.0: os 18 px do bloco) e o resumo sem a margem dele", () => {
+    assert.match(css, /\.home-side \{\s*margin: 0;/);
     assert.match(css, /\.home-side > \.facts \{\s*margin: 0;/);
   });
 });

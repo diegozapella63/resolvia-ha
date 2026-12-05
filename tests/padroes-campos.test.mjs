@@ -18,7 +18,10 @@ const ler = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const SRC = readdirSync(new URL("../frontend/src/", import.meta.url)).filter((f) => f.endsWith(".js"));
 const css = ler("frontend/src/styles.js");
 const regra = (fonte, sel) => {
-  const i = fonte.indexOf(`${sel} {`);
+  // a regra que começa a linha com o seletor (não «.page .busca-linha > .search-box {», que só termina com ele)
+  const esc = sel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const m = new RegExp(`(^|\\n)[ \\t]*${esc} \\{`).exec(fonte);
+  const i = m ? m.index + m[0].length - sel.length - 2 : -1;
   assert.ok(i >= 0, `sem a regra ${sel}`);
   return fonte.slice(i, fonte.indexOf("}", i));
 };

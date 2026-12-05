@@ -1,5 +1,13 @@
 # Mudanças
 
+## 2.143.0
+
+- Conversa: escolha várias fotos e vários arquivos de uma vez, também PDFs junto com fotos, até 6 por mensagem. A câmera tira várias fotos seguidas.
+- Embaixo dos arquivos, o **Adicionar mais** abre de novo a câmera, as fotos ou os arquivos.
+- Com um arquivo e a caixa vazia, o **Falar** fica ao lado do **Enviar**: o que você fala vai junto com os arquivos.
+- No app do Home Assistant no Android, um arquivo de cada vez (o app perde o que se escolhe de uma vez): use o Adicionar mais.
+- Pelo CorrerIA, uma foto que veio vazia não dá mais erro na tarefa: fica só de fora.
+
 ## 2.142.0
 
 - **Equipamento com Ver mais**: na escolha do equipamento, a lista mostra os 10 primeiros e o **Ver mais** traz o resto. Antes vinham todos de uma vez, e a janela ficava comprida.
