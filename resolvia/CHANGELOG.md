@@ -1,5 +1,13 @@
 # Mudanças
 
+## 2.138.0
+
+- Embaixo do título de toda tela, uma linha divisória. Na tela de uma lista, ela mostra quanto já foi resolvido, sem o texto «0 de 4 resolvidos».
+- Os grupos de Minhas listas ganharam o ícone, o nome maior, quantas listas e o mesmo respiro em cima e embaixo, como os grupos de Tarefas.
+- O Relatório com 18 px entre os blocos, como as outras telas.
+- No campo Pontos para quem concluir, saiu a frase «Quem concluir ganha N pontos no placar do CronologIA».
+- No celular, o Agrupar por com três escolhas fica sem os ícones, para o nome caber.
+
 ## 2.137.0
 
 - Os espaços entre as partes de cada tela ficaram iguais: 18 px entre um bloco e outro (o título, a busca, o cartão dos Filtros e do Agrupar por, as abas, os cartões e os grupos), no celular e no computador.

@@ -2946,7 +2946,7 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
                       fechado ? shutGrps.delete(id) : shutGrps.add(id);
                       store.set(LISTAS_GRUPOS_KEY, [...shutGrps]);
                       this.requestUpdate();
-                    }}><span class="sec-ic" aria-hidden="true">${icon(g.icon)}</span><h2 class="overline">${g.name}</h2><small>${g.lists.length}</small></button>
+                    }}><span class="sec-ic" aria-hidden="true">${icon(g.icon)}</span><h2>${g.name}</h2><small>${plural(g.lists.length, "lista", "listas")}</small></button>
                     ${fechado
                       ? nothing
                       : html`${g.lists.map((l) => this._renderListCard(l, how !== "dispositivo"))}
@@ -3044,12 +3044,11 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
             <h1 class="display">${l.name}</h1>
           </div>
         </div>
-        ${total
-          ? html`<div class="progress">
-              <span>${l.done} de ${total} resolvidos</span>
-              <span class="bar"><i style="width:${Math.round((l.done / total) * 100)}%"></i></span>
-            </div>`
-          : nothing}
+        ${/* 2.138.0 (o dono: "Gostei dessa linha abaixo do título principal lá em cima, só pode tirar aquele texto onde 4
+             resolvidos, coloca esse divisor do título em todos os apps"): só a linha, que aqui é a barra do que já foi resolvido */ ""}
+        <div class="progress" role="img" aria-label=${total ? `${l.done} de ${total} resolvidos` : "Nenhum item"}>
+          <span class="bar"><i style="width:${total ? Math.round((l.done / total) * 100) : 0}%"></i></span>
+        </div>
         ${/* 2.108.1 (o dono: "procurar item deixar abaixo do 0 de 18 resolvidos"; "tirar o adicionar item lá de cima, já tem o
              botão padrão embaixo"): a busca embaixo do progresso; o item novo pelo Adicionar do meio, que nesta tela é
              desta lista */ ""}

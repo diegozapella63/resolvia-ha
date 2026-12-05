@@ -5089,8 +5089,8 @@ export const styles = css`
   .rep-tools {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-    margin: 14px 0 0;
+    gap: 18px 8px;  /* 2.138.0: um embaixo do outro, 18 px, como entre os blocos (o PADROES.md, «Espaçamentos») */
+    margin: 0;
     max-width: 560px;
   }
   .rep-tools .btn {
@@ -5109,7 +5109,7 @@ export const styles = css`
   }
   rel-corpo {
     display: block;
-    margin-top: 14px;
+    margin-top: 18px;
   }
 
   /* 2.134.1 (o dono, com o print do alto: "os botoes tem tamanhos diferentes (altura diferente)"): no computador, o
@@ -5163,6 +5163,93 @@ export const styles = css`
   @media (max-width: 999px) {
     .hero {
       margin-bottom: 24px;  /* a folha inclinada: o canto mais baixo fica a 18 px da busca */
+    }
+  }
+
+  /* 2.138.0 (o dono, com o print da tela de uma lista: "Gostei dessa linha abaixo do título principal lá em cima, só pode
+     tirar aquele texto onde 4 resolvidos, coloca esse divisor do título em todos os apps"; o PADROES.md, «O alto das
+     telas»): embaixo do título, a linha de 6 px, com os cantos redondos, no cinza dos campos, na largura toda; na tela de
+     uma lista, ela é a barra do que já foi resolvido. */
+  .page > .brand-head:not(.list-brand)::after {
+    content: "";
+    display: block;
+    grid-column: 1 / -1;
+    height: 6px;
+    margin-top: 14px;
+    border-radius: 3px;
+    background: var(--rv-surface-2);
+  }
+  .page > .progress {
+    display: block;
+    margin: 14px 0 18px;
+  }
+  .page > .progress .bar {
+    display: block;
+    height: 6px;
+    margin: 0;
+    border-radius: 3px;
+  }
+
+  /* 2.138.0 (o dono, com o print de Minhas listas: "Cards feios ali e com espaçamentos errados"): o título de cada grupo
+     de Minhas listas igual ao dos grupos de Tarefas (o PADROES.md, «Cada grupo é um cartão»): o ícone num quadrado de 36 px
+     na cor do app, o nome em 20 px condensado, quantas listas e a seta, também no celular; fechado, o mesmo respiro em cima
+     e embaixo. */
+  .panel.grp > .grp-head,
+  .panel.grp > .grp-head.desk-only {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--rv-line);
+  }
+  .panel.grp.fechada > .grp-head {
+    padding: 12px 0;
+    border-bottom: 0;
+  }
+  .panel.grp > .grp-head .sec-ic {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
+    background: var(--rv-accent-soft);
+    color: var(--rv-accent-ink);
+  }
+  .panel.grp > .grp-head .sec-ic .i {
+    width: 18px;
+    height: 18px;
+  }
+  .panel.grp > .grp-head h2 {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font-family: var(--rv-display);
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--rv-text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .panel.grp > .grp-head small {
+    display: block;
+    flex: none;
+    color: var(--rv-muted);
+    font-size: 14px;
+  }
+  .panel.grp > .grp-head::after {
+    margin-left: 0;
+  }
+
+  /* 2.138.0: com três escolhas ou mais no Agrupar por, no celular, sem o ícone (o PADROES.md: «com o ícone; sem ele onde não
+     cabe»); com ele, o «Dispositivo» saía cortado em 390 px */
+  @media (max-width: 430px) {
+    .seg.agrupar-seg:not([style*="--n:1"]):not([style*="--n:2"]) button .i {
+      display: none;
     }
   }
 `;

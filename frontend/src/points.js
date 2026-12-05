@@ -143,7 +143,6 @@ export const PointsMixin = (Base) =>
       if (f.mirrored) return nothing;
       // 2.127.0: só quando os pontos valem (as Recompensas ligadas e o placar do CronologIA recebendo); senão o campo some
       if (!this._ptsActive()) return nothing;
-      const pl = this._pts.placar;
       const n = f.points || 0;
       const custom = f.pointsCustom || (n > 0 && !POINT_PICKS.includes(n));
       return html`<div class="field">
@@ -159,7 +158,8 @@ export const PointsMixin = (Base) =>
               <span class="tl">pontos</span>
             </div>`
           : nothing}
-        ${n ? html`<div class="field-hint">${icon("trophy")}<span>Quem concluir ganha ${n} pontos no placar do CronologIA (${pl.participantes.join(" × ")}).</span></div>` : nothing}
+        ${/* 2.138.0 (o dono, com o print do campo: "Tirar esse cara que eu selecionei"): sem a frase «Quem concluir ganha N
+             pontos no placar do CronologIA», que repetia o botão marcado */ ""}
       </div>`;
     }
 
