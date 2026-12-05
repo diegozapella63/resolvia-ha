@@ -290,6 +290,7 @@ export const ChartsMixin = (Base) =>
 
 export const chartStyles = `
   .g-panel { padding-bottom: 12px; }
+  .g-panel.fechada { padding-bottom: 6px; }
   .g-split { display: flex; gap: 2px; height: 12px; margin: 0 0 12px; }
   .g-split i { display: block; min-width: 4px; background: var(--c, var(--rv-accent)); }
   .g-split i:first-child { border-radius: 6px 0 0 6px; }

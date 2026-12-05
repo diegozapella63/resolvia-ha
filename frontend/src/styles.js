@@ -1150,6 +1150,11 @@ export const styles = css`
   .panel.start {
     padding-bottom: 14px;
   }
+  /* 2.138.2 (o dono: "a borda de baixo… menor que a borda de cima"; "coloca como padrão isso e revisa todos os apps"): fechado,
+     o mesmo respiro em cima e embaixo do título */
+  .panel.start.dobra.fechada {
+    padding-bottom: 2px;
+  }
   /* Comece por aqui chosen by the AI: who chose it and when */
   .start-by {
     display: flex;

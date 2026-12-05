@@ -1,5 +1,9 @@
 # Mudanças
 
+## 2.138.2
+
+- Fechados, o **Comece por aqui** do Agora e os cartões dos **Gráficos** ficaram com o mesmo respiro em cima e embaixo do título.
+
 ## 2.138.1
 
 - Nas Configurações, o **Abrir tudo** e o **Fechar tudo** ficam à vista também numa aba com um cartão só: eles valem para os cartões de todas as abas.
