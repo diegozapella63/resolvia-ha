@@ -158,8 +158,8 @@ async def main():
         check(picks == ["Todos", "Ana", "Beto"], f"Personalizar: De quem é, Todos and the people ({picks})")
         check(await sheet.locator(".owner-pick .pick.on").inner_text() == "Todos", "a list is everyone's by default")
         await sheet.locator(".owner-pick .pick", has_text="Beto").click(); await pg.wait_for_timeout(200)
-        hint = await sheet.locator(".field:has(.owner-pick) .field-hint").inner_text()
-        check("só para o celular de Beto" in hint, f"the hint ({hint})")
+        # 2.135.0 (o dono: "tirar fora essa o aviso de prazos vai só para xxxx, isso já está definido na config"): sem a frase
+        check(await sheet.locator(".field:has(.owner-pick) .field-hint").count() == 0, "no hint about the alert")
         bb = [await x.bounding_box() for x in await sheet.locator(".owner-pick .pick").all()]
         check(len({round(x["width"]) for x in bb}) == 1 and len({round(x["height"]) for x in bb}) == 1, f"the choices the same size ({[(round(x['width']), round(x['height'])) for x in bb]})")
         await pg.screenshot(path=f"{SP}/shots/rvda-owner.png")

@@ -84,7 +84,8 @@ async def main():
         toast = await pg.locator(".toast span").inner_text()
         check(toast == "Resolvido: Passar pano na casa · volta amanhã", f"toast ({toast})")
         await pg.wait_for_timeout(1200)
-        await pg.locator(".done-toggle").click(); await pg.wait_for_timeout(300)
+        # the toast (4.5 s, with Desfazer) sits over the Concluídos line: the click goes straight to it
+        await pg.locator(".done-toggle").dispatch_event("click"); await pg.wait_for_timeout(300)
         chips = await pg.locator(".item.done", has_text="Passar pano").locator(".tag").all_inner_texts()
         check(chips == ["volta hoje"], f"done: 'volta hoje' ({chips})")
         await pg.screenshot(path=f"{SP}/shots/rve-done-rule.png")
@@ -112,7 +113,7 @@ async def main():
         check(await wait_until(lambda: asyncio.sleep(0, list(stored()["rules"].values())[0]["uid"] == it["uid"]), 3), "the rule is bound to it (saved)")
         # and completing the new item counts: it comes back once more
         await pg.locator(".items .item:not(.done)", has_text="Passar pano").locator(".check").click(); await pg.wait_for_timeout(1300)
-        if await pg.locator(".items .item.done").count() == 0: await pg.locator(".done-toggle").click(); await pg.wait_for_timeout(300)
+        if await pg.locator(".items .item.done").count() == 0: await pg.locator(".done-toggle").dispatch_event("click"); await pg.wait_for_timeout(300)
         chips = await pg.locator(".item.done", has_text="Passar pano").locator(".tag").all_inner_texts()
         check(chips == ["volta hoje"], f"the new item, completed, is scheduled ({chips})")
         check(await wait_until(lambda: casa_pending(pend), 9), "and comes back again")

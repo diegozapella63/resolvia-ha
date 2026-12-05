@@ -147,7 +147,7 @@ async def main():
         await pg.locator("resolvia-panel").evaluate("(el, t) => el._call('add_item', { item: t }, el._view().id)", "Item novo"); await pg.wait_for_timeout(900)
         check(await pg.locator(".items .item .it-text").all_inner_texts() == ["Item velho", "Item novo"], "and follows the changes")
         await pg.locator(".items .item", has_text="Item velho").locator(".check").click(); await pg.wait_for_timeout(1500)
-        check(await pg.locator(".done-toggle").count() == 1 and "1 de 2 resolvidos" in await pg.locator(".progress").inner_text(), "completing works there too")
+        check(await pg.locator(".done-toggle").count() == 1 and await pg.locator(".progress").get_attribute("aria-label") == "1 de 2 resolvidos", "completing works there too")
         await home()
 
         # ---- Criar nova lista and the links to Home Assistant (outside it: the page goes there)

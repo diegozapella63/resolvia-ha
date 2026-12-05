@@ -129,9 +129,9 @@ async def main():
         await pg.locator("rel-corpo header.cab").click(); await a.evaluate("(el) => el.renderRoot.querySelector('.rep-tools a.btn').focus()"); await pg.wait_for_timeout(300)
         foco = await pg.evaluate("(() => { let x = document.activeElement; while (x && x.shadowRoot && x.shadowRoot.activeElement) x = x.shadowRoot.activeElement; return [x && x.tagName, x && getComputedStyle(x).outlineStyle, document.querySelector('resolvia-panel').getAttribute('data-foco')]; })()")
         check(foco[1] == "none" and foco[2] == "ponteiro", f"computer: after a click, no outline ({foco})")
-        await pg.keyboard.press("Shift+Tab"); await pg.keyboard.press("Shift+Tab"); await pg.wait_for_timeout(500)  # do Baixar PDF ao ‹ Mais
+        await pg.keyboard.press("Shift+Tab"); await pg.keyboard.press("Shift+Tab"); await pg.wait_for_timeout(500)  # do Baixar PDF para trás (2.139.1: sem o ‹ Mais no computador)
         foco = await pg.evaluate("(() => { let x = document.activeElement; while (x && x.shadowRoot && x.shadowRoot.activeElement) x = x.shadowRoot.activeElement; const s = getComputedStyle(x); return [s.outlineStyle, s.outlineWidth, document.querySelector('resolvia-panel').getAttribute('data-foco'), x.tagName + '.' + x.className]; })()")
-        check(foco == ["solid", "2px", "teclado", "BUTTON.uplink"], f"computer: with the Tab, the outline ({foco})")
+        check(foco[:3] == ["solid", "2px", "teclado"] and "uplink" not in foco[3], f"computer: with the Tab, the outline ({foco})")
         await pg.screenshot(path=f"{SP}/shots/rvrp-computador.png")
         await pg.go_back(); await pg.wait_for_timeout(700)
         check(await pg.evaluate(VIEW) == "home", f"computer: Voltar goes back to Agora ({await pg.evaluate(VIEW)})")

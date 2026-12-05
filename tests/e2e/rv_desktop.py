@@ -72,7 +72,8 @@ async def main():
         bg = await a.locator(".panel.grp").first.evaluate("e => getComputedStyle(e).backgroundColor")
         bd = await a.locator(".panel.grp").first.evaluate("e => getComputedStyle(e).borderTopWidth")
         check(bg not in ("rgba(0, 0, 0, 0)", "transparent") and bd == "1px", f"2.109.0 (o PADROES.md): each section a card on the computer too ({bg}, {bd})")
-        check(await a.locator(".grp-head h2").first.evaluate("e => parseFloat(getComputedStyle(e).fontSize)") >= 24, "big section titles")
+        # 2.138.0 (o PADROES.md, «Cada grupo é um cartão»): o título do grupo em 20 px, como os de Tarefas
+        check(await a.locator(".grp-head h2").first.evaluate("e => parseFloat(getComputedStyle(e).fontSize)") == 20, "group titles in 20 px")
         # 2.111.0 (o dono: "aqui nas listas também"): os grupos um embaixo do outro, as listas em duas colunas
         g = await a.locator(".panel.grp").first.evaluate("e => getComputedStyle(e).gridTemplateColumns")
         check(len(g.split()) == 2, f"each group with its lists in two columns ({g})")
