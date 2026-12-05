@@ -1420,7 +1420,10 @@ const server = http.createServer((req, res) => {
     return;
   }
   // 2.126.0: a tela no navegador (o ingress diz a cada pedido); mudou, o correria.json é gravado de novo
-  if (lembrarTela(req.headers, TELA_ARQ).mudou) correria.publish();
+  if (lembrarTela(req.headers, TELA_ARQ).mudou) {
+    correria.publish();
+    publishPresence(); // 2.139.0: a tela também no integracao.json (o InventarIA abre a janela Novo item daqui)
+  }
   const url = new URL(req.url, "http://x");
   if (url.pathname === "/api/extract" && req.method === "POST") return handleExtract(req, res);
   if (url.pathname === "/api/chat" && req.method === "POST") return handleChat(req, res);
@@ -1537,7 +1540,10 @@ function publishPresence() {
     const comPrazoApp = prazos ? [...appDueIds].filter((id) => !(store.prefs.lists[id] || {}).dates_info) : [];
     // the start is the same in every app of the family (app, nome, versao, gravado_em); app is still the name here, for the
     // CronologIA of before 1.66 (it checks it): the id ("resolvia") comes in a next version, the readers already take both
-    fs.writeFileSync(tmp, JSON.stringify({ app: "ResolvIA", nome: "ResolvIA", versao: VERSION, gravado_em: new Date().toISOString(), prazos, sem_prazo: semPrazo, prazos_app: prazosApp, com_prazo_app: comPrazoApp, pontos, repete, donos, listas, ...(comodos ? { comodos } : {}), ...(equipamentos ? { equipamentos } : {}) }, null, 1));
+    // tela (2.139.0): o endereço desta tela no navegador (o X-Ingress-Path, o mesmo do correria.json), para o InventarIA
+    // abrir a janela Novo item daqui (?novo=item&janela=1&equipamento=<id>) na ficha de um item de lá
+    const tela = telaGuardada(TELA_ARQ);
+    fs.writeFileSync(tmp, JSON.stringify({ app: "ResolvIA", nome: "ResolvIA", versao: VERSION, gravado_em: new Date().toISOString(), ...(tela ? { tela } : {}), prazos, sem_prazo: semPrazo, prazos_app: prazosApp, com_prazo_app: comPrazoApp, pontos, repete, donos, listas, ...(comodos ? { comodos } : {}), ...(equipamentos ? { equipamentos } : {}) }, null, 1));
     fs.renameSync(tmp, path.join(dir, "integracao.json"));
     publishWarned = false;
   } catch (err) {

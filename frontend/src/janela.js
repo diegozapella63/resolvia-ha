@@ -27,7 +27,9 @@ export function novoPedido(href) {
     return null;
   }
   const tipo = String(u.searchParams.get("novo") || "").trim().slice(0, 40);
-  return tipo ? { tipo, janela: u.searchParams.get("janela") === "1" } : null;
+  // 2.139.0: &equipamento=<id do item do InventarIA> (a Nova tarefa da ficha de um item de lá): o item já escolhido
+  const equip = String(u.searchParams.get("equipamento") || "").trim();
+  return tipo ? { tipo, janela: u.searchParams.get("janela") === "1", ...(/^[A-Za-z0-9_.:-]{1,80}$/.test(equip) ? { equip } : {}) } : null;
 }
 
 /** Um aviso para a página em volta: só a de cima, só com a mesma origem. False fora de um quadro. */
@@ -118,7 +120,7 @@ export const JanelaMixin = (Base) =>
     _janelaLer(win = window) {
       const p = novoPedido(win.location.href);
       this._janelaWin = win;
-      this._janela = p && p.janela ? { tipo: p.tipo, fase: "abrindo", ultimo: null, salvando: false } : null;
+      this._janela = p && p.janela ? { tipo: p.tipo, fase: "abrindo", ultimo: null, salvando: false, equip: p.equip || "" } : null;
       if (this._janela) this._janela.hist = historicoNaMemoria(win);
     }
 

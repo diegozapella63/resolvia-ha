@@ -797,6 +797,8 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
   /** 2.126.0: a janela de cadastro (o Adicionar do CorrerIA e o /novo/item) abre com as listas e as preferências já lidas. */
   async _novoPronto() {
     await this._prefsPronto;
+    // 2.139.0: com o item do InventarIA no endereço, espera os itens chegarem (até 4 s), para ele já vir escolhido
+    for (let i = 0; i < 40 && this._janela && this._janela.equip && this._rooms === undefined && this.hass && this.hass.resolvia; i++) await new Promise((r) => setTimeout(r, 100));
     await this.updateComplete;
   }
 
@@ -804,7 +806,11 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
   _novoAbre(tipo) {
     if (tipo === "lista") return this._openNovaLista();
     const v = this._view();
-    this._openAdd(v.name === "list" ? v.id : null);
+    // 2.139.0 (o dono: "No inventaria o adicionar do Resolvia deve abrir o próprio novo item do resolvia"): a Nova tarefa da
+    // ficha de um item do InventarIA vem com o item já escolhido (o Onde, Casa ou Bens, e o cômodo saem dele)
+    const eq = this._janela && this._janela.equip;
+    const extra = eq && this._equipsOn() && this._equipOf(eq) ? { equips: [eq] } : {};
+    this._openAdd(v.name === "list" ? v.id : null, extra);
   }
 
   /** 2.128.0 (o dono, no CorrerIA: "a parte do resolvia coloca para adicionar categorias também, alem do item"; aqui a
@@ -1520,7 +1526,7 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
     return this._call("add_item", data, list.id);
   }
 
-  _openAdd(listId) {
+  _openAdd(listId, extra = {}) {
     const candidates = this._visible().filter((l) => has(l.features, F.CREATE) && !l.unavailable);
     const last = store.get(LAST_LIST_KEY, null);
     const target =
@@ -1543,6 +1549,7 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
       room: null,
       equips: [],
       ext: null,
+      ...extra,
     });
     this.updateComplete.then(() => {
       const ta = this.renderRoot.querySelector(".sheet textarea");

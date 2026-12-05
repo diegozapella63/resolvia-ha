@@ -1,5 +1,9 @@
 # Mudanças
 
+## 2.139.0
+
+- Na ficha de um item do InventarIA, **Nova tarefa** abre a janela **Novo item** daqui, já com o item escolhido (o Onde e o cômodo vêm dele). Abra o ResolvIA uma vez depois de atualizar, para ele aprender o próprio endereço.
+
 ## 2.138.2
 
 - Fechados, o **Comece por aqui** do Agora e os cartões dos **Gráficos** ficaram com o mesmo respiro em cima e embaixo do título.
