@@ -169,12 +169,25 @@ describe("renderEquipPicker", () => {
     },
   );
 
-  it("2.112.0 (PADROES.md: the whole list at once): all the rows, no 'Mostrar mais', inside the data-resultados", () => {
+  it("2.142.0 (the owner: 'deixar uns 10 e o resto com ver mais'): the first 10, then Ver mais (N) outside the data-resultados", () => {
     const many = Array.from({ length: 50 }, (_, i) => ({ id: `e${i}`, nome: `Equip ${String(i).padStart(2, "0")}`, roomId: i < 4 ? "sala" : "outro", roomName: i < 4 ? "Sala" : "Outro" }));
-    const all = picker({ items: many, room: "sala", roomName: "Sala", query: "equip" });
+    const first = picker({ items: many, room: "sala", roomName: "Sala", query: "equip" });
+    assert.equal(first.rows, 10, "the 4 of the room and 6 of the others");
+    assert.match(first.t, /Em outros cômodos/);
+    assert.match(first.t, /\[chevron-down\]Ver mais \(40\)/);
+    assert.match(first.t, /data-resultados/);
+    assert.ok(first.t.indexOf("Ver mais") > first.t.lastIndexOf("eq-row"), "after the list, so the Tab reaches it");
+    handlers(first.tpl).find((f) => /onMore\(\)/.test(f.toString()))();
+    assert.equal(first.calls.more, 1);
+    const all = picker({ items: many, room: "sala", roomName: "Sala", query: "equip", more: true });
     assert.equal(all.rows, 50);
-    assert.doesNotMatch(all.t, /Mostrar mais/);
-    assert.match(all.t, /data-resultados/);
+    assert.doesNotMatch(all.t, /Ver mais/);
+    const room = picker({ items: many.map((m) => ({ ...m, roomId: "sala" })), room: "sala", roomName: "Sala" });
+    assert.equal(room.rows, 10, "a room without a search, too");
+    assert.match(room.t, /Ver mais \(40\)/);
+    assert.equal(picker({ items: many.slice(0, 10).map((m) => ({ ...m, roomId: "sala" })), room: "sala", roomName: "Sala" }).t.includes("Ver mais"), false, "10 or fewer: no Ver mais");
+    const sem = text(renderEquipPicker({ lit, icon, items: many, query: "equip", onPick() {}, onQuery() {} }));
+    assert.equal((sem.match(/class="eq-row"/g) || []).length, 50, "without onMore, all of them");
   });
 
   it("typing calls onQuery, a row calls onPick with its id", () => {

@@ -1,5 +1,9 @@
 # Mudanças
 
+## 2.142.0
+
+- **Equipamento com Ver mais**: na escolha do equipamento, a lista mostra os 10 primeiros e o **Ver mais** traz o resto. Antes vinham todos de uma vez, e a janela ficava comprida.
+
 ## 2.141.0
 
 - **Fotos pelo CorrerIA**: ao criar ou mudar uma tarefa pelo CorrerIA (no WhatsApp, na conversa dele ou numa IA com MCP), as fotos que você mandou junto ficam guardadas na tarefa, até 6. Antes a tarefa era criada sem a foto.
