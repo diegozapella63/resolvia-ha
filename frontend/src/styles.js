@@ -4675,6 +4675,10 @@ export const styles = css`
     .more-menu li.na-lateral {
       display: none;
     }
+    /* 2.139.1: e o ‹ Mais dos Gráficos e do Relatório (abertos pela barra lateral, não pelo Mais) */
+    .uplink.na-lateral {
+      display: none;
+    }
   }
   /* Falar: the microphone, with a ring that follows the voice */
   .voice {

@@ -264,7 +264,7 @@ export const ChartsMixin = (Base) =>
       const s = this._chartsData();
       const status = { text: s.pending ? `${plural(s.pending, "pendente", "pendentes")} em ${plural(s.lists.length, "lista", "listas")}` : "Nada pendente" };
       return html`<section class="page">
-        ${this._renderPageHead("Gráficos", status, true)}
+        ${this._renderPageHead("Gráficos", status, "lateral")}
         ${s.pending
           ? html`${this._dobrarTudo(".g-grid > .panel > .mais-head")}<div class="g-grid">
               ${this._gLists(s.lists)}

@@ -85,7 +85,7 @@ const icon = (name, cls = "") =>
   html`<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${unsafeSVG(ICONS[name] || ICONS["list-checks"])}</svg>`;
 
 // 2.65.0 (padrão da família): o título de cada tela com o ícone (o da aba de baixo ou o da linha do Mais), como as seções
-const PAGE_IC = { Agora: "clock", Tarefas: "square-check-big", "Minhas listas": "list-todo", Mais: "ellipsis", Listas: "list-checks", "Gráficos": "chart-bar", "Configurações": "sliders-horizontal", Sobre: "info" };
+const PAGE_IC = { Agora: "clock", Tarefas: "square-check-big", "Minhas listas": "list-todo", Mais: "ellipsis", Listas: "list-checks", "Gráficos": "chart-bar", "Configurações": "sliders-horizontal", Sobre: "info", "Relatório": "clipboard-list" };
 const store = {
   get(key, fallback) {
     try {
@@ -1045,14 +1045,12 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
   /** A tela do relatório (como a do InventarIA): o alto de toda tela com o ‹ Mais, a lista e o Baixar PDF, e o relatório. */
   _renderReport() {
     const r = this.hass && this.hass.resolvia;
-    const name = ((this.hass.user && this.hass.user.name) || "").trim().split(/\s+/)[0];
     const marked = this._L.filter((l) => !l.hidden);
     const pdf = r && r.report ? r.report(this._repQuery(false)).replace(/\/relatorio\?/, "/relatorio.pdf?") : "#";
+    // 2.139.1 (o dono: "os relatórios também não mostram o titulo, devem mostrar igual as outras abas"): o alto de toda
+    // tela, com o título; o ‹ Mais só sem a barra lateral
     return html`<section class="page relatorio-tela">
-      <header class="brand-head">
-        ${this._renderBrandRow(name)}
-        <button class="uplink" @click=${() => this._toMenu()}>${icon("chevron-left")}Mais</button>
-      </header>
+      ${this._renderPageHead("Relatório", null, "lateral")}
       <div class="rep-tools">
         <select class="select" aria-label="Listas do relatório" .value=${this._repLista || ""} @change=${(e) => { this._repLista = e.target.value; this.requestUpdate(); }}>
           <option value="" ?selected=${!this._repLista}>Todas as listas marcadas</option>
@@ -2807,7 +2805,9 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
     </div>`;
   }
 
-  /** up: a screen of Mais, with "‹ Mais" above the title, like the InventarIA. */
+  /** up: a screen of Mais, with "‹ Mais" above the title, like the InventarIA; "lateral": one that is also a line of the
+   *  sidebar (the Gráficos, the Relatório), whose ‹ Mais hides with the sidebar on screen (2.139.1; o dono: "pq o gráfico
+   *  mostra o mais, se ele não veio da sessão mais?") */
   _renderPageHead(title, status, up = false) {
     const name = ((this.hass.user && this.hass.user.name) || "").trim().split(/\s+/)[0];
     const offline = this.hass.connected === false;
@@ -2816,7 +2816,7 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
     const st = offline ? { text: "Reconectando ao Home Assistant…", tone: "off" } : null;
     return html`<header class="brand-head">
       ${this._renderBrandRow(name)}
-      ${up ? html`<button class="uplink" @click=${() => this._toMenu()}>${icon("chevron-left")}Mais</button>` : nothing}
+      ${up ? html`<button class="uplink ${up === "lateral" ? "na-lateral" : ""}" @click=${() => this._toMenu()}>${icon("chevron-left")}Mais</button>` : nothing}
       <h1 class="page-title">${PAGE_IC[title] ? html`<span class="mais-ic page-ic" aria-hidden="true">${icon(PAGE_IC[title])}</span>` : nothing}${title}</h1>
       ${st ? html`<p class="status"><span class="dot ${st.tone || ""}" aria-hidden="true"></span><span>${st.text}</span></p>` : nothing}
     </header>`;

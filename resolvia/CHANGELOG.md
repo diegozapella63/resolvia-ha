@@ -1,5 +1,10 @@
 # Mudanças
 
+## 2.139.1
+
+- **Relatório**: a tela mostra o título, com o ícone, como as outras.
+- No computador, os **Gráficos** e o **Relatório**, abertos pela barra lateral, ficam sem o ‹ Mais.
+
 ## 2.139.0
 
 - Na ficha de um item do InventarIA, **Nova tarefa** abre a janela **Novo item** daqui, já com o item escolhido (o Onde e o cômodo vêm dele). Abra o ResolvIA uma vez depois de atualizar, para ele aprender o próprio endereço.
