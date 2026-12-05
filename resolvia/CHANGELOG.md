@@ -1,5 +1,9 @@
 # Mudanças
 
+## 2.135.1
+
+- Nas **Configurações**, as abas (Integrações, Dados, Aparência, Opções) voltam a ser uma barra, como no CorrerIA: o fundo cinza e a aba escolhida um tom acima, sem a cor do app.
+
 ## 2.135.0
 
 - O **Buscar** agora se chama **Tarefas**, na barra de baixo e na barra lateral: é a tela com as tarefas de todas as listas.
