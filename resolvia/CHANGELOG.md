@@ -1,5 +1,9 @@
 # Mudanças
 
+## 2.141.0
+
+- **Fotos pelo CorrerIA**: ao criar ou mudar uma tarefa pelo CorrerIA (no WhatsApp, na conversa dele ou numa IA com MCP), as fotos que você mandou junto ficam guardadas na tarefa, até 6. Antes a tarefa era criada sem a foto.
+
 ## 2.140.0
 
 - Na ficha de um item do InventarIA, tocar numa tarefa abre a janela **Editar item** daqui, com a tarefa. Salvar ou apagar ali atualiza a ficha.

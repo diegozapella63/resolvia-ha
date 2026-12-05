@@ -48,6 +48,18 @@ export const INSTRUCOES =
   "(todo.…:…) servem nas outras ferramentas. Antes de gravar, diga à pessoa o que vai ser feito.";
 
 /** A wrong argument (400): the message says what is accepted, so the AI can try again. */
+/** 2.141.0: as fotos que o CorrerIA mandou (anexos, todas; ou só o anexo): [{jpg}] ou [{erro}] de cada uma, até 6. */
+export function fotosDe(anexo, anexos) {
+  const lista = (Array.isArray(anexos) && anexos.length ? anexos : anexo ? [anexo] : []).slice(0, 6);
+  return lista.map((x) => {
+    const b64 = x && typeof x === "object" && typeof x.b64 === "string" ? x.b64.replace(/^data:[^,]*,/, "") : "";
+    const jpg = Buffer.from(b64, "base64");
+    if (jpg.length < 100 || jpg[0] !== 0xff || jpg[1] !== 0xd8) return { erro: "A foto precisa ser JPEG. Peça para a pessoa mandar como foto, não como arquivo." };
+    if (jpg.length > 4 * 1024 * 1024) return { erro: "A foto é grande demais (até 4 MB). Peça uma foto menor." };
+    return { jpg };
+  });
+}
+
 export class ErroFerramenta extends Error {
   constructor(message) {
     super(message);
@@ -140,16 +152,23 @@ export function toolList(on) {
     {
       nome: "criar_tarefa",
       titulo: "Criar tarefa",
-      descricao: "Cria uma tarefa (ou várias, uma por linha em texto) numa lista. Um item de compra também é uma tarefa (na lista de compras).",
+      descricao:
+        "Cria uma tarefa (ou várias, uma por linha em texto) numa lista. Um item de compra também é uma tarefa (na lista de compras). As fotos que a pessoa mandou na conversa vão junto para a tarefa (até 6; com várias tarefas, para a primeira).",
       entrada: obj({ lista: LISTA, ...taskProps(on, false) }, ["lista", "texto"]),
       grava: true,
+      // 2.141.0 (o dono: "cadastrar tarefa xxxx, daí eu mando com a imagem, mas a imagem não é gravada"): o CorrerIA manda as
+      // fotos da conversa junto, se houver; sem elas, a tarefa é criada do mesmo jeito
+      anexo: ["image/jpeg"],
+      anexo_opcional: true,
     },
     {
       nome: "editar_tarefa",
       titulo: "Editar tarefa",
-      descricao: "Muda uma tarefa (só o que vier) ou a move para outra lista (mover_para).",
+      descricao: "Muda uma tarefa (só o que vier) ou a move para outra lista (mover_para). As fotos que a pessoa mandou na conversa vão junto para a tarefa.",
       entrada: obj({ id: ID, lista: { ...LISTA, description: "A lista da tarefa, se o id for o nome." }, ...taskProps(on, true), mover_para: { ...LISTA, description: "Move para esta lista (id ou nome)." } }, ["id"]),
       grava: true,
+      anexo: ["image/jpeg"],
+      anexo_opcional: true,
     },
     {
       nome: "concluir_tarefa",
@@ -180,7 +199,7 @@ export function toolList(on) {
       // ao CorrerIA que esta ferramenta recebe o arquivo junto (ele manda em `anexo`, fora dos argumentos)
       nome: "anexar_foto",
       titulo: "Pôr a foto na tarefa",
-      descricao: "Guarda numa tarefa a foto que a pessoa acabou de mandar na conversa (até 6 fotos por tarefa). Ache a tarefa antes, com resolvia_tarefas. Só serve logo depois de a pessoa mandar uma foto.",
+      descricao: "Guarda numa tarefa as fotos que a pessoa acabou de mandar na conversa (até 6 fotos por tarefa). Ache a tarefa antes, com resolvia_tarefas. Só serve logo depois de a pessoa mandar uma foto.",
       entrada: obj({ id: ID, lista: { ...LISTA, description: "A lista da tarefa, se o id for o nome." } }, ["id"]),
       grava: true,
       anexo: ["image/jpeg"],
@@ -403,7 +422,7 @@ export class Ferramentas {
   }
 
   /** Runs a tool and returns the text for the AI. Throws ErroFerramenta (400) or FerramentaDesconhecida (404). */
-  async chamar(nome, argumentos, { pessoa = null, anexo = null } = {}) {
+  async chamar(nome, argumentos, { pessoa = null, anexo = null, anexos = null } = {}) {
     const a = argumentos && typeof argumentos === "object" && !Array.isArray(argumentos) ? argumentos : {};
     const on = this.c.on();
     const run = {
@@ -412,11 +431,11 @@ export class Ferramentas {
       relatorio: () => this.relatorio(a, on),
       repeticoes: () => this.repeticoes(on, a),
       pontos: () => this.pontos(on, pessoa),
-      criar_tarefa: () => this.criar(a, on),
-      editar_tarefa: () => this.editar(a, on),
+      criar_tarefa: () => this.criar(a, on, fotosDe(anexo, anexos)),
+      editar_tarefa: () => this.editar(a, on, fotosDe(anexo, anexos)),
       concluir_tarefa: () => this.concluir(a, on, pessoa),
       apagar_tarefa: () => this.apagar(a),
-      anexar_foto: () => this.anexarFoto(a, anexo),
+      anexar_foto: () => this.anexarFoto(a, anexo, anexos),
       comece_por_aqui: () => this.comece(a, on),
       opcoes: () => this.opcoes(on),
       mudar_opcoes: () => this.mudarOpcoes(a),
@@ -1177,7 +1196,7 @@ export class Ferramentas {
 
   // ---------------------------------------------------------------- writing
 
-  async criar(a, on) {
+  async criar(a, on, fotos = []) {
     const lists = await this.lists();
     if (!line(a.lista)) throw err(`Falta a lista. As listas: ${lists.map((l) => `${l.name} (${l.id})`).join(", ") || "nenhuma"}.`);
     const list = this.findList(lists, a.lista);
@@ -1204,13 +1223,16 @@ export class Ferramentas {
       txt = `Criadas ${names.length} tarefas em ${list.name}${extras.length ? ` (${extras.join(" · ")})` : ""}: ${names.map((n, k) => (made[k] ? `${n} (id ${list.id}:${keyOf(made[k])})` : n)).join(", ")}.`;
     }
     if (twins.length) txt += `\nAtenção: já havia ${twins.length === 1 ? "uma tarefa pendente igual" : "tarefas pendentes iguais"} (${twins.map((t) => `${t.summary}, id ${list.id}:${keyOf(t)}`).join("; ")}). Se foi engano, apague uma delas.`;
+    if (fotos.length) txt += `\n${this.guardarFotos(list, names[0], fotos)}`;
     return txt;
   }
 
-  async editar(a, on) {
+  async editar(a, on, fotos = []) {
     const lists = await this.lists();
     const { list, item } = await this.findTask(lists, a);
     if (this.c.placar.mirrored(list.id, item.uid)) throw err(`${item.summary} vem do CronologIA: para editar, use o CronologIA. Aqui dá para concluir ou apagar.`);
+    // 2.141.0: só as fotos (a tarefa não muda): guarda e pronto
+    if (fotos.length && !EDITS.some((k) => a[k] !== undefined && a[k] !== null)) return this.guardarFotos(list, item.summary, fotos);
     if (!EDITS.some((k) => a[k] !== undefined && a[k] !== null)) {
       const can = Object.keys(toolList(on).find((t) => t.nome === "editar_tarefa").entrada.properties).filter((k) => k !== "id" && k !== "lista");
       throw err(`Diga o que muda: ${can.join(", ")}.`);
@@ -1259,7 +1281,7 @@ export class Ferramentas {
       await this.c.call("remove_item", { item: [keyOf(item)] }, list.id);
       this.c.changed();
       const now = this.extrasText(target, made || { summary, status: "needs_action" }, on);
-      return `Movida de ${list.name} para ${target.name}: ${summary}${now.length ? ` · ${now.join(" · ")}` : ""}.${made ? ` id: ${target.id}:${keyOf(made)}` : ""}${dropped.length ? `\nA lista ${target.name} não aceita ${dropped.join(" nem ")}: ficou de fora.` : ""}`;
+      return `Movida de ${list.name} para ${target.name}: ${summary}${now.length ? ` · ${now.join(" · ")}` : ""}.${made ? ` id: ${target.id}:${keyOf(made)}` : ""}${dropped.length ? `\nA lista ${target.name} não aceita ${dropped.join(" nem ")}: ficou de fora.` : ""}${fotos.length ? `\n${this.guardarFotos(target, summary, fotos)}` : ""}`;
     }
     const data = { item: keyOf(item) };
     if (summary !== item.summary) data.rename = summary;
@@ -1274,7 +1296,7 @@ export class Ferramentas {
     if (f.repeat !== undefined && !sameSpec(f.repeat, rule)) this.c.recurring.setRule({ entity_id: list.id, uid: item.uid, summary, ...f.repeat });
     this.c.changed();
     const now = this.extrasText(list, { ...item, summary, due: date ? (time ? `${date}T${time}:00` : date) : undefined }, on);
-    return `Alterada em ${list.name}: ${summary}${now.length ? ` · ${now.join(" · ")}` : ""}. Antes: ${[item.summary, ...was].join(" · ")}. id: ${list.id}:${keyOf(item)}`;
+    return `Alterada em ${list.name}: ${summary}${now.length ? ` · ${now.join(" · ")}` : ""}. Antes: ${[item.summary, ...was].join(" · ")}. id: ${list.id}:${keyOf(item)}${fotos.length ? `\n${this.guardarFotos(list, summary, fotos)}` : ""}`;
   }
 
   async concluir(a, on, pessoa) {
@@ -1349,21 +1371,37 @@ export class Ferramentas {
     return `No arquivo (lido pela IA do ResolvIA${out.provider ? `, ${out.provider}` : ""}) ${items.length === 1 ? "há 1 item" : `há ${items.length} itens`}:\n${lines.join("\n")}\nNada foi criado. Mostre à pessoa e crie com resolvia_criar_tarefa os que ela quiser.`;
   }
 
-  async anexarFoto(a, anexo) {
-    const b64 = anexo && typeof anexo === "object" && typeof anexo.b64 === "string" ? anexo.b64.replace(/^data:[^,]*,/, "") : "";
-    if (!b64) throw new ErroFerramenta("Falta a foto: peça para a pessoa mandar a foto na conversa e tente de novo.");
-    const jpg = Buffer.from(b64, "base64");
-    if (jpg.length < 100 || jpg[0] !== 0xff || jpg[1] !== 0xd8) throw new ErroFerramenta("A foto precisa ser JPEG. Peça para a pessoa mandar como foto, não como arquivo.");
-    if (jpg.length > 4 * 1024 * 1024) throw new ErroFerramenta("A foto é grande demais (até 4 MB). Peça uma foto menor.");
+  async anexarFoto(a, anexo, anexos = null) {
+    const fotos = fotosDe(anexo, anexos);
+    if (!fotos.length) throw new ErroFerramenta("Falta a foto: peça para a pessoa mandar a foto na conversa e tente de novo.");
+    const boas = fotos.filter((f) => !f.erro);
+    if (!boas.length) throw new ErroFerramenta(fotos[0].erro);
     const lists = await this.lists();
     const { list, item } = await this.findTask(lists, a);
-    const st = this.c.store;
-    const cur = st.photosFor(list.id, item.summary);
+    const cur = this.c.store.photosFor(list.id, item.summary);
     if (cur.length >= MAX_PHOTOS) throw new ErroFerramenta(`A tarefa já tem ${MAX_PHOTOS} fotos, o máximo. Tire uma pela tela do ResolvIA antes.`);
-    const file = this.c.addPhoto(jpg);
-    st.setPhotos(list.id, item.summary, [...cur, file]);
-    this.c.changed();
-    return `Foto guardada em ${item.summary} (${list.name}): agora ${cur.length + 1 === 1 ? "tem 1 foto" : `tem ${cur.length + 1} fotos`}.`;
+    return this.guardarFotos(list, item.summary, fotos);
+  }
+
+  /** 2.141.0: as fotos da conversa numa tarefa (até MAX_PHOTOS por tarefa); devolve a frase do que ficou. */
+  guardarFotos(list, summary, fotos) {
+    const st = this.c.store;
+    const cur = st.photosFor(list.id, summary);
+    const boas = fotos.filter((f) => !f.erro);
+    const cabem = boas.slice(0, Math.max(0, MAX_PHOTOS - cur.length));
+    const files = cabem.map((f) => this.c.addPhoto(f.jpg));
+    if (files.length) {
+      st.setPhotos(list.id, summary, [...cur, ...files]);
+      this.c.changed();
+    }
+    const n = cur.length + files.length;
+    const partes = [];
+    if (files.length) partes.push(`${files.length === 1 ? "Foto guardada" : `${files.length} fotos guardadas`} em ${summary} (${list.name}): agora ${n === 1 ? "tem 1 foto" : `tem ${n} fotos`}.`);
+    else if (boas.length) partes.push(`Nenhuma foto coube em ${summary}: a tarefa já tem ${MAX_PHOTOS}, o máximo.`);
+    if (boas.length > cabem.length && files.length) partes.push(`${boas.length - cabem.length} não ${boas.length - cabem.length === 1 ? "coube" : "couberam"} (até ${MAX_PHOTOS} por tarefa).`);
+    const ruins = fotos.filter((f) => f.erro);
+    if (ruins.length) partes.push(`${ruins.length === 1 ? "Uma foto ficou de fora" : `${ruins.length} fotos ficaram de fora`}: ${ruins[0].erro}`);
+    return partes.join(" ");
   }
 
   async apagar(a) {

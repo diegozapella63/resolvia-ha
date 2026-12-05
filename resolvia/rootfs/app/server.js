@@ -1401,7 +1401,12 @@ async function handleTools(req, res) {
   const cliente = String(body.cliente || "CorrerIA").slice(0, 40);
   try {
     await ha.whenReady();
-    const texto = await ferramentas.chamar(nome, body.argumentos, { pessoa, anexo: body.anexo && typeof body.anexo === "object" ? body.anexo : null });
+    // 2.141.0: anexos, todas as fotos da mensagem (até 6), para criar ou mudar uma tarefa com elas
+    const texto = await ferramentas.chamar(nome, body.argumentos, {
+      pessoa,
+      anexo: body.anexo && typeof body.anexo === "object" ? body.anexo : null,
+      anexos: Array.isArray(body.anexos) ? body.anexos.filter((x) => x && typeof x === "object").slice(0, 6) : null,
+    });
     if (nome !== "agora") correria.used(cliente, nome); // 2.105.0: the Agora of the CorrerIA asks every minute: not a use
     if (ferramentas.lista().some((t) => t.nome === nome && t.grava)) log.info(`CorrerIA: ${cliente}${pessoa && pessoa.nome ? ` (${String(pessoa.nome).slice(0, 40)})` : ""} ${nome} → ${texto.split("\n")[0].slice(0, 160)}`);
     return sendJson(res, 200, { texto });
