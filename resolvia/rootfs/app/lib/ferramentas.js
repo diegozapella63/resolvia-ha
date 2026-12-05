@@ -5,7 +5,7 @@
 // functions of the server: the to-do actions of Home Assistant, the rules of Recurring and what the Store keeps by
 // the name of the task (points, rooms, equipment, Serviço externo). The tools follow what is on in the app: without
 // points, no points; without rooms, no rooms (the same as the screens).
-import { MIMES } from "./anexos.js";
+import { MIMES, correriaFiles, noArquivo } from "./anexos.js";
 import { taskKey, externalValue, MAX_PHOTOS } from "./store.js";
 import { dueText, pendencias, graficos } from "./report.js";
 import { rotulo, fixa, primeira, proxima, intervalo } from "./repete.js";
@@ -445,7 +445,7 @@ export class Ferramentas {
       fazer_backup: () => this.fazerBackup(),
       nova_lista: () => this.novaLista(a),
       editar_lista: () => this.editarLista(a, on),
-      ler_arquivo: () => this.lerArquivo(a, anexo),
+      ler_arquivo: () => this.lerArquivo(a, anexo, anexos),
       alterar_tarefas: () => this.alterarVarias(a, on),
       agora: () => this.agora(on),
       por_pessoa: () => this.porPessoa(on),
@@ -1349,16 +1349,16 @@ export class Ferramentas {
 
   /** 2.82.0: the photo the person sent in the conversation goes to a task: {tipo, nome, b64 (a data URL or plain)}. */
   /** 2.87.0: what the AI of this app reads in the file the person sent (the same reading of Fotos e mensagens). */
-  async lerArquivo(a, anexo) {
-    const mime = anexo && typeof anexo === "object" ? String(anexo.tipo || "").toLowerCase() : "";
-    const data = anexo && typeof anexo.b64 === "string" ? anexo.b64.replace(/^data:[^,]*,/, "").replace(/\s+/g, "") : "";
-    if (!data) throw new ErroFerramenta("Falta o arquivo: peça para a pessoa mandar a foto ou o PDF na conversa e tente de novo.");
-    if (!MIMES[mime]) throw new ErroFerramenta("O ResolvIA lê foto (JPG, PNG ou WebP) ou PDF. Diga isso à pessoa.");
+  async lerArquivo(a, anexo, anexos = null) {
+    // 2.144.0: all the photos and PDFs of the message (anexos), read together
+    const { files, total } = correriaFiles(anexo, anexos);
+    if (!total) throw new ErroFerramenta("Falta o arquivo: peça para a pessoa mandar a foto ou o PDF na conversa e tente de novo.");
+    if (!files.length) throw new ErroFerramenta("O ResolvIA lê foto (JPG, PNG ou WebP) ou PDF. Diga isso à pessoa.");
     if (!this.c.ler) throw new ErroFerramenta("A leitura por IA não está disponível no ResolvIA.");
     const lists = (await this.lists()).filter((l) => !l.hidden && !l.unavailable);
     let out;
     try {
-      out = await this.c.ler({ text: typeof a.dica === "string" ? a.dica.slice(0, 500) : "", images: [{ data, mime }], lists: lists.map((l) => ({ id: l.id, name: l.name })) });
+      out = await this.c.ler({ text: typeof a.dica === "string" ? a.dica.slice(0, 500) : "", images: files, lists: lists.map((l) => ({ id: l.id, name: l.name })) });
     } catch (err) {
       throw new ErroFerramenta(`O ResolvIA não conseguiu ler o arquivo: ${err.message} Diga isso à pessoa, sem inventar o que há nele.`);
     }
@@ -1369,7 +1369,7 @@ export class Ferramentas {
       const lista = nameOf(out.lists && out.lists[i]);
       return `- ${t}${lista ? ` (lista sugerida: ${lista})` : ""}`;
     });
-    return `No arquivo (lido pela IA do ResolvIA${out.provider ? `, ${out.provider}` : ""}) ${items.length === 1 ? "há 1 item" : `há ${items.length} itens`}:\n${lines.join("\n")}\nNada foi criado. Mostre à pessoa e crie com resolvia_criar_tarefa os que ela quiser.`;
+    return `${noArquivo(files.length)} (lido pela IA do ResolvIA${out.provider ? `, ${out.provider}` : ""}) ${items.length === 1 ? "há 1 item" : `há ${items.length} itens`}:\n${lines.join("\n")}\nNada foi criado. Mostre à pessoa e crie com resolvia_criar_tarefa os que ela quiser.`;
   }
 
   async anexarFoto(a, anexo, anexos = null) {

@@ -608,6 +608,21 @@ describe("ferramentas: ler_arquivo (2.87.0): the AI of the app reads the photo o
     s.tools.c.ler = async () => ({ items: [], lists: [] });
     assert.match(await s.run("ler_arquivo", {}, { anexo: arq("application/pdf", "JVBERi0=") }), /não achou nenhuma tarefa nem item/);
   });
+  it("2.144.0: all the photos of the message go to the AI together; a type it does not read is left out", async () => {
+    const s = setup();
+    let got = null;
+    s.tools.c.ler = async (x) => {
+      got = x;
+      return { items: ["Trocar o filtro"], lists: [null] };
+    };
+    const txt = await s.run("ler_arquivo", {}, { anexo: arq(), anexos: [arq(), arq("image/heic"), arq("application/pdf", "JVBERi0="), arq("image/png", "")] });
+    assert.deepEqual(got.images, [{ data: "/9j/AAAA", mime: "image/jpeg" }, { data: "JVBERi0=", mime: "application/pdf" }]);
+    assert.match(txt, /^Nos 2 arquivos \(lido pela IA do ResolvIA\) há 1 item:/);
+    await s.fails("ler_arquivo", {}, /lê foto/, { anexos: [arq("image/heic"), arq("image/gif")] });
+    const sete = Array.from({ length: 8 }, () => arq());
+    await s.run("ler_arquivo", {}, { anexos: sete });
+    assert.equal(got.images.length, 6, "até 6");
+  });
   it("errors that say what to tell the person", async () => {
     const s = setup();
     s.tools.c.ler = async () => {

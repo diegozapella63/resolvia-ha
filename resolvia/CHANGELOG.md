@@ -1,5 +1,9 @@
 # Mudanças
 
+## 2.144.0
+
+- Pelo CorrerIA, a IA do ResolvIA lê todas as fotos e PDFs que você manda numa mensagem, não só um.
+
 ## 2.143.0
 
 - Conversa: escolha várias fotos e vários arquivos de uma vez, também PDFs junto com fotos, até 6 por mensagem. A câmera tira várias fotos seguidas.
