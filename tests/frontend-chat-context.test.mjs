@@ -311,6 +311,38 @@ describe("chat: what is kept, the window and the clip", () => {
     assert.equal(ta.focused, 1);
   });
 
+  it("Ctrl+V: a photo or a PDF goes like the clip, only with the Conversa open, free and not listening", () => {
+    // o dono: "nas conversas não tem como o CTRL V anexar a foto que está no clipboard?"
+    store();
+    const p = panel();
+    p.updateComplete = Promise.resolve();
+    p.renderRoot = { querySelector: () => null };
+    const added = [];
+    p._chatAddFiles = (l) => added.push(l.map((f) => f.name));
+    const ouvidos = [];
+    const add = globalThis.document.addEventListener;
+    globalThis.document.addEventListener = (tipo, fn) => ouvidos.push([tipo, fn]);
+    try {
+      p._openChat();
+      p._openChat();
+    } finally {
+      globalThis.document.addEventListener = add;
+    }
+    assert.deepEqual(ouvidos.map((o) => o[0]), ["paste"], "one listener, once");
+    const ev = () => ({ clipboardData: { files: [{ name: "image.png", type: "image/png" }] }, preventDefault() {} });
+    p._colar(ev());
+    assert.deepEqual(added, [["image.png"]]);
+    p._setChat({ busy: true });
+    p._colar(ev());
+    p._setChat({ busy: false, rec: "on" });
+    p._colar(ev());
+    p._setChat({ rec: null });
+    p._colar({ clipboardData: { files: [] }, preventDefault() {} });
+    p._sheet = null;
+    p._colar(ev());
+    assert.equal(added.length, 1, "busy, listening, only a text or the Conversa closed: nothing");
+  });
+
   it("the clip: Tirar foto opens the camera of the app; Escolher fotos, the gallery (one at a time in the Home Assistant app on Android); Escolher arquivo, a photo or a PDF", () => {
     store();
     const doc = globalThis.document;

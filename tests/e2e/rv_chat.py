@@ -223,6 +223,26 @@ async def main():
         for _ in range(3):
             await chat.locator(".chat-file .icon-btn").first.click(); await pg.wait_for_timeout(200)
         check(await chat.locator(".chat-file").count() == 0 and await chat.locator(".chat-mic").count() == 1, "✕ takes them out (the microphone again)")
+        # Ctrl+V (o dono: "nas conversas não tem como o CTRL V anexar a foto que está no clipboard?"): a photo or a PDF in
+        # the clipboard goes like the clip; a text goes to the box
+        COLAR = """async (tipos) => {
+          const c = document.createElement('canvas'); c.width = c.height = 8; c.getContext('2d').fillRect(0, 0, 8, 8);
+          const jpg = await new Promise((r) => c.toBlob(r, 'image/jpeg'));
+          const dt = new DataTransfer();
+          for (const t of tipos) {
+            if (t === 'texto') dt.setData('text/plain', 'oi');
+            else dt.items.add(t === 'pdf' ? new File(['%PDF-1.4 x'], 'nota.pdf', {type: 'application/pdf'}) : new File([jpg], 'image.jpg', {type: 'image/jpeg'}));
+          }
+          const ev = new ClipboardEvent('paste', {clipboardData: dt, bubbles: true, cancelable: true});
+          document.dispatchEvent(ev);
+          return ev.defaultPrevented; }"""
+        check(not await pg.evaluate(COLAR, ["texto"]) and await chat.locator(".chat-file").count() == 0, "Ctrl+V with a text: it goes to the box")
+        check(await pg.evaluate(COLAR, ["foto", "pdf"]), "Ctrl+V with a photo and a PDF: the app takes them")
+        await wait_for(lambda: chat.locator(".chat-file").count(), "the pasted files")
+        await pg.wait_for_timeout(300)
+        check(await chat.locator(".chat-file").count() == 2 and await chat.locator(".chat-file .chat-pdf").count() == 1 and await chat.locator(".chat-mais").count() == 1, "the photo and the PDF, with Adicionar mais")
+        for _ in range(2):
+            await chat.locator(".chat-file .icon-btn").first.click(); await pg.wait_for_timeout(200)
         # Tirar foto: the camera of the app, titled Tirar foto; Pronto puts the photo in the Conversa
         await clipb.click(); await pg.wait_for_timeout(200)
         await chat.locator(".chat-op", has_text="Tirar foto").click(); await pg.wait_for_timeout(1500)

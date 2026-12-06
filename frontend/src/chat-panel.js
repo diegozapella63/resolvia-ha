@@ -3,7 +3,7 @@
 // Mixed into <resolvia-panel>.
 import { html, nothing, unsafeSVG } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
-import { renderChat, chatFiles, chatFresh, CHAT_MAX_FILES } from "./chat.js";
+import { renderChat, chatFiles, chatColados, chatFresh, CHAT_MAX_FILES } from "./chat.js";
 import { Recorder, micError, VOICE_RATE, VOICE_MAX_S } from "./voice.js";
 import { F, has, fold, parseDue, dueInfo, clip } from "./util.js";
 import { rotulo } from "../../resolvia/rootfs/app/lib/repete.js";
@@ -49,6 +49,16 @@ export const ChatMixin = (Base) =>
 
     _openChat() {
       chatFresh();
+      // o Ctrl+V com uma foto ou um PDF na área de transferência anexa como o clipe (o chatColados, do chat.js)
+      if (!this._colar) {
+        this._colar = (ev) => {
+          const c = this._chatState();
+          if (this._sheet !== "chat" || c.busy || c.rec) return;
+          const l = chatColados(ev);
+          if (l) this._chatAddFiles(l);
+        };
+        document.addEventListener?.("paste", this._colar);
+      }
       this._openSheet("chat", {});
       this._chatScroll = true;
       this.updateComplete.then(() => {
