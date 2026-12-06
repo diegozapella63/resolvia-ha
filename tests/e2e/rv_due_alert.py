@@ -88,6 +88,15 @@ async def main():
                 opts = [x.strip() for x in await ss.locator(".ss-opt").all_inner_texts()]
                 check((await ss.locator(".ss-head b").inner_text()).strip() == "Horário do aviso" and len(opts) == 48 and opts[15] == "07:30" and not any("M" in o for o in opts), f"{tag}: the sheet of the app, every half an hour, no AM/PM ({opts[:2]}…)")
                 check(await ss.locator(".ss-opt.on").inner_text() == "08:00", f"{tag}: 08:00 marked")
+                # 2.145.0 (o dono: "criar opção de pesquisar no componente… esse componente deve ter esse padrão de pesquisar
+                # em todos os apps"): a long list has the Procurar; on the phone, the keyboard opens only with the tap on it
+                busca = ss.locator(".ss-busca input")
+                check(await busca.count() == 1 and await busca.get_attribute("placeholder") == "Procurar" and await busca.get_attribute("aria-label") == "Procurar em Horário do aviso" and not await busca.evaluate("(b) => document.activeElement === b"), f"{tag}: the Procurar, the keyboard closed")
+                await busca.tap(); await busca.fill("07:3")
+                vis = [x.strip() for x in await ss.locator(".ss-opt:not([hidden])").all_inner_texts()]
+                check(vis == ["07:30"], f"{tag}: the Procurar filters ({vis})")
+                await ss.locator(".ss-limpa").tap(); await pg.wait_for_timeout(150)
+                check(await ss.locator(".ss-opt:not([hidden])").count() == 48 and await busca.input_value() == "" and await busca.evaluate("(b) => document.activeElement === b"), f"{tag}: the X clears it, the field still in use")
                 await pg.screenshot(path=f"{SP}/shots/rvda-horarios.png")
                 await ss.locator(".ss-opt", has_text="07:30").click(); await pg.wait_for_timeout(800)
                 check(app_prefs().get("due_alert_time") == "07:30" and await t.input_value() == "07:30", f"{tag}: the time saved")

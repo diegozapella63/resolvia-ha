@@ -1,5 +1,9 @@
 # Mudanças
 
+## 2.145.0
+
+Nas caixas de seleção com 8 opções ou mais, a janela tem o **Procurar** no alto. Ele filtra enquanto você escreve, sem acento nem maiúscula, e diz quando nada casa; o X limpa e a lista volta inteira. A janela não muda de altura. No celular, o teclado só abre quando você toca no campo. No computador, é só começar a escrever com a janela aberta, e o Enter escolhe a primeira opção que sobrou.
+
 ## 2.144.0
 
 - Pelo CorrerIA, a IA do ResolvIA lê todas as fotos e PDFs que você manda numa mensagem, não só um.
