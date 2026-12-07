@@ -23,6 +23,7 @@ import { proxima, primeira, rotulo, DIAS_SEMANA } from "../../resolvia/rootfs/ap
 import "./teclas.js"; // 2.110.0: o Tab e as setas no computador (o mesmo arquivo em todos os apps)
 import "./abanova.js"; // a tela numa aba nova pelo botão do meio (o mesmo arquivo em todos os apps)
 import "./dobrartudo.js"; // 2.112.0: Abrir tudo e Fechar tudo (o mesmo arquivo em todos os apps)
+import "./semcorte.js"; // 2.147.0: o texto dos botões nunca é cortado (o mesmo arquivo em todos os apps)
 import { baixarNoTopo, nomeDoDia } from "./relatorio.js"; // 2.124.0: o relatório numa tela do app (o <rel-corpo>)
 import { swipeStart, swipeEnd, slideIn } from "./swipe.js";
 import { styles } from "./styles.js";
@@ -554,6 +555,8 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
       this.requestUpdate();
       e.detail.espera = this.updateComplete;
     });
+    // 2.147.0 (o dono: "os textos nunca devem cortar nos botões, em todos os apps"): sem o ícone, a linha de baixo, a letra menor
+    if (window.semCorte) window.semCorte.observar(this.renderRoot, { botoes: ".seg > button, .btn, .pick, .chip" });
     window.abaNova.ligar(this.renderRoot); // 2.113.0: a tela numa aba nova pelo botão do meio do mouse
     const foldOf = (e) => {
       const head = e.target.closest && e.target.closest(".panel.dobra > .mais-head");
