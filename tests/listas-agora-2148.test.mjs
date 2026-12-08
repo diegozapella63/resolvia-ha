@@ -1,0 +1,21 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+
+const root = path.resolve(import.meta.dirname, "..");
+const appSrc = fs.readFileSync(path.join(root, "frontend/src/resolvia-panel.js"), "utf8");
+const cssSrc = fs.readFileSync(path.join(root, "frontend/src/styles.js"), "utf8");
+
+test("Minhas listas não renderiza seção Inativas (que fica só em Mais › Listas)", () => {
+  const fn = appSrc.slice(appSrc.indexOf("_renderLists() {"), appSrc.indexOf("_renderListCard("));
+  assert.doesNotMatch(fn, /inact-grp/);
+  assert.match(fn, /listasGrupos\(lists,\s*\[\],\s*how\)/);
+});
+
+test("Cartão do Agora expande sem max-width fixo e janelas têm divisória de campos fixos", () => {
+  const bloco = cssSrc.slice(cssSrc.indexOf(".home-top .hero {"), cssSrc.indexOf(".home-side {"));
+  assert.doesNotMatch(bloco, /max-width:\s*540px/);
+  assert.match(cssSrc, /\.sheet\s+\.field:not\(\.dobravel\):has\(\+\s*\.field\.dobravel\)/);
+  assert.match(cssSrc, /\.sheet\s+\.field\.dobravel\s*\+\s*\.field:not\(\.dobravel\)/);
+});

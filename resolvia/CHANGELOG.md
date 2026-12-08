@@ -1,5 +1,11 @@
 # Mudanças
 
+## 2.148.0
+
+- **Minhas listas**: removida a seção **Inativas** daqui; listas inativas continuam disponíveis em **Mais › Listas**.
+- **Agora**: o cartão principal (folha de caderno) expande para preencher toda a largura disponível da coluna no computador.
+- **Janelas**: linha fina divisora separando os campos fixos (como **Tarefa** e **Nome**) dos campos dobráveis, seguindo o padrão do GerencIA.
+
 ## 2.147.0
 
 - **O texto dos botões nunca é cortado**: com a letra do celular maior ou a tela estreita, os botões da fileira perdem o ícone; se o nome ainda não cabe, ele vai para a linha de baixo e, se preciso, a letra diminui um pouco.

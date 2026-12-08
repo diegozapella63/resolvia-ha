@@ -2941,11 +2941,10 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
     // mesmo, pelo nome, e não leva mais às Tarefas
     const casa = (l) => this._casa("minhas", l.name);
     const lists = this._byPending(this._visible()).filter(casa);
-    // the ones hidden (Ocultar do início) at the end, folded under Inativas
-    const off = this._L.filter((l) => l.hidden).filter(casa);
     const ops = this._listasAgruparOps();
     const how = this._listasAgruparNow(ops);
-    const groups = listasGrupos(lists, off, how); // util.js
+    // 2.148.0: as listas inativas ficam só em Mais › Listas (fora de Minhas listas)
+    const groups = listasGrupos(lists, [], how); // util.js
     // 2.115.0: cada grupo fecha pelo título (o aparelho lembra), e o Abrir tudo e o Fechar tudo ficam ao lado da busca
     const shutGrps = new Set(store.get(LISTAS_GRUPOS_KEY, []) || []);
 
@@ -2954,7 +2953,7 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
         ${this._renderPageHead("Minhas listas", null)}
 
         ${/* 2.125.0: o resumo (Atrasados, Para hoje, Próximo prazo, Mais cheia) foi para o Agora, ao lado do caderno */ ""}
-        ${this._L.length ? this._buscaCampo("minhas", "Procurar nas listas", !lists.length && !off.length, "Nenhuma lista com esse nome.", this._dobrarTudo(".panel.grp > .grp-head", false)) : nothing}
+        ${this._L.length ? this._buscaCampo("minhas", "Procurar nas listas", !lists.length, "Nenhuma lista com esse nome.", this._dobrarTudo(".panel.grp > .grp-head", false)) : nothing}
         ${this._L.length && ops.length > 1 ? html`<div class="panel alto-lista">${this._renderListasAgrupar(ops, how)}</div>` : nothing}
 
         ${this._L.length === 0
@@ -2972,7 +2971,6 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
                 const shown = groups.length > 1 || (how === "dispositivo" && g.key);
                 const id = `${how}:${g.key}`;
                 const fechado = shutGrps.has(id);
-                // 2.80.0: as inativas no mesmo cartão das listas, no fim dele (as de cada grupo no cartão do grupo)
                 return html`
                   <div class="panel grp ${fechado ? "fechada" : ""}" data-grupo=${id}>
                     <button type="button" class="grp-head ${shown ? "" : "desk-only"}" tabindex="-1" aria-expanded=${fechado ? "false" : "true"} @click=${() => {
@@ -2983,8 +2981,7 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
                     }}><span class="sec-ic" aria-hidden="true">${icon(g.icon)}</span><h2>${g.name}</h2><small>${plural(g.lists.length, "lista", "listas")}</small></button>
                     ${fechado
                       ? nothing
-                      : html`${g.lists.map((l) => this._renderListCard(l, how !== "dispositivo"))}
-                          ${g.off.length ? html`<div class="inact-grp">${this._renderFold("listas", g.off, (l) => this._renderListCard(l, how !== "dispositivo"))}</div>` : nothing}`}
+                      : html`${g.lists.map((l) => this._renderListCard(l, how !== "dispositivo"))}`}
                   </div>
                 `;
               })}

@@ -650,6 +650,15 @@ export const styles = css`
   .sheet .field.dobravel.shut > :not(.flabel) {
     display: none !important;
   }
+  /* 2.148.0 (padrão do GerencIA): linha fina separando campos fixos (como Tarefa/Nome) dos campos dobráveis */
+  .sheet .field:not(.dobravel):has(+ .field.dobravel) {
+    border-bottom: 1px solid var(--rv-line);
+    padding-bottom: 18px;
+  }
+  .sheet .field.dobravel + .field:not(.dobravel) {
+    border-top: 1px solid var(--rv-line);
+    padding-top: 18px;
+  }
   /* 2.92.0: closed, what is chosen or written comes after the title, in one line (campovalor.js: data-val) */
   .sheet .field.dobravel > .flabel::after {
     order: 2;
@@ -4571,7 +4580,6 @@ export const styles = css`
     }
     .home-top .hero {
       margin: 0 4px;
-      max-width: 540px;
     }
     /* 2.127.0: o Procurar em cima do resumo, os dois juntos ao lado da folha */
     .home-side {
