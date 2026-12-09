@@ -1,5 +1,9 @@
 # Mudanças
 
+## 2.148.3
+
+- Polimento de UI (Modern Web Guidance): popovers ancorados, View Transitions direcionais, busca Ctrl+F em seções dobradas (beforematch), @container, text-box, scroll-state sticky, scrollbar-gutter/scroll-margin, tipografia/accent-color/:has(:user-invalid) e skeletons de carregamento.
+
 ## 2.148.2
 
 - Respostas do servidor mais rápidas e seguras (compressão gzip e cabeçalhos de segurança).
