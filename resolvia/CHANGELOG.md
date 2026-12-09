@@ -1,5 +1,8 @@
 # Mudanças
 
+## 2.148.10
+- Revisão de código (Bloco 1 — Frontend): limpeza de listeners (`tecladoComputador` teardown), botão «Voltar ao topo» escopado no Shadow DOM / abaixo de folhas abertas, `closedby` respeitando `cancel`/guarda de alterações não salvas, endurecimento XSS em `limparHtml`, limiar linear de contraste corrigido (`0.179`), correção de seletores de abas/cabeçalho e grade de 2 colunas no desktop.
+
 ## 2.148.9
 - Eliminado salto de layout (CLS) na abertura do Agora aguardando as listas carregarem antes de montar «Voltam sozinhas» e ajustado contraste WCAG AA em atrasos e pontos.
 

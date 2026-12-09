@@ -318,6 +318,7 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
   disconnectedCallback() {
     super.disconnectedCallback();
     if (this._stopHaPath) this._stopHaPath();
+    if (this._stopTeclas) this._stopTeclas();
     this._bsel = null; // leaving the app also ends Selecionar
     this._sel = null;
     clearInterval(this._dayTimer);
@@ -545,7 +546,8 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
 
   firstUpdated() {
     this._checkHeight();
-    window.tecladoComputador({ raiz: () => this.renderRoot, janelas: ".sheet, .sair-caixa", adicionar: ".tab.fab" });
+    if (this._stopTeclas) this._stopTeclas();
+    this._stopTeclas = window.tecladoComputador({ raiz: () => this.renderRoot, janelas: ".sheet, .sair-caixa", adicionar: ".tab.fab" });
     // 2.112.0: o Abrir tudo e o Fechar tudo; 2.115.0, nas janelas também, numa linha logo depois do título (o dono: "faltou o
     // abrir tudo e fechar tudo dentro das telas de cadastro")
     window.dobrarTudo.observar(this.renderRoot, { janelas: [{ janela: ".sheet", cabeca: ".sheet-head", cabecas: ".field > .flabel[aria-expanded]" }] });
@@ -611,6 +613,11 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
   }
 
   _checkHeight() {
+    const narrow = typeof window !== "undefined" && window.innerWidth < 720;
+    if (this._narrow !== narrow) {
+      this._narrow = narrow;
+      this.requestUpdate();
+    }
     // If the panel's container doesn't give us a height, size to the viewport.
     if (this.hasAttribute("vh")) return;
     const h = this.getBoundingClientRect().height;
@@ -3428,7 +3435,8 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
         </div>
       `;
     }
-    const canSwipe = !done && canUpdate && !opts.draggable;
+    const narrow = this._narrow !== undefined ? this._narrow : (typeof window !== "undefined" && window.innerWidth < 720);
+    const canSwipe = !done && canUpdate && !opts.draggable && narrow;
     const itemEl = html`
       <div class="item ${done ? "done" : ""}" data-key=${keyOf(item)} ?data-drag=${opts.draggable} style=${opts.showList ? colorVars(l.color, this._dark) : ""} @contextmenu=${opts.onHold ? (e) => (e.preventDefault(), opts.onHold()) : opts.selectable ? (e) => (e.preventDefault(), this._startSelect(l, item)) : null}>
         <button class="check ${done ? "on" : ""}" role="checkbox" aria-checked=${done ? "true" : "false"} aria-label=${done ? "Marcar como pendente" : "Marcar como resolvido"} ?disabled=${!canUpdate} @click=${() => this._toggle(l, item)}>
@@ -3504,9 +3512,9 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
           </div>`
         : nothing;
 
-    // Recurring tasks waiting to come back (aguarda as listas carregarem para evitar salto de layout / CLS).
-    const allLoaded = lists.every((l) => l.items !== undefined || l.unavailable);
-    const coming = (allLoaded && this._dueOn() && this._repeatOn() ? this._rules : [])
+    // Recurring tasks waiting to come back (aguarda a primeira lista responder para evitar salto de layout / CLS sem travar em listas presas).
+    const anyLoaded = !lists.length || lists.some((l) => l.items !== undefined) || lists.every((l) => l.unavailable);
+    const coming = (anyLoaded && this._dueOn() && this._repeatOn() ? this._rules : [])
       .filter((r) => r.reopen_at)
       .map((r) => {
         const l = this._list(r.entity_id);
