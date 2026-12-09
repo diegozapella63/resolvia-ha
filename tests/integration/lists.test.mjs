@@ -343,7 +343,7 @@ describe("static files", () => {
     assert.match(String(res.headers.get("permissions-policy") || ""), /geolocation=\(\)/);
     assert.match(String(res.headers.get("content-security-policy") || ""), /frame-ancestors 'self'/);
     const etag = res.headers.get("etag");
-    assert.match(etag, /^"[0-9a-f]+-[0-9a-f.]+"$/);
+    assert.match(etag, /^(W\/)?"[0-9a-f]+-[0-9a-f.]+"$/);
     assert.match(await res.text(), /<html/i);
     const again = await fetch(`${stack.appUrl}/index.html`, { headers: { "if-none-match": etag } });
     assert.equal(again.status, 304);

@@ -1,7 +1,7 @@
 #!/usr/bin/with-contenv bashio
 # shellcheck shell=bash
 # ==============================================================================
-# Start ResolvIA
+# Inicia o ResolvIA
 # ==============================================================================
 bashio::log.info "Iniciando o ResolvIA..."
 cd /app || bashio::exit.nok "Pasta /app não encontrada"

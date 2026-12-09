@@ -1,44 +1,60 @@
 # Mudanças
 
+## 2.148.12
+
+- O arrastar para concluir saiu: arrastar para o lado em cima das tarefas volta a trocar de aba.
+- O botão de voltar ao começo agora se chama **Ir para o começo**. Ficou um pouco maior e sem transparência, como a barra fina do alto. Ele some com uma janela, a Conversa ou uma confirmação aberta. O toque leva ao começo e põe o foco no título da tela.
+- Os cartões não entram mais esmaecidos ao rolar. Um campo errado volta a ficar vermelho só depois do **Salvar**.
+- O termo procurado fica marcado só nos resultados, sem pegar a barra lateral nem o alto da tela. A marca não some mais quando a tela se atualiza.
+- Com leitor de tela, o aviso de um campo errado é lido uma vez só.
+- Num celular com o navegador antigo, o app não abre mais em branco.
+- Por dentro: o servidor ficou mais protegido e não trava mais ao comprimir arquivos grandes, e saiu o código que nenhuma tela usava.
+
 ## 2.148.11
-- Servidor mais resiliente: detecção de WebSocket morto via ping/pong, timeout de 15s ao criar lista no Home Assistant, cache de gzip para estáticos, tratamento de rejeições assíncronas, cabeçalhos de segurança em relatórios/downloads e CSP mais restrita.
+
+- Criar uma lista no Home Assistant desiste depois de 15 segundos sem resposta, em vez de ficar esperando.
+- Por dentro: o servidor percebe quando uma conexão cai.
 
 ## 2.148.10
-- Revisão de código (Bloco 1 — Frontend): limpeza de listeners (`tecladoComputador` teardown), botão «Voltar ao topo» escopado no Shadow DOM / abaixo de folhas abertas, `closedby` respeitando `cancel`/guarda de alterações não salvas, endurecimento XSS em `limparHtml`, limiar linear de contraste corrigido (`0.179`), correção de seletores de abas/cabeçalho e grade de 2 colunas no desktop.
+
+- No tablet e no computador, as tarefas não se arrastam mais para o lado, e a grade de duas colunas volta ao normal.
+- O **Voltam sozinhas** do **Agora** não fica mais esperando uma lista que não responde.
+- Ajustes no botão **Voltar ao topo** e na barra da rolagem.
 
 ## 2.148.9
-- Eliminado salto de layout (CLS) na abertura do Agora aguardando as listas carregarem antes de montar «Voltam sozinhas» e ajustado contraste WCAG AA em atrasos e pontos.
+
+- O **Agora** abre sem pular: o **Voltam sozinhas** espera as listas carregarem. No tema claro, os atrasos e os pontos ficaram mais fáceis de ler.
 
 ## 2.148.8
-- Botão flutuante «Voltar ao topo» consciente da rolagem (CSS `scroll-state` com fallback `IntersectionObserver` e recuperação de foco) e barra sutil de progresso de rolagem / elevação do cabeçalho em CSS puro (`animation-timeline: scroll()`).
+
+- Depois de rolar, aparece embaixo, à direita, o botão redondo **Voltar ao topo**, com a seta para cima. No alto, uma barra fina mostra quanto a tela já rolou.
 
 ## 2.148.7
-- Datas de calendário sem desvio de fuso (`dataSemFuso`, `somarMesesSemFuso`, `mesAnoComparar`), comandos declarativos `commandfor`/`command`, `moverSemPerderEstado` (`moveBefore`), trava de rolagem em modais (`dialog:modal`), transições de grupo (`.vt-item`), contraste automático (`contrast-color`) e indicadores visuais de rolagem em CSS puro (`.scroll-fade-x` e `.scroll-shadow-y`).
+
+- Nada muda na tela: só arrumação por dentro.
 
 ## 2.148.6
 
-- Adiciona sanitizador safeSetHTML (Sanitizer API + política Trusted Types) e trava connect-src 'self' na CSP.
-- Adiciona agendamento por prioridade (scheduler.postTask), scrollend, field-sizing: content em textareas e erros inline.
-- Preserva estrutura direta de .item no swipe de tarefas no celular.
+- No celular, as tarefas que se arrastam para o lado voltam a ter as linhas e o espaço de antes.
 
 ## 2.148.5
 
-- Permite deslizar tarefas em aberto no celular (CSS Scroll Snap) para concluir rapidamente.
-- Adota atributo switch nativo, erros acessíveis com :user-invalid, pausa fora da tela e realce de busca.
-- Adiciona transições isoladas por componente e fade suave ao rolar.
+- No celular, arrastar uma tarefa em aberto para o lado mostra o botão **Concluir**.
+- O termo procurado fica marcado na tela, e os cartões entram com um leve esmaecido ao rolar.
+- Com leitor de tela, o aviso de um campo errado é lido em voz alta.
 
 ## 2.148.4
 
-- Padrões web modernos (Modern Web Guidance): suporte a escala de fonte do sistema (text-scale), prioridade baixa em requisições de segundo plano, validação de origem (Origin API), formatação de durações (Intl.DurationFormat) e proteção IME no teclado.
+- Nada muda na tela. Por dentro: o app pede ao navegador para seguir o tamanho de letra do celular, onde ele já sabe fazer isso.
 
 ## 2.148.3
 
-- Polimento de UI (Modern Web Guidance): popovers ancorados, View Transitions direcionais, busca Ctrl+F em seções dobradas (beforematch), @container, text-box, scroll-state sticky, scrollbar-gutter/scroll-margin, tipografia/accent-color/:has(:user-invalid) e skeletons de carregamento.
+- Os títulos quebram a linha de um jeito mais equilibrado, e o nome de um campo preenchido errado também fica vermelho.
 
 ## 2.148.2
 
-- Respostas do servidor mais rápidas e seguras (compressão gzip e cabeçalhos de segurança).
-- Miniaturas com dimensões fixas, conferência de origem nas mensagens, transições suaves, validação de formulários e suporte a alto contraste.
+- As fotos chegam com o espaço certo, e a tela não pula enquanto carregam. Um campo preenchido errado fica com a borda vermelha quando você sai dele.
+- Por dentro: o servidor manda menos dados e ganhou mais proteção.
 
 ## 2.148.1
 
