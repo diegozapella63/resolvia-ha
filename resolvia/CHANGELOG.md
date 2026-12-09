@@ -1,5 +1,8 @@
 # Mudanças
 
+## 2.148.11
+- Servidor mais resiliente: detecção de WebSocket morto via ping/pong, timeout de 15s ao criar lista no Home Assistant, cache de gzip para estáticos, tratamento de rejeições assíncronas, cabeçalhos de segurança em relatórios/downloads e CSP mais restrita.
+
 ## 2.148.10
 - Revisão de código (Bloco 1 — Frontend): limpeza de listeners (`tecladoComputador` teardown), botão «Voltar ao topo» escopado no Shadow DOM / abaixo de folhas abertas, `closedby` respeitando `cancel`/guarda de alterações não salvas, endurecimento XSS em `limparHtml`, limiar linear de contraste corrigido (`0.179`), correção de seletores de abas/cabeçalho e grade de 2 colunas no desktop.
 
