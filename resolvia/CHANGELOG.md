@@ -1,5 +1,11 @@
 # Mudanças
 
+## 2.148.6
+
+- Adiciona sanitizador safeSetHTML (Sanitizer API + política Trusted Types) e trava connect-src 'self' na CSP.
+- Adiciona agendamento por prioridade (scheduler.postTask), scrollend, field-sizing: content em textareas e erros inline.
+- Preserva estrutura direta de .item no swipe de tarefas no celular.
+
 ## 2.148.5
 
 - Permite deslizar tarefas em aberto no celular (CSS Scroll Snap) para concluir rapidamente.

@@ -5344,27 +5344,22 @@ export const styles = css`
   .g-svg, .g-bars, .chart-svg { content-visibility: auto; contain-intrinsic-size: auto none auto 220px; }
   [data-offscreen="true"], [data-offscreen="true"] * { animation-play-state: paused !important; }
   .page > .panel, .g-panel { view-transition-scope: all; }
-  .sr-main { display: contents; }
+  .sr-wrap { display: contents; }
   .sr-panel { display: none; }
-  .sr-main > .pts {
-    flex: none; min-width: 46px; padding: 1px 8px; border-radius: 10px; text-align: center;
-    font-family: var(--rv-display); font-weight: 700; font-size: 15px; line-height: 20px;
-    background: color-mix(in srgb, #e0a100 18%, transparent);
-  }
+  .items > .sr-wrap:first-child > .item,
+  .panel > .overline + .sr-wrap > .item { border-top: 0; }
+  .erro-campo { display: none; align-items: center; gap: 6px; margin-top: 5px; font-size: 13px; color: var(--rv-danger, #e5484d); }
+  .erro-campo::before { content: "!"; display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--rv-danger, #e5484d); color: #fff; font-weight: 700; font-size: 11px; flex: none; }
+  :is(input, select, textarea):user-invalid ~ .erro-campo { display: flex; }
   @media (max-width: 999px) {
-    .item.sr-item {
-      display: grid; grid-template-columns: 100% max-content; align-items: stretch; gap: 0;
+    .sr-wrap {
+      display: grid; grid-template-columns: 100% max-content; align-items: stretch;
       overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
       overscroll-behavior: auto; overscroll-behavior: chain;
     }
-    .item.sr-item::-webkit-scrollbar { display: none; }
-    .item.sr-item > .sr-main {
-      display: flex; align-items: flex-start; gap: 12px; min-width: 0;
-      scroll-snap-align: start; scroll-initial-target: nearest;
-    }
-    .item.sr-item > .sr-panel {
-      display: flex; align-items: stretch; padding-left: 10px; scroll-snap-align: end;
-    }
+    .sr-wrap::-webkit-scrollbar { display: none; }
+    .sr-wrap > .item { scroll-snap-align: start; scroll-initial-target: nearest; min-width: 0; }
+    .sr-wrap > .sr-panel { display: flex; align-items: stretch; padding: 8px 0 8px 10px; scroll-snap-align: end; }
     .sr-act {
       display: inline-flex; align-items: center; gap: 6px; padding: 0 16px; border-radius: 12px;
       background: #1e8e3e; color: #fff; font-weight: 600; font-size: 14px; white-space: nowrap; flex: none;
@@ -5372,7 +5367,7 @@ export const styles = css`
     .sr-act .i { width: 16px; height: 16px; }
   }
   @media (prefers-reduced-motion: no-preference) {
-    .item.sr-item { scroll-behavior: smooth; }
+    .sr-wrap { scroll-behavior: smooth; }
     @supports ((animation-timeline: view()) and (animation-range: entry)) {
       @keyframes panel-reveal { from { opacity: 0.45; } to { opacity: 1; } }
       .page > .panel, .g-panel {

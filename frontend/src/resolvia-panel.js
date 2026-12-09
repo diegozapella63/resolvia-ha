@@ -395,7 +395,7 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
     this.toggleAttribute("dark", this._dark);
     this._overSync();
     this._buscaConfig();
-    realcarBusca(this.renderRoot, this._query || Object.values(this._busca || {}).find((v) => String(v || "").trim()) || "");
+    realcarBusca(this.renderRoot, this._query || "");
     this._markTabs();
     this._applyFolds();
     this._applyFieldFolds();
@@ -3429,7 +3429,8 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
       `;
     }
     const canSwipe = !done && canUpdate && !opts.draggable;
-    const inner = html`
+    const itemEl = html`
+      <div class="item ${done ? "done" : ""}" data-key=${keyOf(item)} ?data-drag=${opts.draggable} style=${opts.showList ? colorVars(l.color, this._dark) : ""} @contextmenu=${opts.onHold ? (e) => (e.preventDefault(), opts.onHold()) : opts.selectable ? (e) => (e.preventDefault(), this._startSelect(l, item)) : null}>
         <button class="check ${done ? "on" : ""}" role="checkbox" aria-checked=${done ? "true" : "false"} aria-label=${done ? "Marcar como pendente" : "Marcar como resolvido"} ?disabled=${!canUpdate} @click=${() => this._toggle(l, item)}>
           ${icon("check")}
         </button>
@@ -3453,14 +3454,11 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
         ${/* 2.125.1: os pontos do lado do nome, antes da alça, como na CronologIA */ ""}${this._renderPointsTag(l.id, item)}
         ${opts.draggable
           ? html`<button class="grip" tabindex="-1" aria-label="Arrastar para reordenar" @pointerdown=${(e) => this._dragStart(e, l, item)} @click=${(e) => e.preventDefault()}>${icon("grip-vertical")}</button>`
-          : nothing}`;
-    return html`
-      <div class="item ${done ? "done" : ""}${canSwipe ? " sr-item" : ""}" data-key=${keyOf(item)} ?data-drag=${opts.draggable} ?data-noswipe=${canSwipe} style=${opts.showList ? colorVars(l.color, this._dark) : ""} @contextmenu=${opts.onHold ? (e) => (e.preventDefault(), opts.onHold()) : opts.selectable ? (e) => (e.preventDefault(), this._startSelect(l, item)) : null}>
-        ${canSwipe
-          ? html`<div class="sr-main">${inner}</div><div class="sr-panel" role="group" aria-label="Ações rápidas"><button type="button" class="sr-act" tabindex="-1" aria-label=${`Concluir ${item.summary || "tarefa"}`} @click=${() => this._toggle(l, item)}>${icon("check")}Concluir</button></div>`
-          : inner}
+          : nothing}
       </div>
     `;
+    if (!canSwipe) return itemEl;
+    return html`<div class="sr-wrap" data-noswipe>${itemEl}<div class="sr-panel" role="group" aria-label="Ações rápidas"><button type="button" class="sr-act" tabindex="-1" aria-label=${`Concluir ${item.summary || "tarefa"}`} @click=${() => this._toggle(l, item)}>${icon("check")}Concluir</button></div></div>`;
   }
 
   // ---------- due
