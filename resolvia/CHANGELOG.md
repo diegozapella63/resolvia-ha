@@ -1,5 +1,10 @@
 # Mudanças
 
+## 2.148.2
+
+- Respostas do servidor mais rápidas e seguras (compressão gzip e cabeçalhos de segurança).
+- Miniaturas com dimensões fixas, conferência de origem nas mensagens, transições suaves, validação de formulários e suporte a alto contraste.
+
 ## 2.148.1
 
 - Listas longas de tarefas mais leves ao rolar, fotos carregam mais rápido ao ampliar e a barra de rolagem não desloca a tela no computador.

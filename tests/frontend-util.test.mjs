@@ -356,13 +356,15 @@ describe("2.86.1: the rest of the address the Home Assistant panel passes by mes
   };
   it("each new rest once, only from the page around; stops when asked", () => {
     const w = fakeWin(), got = [];
+    w.location = { origin: "http://ha.local" };
     const stop = watchHaPath((p) => got.push(p), w);
     assert.deepEqual(w.parent.posted, [{ type: "home-assistant/subscribe-properties" }]);
-    const msg = (path, source = w.parent) => w.on({ source, data: { type: "home-assistant/properties", route: { path } } });
+    const msg = (path, source = w.parent, origin = "http://ha.local") => w.on({ source, origin, data: { type: "home-assistant/properties", route: { path } } });
     msg("");
     msg("/buscar/comodo/Sala");
     msg("/buscar/comodo/Sala/");
     msg("/outra", {});
+    msg("/ignorado", w.parent, "https://evil.example");
     w.on({ source: w.parent, data: { type: "other" } });
     assert.deepEqual(got, ["/buscar/comodo/Sala"]);
     stop();
@@ -418,5 +420,38 @@ describe("deeplink: ?aba= opens a tab once", async () => {
     assert.equal(openTab(locked), null);
     assert.equal(openTab(null), null);
     assert.deepEqual(Object.keys(TABS_OPEN), ["prazos", "listas", "buscar"]);
+  });
+});
+
+describe("util: yieldToMain e withViewTransition", () => {
+  it("usa scheduler.yield quando disponível e cai em setTimeout(0)", async () => {
+    await U.yieldToMain();
+    let yielded = false;
+    const prev = globalThis.scheduler;
+    globalThis.scheduler = { yield: () => { yielded = true; return Promise.resolve(); } };
+    try {
+      await U.yieldToMain();
+      assert.equal(yielded, true);
+    } finally {
+      if (prev === undefined) delete globalThis.scheduler;
+      else globalThis.scheduler = prev;
+    }
+  });
+  it("chama document.startViewTransition quando suportado e respeita prefers-reduced-motion", () => {
+    let calls = 0;
+    const prevDoc = globalThis.document;
+    const prevMm = globalThis.matchMedia;
+    try {
+      delete globalThis.document;
+      assert.equal(U.withViewTransition(() => ++calls), 1);
+      globalThis.document = { startViewTransition: (fn) => { calls += 10; return fn(); } };
+      globalThis.matchMedia = () => ({ matches: false });
+      assert.equal(U.withViewTransition(() => ++calls), 12);
+      globalThis.matchMedia = () => ({ matches: true });
+      assert.equal(U.withViewTransition(() => ++calls), 13);
+    } finally {
+      if (prevDoc === undefined) delete globalThis.document; else globalThis.document = prevDoc;
+      if (prevMm === undefined) delete globalThis.matchMedia; else globalThis.matchMedia = prevMm;
+    }
   });
 });

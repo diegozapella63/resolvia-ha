@@ -166,7 +166,7 @@ export const PhotosMixin = (Base) =>
           ? html`<div class="photo-grid">
               ${list.map(
                 (file, i) => html`<div class="photo">
-                  <button class="photo-open" @click=${() => (this._photoView = file)} aria-label="Abrir a foto ${i + 1}"><img src=${this._photoUrl(file)} alt="Foto ${i + 1}" loading="lazy" decoding="async" /></button>
+                  <button class="photo-open" @click=${() => (this._photoView = file)} aria-label="Abrir a foto ${i + 1}"><img src=${this._photoUrl(file)} alt="Foto ${i + 1}" width="96" height="96" loading="lazy" decoding="async" /></button>
                   <button class="photo-x" @click=${() => this._setForm({ photos: list.filter((x) => x !== file) })} aria-label="Tirar a foto ${i + 1}">${icon("x")}</button>
                 </div>`,
               )}

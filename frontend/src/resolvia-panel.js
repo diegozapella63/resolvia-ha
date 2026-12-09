@@ -2136,7 +2136,7 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
           : html`<div class="cam-frame"><i></i><i></i><i></i><i></i></div>
               <p class="cam-hint">${c.status === "starting" ? "Abrindo a câmera…" : n ? `${c.fotos ? plural(n, "foto", "fotos") : plural(n, "página", "páginas")}. Fotografe outra ou toque em Pronto.` : c.fotos ? "Enquadre e toque no botão" : "Enquadre a lista e toque no botão"}</p>`}
         <div class="cam-bottom">
-          <div class="cam-shots">${c.shots.slice(-3).map((s) => html`<img src=${s.url} alt="" />`)}${n > 3 ? html`<span>+${n - 3}</span>` : nothing}</div>
+          <div class="cam-shots">${c.shots.slice(-3).map((s) => html`<img src=${s.url} alt="" width="44" height="44" decoding="async" />`)}${n > 3 ? html`<span>+${n - 3}</span>` : nothing}</div>
           <button class="cam-shutter" aria-label="Fotografar" ?disabled=${c.status !== "live" || n >= 6} @click=${() => this._shoot()}><span></span></button>
           <button class="cam-done" ?disabled=${!n} @click=${() => this._useShots()}>${icon("check")}Pronto${n ? ` (${n})` : ""}</button>
         </div>
@@ -4931,7 +4931,7 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
       this._setForm({ step: "pick", error: null, note: null });
     };
     const error = f.error ? html`<div class="imp-error">${icon("circle-alert")}<span>${f.error}</span></div>` : nothing;
-    const thumbs = f.images && f.images.length ? html`<div class="thumbs">${f.images.map((img) => (img.pdf ? html`<span class="thumb-pdf" title=${img.nome || "PDF"}>${icon("file-text")}</span>` : html`<img src=${img.url} alt="" />`))}</div>` : nothing;
+    const thumbs = f.images && f.images.length ? html`<div class="thumbs">${f.images.map((img) => (img.pdf ? html`<span class="thumb-pdf" title=${img.nome || "PDF"}>${icon("file-text")}</span>` : html`<img src=${img.url} alt="" width="72" height="72" decoding="async" />`))}</div>` : nothing;
 
     if (f.step === "voice") return this._renderVoiceStep(head);
     if (f.step === "text") {

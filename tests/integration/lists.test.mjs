@@ -338,15 +338,28 @@ describe("static files", () => {
     assert.match(res.headers.get("content-type"), /text\/html/);
     assert.equal(res.headers.get("cache-control"), "no-cache");
     assert.equal(res.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(res.headers.get("referrer-policy"), "same-origin");
+    assert.equal(res.headers.get("cross-origin-resource-policy"), "same-origin");
+    assert.match(String(res.headers.get("permissions-policy") || ""), /geolocation=\(\)/);
+    assert.match(String(res.headers.get("content-security-policy") || ""), /frame-ancestors 'self'/);
     const etag = res.headers.get("etag");
     assert.match(etag, /^"[0-9a-f]+-[0-9a-f.]+"$/);
     assert.match(await res.text(), /<html/i);
     const again = await fetch(`${stack.appUrl}/index.html`, { headers: { "if-none-match": etag } });
     assert.equal(again.status, 304);
-    const head = await fetch(`${stack.appUrl}/resolvia.js`, { method: "HEAD" });
+    const head = await fetch(`${stack.appUrl}/resolvia.js`, { method: "HEAD", headers: { "accept-encoding": "identity" } });
     assert.equal(head.status, 200);
     assert.match(head.headers.get("content-type"), /javascript/);
     assert.ok(Number(head.headers.get("content-length")) > 1000);
+    const rawJs = await fetch(`${stack.appUrl}/resolvia.js`, { headers: { "accept-encoding": "identity" } });
+    assert.equal(rawJs.status, 200);
+    assert.equal(rawJs.headers.get("content-encoding"), null);
+    await rawJs.arrayBuffer();
+    const gzJs = await fetch(`${stack.appUrl}/resolvia.js`, { headers: { "accept-encoding": "gzip" } });
+    assert.equal(gzJs.status, 200);
+    assert.equal(gzJs.headers.get("content-encoding"), "gzip");
+    assert.equal(gzJs.headers.get("vary"), "Accept-Encoding");
+    await gzJs.arrayBuffer();
   });
 
   it("fonts are cached for a week; anything else is 404", async () => {
