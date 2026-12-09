@@ -47,7 +47,7 @@ export const CorreriaMixin = (Base) =>
         ${this._secHead("zap", "CorrerIA", "O CorrerIA junta os apps da casa no WhatsApp e em qualquer IA com MCP.")}
         <div class="row switch-row">
           <div class="grow"><div class="label">${icon("zap", "lbl-ic")}Usar com o CorrerIA</div><div class="hint" style="white-space:normal">Pelo WhatsApp e por qualquer IA com MCP, ler e mudar as suas listas.</div></div>
-          <label class="switch"><input type="checkbox" role="switch" .checked=${on} @change=${(e) => this._setCorreria(e.target.checked)} aria-label="Usar com o CorrerIA" /><span class="track"></span></label>
+          <label class="switch"><input type="checkbox" switch role="switch" .checked=${on} @change=${(e) => this._setCorreria(e.target.checked)} aria-label="Usar com o CorrerIA" /><span class="track"></span></label>
         </div>
         ${on
           ? html`<div class="sub-op"><div class="sub-box"><div class="ai-state ${used ? "ok" : ""}"><span class="dot"></span><div>${used ? html`<b>${used}</b>` : html`<b>Nenhum uso ainda</b><span>Conecte no app CorrerIA.</span>`}</div></div></div></div>`

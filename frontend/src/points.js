@@ -201,7 +201,7 @@ export const PointsMixin = (Base) =>
                     : "Ligue antes o placar em CronologIA › Recompensas."
                 : "Cada tarefa pode valer pontos para quem concluir."}</div>
           </div>
-          <label class="switch"><input type="checkbox" role="switch" .checked=${on} ?disabled=${!on && !this._ptsPode()} @change=${(e) => this._setPointsOn(e.target.checked)} aria-label="Usar recompensas" /><span class="track"></span></label>
+          <label class="switch"><input type="checkbox" switch role="switch" .checked=${on} ?disabled=${!on && !this._ptsPode()} @change=${(e) => this._setPointsOn(e.target.checked)} aria-label="Usar recompensas" /><span class="track"></span></label>
         </div>`;
       if (!on) {
         return html`<div class="panel" id="recompensas">

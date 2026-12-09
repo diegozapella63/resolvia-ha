@@ -11,7 +11,7 @@ import {
 } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
 import { MemoriaIaMixin, memoriaIaStyles } from "./memoria-ia.js";
-import { BuscaMixin, buscaStyles } from "./busca.js";
+import { BuscaMixin, buscaStyles, realcarBusca } from "./busca.js";
 import { GuardaMixin, guardaStyles } from "./guarda.js";
 import { JanelaMixin } from "./janela.js"; // 2.126.0: a janela de cadastro sozinha, no Adicionar do CorrerIA
 import { ensureFonts } from "./fonts.js";
@@ -395,6 +395,7 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
     this.toggleAttribute("dark", this._dark);
     this._overSync();
     this._buscaConfig();
+    realcarBusca(this.renderRoot, this._query || Object.values(this._busca || {}).find((v) => String(v || "").trim()) || "");
     this._markTabs();
     this._applyFolds();
     this._applyFieldFolds();
@@ -3427,8 +3428,8 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
         </div>
       `;
     }
-    return html`
-      <div class="item ${done ? "done" : ""}" data-key=${keyOf(item)} ?data-drag=${opts.draggable} style=${opts.showList ? colorVars(l.color, this._dark) : ""} @contextmenu=${opts.onHold ? (e) => (e.preventDefault(), opts.onHold()) : opts.selectable ? (e) => (e.preventDefault(), this._startSelect(l, item)) : null}>
+    const canSwipe = !done && canUpdate && !opts.draggable;
+    const inner = html`
         <button class="check ${done ? "on" : ""}" role="checkbox" aria-checked=${done ? "true" : "false"} aria-label=${done ? "Marcar como pendente" : "Marcar como resolvido"} ?disabled=${!canUpdate} @click=${() => this._toggle(l, item)}>
           ${icon("check")}
         </button>
@@ -3452,7 +3453,12 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
         ${/* 2.125.1: os pontos do lado do nome, antes da alça, como na CronologIA */ ""}${this._renderPointsTag(l.id, item)}
         ${opts.draggable
           ? html`<button class="grip" tabindex="-1" aria-label="Arrastar para reordenar" @pointerdown=${(e) => this._dragStart(e, l, item)} @click=${(e) => e.preventDefault()}>${icon("grip-vertical")}</button>`
-          : nothing}
+          : nothing}`;
+    return html`
+      <div class="item ${done ? "done" : ""}${canSwipe ? " sr-item" : ""}" data-key=${keyOf(item)} ?data-drag=${opts.draggable} ?data-noswipe=${canSwipe} style=${opts.showList ? colorVars(l.color, this._dark) : ""} @contextmenu=${opts.onHold ? (e) => (e.preventDefault(), opts.onHold()) : opts.selectable ? (e) => (e.preventDefault(), this._startSelect(l, item)) : null}>
+        ${canSwipe
+          ? html`<div class="sr-main">${inner}</div><div class="sr-panel" role="group" aria-label="Ações rápidas"><button type="button" class="sr-act" tabindex="-1" aria-label=${`Concluir ${item.summary || "tarefa"}`} @click=${() => this._toggle(l, item)}>${icon("check")}Concluir</button></div>`
+          : inner}
       </div>
     `;
   }
@@ -4202,7 +4208,7 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
 
   /** Mais › Listas: name, color, icon and show/hide of each list; new lists. */
   _renderListsTab() {
-    const sw = (on, label, ev) => html`<label class="switch"><input type="checkbox" role="switch" .checked=${on} @change=${ev} aria-label=${label} /><span class="track"></span></label>`;
+    const sw = (on, label, ev) => html`<label class="switch"><input type="checkbox" switch role="switch" .checked=${on} @change=${ev} aria-label=${label} /><span class="track"></span></label>`;
     // the ones turned off go last, folded under Inativas; 2.108.0: a busca rápida filtra pelo nome
     const acha = (l) => this._casa("listas", l.name, l.group || "");
     const off = this._L.filter((l) => l.hidden && acha(l));
@@ -4252,7 +4258,7 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
                   <div class="label">${icon("repeat", "lbl-ic")}Repetir tarefas</div>
                   <div class="hint" style="white-space:normal">O item volta sozinho depois de feito: N dias depois, em dias da semana ou num dia do mês.</div>
                 </div>
-                <label class="switch"><input type="checkbox" role="switch" .checked=${on} @change=${(e) => this._toggleRepeat(e)} aria-label="Repetir tarefas" /><span class="track"></span></label>
+                <label class="switch"><input type="checkbox" switch role="switch" .checked=${on} @change=${(e) => this._toggleRepeat(e)} aria-label="Repetir tarefas" /><span class="track"></span></label>
               </div>
               ${!on && !n
                 ? nothing
@@ -4311,7 +4317,7 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
 
   /** Mais › Configurações › Opções: the deadlines, how the lists show (and the Notas field), Quem faz and the repetition. */
   _renderOptionsTab() {
-    const sw = (on, label, ev) => html`<label class="switch"><input type="checkbox" role="switch" .checked=${on} @change=${ev} aria-label=${label} /><span class="track"></span></label>`;
+    const sw = (on, label, ev) => html`<label class="switch"><input type="checkbox" switch role="switch" .checked=${on} @change=${ev} aria-label=${label} /><span class="track"></span></label>`;
     const dueOn = this._dueOn();
     return html`
         <div class="panel">
@@ -4495,7 +4501,7 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
           ${this._secHead("palette", "Cor do app", "Vale para todos os aparelhos.")}
           <div class="row switch-row daily-row">
             <div class="grow"><div class="label">${icon("calendar", "lbl-ic")}Cor do dia</div><div class="hint">Muda a cor do app todo dia.</div></div>
-            <label class="switch"><input type="checkbox" role="switch" .checked=${daily} @change=${(e) => this._saveAppPrefs({ accent_daily: e.target.checked ? null : false })} aria-label="Cor do dia" /><span class="track"></span></label>
+            <label class="switch"><input type="checkbox" switch role="switch" .checked=${daily} @change=${(e) => this._saveAppPrefs({ accent_daily: e.target.checked ? null : false })} aria-label="Cor do dia" /><span class="track"></span></label>
           </div>
           ${colorPicker({ palette: PALETTE, value: accent, onPick: (id) => this._saveAppPrefs({ accent: id === "vermelho" ? null : id, accent_daily: false }) })}
         </div>
@@ -4510,7 +4516,7 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
       ${this._secHead("activity", "Sensores no Home Assistant", "Para usar em painéis e automações do Home Assistant.")}
       <div class="row switch-row">
         <div class="grow"><div class="label">${icon("activity", "lbl-ic")}Criar sensores</div><div class="hint" style="white-space:normal">O que está atrasado, o que vence hoje e as compras viram sensores no Home Assistant.</div></div>
-        <label class="switch"><input type="checkbox" role="switch" .checked=${on} @change=${(e) => this._saveAppPrefs({ sensors_on: e.target.checked ? true : null })} aria-label="Criar sensores" /><span class="track"></span></label>
+        <label class="switch"><input type="checkbox" switch role="switch" .checked=${on} @change=${(e) => this._saveAppPrefs({ sensors_on: e.target.checked ? true : null })} aria-label="Criar sensores" /><span class="track"></span></label>
       </div>
       ${on
         ? html`<div class="sub-op"><div class="sub-box sensor-list">
@@ -4530,7 +4536,7 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
     const on = this._aiOn();
     const sw = html`<div class="row switch-row">
         <div class="grow"><div class="label">${icon("sparkles", "lbl-ic")}Usar IA</div><div class="hint" style="white-space:normal">A IA do Home Assistant lê fotos e mensagens, escolhe o Comece por aqui e conversa com você.</div></div>
-        <label class="switch"><input type="checkbox" role="switch" .checked=${on} @change=${(e) => this._saveAppPrefs({ ai_off: e.target.checked ? null : true })} aria-label="Usar IA" /><span class="track"></span></label>
+        <label class="switch"><input type="checkbox" switch role="switch" .checked=${on} @change=${(e) => this._saveAppPrefs({ ai_off: e.target.checked ? null : true })} aria-label="Usar IA" /><span class="track"></span></label>
       </div>`;
     if (!on) {
       return html`<div class="panel" id="leitura-ia">
@@ -5126,7 +5132,7 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
           ${'' /* 2.135.0 (o dono: "mostrar no inicio logo abaixo colocar o que ele faz, igual o controlar prazos") */}
           <div class="hint" style="white-space:normal">A lista aparece no Agora, nas Tarefas e na barra lateral.</div>
         </div>
-        <label class="switch"><input type="checkbox" role="switch" .checked=${!f.hidden} @change=${(e) => this._setForm({ hidden: !e.target.checked })} aria-label="Mostrar no início" /><span class="track"></span></label>
+        <label class="switch"><input type="checkbox" switch role="switch" .checked=${!f.hidden} @change=${(e) => this._setForm({ hidden: !e.target.checked })} aria-label="Mostrar no início" /><span class="track"></span></label>
       </div>
       ${!this._dueOn()
         ? nothing
@@ -5136,7 +5142,7 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
               <div class="label">${icon("calendar-clock", "lbl-ic")}Controlar prazos</div>
               <div class="hint" style="white-space:normal">O que vence fica vermelho e aparece em Agora.</div>
             </div>
-            <label class="switch"><input type="checkbox" role="switch" .checked=${f.deadlines} @change=${(e) => this._setForm({ deadlines: e.target.checked })} aria-label="Controlar prazos" /><span class="track"></span></label>
+            <label class="switch"><input type="checkbox" switch role="switch" .checked=${f.deadlines} @change=${(e) => this._setForm({ deadlines: e.target.checked })} aria-label="Controlar prazos" /><span class="track"></span></label>
           </div>`
         : l.hasDates
           ? html`<p class="sheet-note with-icon">${icon("info")}<span>Esta lista não aceita prazo: as datas vêm da integração, só como informação.</span></p>`

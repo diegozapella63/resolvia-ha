@@ -1,5 +1,11 @@
 # Mudanças
 
+## 2.148.5
+
+- Permite deslizar tarefas em aberto no celular (CSS Scroll Snap) para concluir rapidamente.
+- Adota atributo switch nativo, erros acessíveis com :user-invalid, pausa fora da tela e realce de busca.
+- Adiciona transições isoladas por componente e fade suave ao rolar.
+
 ## 2.148.4
 
 - Padrões web modernos (Modern Web Guidance): suporte a escala de fonte do sistema (text-scale), prioridade baixa em requisições de segundo plano, validação de origem (Origin API), formatação de durações (Intl.DurationFormat) e proteção IME no teclado.
