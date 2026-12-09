@@ -184,7 +184,6 @@ export const styles = css`
     overflow-y: auto;
     overflow-x: hidden;
     overscroll-behavior: contain;
-    scrollbar-gutter: stable;
     scroll-behavior: smooth;
   }
   .page {

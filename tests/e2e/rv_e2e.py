@@ -80,7 +80,8 @@ async def main():
         check(len(rules) == 1 and rules[0]["days"] == 1 and rules[0]["uid"] == uid0, "rule saved, bound to the item")
 
         # complete it: the toast says when it comes back
-        await row.locator(".check").click(); await pg.wait_for_timeout(300)
+        await row.locator(".check").click()
+        await pg.locator(".toast span", has_text="Resolvido:").wait_for(timeout=3000)
         toast = await pg.locator(".toast span").inner_text()
         check(toast == "Resolvido: Passar pano na casa · volta amanhã", f"toast ({toast})")
         await pg.wait_for_timeout(1200)

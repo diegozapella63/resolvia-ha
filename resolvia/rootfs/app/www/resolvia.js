@@ -471,7 +471,6 @@ html:not([data-foco="teclado"]) .ss-wrap :focus-visible{outline:none}
     overflow-y: auto;
     overflow-x: hidden;
     overscroll-behavior: contain;
-    scrollbar-gutter: stable;
     scroll-behavior: smooth;
   }
   .page {
