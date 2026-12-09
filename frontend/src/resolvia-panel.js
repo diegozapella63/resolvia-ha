@@ -3504,8 +3504,9 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
           </div>`
         : nothing;
 
-    // Recurring tasks waiting to come back.
-    const coming = (this._dueOn() && this._repeatOn() ? this._rules : [])
+    // Recurring tasks waiting to come back (aguarda as listas carregarem para evitar salto de layout / CLS).
+    const allLoaded = lists.every((l) => l.items !== undefined || l.unavailable);
+    const coming = (allLoaded && this._dueOn() && this._repeatOn() ? this._rules : [])
       .filter((r) => r.reopen_at)
       .map((r) => {
         const l = this._list(r.entity_id);

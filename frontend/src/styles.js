@@ -21,6 +21,7 @@ export const styles = css`
     --rv-shadow: 0 18px 50px rgba(70, 25, 25, 0.18);
     --rv-on-accent: #1d0f10;
     --rv-late: #d92d20;
+    --rv-late-ink: #b42318;
     --rv-late-soft: rgba(217, 45, 32, 0.1);
     --rv-today: #b45309;
     --rv-today-soft: rgba(245, 158, 11, 0.14);
@@ -52,6 +53,7 @@ export const styles = css`
     --rv-scrim: rgba(0, 0, 0, 0.6);
     --rv-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
     --rv-late: #ff6b5e;
+    --rv-late-ink: #ff6b5e;
     --rv-late-soft: rgba(255, 107, 94, 0.14);
     --rv-today: #ffb547;
     --rv-today-soft: rgba(255, 181, 71, 0.14);
@@ -895,7 +897,7 @@ export const styles = css`
   .tag.late {
     border-color: transparent;
     background: var(--rv-late-soft);
-    color: var(--rv-late);
+    color: var(--rv-late-ink, var(--rv-late));
   }
   .tag.today {
     border-color: transparent;
@@ -924,7 +926,7 @@ export const styles = css`
     font-size: 15px;
     line-height: 20px;
     background: color-mix(in srgb, #e0a100 18%, transparent);
-    color: #9a6b00;
+    color: #7d5600;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }

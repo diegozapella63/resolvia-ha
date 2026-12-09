@@ -1,5 +1,8 @@
 # Mudanças
 
+## 2.148.9
+- Eliminado salto de layout (CLS) na abertura do Agora aguardando as listas carregarem antes de montar «Voltam sozinhas» e ajustado contraste WCAG AA em atrasos e pontos.
+
 ## 2.148.8
 - Botão flutuante «Voltar ao topo» consciente da rolagem (CSS `scroll-state` com fallback `IntersectionObserver` e recuperação de foco) e barra sutil de progresso de rolagem / elevação do cabeçalho em CSS puro (`animation-timeline: scroll()`).
 
