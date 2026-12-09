@@ -1,5 +1,10 @@
 # Mudanças
 
+## 2.148.1
+
+- Listas longas de tarefas mais leves ao rolar, fotos carregam mais rápido ao ampliar e a barra de rolagem não desloca a tela no computador.
+- Caixas de seleção e janelas mais seguras no teclado do celular e sem rolar o fundo.
+
 ## 2.148.0
 
 - **Minhas listas**: removida a seção **Inativas** daqui; listas inativas continuam disponíveis em **Mais › Listas**.

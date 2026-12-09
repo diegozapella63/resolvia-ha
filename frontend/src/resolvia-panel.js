@@ -234,7 +234,7 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
     // (antes de qualquer entrada)
     this._janelaLer();
     // a janela de cadastro espera as preferências (as listas ocultas): o fim do _loadPrefs
-    this._prefsPronto = new Promise((r) => (this._prefsFim = r));
+    ({ promise: this._prefsPronto, resolve: this._prefsFim } = Promise.withResolvers());
     // 2.89.4: coming back from a page of the server (the Relatório), the app loads again: it opens where it was (the
     // place is in the history entry), not at the start
     this._path = (history.state && history.state.rvPath) || "";
@@ -2298,7 +2298,7 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
   /** What the form says about repeating: null, {days}, {tipo: "semana", dias} or {tipo: "mes", dia}. */
   _repSpec(f) {
     if (f.rmodo === "depois" && f.repeat > 0) return { days: f.repeat };
-    if (f.rmodo === "semana" && (f.rdias || []).length) return { tipo: "semana", dias: [...f.rdias].sort((a, b) => a - b) };
+    if (f.rmodo === "semana" && (f.rdias || []).length) return { tipo: "semana", dias: f.rdias.toSorted((a, b) => a - b) };
     if (f.rmodo === "mes" && f.rdia >= 1 && f.rdia <= 31) return { tipo: "mes", dia: f.rdia };
     return null;
   }
@@ -2893,7 +2893,7 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
 
   /** The lists with more pending first (ties keep the order of Mais › Listas). */
   _byPending(lists) {
-    return [...lists].sort((a, b) => b.pending - a.pending);
+    return lists.toSorted((a, b) => b.pending - a.pending);
   }
 
   /** Listas (the tab): every list, with what is pending in each. */

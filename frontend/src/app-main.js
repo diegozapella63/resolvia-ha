@@ -22,7 +22,7 @@ createAppHass((hass) => {
     root.replaceChildren(el);
   })
   .catch((err) => {
-    root.innerHTML = "";
+    root.replaceChildren();
     const box = document.createElement("div");
     box.id = "boot";
     box.textContent = `Não consegui iniciar o ResolvIA: ${err.message}. Recarregue a página.`;
