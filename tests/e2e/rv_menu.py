@@ -142,7 +142,7 @@ async def main():
         check(await depth() == 2, "the tabs replace each other in the history")
         await a.get_by_role("tab", name="Dados", exact=True).click(); await pg.wait_for_timeout(600)
         vers = await a.locator(".panel", has_text="Versões anteriores").first.locator(".panel-lead").inner_text()  # o Começar do zero também fala delas, depois
-        check(vers == "Uma cópia dos ajustes e das repetições a cada 10 minutos de uso e antes de importar, restaurar ou começar do zero. Ficam as 3 mais recentes.", f"Versões anteriores: like the InventarIA ({vers})")
+        check(vers == "Uma cópia dos ajustes e das repetições a cada 10 minutos de uso e antes de importar, restaurar ou começar do zero. Ficam as 3 automáticas e as 3 de antes mais recentes.", f"Versões anteriores: like the InventarIA ({vers})")
         await pg.go_back(); await pg.wait_for_timeout(450)
         check(await view() == "more", "Back from a tab of Configurações: the menu, not the tab before")
 

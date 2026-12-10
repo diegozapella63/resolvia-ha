@@ -257,6 +257,7 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
     this._cam = null;
     this._rulesOk = false;
     this._rulesUnsub = null;
+    this._dataUnsub = null;
     this._aiState = null;
     this._aiAt = 0;
     this.env = null;
@@ -334,6 +335,9 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
     this._stopStream();
     if (this._rulesUnsub) this._rulesUnsub.then((f) => f && f()).catch(() => {});
     this._rulesUnsub = null;
+    if (this._dataUnsub) this._dataUnsub.then((f) => f && f()).catch(() => {});
+    this._dataUnsub = null;
+    clearTimeout(this._dadosTimer);
   }
 
   shouldUpdate(changed) {
@@ -365,6 +369,7 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
         this._loadPhotos();
       }
       if (!this._rulesUnsub && this.isConnected) this._subscribeRules();
+      if (!this._dataUnsub && this.isConnected) this._subscribeData();
       if (!this._voiceAsked && this.hass.resolvia && this.hass.resolvia.voiceStatus) {
         this._voiceAsked = true;
         this._loadVoice();
@@ -1415,6 +1420,26 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
         this._rulesOk = false;
         return null;
       });
+  }
+
+  /**
+   * 2.148.14 (a revisão completa de 9/12): uma ferramenta do CorrerIA gravou (as opções, os pontos, o cômodo, as fotos):
+   * a tela aberta lê de novo o que guarda, uma vez depois da última (as tarefas e as repetições já chegam sozinhas).
+   */
+  _subscribeData() {
+    if (!this.hass || !this.hass.connection) return;
+    this._dataUnsub = this.hass.connection.subscribeMessage(() => this._dadosMudaram(), { type: "resolvia/data/subscribe" }).catch(() => null);
+  }
+
+  _dadosMudaram() {
+    clearTimeout(this._dadosTimer);
+    this._dadosTimer = setTimeout(() => {
+      this._loadPrefs();
+      this._loadPoints();
+      this._loadRooms();
+      this._loadExternal();
+      this._loadPhotos();
+    }, 300);
   }
 
   /** Mais › Configurações › Opções › Repetição: automatic repetition on (unset: on when there are rules, like the server). */

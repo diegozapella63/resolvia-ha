@@ -290,7 +290,7 @@ Em **Mais › Configurações › Dados**:
   - Os itens **pendentes** que não estiverem nas listas voltam, com prazo e notas, sem duplicar o que já existe (compara pelo nome). Os concluídos ficam só no arquivo.
   - Num Home Assistant novo, as listas são encontradas pelo nome. Lista que não existir aparece no aviso ("Lista não encontrada"); crie a lista e importe de novo.
   - Lista que não aceita itens novos (ou só aceita prazo sem horário) recebe o que for possível.
-- **Versões anteriores**: uma cópia dos ajustes e das repetições a cada 10 minutos de uso e antes de importar, restaurar ou começar do zero. Ficam as 3 mais recentes. **Restaurar** volta os ajustes e as repetições; os itens das listas não mudam.
+- **Versões anteriores**: uma cópia dos ajustes e das repetições a cada 10 minutos de uso e antes de importar, restaurar ou começar do zero. Ficam as 3 automáticas e as 3 de antes mais recentes (uma automática nunca tira a de antes). **Restaurar** volta os ajustes e as repetições; os itens das listas não mudam.
 - **Onde ficam os dados**: veja acima.
 - **Começar do zero**: **Apagar tudo** apaga tudo, menos as configurações (nomes, cores, ícones e opções): os itens das listas ligadas aqui, no Home Assistant, e o que o app guarda deles (repetições, pontos, cômodos, equipamentos e quem faz). As listas deixadas de fora e as rotinas que o CronologIA põe nas listas ficam. Antes, o app guarda uma cópia em **Versões anteriores** com os itens; restaurar essa cópia põe de volta os pendentes.
 

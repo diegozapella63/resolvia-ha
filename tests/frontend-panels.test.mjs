@@ -403,7 +403,7 @@ describe("data panel: Mais › Configurações › Dados", () => {
     assert.match(t, /Começar do zero Apaga tudo, menos as configurações: os itens das listas ligadas aqui, as repetições, os pontos, os cômodos, os equipamentos e quem faz\. Uma cópia fica em Versões anteriores, e restaurar traz os itens de volta\. Apagar tudo$/);
     // 2.79.0: the common sentences like the other apps
     assert.match(t, /Backup na pasta share Cópia completa em share\/resolvia\. Os backups do Home Assistant também incluem o ResolvIA\./);
-    assert.match(t, /antes de importar, restaurar ou começar do zero\. Ficam as 3 mais recentes\./);
+    assert.match(t, /antes de importar, restaurar ou começar do zero\. Ficam as 3 automáticas e as 3 de antes mais recentes\./);
     assert.match(t, /em \/data\/resolvia\.json, no backup do Home Assistant\./);
   });
   it("Começar do zero asks first, then erases and reloads; an error says it", async () => {

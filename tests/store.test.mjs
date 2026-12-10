@@ -620,6 +620,29 @@ describe("Store: saving and versions", () => {
     assert.deepEqual(versions(), ["LEIA.txt", "resolvia-20261102-080003000-manual.json", "resolvia-20261102-080004000-manual.json", "resolvia-20261102-080005000-manual.json"]);
   });
 
+  it("2.148.14: the automatic copies and the ones from before a change count apart (3 of each)", (t) => {
+    const { store, versions } = newStore(t, { now: local(2026, 11, 2, 8, 0, 0) });
+    store.flush();
+    for (const r of ["antes-de-importar", "antes-de-restaurar", "antes-de-apagar", "antes-de-importar"]) {
+      t.mock.timers.tick(1000);
+      store.version(r, true);
+    }
+    for (let i = 0; i < 5; i++) {
+      t.mock.timers.tick(1000);
+      store.version("auto", true);
+    }
+    const v = versions();
+    assert.deepEqual(
+      v.filter((n) => n.endsWith("-auto.json")),
+      ["resolvia-20261102-080007000-auto.json", "resolvia-20261102-080008000-auto.json", "resolvia-20261102-080009000-auto.json"],
+    );
+    assert.deepEqual(
+      v.filter((n) => !n.endsWith("-auto.json")),
+      ["resolvia-20261102-080002000-antes-de-restaurar.json", "resolvia-20261102-080003000-antes-de-apagar.json", "resolvia-20261102-080004000-antes-de-importar.json"],
+      "an automatic copy never removes one from before",
+    );
+  });
+
   it(
     "two safety copies in the same second do not overwrite each other (a double-clicked 'Restaurar')",
     (t) => {

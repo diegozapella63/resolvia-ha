@@ -99,7 +99,7 @@ function putPhotos(raw) {
     if (PHOTO_RE.test(p.name) && p.data.length <= MAX_PHOTO && !fs.existsSync(full)) fs.writeFileSync(full, p.data, { mode: 0o600 });
   }
 }
-store.trimVersions(); // Versões anteriores: only the 3 newest (older installs kept up to 60)
+store.trimVersions(); // Versões anteriores: the 3 newest of each kind (older installs kept up to 60)
 const ha = new HAClient(HA_URL, TOKEN, log);
 const todoStates = new Map();
 
@@ -576,6 +576,8 @@ function saveSuggest() {
 let suggestRun = null;
 const listWatchers = new Set(); // {session, id}
 const ruleWatchers = new Set(); // {session, id}
+// 2.148.14 (a revisão completa de 9/12): the screens told when a tool of the CorrerIA writes (prefs, points, rooms, photos)
+const dataWatchers = new Set(); // {session, id}
 let registryCache = null;
 
 const isTodo = (id) => typeof id === "string" && /^todo\.[a-z0-9_]+$/.test(id);
@@ -817,7 +819,7 @@ class Session {
   dispose() {
     for (const [, sub] of this.subs) sub.unsubscribe();
     this.subs.clear();
-    for (const set of [listWatchers, ruleWatchers, itemWatchers]) for (const w of set) if (w.session === this) set.delete(w);
+    for (const set of [listWatchers, ruleWatchers, itemWatchers, dataWatchers]) for (const w of set) if (w.session === this) set.delete(w);
   }
 
   watch(set, id) {
@@ -897,6 +899,11 @@ class Session {
 
       case "resolvia/subscribe_lists":
         this.watch(listWatchers, id);
+        return this.result(id);
+
+      // 2.148.14: {ferramenta} each time a tool of the CorrerIA writes; the screen reads what it keeps again
+      case "resolvia/data/subscribe":
+        this.watch(dataWatchers, id);
         return this.result(id);
 
       case "resolvia/recurring/subscribe":
@@ -1452,7 +1459,10 @@ async function handleTools(req, res) {
       anexos: Array.isArray(body.anexos) ? body.anexos.filter((x) => x && typeof x === "object").slice(0, 6) : null,
     });
     if (nome !== "agora") correria.used(cliente, nome); // 2.105.0: the Agora of the CorrerIA asks every minute: not a use
-    if (ferramentas.lista().some((t) => t.nome === nome && t.grava)) log.info(`CorrerIA: ${cliente}${pessoa && pessoa.nome ? ` (${String(pessoa.nome).slice(0, 40)})` : ""} ${nome} → ${texto.split("\n")[0].slice(0, 160)}`);
+    if (ferramentas.lista().some((t) => t.nome === nome && t.grava)) {
+      log.info(`CorrerIA: ${cliente}${pessoa && pessoa.nome ? ` (${String(pessoa.nome).slice(0, 40)})` : ""} ${nome} → ${texto.split("\n")[0].slice(0, 160)}`);
+      for (const w of dataWatchers) w.session.event(w.id, { ferramenta: nome }); // 2.148.14: the open screens read again
+    }
     return sendJson(res, 200, { texto });
   } catch (err) {
     if (err.status === 400 || err.status === 404) return sendJson(res, err.status, { erro: err.message });

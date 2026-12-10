@@ -7,7 +7,9 @@ import crypto from "node:crypto";
 import { fixa } from "./repete.js";
 
 const VERSION_EVERY = 10 * 60 * 1000;
-const MAX_VERSIONS = 3; // Versões anteriores: only the 3 newest copies are kept
+// Versões anteriores: the 3 newest automatic copies and the 3 newest "antes de" copies, each kind apart (the PADROES.md;
+// a revisão completa de 9/12: an automatic copy never removes the one from before an import, a restore or an erase)
+const MAX_VERSIONS = 3;
 const pad = (n) => String(n).padStart(2, "0");
 // to the millisecond: two copies in the same second (a double Restaurar) keep both
 const stamp = (d = new Date()) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}${String(d.getMilliseconds()).padStart(3, "0")}`;
@@ -428,14 +430,17 @@ export class Store {
     return out;
   }
 
-  /** Keeps only the newest MAX_VERSIONS copies in /data/versoes. */
+  /** Keeps only the newest MAX_VERSIONS automatic copies and the newest MAX_VERSIONS "antes de" copies in /data/versoes. */
   trimVersions() {
     try {
       const all = fs
         .readdirSync(this.versionsDir)
         .filter((f) => /^resolvia-.*\.json$/.test(f))
         .sort((a, b) => versionKey(a).localeCompare(versionKey(b)) || a.localeCompare(b));
-      for (const old of all.slice(0, Math.max(0, all.length - MAX_VERSIONS))) fs.rmSync(path.join(this.versionsDir, old), { force: true });
+      for (const auto of [true, false]) {
+        const grupo = all.filter((f) => f.endsWith("-auto.json") === auto);
+        for (const old of grupo.slice(0, Math.max(0, grupo.length - MAX_VERSIONS))) fs.rmSync(path.join(this.versionsDir, old), { force: true });
+      }
     } catch (e) {
       /* no versions yet */
     }

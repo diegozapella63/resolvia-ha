@@ -233,6 +233,17 @@ describe("CorrerIA on", () => {
     assert.equal((await list(key)).status, 200);
   });
 
+  it("2.148.14: a tool that writes tells the open screens (resolvia/data/subscribe); a reading one does not", async () => {
+    const sub = await c.subscribe("resolvia/data/subscribe");
+    await ok("resumo");
+    await ok("editar_lista", { lista: "casa", cor: "verde" });
+    await waitFor(() => sub.events.length > 0, { what: "the event of the tool" });
+    assert.deepEqual(sub.events, [{ ferramenta: "editar_lista" }], "only the one that writes");
+    await c.call("unsubscribe_events", { subscription: sub.id });
+    await ok("editar_lista", { lista: "casa", cor: "azul" });
+    assert.equal(sub.events.length, 1, "unsubscribed: nothing more");
+  });
+
   it("a backup restored with the CorrerIA off turns it off (the file goes away)", async () => {
     const snap = await (await fetch(`${stack.appUrl}/api/export/json`)).json();
     snap.prefs.app.correria_on = false;

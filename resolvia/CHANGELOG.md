@@ -1,5 +1,10 @@
 # Mudanças
 
+## 2.148.14
+
+- **Versões anteriores**: ficam as 3 automáticas e as 3 de antes (de importar, restaurar ou começar do zero) mais recentes. Antes, meia hora de uso tirava a cópia de antes de começar do zero.
+- O que a IA muda pelo CorrerIA (as opções, os pontos, o cômodo, as fotos) aparece na tela que já está aberta, sem abrir o app de novo.
+
 ## 2.148.13
 
 - Se o arquivo das tarefas não abre (cortado, sem permissão), ele fica guardado ao lado e o app abre com a versão anterior mais nova. Antes, o app começava vazio e gravava por cima.
