@@ -188,6 +188,28 @@ describe("versions (Versões anteriores)", () => {
 });
 
 describe("Começar do zero (2.53.0; 2.107.0: os itens também)", () => {
+  it("revisão: without the copy in Versões anteriores nothing goes, neither the data here nor the items of the lists", async () => {
+    const vdir = path.join(stack.dirs.data, "versoes");
+    const guardada = `${vdir}-guardada`;
+    const tinha = fs.existsSync(vdir);
+    if (tinha) fs.renameSync(vdir, guardada);
+    fs.writeFileSync(vdir, "não é uma pasta"); // versoes/ que não dá para gravar
+    try {
+      const dados = async () => {
+        const snap = await (await get("/api/export/json")).json();
+        return { rules: Object.keys(snap.rules).length, points: snap.points, rooms: snap.rooms, ext: snap.ext };
+      };
+      const antes = { ...(await dados()), items: (await items(c, CASA)).length };
+      assert.ok(antes.items > 0 && antes.rules > 0, JSON.stringify(antes));
+      await assert.rejects(c.call("resolvia/data/erase"), { code: "no_copy", message: "Não consegui guardar a cópia em Versões anteriores. Nada foi apagado." });
+      assert.equal((await items(c, CASA)).length, antes.items, "os itens das listas ficam");
+      assert.deepEqual({ ...(await dados()), items: antes.items }, antes, "as repetições, os pontos, os cômodos e quem faz ficam");
+    } finally {
+      fs.rmSync(vdir, { force: true });
+      if (tinha) fs.renameSync(guardada, vdir);
+    }
+  });
+
   it("the data of the tasks and the items of the lists that are on go, the settings stay, with a copy that brings them back", async () => {
     // besides what the family set (points, room, equipment and the repetition of Passar pano), who does another one
     await c.call("resolvia/external/set", { entity_id: CASA, summary: "Trocar filtro do ar", value: "Técnico" });
@@ -319,6 +341,16 @@ describe("Mais › Relatório de pendências (2.45.0)", () => {
     assert.match(html, /Passar pano na casa<small>repete toda semana[^<]*<\/small>/);
     assert.match(html, /\+10 pontos/);
     assert.match(html, /Consertar a porta/);
+  });
+  it("revisão: a fixed repetition (toda segunda) is in the report too", async () => {
+    const porta = (await items(c, CASA)).find((i) => i.summary === "Consertar a porta");
+    await c.call("resolvia/recurring/set", { entity_id: CASA, uid: porta.uid, summary: porta.summary, tipo: "semana", dias: [1] });
+    try {
+      const html = await (await get("/relatorio")).text();
+      assert.match(html, /Consertar a porta<small>[^<]*repete toda segunda/);
+    } finally {
+      await c.call("resolvia/recurring/set", { entity_id: CASA, uid: porta.uid, summary: porta.summary, days: null });
+    }
   });
   it("Baixar PDF (2.45.1): the same report as a file to download, the app Home Assistant opens it", async () => {
     const res = await get(`/relatorio.pdf?lista=${CASA}&cor=%23ff5a4f`);

@@ -52,6 +52,11 @@ describe("Relatório de pendências", () => {
     const r = pendencias({ lists: LISTS, items: ITEMS, now: NOW, extra }).sections[0].rows[0];
     assert.deepEqual([r.tags, r.points], [["repete todo mês", "serviço externo: Encanador", "Cozinha", "Geladeira"], 10]);
   });
+  it("revisão: a fixed repetition comes in words (it has no days): «repete toda segunda»", () => {
+    const extra = (l, i) => (i.uid === "a" ? { repeat: "toda segunda" } : i.uid === "b" ? { repeat: "todo dia 5" } : {});
+    const rows = pendencias({ lists: LISTS, items: ITEMS, now: NOW, extra }).sections[0].rows;
+    assert.deepEqual(rows.filter((r) => r.tags.length).map((r) => [r.title, r.tags]), [["Trocar filtro", ["repete toda segunda"]], ["Pagar <luz>", ["repete todo dia 5"]]]);
+  });
   it("the page: a header with the app, the report, when and which lists; the choice of list; escaped", () => {
     const html = reportHtml(pendencias({ lists: LISTS, items: ITEMS, now: NOW }), { tema: "escuro", cor: "#ff5a4f" });
     assert.match(html, /<html lang="pt-BR" data-theme="dark">/);

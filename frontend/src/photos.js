@@ -63,10 +63,11 @@ export const PhotosMixin = (Base) =>
       return api && api.photoUrl ? api.photoUrl(file) : "";
     }
 
-    async _setTaskPhotos(listId, summary, files, previous = null) {
+    // antes: as fotos que a tela via ao abrir a tarefa; a que chegou depois (a anexar_foto do CorrerIA) o servidor guarda
+    async _setTaskPhotos(listId, summary, files, previous = null, antes = null) {
       if (!this.hass || !this.hass.resolvia) return;
       try {
-        this._photos = (await this.hass.callWS({ type: "resolvia/photos/set", entity_id: listId, summary, photos: clean(files), ...(previous != null ? { previous_summary: previous } : {}) })).photos || {};
+        this._photos = (await this.hass.callWS({ type: "resolvia/photos/set", entity_id: listId, summary, photos: clean(files), ...(previous != null ? { previous_summary: previous } : {}), ...(antes ? { antes: clean(antes) } : {}) })).photos || {};
         this.requestUpdate();
       } catch (err) {
         this._showToast(err.message || "Não consegui guardar as fotos");
@@ -77,7 +78,8 @@ export const PhotosMixin = (Base) =>
     async _saveTaskPhotos(listId, summary, f, previous = null) {
       const now = clean(f.photos);
       const before = clean(f.photosOrig);
-      if (!same(now, before) || (previous && before.length)) await this._setTaskPhotos(listId, summary, now, previous);
+      // renomeada, sempre: as fotos que chegaram com o nome de antes vão junto
+      if (!same(now, before) || previous) await this._setTaskPhotos(listId, summary, now, previous, before);
     }
 
     /** The files chosen (from the camera or the gallery) into the form: made small, sent, shown. */

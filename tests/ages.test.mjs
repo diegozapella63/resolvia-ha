@@ -80,6 +80,44 @@ describe("Ages: since when each pending item is on its list", () => {
     }
   });
 
+  it("revisão: a file that doesn't open goes beside, intact, before the first save puts another one there", (t) => {
+    const { a, dir, log, disk } = ages(t, '{"versao": 1, "itens": {"todo.casa": {"u1": 17');
+    const guardado = fs.readdirSync(dir).filter((f) => f.startsWith("idades.json.ilegivel-"));
+    assert.equal(guardado.length, 1);
+    assert.match(guardado[0], /^idades\.json\.ilegivel-\d{8}-\d{6}$/);
+    assert.equal(fs.readFileSync(path.join(dir, guardado[0]), "utf8"), '{"versao": 1, "itens": {"todo.casa": {"u1": 17', "inteiro");
+    assert.match(log.of("warn")[0], /^Não consegui ler .*idades\.json: .*Ele ficou guardado em idades\.json\.ilegivel-\d{8}-\d{6}\.$/);
+    a.track("todo.casa", [pending("u1")], T0);
+    a.flush();
+    assert.deepEqual(disk(), { versao: 1, itens: { "todo.casa": { u1: T0 } } });
+    // another bad one in the same second: -2
+    fs.writeFileSync(path.join(dir, "idades.json"), "[]");
+    const b = new Ages({ dir, log: fakeLog() });
+    assert.equal(b.bad, false);
+    assert.equal(fs.readdirSync(dir).filter((f) => f.startsWith("idades.json.ilegivel-")).length, 2);
+  });
+
+  it("revisão: without moving it aside, nothing is saved over it (and it tries again each time)", (t) => {
+    const move = fs.renameSync;
+    fs.renameSync = (a, b) => {
+      if (String(a).endsWith("idades.json")) throw Object.assign(new Error("ocupado"), { code: "EBUSY" });
+      return move(a, b);
+    };
+    let x;
+    try {
+      x = ages(t, "{ cortado");
+      assert.match(x.log.of("warn")[0], /^Não consegui ler .*idades\.json: .*Não deu para guardar uma cópia dele: nada é salvo por cima\.$/);
+      x.a.track("todo.casa", [pending("u1")], T0);
+      x.a.flush();
+      assert.equal(fs.readFileSync(path.join(x.dir, "idades.json"), "utf8"), "{ cortado", "o ruim continua lá");
+      assert.match(x.log.of("warn").at(-1), /^Não gravei .*idades\.json: o arquivo que não abre ainda não foi guardado\.$/);
+    } finally {
+      fs.renameSync = move;
+    }
+    x.a.flush();
+    assert.deepEqual(x.disk(), { versao: 1, itens: { "todo.casa": { u1: T0 } } });
+  });
+
   it("warns when it cannot write", (t) => {
     const { a, dir, log } = ages(t);
     fs.mkdirSync(path.join(dir, "idades.json.tmp"));

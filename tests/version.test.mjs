@@ -27,7 +27,8 @@ describe("the version, written only in config.yaml", () => {
     assert.match(read("frontend", "src", "resolvia-panel.js"), /const VERSION = typeof __APP_VERSION__ === "string" \? __APP_VERSION__ : "dev";/);
   });
   it("the CHANGELOG starts with # Mudanças and has a section for this version", () => {
-    const log = read("resolvia", "CHANGELOG.md");
+    // o checkout do Windows (core.autocrlf) traz CRLF: a mesma regra, com o fim de linha de lá
+    const log = read("resolvia", "CHANGELOG.md").replace(/\r\n/g, "\n");
     assert.ok(log.startsWith("# Mudanças\n"));
     assert.equal(/^## (\S+)/m.exec(log)[1], CONFIG, "the newest section is this version");
   });

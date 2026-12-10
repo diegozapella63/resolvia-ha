@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { snapshot, toCSV, backupZip, parseImport, Backups, listVersions, readVersion, fileStamp, VERSION_RE } from "../resolvia/rootfs/app/lib/data.js";
+import { snapshot, toCSV, backupZip, parseImport, Backups, MAX_BACKUPS, listVersions, readVersion, fileStamp, VERSION_RE } from "../resolvia/rootfs/app/lib/data.js";
 import { makeZip, readZip } from "../resolvia/rootfs/app/lib/zip.js";
 import { Store } from "../resolvia/rootfs/app/lib/store.js";
 import { tmpDir, fakeLog, local } from "./_helpers.mjs";
@@ -201,6 +201,24 @@ describe("Backups in the share folder", () => {
     assert.equal(b.save(zip()).name, "resolvia-2026-11-02-0930-2.zip");
     assert.equal(b.save(zip()).name, "resolvia-2026-11-02-0930-3.zip");
     assert.equal(fs.readdirSync(dir).length, 3);
+  });
+
+  it("revisão: keeps the last 10 (the PADROES.md); the older ones go, the other files stay", () => {
+    const dir = tmpDir("resolvia-share-");
+    const b = new Backups({ dir });
+    assert.equal(MAX_BACKUPS, 10);
+    const velho = (i) => `resolvia-2026-01-${String(i + 1).padStart(2, "0")}-0900.zip`;
+    for (let i = 0; i < 11; i++) {
+      fs.writeFileSync(path.join(dir, velho(i)), "x");
+      fs.utimesSync(path.join(dir, velho(i)), 2000 + i, 2000 + i);
+    }
+    fs.writeFileSync(path.join(dir, "outro.zip"), "x");
+    fs.mkdirSync(path.join(dir, "resolvia-pasta.zip")); // the oldest, and it can't go (a folder): it stays, without an error
+    fs.utimesSync(path.join(dir, "resolvia-pasta.zip"), 1000, 1000);
+    const novo = b.save(zip()).name;
+    const ficou = b.list().backups.map((x) => x.name);
+    assert.deepEqual(ficou, [novo, ...[10, 9, 8, 7, 6, 5, 4, 3, 2].map(velho), "resolvia-pasta.zip"]);
+    assert.ok(fs.existsSync(path.join(dir, "outro.zip")), "not a backup of the app: stays");
   });
 
   it("lists only backups, newest first, with size", () => {

@@ -324,12 +324,75 @@ export class Store {
     this.data = normalize(null);
     this.timer = null;
     this.lastVersion = 0;
+    // o resolvia.json que não abre ainda está no lugar (badAt) e se a cópia dele já foi guardada (badKept)
+    this.badAt = false;
+    this.badKept = false;
     fs.mkdirSync(dir, { recursive: true });
+    let why = "";
     try {
-      this.data = normalize(JSON.parse(fs.readFileSync(this.file, "utf8")));
+      const raw = JSON.parse(fs.readFileSync(this.file, "utf8"));
+      if (isObj(raw)) this.data = normalize(raw);
+      else why = "não é um arquivo do ResolvIA";
     } catch (err) {
-      if (err.code !== "ENOENT") this.log.warn(`Could not read ${this.file}: ${err.message}`);
+      if (err.code !== "ENOENT") why = err.message;
     }
+    // Só a casa sem o arquivo começa vazia. Um arquivo que não abre (cortado, sem permissão) fica guardado ao lado, e a
+    // casa abre com a versão anterior mais nova que abre; sem nenhuma, vazia. Antes, a primeira gravação punha a casa
+    // vazia por cima dele e, em meia hora, as 3 versões também.
+    if (why) {
+      this.badAt = true;
+      const kept = this._keepBad();
+      const v = this._lastGoodVersion();
+      if (v) this.data = normalize(v.data);
+      this.log.warn(
+        `Não consegui ler ${this.file}: ${why}. ${kept ? `Ele ficou guardado em ${path.basename(kept)}.` : "Não deu para guardar uma cópia dele: nada é salvo por cima."} ` +
+          (v ? `Abri a versão anterior ${v.name}.` : "Nenhuma versão anterior abre: a casa começa vazia."),
+      );
+      this.flush({ version: false });
+    }
+  }
+
+  /**
+   * O resolvia.json que não abre, guardado ao lado (resolvia.json.ilegivel-<data>): uma cópia ou, sem conseguir ler, ele
+   * mesmo, movido. Devolve o caminho (null: não deu, e nada é salvo por cima dele).
+   */
+  _keepBad() {
+    let name = `${this.file}.ilegivel-${stamp()}`;
+    for (let n = 2; fs.existsSync(name); n++) name = `${this.file}.ilegivel-${stamp()}-${n}`;
+    try {
+      fs.copyFileSync(this.file, name, fs.constants.COPYFILE_EXCL);
+    } catch (e) {
+      try {
+        fs.renameSync(this.file, name);
+        this.badAt = false;
+      } catch (err) {
+        return null;
+      }
+    }
+    this.badKept = true;
+    return name;
+  }
+
+  /** A versão anterior mais nova (/data/versoes) que abre: {name, data}, ou null. */
+  _lastGoodVersion() {
+    let names;
+    try {
+      names = fs
+        .readdirSync(this.versionsDir)
+        .filter((f) => /^resolvia-.*\.json$/.test(f))
+        .sort((a, b) => versionKey(b).localeCompare(versionKey(a)) || b.localeCompare(a));
+    } catch (e) {
+      return null;
+    }
+    for (const name of names) {
+      try {
+        const data = JSON.parse(fs.readFileSync(path.join(this.versionsDir, name), "utf8"));
+        if (isObj(data) && isObj(data.prefs)) return { name, data };
+      } catch (e) {
+        /* esta também não abre: a de antes */
+      }
+    }
+    return null;
   }
 
   /** Swaps everything for `raw` (import, restore), keeping a copy of what was there. */
@@ -347,13 +410,19 @@ export class Store {
    * equipment and who does it); the settings stay (lists and app). A copy first, in /data/versoes; 2.107.0 (PADROES.md:
    * "começar do zero é começar do zero mesmo, fora as configurações"): `extra` goes into that copy too (the lists with
    * their items, which the server then takes out of Home Assistant), so restoring it brings them back. Returns how many
-   * of each went.
+   * of each went. Without that copy (no room on the disk, versoes/ not writable, the file that doesn't open), nothing
+   * goes: it throws (code no_copy) before anything changes, and the server doesn't touch the lists either.
    */
   erase(extra = null) {
     const count = (o) => Object.values(o || {}).reduce((n, m) => n + (m && typeof m === "object" ? Object.keys(m).length : 0), 0);
     const out = { rules: Object.keys(this.data.rules).length, points: count(this.data.points), rooms: count(this.data.rooms), equips: count(this.data.equips), ext: count(this.data.ext), dues: count(this.data.dues) };
-    if (this.timer) this.flush({ version: false });
-    this.version("antes-de-apagar", true, extra);
+    // a casa que nunca gravou grava agora: a cópia sai do arquivo
+    if (this.timer || !fs.existsSync(this.file)) this.flush({ version: false });
+    if (!this.version("antes-de-apagar", true, extra)) {
+      const err = new Error("Não consegui guardar a cópia em Versões anteriores. Nada foi apagado.");
+      err.code = "no_copy";
+      throw err;
+    }
     this.data = { ...this.data, rules: {}, points: {}, rooms: {}, equips: {}, ext: {}, dues: {}, photos: {} };
     this.flush({ version: false });
     return out;
@@ -375,7 +444,8 @@ export class Store {
   /** Copies the file as it is now to /data/versoes (at most every 10 min unless forced); `extra` is added to the copy. */
   version(reason = "auto", force = false, extra = null) {
     if (!force && Date.now() - this.lastVersion < VERSION_EVERY) return null;
-    if (!fs.existsSync(this.file)) return null;
+    // o arquivo que não abre não vira versão (ele já está guardado ao lado e tiraria uma boa das 3)
+    if (this.badAt || !fs.existsSync(this.file)) return null;
     try {
       fs.mkdirSync(this.versionsDir, { recursive: true });
       let at = new Date();
@@ -619,11 +689,17 @@ export class Store {
   flush({ version = true } = {}) {
     clearTimeout(this.timer);
     this.timer = null;
+    // nunca por cima do resolvia.json que não abre sem antes guardar uma cópia dele
+    if (this.badAt && !this.badKept && !this._keepBad()) {
+      this.log.error(`Não salvei ${this.file}: o arquivo que não abre ainda não foi guardado.`);
+      return;
+    }
     if (version) this.version("auto");
     const tmp = `${this.file}.tmp`;
     try {
       fs.writeFileSync(tmp, JSON.stringify(this.data, null, 1));
       fs.renameSync(tmp, this.file);
+      this.badAt = false;
     } catch (err) {
       this.log.error(`Could not save ${this.file}: ${err.message}`);
     }

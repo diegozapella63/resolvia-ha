@@ -421,6 +421,12 @@ describe("data panel: Mais › Configurações › Dados", () => {
     q._confirmErase();
     await q._form.run();
     assert.equal(q.toasts.at(-1), "Não consegui apagar. sem disco");
+    // revisão: sem a cópia, nada foi apagado, e o aviso diz isso como veio
+    const semCopia = Object.assign(new Error("Não consegui guardar a cópia em Versões anteriores. Nada foi apagado."), { code: "no_copy" });
+    const r = P(api({ erase: async () => Promise.reject(semCopia) }));
+    r._confirmErase();
+    await r._form.run();
+    assert.deepEqual([r.loaded, r.toasts.at(-1)], [0, "Não consegui guardar a cópia em Versões anteriores. Nada foi apagado."]);
   });
   it("a version kept before erasing says so", async () => {
     const p = P(api({ versions: async () => [{ name: "v", when: local(2026, 11, 2, 8, 0).getTime(), lists: 1, rules: 0, items: 3, reason: "antes-de-apagar" }] }));

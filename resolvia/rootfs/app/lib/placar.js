@@ -76,3 +76,29 @@ export class Placar {
     return p.participantes.find((x) => fold(x) === fold(name)) || null;
   }
 }
+
+// A revisão: concluir às 23h50 e desfazer às 00h10. A chave dos pontos leva o dia (resolvia|lista|uid|dia), e a de hoje
+// já não é a que a conclusão deu ontem: por uma hora, desfazer usa a chave dada (depois, a de hoje, como sempre).
+export const DESFAZER_MS = 60 * 60 * 1000;
+
+/** As chaves que as conclusões deram (por tarefa, "todo.x|uid"), na memória, por DESFAZER_MS. */
+export class ChavesDadas {
+  constructor(now = () => Date.now()) {
+    this.now = now;
+    this.dadas = new Map();
+  }
+
+  /** A conclusão da tarefa deu os pontos com `chave` (as velhas saem aqui). */
+  dar(tarefa, chave) {
+    const t = this.now();
+    for (const [k, v] of this.dadas) if (t - v.em >= DESFAZER_MS) this.dadas.delete(k);
+    this.dadas.set(tarefa, { chave, em: t });
+  }
+
+  /** A chave a desfazer: a da conclusão de há menos de uma hora; senão `hoje`, a de sempre. */
+  desfazer(tarefa, hoje) {
+    const d = this.dadas.get(tarefa);
+    this.dadas.delete(tarefa);
+    return d && this.now() - d.em < DESFAZER_MS ? d.chave : hoje;
+  }
+}

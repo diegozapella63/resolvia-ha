@@ -1508,6 +1508,11 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
       this._patchItem(list.id, key, { status: item.status });
       return;
     }
+    // os pontos de agora (a IA do CorrerIA pode ter posto ou tirado depois de a tela abrir): com os de antes, a tarefa
+    // que ganhou pontos pela IA era concluída sem eles; sem resposta, os de antes
+    const ptsAntes = this._pts;
+    await this._loadPoints();
+    if (!this._pts) this._pts = ptsAntes;
     const points = this._pointsOf(list.id, item.summary, item.uid);
     const mirrored = this._mirrored(list.id, item.uid);
     if (completing) {
@@ -2415,7 +2420,8 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
         if (f.extOrig) await this._setTaskExternal(list.id, item.summary, null);
         // the photos go along: first out of the task that leaves (the files stay while the other keeps them)
         if ((f.photos || []).length) await this._setTaskPhotos(target.id, summary, f.photos);
-        if ((f.photosOrig || []).length) await this._setTaskPhotos(list.id, item.summary, []);
+        // com o antes: a que chegou depois de a tela abrir (o CorrerIA) não é apagada
+        if ((f.photosOrig || []).length) await this._setTaskPhotos(list.id, item.summary, [], null, f.photosOrig);
         await this._call("remove_item", { item: [f.key] }, list.id);
         if (this._janelaSalvou(true, summary)) return;
         this._showToast(`Movido para ${clip(target.name, 28)}`);
@@ -2470,6 +2476,9 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
       this._janelaSalvou(false, "", () => this._openEdit(list, item));
       return;
     }
+    // a repetição sai junto (como no apagar_tarefa): a de uma concluída ficava, e a tarefa apagada voltava sozinha
+    const rule = this._ruleFor(list.id, item);
+    if (rule) await this._setRule(list.id, { uid: rule.uid, summary: rule.match || rule.summary, days: null });
     if (this._janelaSalvou(true, item.summary)) return;
     const due = parseDue(item.due);
     // Desfazer adds it again: only where the list takes new items
@@ -4651,7 +4660,7 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
       </div>
       <label class="field">
         <span class="flabel">${icon("pencil", "lbl-ic")}Nome</span>
-        <textarea rows="1" data-obrigatorio="name" aria-required="true" aria-invalid=${this._falta === "name" ? "true" : "false"} .value=${f.name} @input=${(e) => ((this._falta = ""), this._setForm({ name: e.target.value }))} @keydown=${(e) => e.key === "Enter" && !e.shiftKey && (e.preventDefault(), this._saveNovaLista())} placeholder="Nome da lista"></textarea>
+        <textarea rows="1" data-obrigatorio="name" aria-required="true" aria-invalid=${this._falta === "name" ? "true" : "false"} .value=${f.name} @input=${(e) => ((this._falta = ""), this._setForm({ name: e.target.value }))} @keydown=${(e) => e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && (e.preventDefault(), this._saveNovaLista())} placeholder="Nome da lista"></textarea>
       </label>
       <div class="field">
         <span class="flabel">${icon("palette", "lbl-ic")}Cor</span>
@@ -4794,7 +4803,7 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
         : nothing}
       <label class="field">
         <span class="flabel">${icon("pencil", "lbl-ic")}Item</span>
-        <textarea rows="2" data-obrigatorio="summary" aria-required="true" aria-invalid=${this._falta === "summary" ? "true" : "false"} .value=${f.summary} @input=${(e) => ((this._falta = ""), this._setForm({ summary: e.target.value }))} @keydown=${(e) => e.key === "Enter" && !e.shiftKey && (e.preventDefault(), this._saveItem())} placeholder="O que precisa ser resolvido?"></textarea>
+        <textarea rows="2" data-obrigatorio="summary" aria-required="true" aria-invalid=${this._falta === "summary" ? "true" : "false"} .value=${f.summary} @input=${(e) => ((this._falta = ""), this._setForm({ summary: e.target.value }))} @keydown=${(e) => e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && (e.preventDefault(), this._saveItem())} placeholder="O que precisa ser resolvido?"></textarea>
       </label>
       ${f.mode === "add" && this._canImport() ? nothing : this._renderPhotosField(f)}
       ${this._renderWhere(f)}
@@ -4984,7 +4993,7 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
               const dest = this._list(this._importListOf(it));
               return html`<div class="imp-row ${it.on ? "" : "off"} ${many || this._roomsOn() || this._equipsOn() ? "has-dest" : ""}">
               <button class="check ${it.on ? "on" : ""}" role="checkbox" aria-checked=${it.on ? "true" : "false"} aria-label="Incluir" @click=${() => this._setImportItem(i, { on: !it.on })}>${icon("check")}</button>
-              <textarea class="imp-text" rows="1" data-size="off" .value=${it.text} aria-label="Item" @keydown=${(e) => e.key === "Enter" && !e.shiftKey && e.preventDefault()} @input=${(e) => this._setImportItem(i, { text: e.target.value })}></textarea>
+              <textarea class="imp-text" rows="1" data-size="off" .value=${it.text} aria-label="Item" @keydown=${(e) => e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && e.preventDefault()} @input=${(e) => this._setImportItem(i, { text: e.target.value })}></textarea>
               <button class="icon-btn mini" aria-label="Remover" @click=${() => this._setForm({ items: f.items.filter((_, j) => j !== i) })}>${icon("x")}</button>
               ${many || this._roomsOn() || this._equipsOn()
                 ? html`<div class="imp-chips">
@@ -5102,7 +5111,7 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
       </div>
       <label class="field">
         <span class="flabel">${icon("pencil", "lbl-ic")}Nome</span>
-        <textarea rows="1" .value=${f.name} placeholder=${l.origName} @input=${(e) => this._setForm({ name: e.target.value })} @keydown=${(e) => e.key === "Enter" && !e.shiftKey && e.preventDefault()}></textarea>
+        <textarea rows="1" .value=${f.name} placeholder=${l.origName} @input=${(e) => this._setForm({ name: e.target.value })} @keydown=${(e) => e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && e.preventDefault()}></textarea>
       </label>
       <div class="field">
         <span class="flabel">${icon("palette", "lbl-ic")}Cor</span>

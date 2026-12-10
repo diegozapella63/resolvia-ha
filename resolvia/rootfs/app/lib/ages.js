@@ -6,12 +6,17 @@
 import fs from "node:fs";
 import path from "node:path";
 
+const pad = (n) => String(n).padStart(2, "0");
+const stamp = (d = new Date()) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+
 export class Ages {
   constructor({ dir, log }) {
     this.file = path.join(dir, "idades.json");
     this.log = log;
     this.map = {}; // entity_id -> {uid: first seen (ms)}
     this.timer = null;
+    this.bad = false; // o idades.json que não abre ainda está no lugar, sem cópia ao lado
+    let why = "";
     try {
       const raw = JSON.parse(fs.readFileSync(this.file, "utf8"));
       if (raw && typeof raw === "object" && raw.itens && typeof raw.itens === "object") {
@@ -21,10 +26,29 @@ export class Ages {
           for (const [uid, at] of Object.entries(uids)) if (Number.isFinite(at)) clean[uid] = at;
           this.map[id] = clean;
         }
-      }
-    } catch (e) {
-      /* first run */
+      } else why = "não é o arquivo das idades";
+    } catch (err) {
+      if (err.code !== "ENOENT") why = err.message; // sem o arquivo: a primeira vez
     }
+    // um arquivo que não abre (cortado, sem permissão) vai para o lado antes de a primeira gravação pôr outro no lugar
+    if (why) {
+      this.bad = true;
+      const kept = this._keepBad();
+      this.log.warn(`Não consegui ler ${this.file}: ${why}. ${kept ? `Ele ficou guardado em ${path.basename(kept)}.` : "Não deu para guardar uma cópia dele: nada é salvo por cima."}`);
+    }
+  }
+
+  /** Move o idades.json que não abre para o lado (idades.json.ilegivel-<data>); devolve o caminho, ou null. */
+  _keepBad() {
+    let name = `${this.file}.ilegivel-${stamp()}`;
+    for (let n = 2; fs.existsSync(name); n++) name = `${this.file}.ilegivel-${stamp()}-${n}`;
+    try {
+      fs.renameSync(this.file, name);
+    } catch (e) {
+      return null;
+    }
+    this.bad = false;
+    return name;
   }
 
   /** The current items of a list (from todo/item/subscribe). */
@@ -59,6 +83,10 @@ export class Ages {
   flush() {
     clearTimeout(this.timer);
     this.timer = null;
+    if (this.bad && !this._keepBad()) {
+      this.log.warn(`Não gravei ${this.file}: o arquivo que não abre ainda não foi guardado.`);
+      return;
+    }
     try {
       const tmp = `${this.file}.tmp`;
       fs.writeFileSync(tmp, JSON.stringify({ versao: 1, itens: this.map }));

@@ -202,6 +202,25 @@ describe("app-hass: reconnecting", () => {
     mock.timers.tick(1000);
     assert.equal(FakeWS.all.length, 3);
   });
+  it("revisão: what the screen already heard as «Sem conexão» never goes when the connection is back (concluir sem rede)", async () => {
+    const { hass, ws } = await start();
+    ws.drop();
+    // Ana conclui sem rede: a tela ouve a falha e desfaz a marca e os pontos
+    const concluir = hass.callWS({ type: "call_service", domain: "todo", service: "update_item", service_data: { item: "u1", status: "completed" } });
+    const novo = hass.callWS({ type: "call_service", domain: "todo", service: "add_item", service_data: { item: "Comprar pão" } });
+    hass.connection._send({ type: "solta", id: 999 }); // ninguém espera (nada a recusar): continua na fila
+    assert.equal(hass.connection.queue.length, 3);
+    mock.timers.tick(1000);
+    FakeWS.all.at(-1).drop(); // não abriu: cai
+    await assert.rejects(concluir, { code: "disconnected", message: "Sem conexão com o ResolvIA" });
+    await assert.rejects(novo, { code: "disconnected" });
+    assert.deepEqual(hass.connection.queue.map((q) => q.id), [999]);
+    mock.timers.tick(2000);
+    const ws3 = FakeWS.all.at(-1);
+    ws3.open();
+    assert.deepEqual(ws3.sent.map((m) => m.type), ["resolvia/subscribe_lists", "solta", "resolvia/bootstrap"], "nem o update_item nem o add_item");
+    assert.deepEqual(hass.connection.queue, []);
+  });
   it("a reload that fails after reconnecting waits for the next one", async () => {
     const { ws, last } = await start();
     ws.drop();

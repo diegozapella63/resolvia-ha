@@ -289,6 +289,29 @@ describe("repetitions", () => {
     assert.equal((await fetch(`${stack.appUrl}/api/photo/${b.file}`)).status, 404);
   });
 
+  it("revisão: a photo that came after the screen opened the task (the CorrerIA) is not deleted by the old screen", async () => {
+    const jpg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(300, 9), Buffer.from([0xff, 0xd9])]);
+    const up = async () => (await (await fetch(`${stack.appUrl}/api/photo`, { method: "POST", body: jpg, headers: { "content-type": "image/jpeg" } })).json()).file;
+    const [a, b, novo] = [await up(), await up(), await up()];
+    const existe = async (f) => (await fetch(`${stack.appUrl}/api/photo/${f}`)).status === 200;
+    try {
+      await c.call("resolvia/photos/set", { entity_id: CASA, summary: "Pintar o muro", photos: [a] });
+      // the screen opens the task with [a]; then the CorrerIA attaches «novo»
+      await c.call("resolvia/photos/set", { entity_id: CASA, summary: "Pintar o muro", photos: [a, novo] });
+      // the screen saves what it has: a went out, b came in; «novo» it never saw
+      let r = await c.call("resolvia/photos/set", { entity_id: CASA, summary: "Pintar o muro", photos: [b], antes: [a] });
+      assert.deepEqual(r.photos[CASA]["pintar o muro"], [b, novo]);
+      assert.deepEqual([await existe(a), await existe(b), await existe(novo)], [false, true, true], "only the one the screen took out goes");
+      // a rename with what the screen saw: the one that came with the old name goes along
+      r = await c.call("resolvia/photos/set", { entity_id: CASA, summary: "Pintar o muro branco", photos: [], previous_summary: "Pintar o muro", antes: [b] });
+      assert.deepEqual(r.photos[CASA], { "pintar o muro branco": [novo] });
+      assert.deepEqual([await existe(b), await existe(novo)], [false, true]);
+    } finally {
+      await c.call("resolvia/photos/set", { entity_id: CASA, summary: "Pintar o muro branco", photos: [] });
+      await c.call("resolvia/photos/set", { entity_id: CASA, summary: "Pintar o muro", photos: [] });
+    }
+  });
+
   it("Serviço externo: set, renamed, cleared; the CronologIA taking a task over removes it", async () => {
     let r = await c.call("resolvia/external/set", { entity_id: CASA, summary: "Trocar o chuveiro", value: "Eletricista" });
     assert.deepEqual(r.ext, { [CASA]: { "trocar o chuveiro": "Eletricista" } });

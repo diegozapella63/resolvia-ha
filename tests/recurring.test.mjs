@@ -431,6 +431,47 @@ describe("tick: bringing tasks back", () => {
     assert.equal("retry_at" in r, false);
   });
 
+  it("revisão: an add_item that times out but was created is not created again on the retry", async () => {
+    const r = completed();
+    const s = setup({ rules: { r1: r }, now: new Date(due), features: F.CREATE | F.DELETE });
+    s.ha.send = async (msg) => {
+      s.calls.push(msg);
+      if (msg.service === "add_item") throw new Error("Home Assistant não respondeu em 30 s"); // mas criou
+    };
+    s.rec.items.set("todo.casa", [item({ status: "completed" })]);
+    s.rec.tick();
+    await flushPromises();
+    await flushPromises();
+    assert.equal(r.retry_at, due + 5 * MIN);
+    // the item made by that add_item arrives with the list: the rule takes it
+    s.rec.process("todo.casa", [item({ uid: "novo" })]);
+    assert.deepEqual([r.uid, r.match, r.reopen_at, "retry_at" in r], ["novo", null, null, false]);
+    s.clock.t = due + 5 * MIN;
+    s.rec.tick();
+    await flushPromises();
+    assert.deepEqual(s.calls.map((c) => c.service), ["remove_item", "add_item"], "no second add_item");
+    // not created after all: the retry creates it, once
+    const r2 = completed();
+    const t = setup({ rules: { r1: r2 }, now: new Date(due), features: F.CREATE | F.DELETE });
+    let falha = true;
+    t.ha.send = async (msg) => {
+      t.calls.push(msg);
+      if (msg.service === "add_item" && falha) throw new Error("HA busy");
+    };
+    t.rec.items.set("todo.casa", [item({ status: "completed" })]);
+    t.rec.tick();
+    await flushPromises();
+    await flushPromises();
+    t.rec.process("todo.casa", []); // the completed one went, nothing new
+    assert.deepEqual([r2.uid, r2.match, r2.reopen_at], [null, "Regar as plantas", due], "still waiting, by the name");
+    falha = false;
+    t.clock.t = due + 5 * MIN;
+    t.rec.tick();
+    await flushPromises();
+    assert.deepEqual(t.calls.map((c) => c.service), ["remove_item", "add_item", "add_item"]);
+    assert.equal(r2.reopen_at, null);
+  });
+
   it("does not reopen the same rule twice while a call is running", async () => {
     let release;
     const r = completed();

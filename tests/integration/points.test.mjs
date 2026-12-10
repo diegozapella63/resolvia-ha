@@ -84,6 +84,14 @@ describe("points on", () => {
     assert.deepEqual(await stranger.call("resolvia/points/done", { entity_id: CASA, uid: MIRRORED, summary: "Rotina", done: true }), { ask: true, points: 7, participantes: ["Ana", "José"] });
   });
 
+  it("revisão: undoing takes back the key the completion gave (concluída 23h50, desfeita 00h10: ChavesDadas)", async () => {
+    const dada = await ana.call("resolvia/points/done", { entity_id: CASA, uid: "u77", summary: "Pagar conta de luz", done: true });
+    const n = (await events()).length;
+    const out = await ana.call("resolvia/points/done", { entity_id: CASA, uid: "u77", summary: "Pagar conta de luz", done: false });
+    assert.equal(out.key, dada.key);
+    assert.deepEqual(await lastEvent(n + 1), { acao: "desfazer", chave: dada.key, origem: "ResolvIA" });
+  });
+
   it("a task without points gives nothing and fires nothing", async () => {
     const n = (await events()).length;
     assert.deepEqual(await ana.call("resolvia/points/done", { entity_id: CASA, uid: "u8", summary: "Passar pano na casa", done: true }), { points: 0 });

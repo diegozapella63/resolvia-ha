@@ -73,12 +73,13 @@ export function dueText(due, now) {
   return { text: `${WEEK[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}${d.getFullYear() !== new Date(now).getFullYear() ? ` ${d.getFullYear()}` : ""}${time}`, late: false, days };
 }
 
-const every = (days) => (days === 1 ? "todo dia" : days === 7 ? "toda semana" : days === 14 ? "a cada 2 semanas" : days === 30 ? "todo mês" : `a cada ${days} dias`);
+// repeat: the days, or already the words of the rule (the fixed ones: «toda segunda», «todo dia 5»)
+const every = (days) => (typeof days === "string" ? days : days === 1 ? "todo dia" : days === 7 ? "toda semana" : days === 14 ? "a cada 2 semanas" : days === 30 ? "todo mês" : `a cada ${days} dias`);
 
 /**
  * What is pending. lists: [{id, name, owner, hidden, due, color}] (due: its dates are deadlines), all of them;
  * items: Map list id -> HA items; pick: a marked list id (a hidden one is not offered), or "" for all the marked ones; extra(listId, item):
- * {repeat, points, rooms, equips, external}, only what is on.
+ * {repeat (days or words), points, rooms, equips, external}, only what is on.
  */
 export function pendencias({ lists = [], items = new Map(), pick = "", now = Date.now(), extra = () => ({}) }) {
   const marked = lists.filter((l) => !l.hidden);

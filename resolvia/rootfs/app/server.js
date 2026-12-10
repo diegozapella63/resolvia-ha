@@ -16,14 +16,14 @@ import { Store, datesInfo, taskKey, PHOTO_RE, photoList } from "./lib/store.js";
 import { TaskSensors } from "./lib/sensors.js";
 import { pendencias, reportHtml, reportPdf, pdfName, listLooks } from "./lib/report.js";
 import { Recurring } from "./lib/recurring.js";
-import { intervalo } from "./lib/repete.js";
+import { intervalo, rotulo } from "./lib/repete.js";
 import { AI, comLembrancas } from "./lib/ai.js";
 import * as memoriaIa from "./lib/memoria-ia.js";
 import { csp } from "./lib/seguranca.js";
 import { AiUsage } from "./lib/usage.js";
 import { Ages } from "./lib/ages.js";
 import { Restore } from "./lib/restore.js";
-import { Placar } from "./lib/placar.js";
+import { Placar, ChavesDadas } from "./lib/placar.js";
 import { Inventario } from "./lib/inventario.js";
 import { Voice, readRaw, MAX_VOICE_BYTES } from "./lib/voice.js";
 import { snapshot, toCSV, backupZip, parseImport, Backups, listVersions, readVersion, fileStamp } from "./lib/data.js";
@@ -231,6 +231,9 @@ const today = () => {
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 };
 
+// the keys the completions gave, for an hour: undoing after midnight takes back the points of yesterday's key
+const chavesDadas = new ChavesDadas();
+
 /** Points to the CronologIA scoreboard (it listens to this event). */
 async function sendPoints(data) {
   await ha.send({ type: "fire_event", event_type: "cronologia_pontos", event_data: { ...data, origem: "ResolvIA" } });
@@ -273,13 +276,17 @@ function pointsPlan(msg) {
 /** Completing or reopening a task, for the scoreboard of the CronologIA (the screen and the CorrerIA): see pointsPlan. */
 async function pointsDone(msg) {
   const plan = pointsPlan(msg);
+  const tarefa = `${msg.entity_id}|${msg.uid}`;
   if (plan.undo) {
-    await sendPoints({ acao: "desfazer", chave: plan.undo });
-    return { points: 0, key: plan.undo };
+    // a chave que a conclusão deu (concluída às 23h50, desfeita às 00h10: a de hoje é outra)
+    const chave = chavesDadas.desfazer(tarefa, plan.undo);
+    await sendPoints({ acao: "desfazer", chave });
+    return { points: 0, key: chave };
   }
   if (!plan.who) return plan;
   const { mirrored, ...out } = plan;
   await sendPoints({ acao: "somar", chave: plan.key, quem: plan.who, pontos: plan.points, titulo: String(msg.summary || "Tarefa").slice(0, 120) });
+  chavesDadas.dar(tarefa, plan.key);
   log.info(`+${plan.points} para ${plan.who}: ${msg.summary}${mirrored ? " (CronologIA)" : ""}`);
   return out;
 }
@@ -992,8 +999,17 @@ class Session {
         return this.result(id, { photos: store.photos });
 
       case "resolvia/photos/set": {
-        const files = photoList(msg.photos).filter((f) => fs.existsSync(path.join(PHOTO_DIR, f)));
-        sweepPhotos(store.setPhotos(msg.entity_id, String(msg.summary || ""), files, msg.previous_summary == null ? null : String(msg.previous_summary)));
+        const summary = String(msg.summary || "");
+        const previous = msg.previous_summary == null ? null : String(msg.previous_summary);
+        let files = photoList(msg.photos).filter((f) => fs.existsSync(path.join(PHOTO_DIR, f)));
+        // antes: as fotos que a tela via ao abrir a tarefa. A que chegou depois (a anexar_foto do CorrerIA) a tela não
+        // tirou: fica, no fim (antes, a tela velha a mandava embora e o sweepPhotos apagava o arquivo)
+        if (Array.isArray(msg.antes)) {
+          const viu = new Set(photoList(msg.antes));
+          const tem = [...store.photosFor(msg.entity_id, summary), ...(previous != null ? store.photosFor(msg.entity_id, previous) : [])];
+          files = photoList([...files, ...tem.filter((f) => !viu.has(f))]);
+        }
+        sweepPhotos(store.setPhotos(msg.entity_id, summary, files, previous));
         return this.result(id, { photos: store.photos });
       }
 
@@ -1384,7 +1400,8 @@ async function handleReport(url, res, pdf = false) {
   const extra = (listId, i) => {
     const rule = repeatOn ? rules.find((r) => r.entity_id === listId && ((r.uid && r.uid === i.uid) || (!r.uid && r.match === i.summary))) : null;
     return {
-      repeat: rule ? rule.days : 0,
+      // as palavras (rotulo): as fixas (toda segunda, todo dia 5) não têm days, e o relatório não dizia que repetem
+      repeat: rule ? rotulo(rule) : "",
       points: app.points_on ? store.pointsFor(listId, i.summary) : 0,
       rooms: roomsOn() ? store.roomsFor(listId, i.summary).map((id) => inventario.nameOf(id)).filter(Boolean) : [],
       equips: itemsOn() ? store.equipsFor(listId, i.summary).map(itemName).filter(Boolean) : [],

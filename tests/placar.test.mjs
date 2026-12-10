@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { Placar } from "../resolvia/rootfs/app/lib/placar.js";
+import { Placar, ChavesDadas, DESFAZER_MS } from "../resolvia/rootfs/app/lib/placar.js";
 import { tmpDir } from "./_helpers.mjs";
 
 const NOW = Date.UTC(2026, 10, 2, 15, 0, 0);
@@ -127,5 +127,26 @@ describe("Placar helpers (use the current time)", () => {
     assert.equal(p.mirrored("todo.casa", "nada"), null);
     assert.equal(p.mirrored("todo.outra", "uid-1"), null);
     assert.equal(placar(null).p.mirrored("todo.casa", "uid-1"), null);
+  });
+});
+
+describe("revisão: the key of the points to undo (concluir 23h50, desfazer 00h10)", () => {
+  it("within an hour, the key the completion gave; after it, today's key, as always", () => {
+    const relogio = { t: new Date(2026, 10, 2, 23, 50).getTime() };
+    const c = new ChavesDadas(() => relogio.t);
+    assert.equal(DESFAZER_MS, HOUR);
+    c.dar("todo.casa|u1", "resolvia|todo.casa|u1|2026-11-02");
+    relogio.t += 20 * 60_000; // 00h10 do dia 3
+    assert.equal(c.desfazer("todo.casa|u1", "resolvia|todo.casa|u1|2026-11-03"), "resolvia|todo.casa|u1|2026-11-02");
+    assert.equal(c.desfazer("todo.casa|u1", "resolvia|todo.casa|u1|2026-11-03"), "resolvia|todo.casa|u1|2026-11-03", "undone once: then today's");
+    c.dar("todo.casa|u2", "resolvia|todo.casa|u2|2026-11-03");
+    relogio.t += HOUR;
+    assert.equal(c.desfazer("todo.casa|u2", "hoje"), "hoje", "an hour later: today's key");
+    // the old ones go when another is given
+    c.dar("todo.casa|u3", "k3");
+    relogio.t += HOUR;
+    c.dar("todo.casa|u4", "k4");
+    assert.deepEqual([...c.dadas.keys()], ["todo.casa|u4"]);
+    assert.equal(typeof new ChavesDadas().now(), "number");
   });
 });

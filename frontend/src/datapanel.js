@@ -133,7 +133,8 @@ export const DataMixin = (Base) =>
             this._haptic("warning");
             this._showToast("Pronto: começando do zero. A cópia está em Versões anteriores.");
           } catch (err) {
-            this._showToast(`Não consegui apagar. ${err.message}`);
+            // sem a cópia, o servidor não apaga nada e diz por quê (no_copy)
+            this._showToast(err.code === "no_copy" ? err.message : `Não consegui apagar. ${err.message}`);
           }
         },
       });

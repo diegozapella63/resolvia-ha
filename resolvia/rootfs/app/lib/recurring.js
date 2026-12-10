@@ -254,9 +254,11 @@ export class Recurring extends EventEmitter {
         const data = { item: rule.summary, ...this._dueFields(features, item, rule) };
         if (rule.description && has(features, F.DESCRIPTION)) data.description = rule.description;
         if (item && has(features, F.DELETE)) await call("remove_item", { item: [rule.uid] });
-        await call("add_item", data);
+        // pelo nome desde já: o add_item que passa dos 30 s pode ter criado o item; ele chega pelo process e a regra fica
+        // com ele (antes, a nova tentativa, 5 minutos depois, criava outro)
         rule.uid = null;
         rule.match = rule.summary;
+        await call("add_item", data);
         created = true;
       } else {
         this.log.warn(`A lista ${rule.entity_id} não permite reabrir "${rule.summary}"`);

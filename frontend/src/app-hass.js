@@ -26,7 +26,7 @@ class AppConnection {
       const again = this.everOpened;
       this.everOpened = true;
       for (const sub of this.subs) this._startSub(sub);
-      for (const q of this.queue.splice(0)) ws.send(q);
+      for (const q of this.queue.splice(0)) ws.send(q.text);
       if (this.onStatus) this.onStatus(true);
       if (again) for (const f of this.reconnectHandlers) f();
     };
@@ -56,6 +56,9 @@ class AppConnection {
       const was = this.open;
       this.open = false;
       this.byId.clear();
+      // o que esperava na fila e a tela já ouviu como falha («Sem conexão») nunca vai depois, quando a conexão volta
+      // (concluir sem rede: a tela desfazia a marca e os pontos, e o update_item ia depois; o add_item ia em dobro)
+      this.queue = this.queue.filter((q) => !this.pending.has(q.id));
       for (const [, p] of this.pending) {
         const err = new Error("Sem conexão com o ResolvIA");
         err.code = "disconnected";
@@ -75,7 +78,7 @@ class AppConnection {
   _send(obj) {
     const text = JSON.stringify(obj);
     if (this.open) this.ws.send(text);
-    else this.queue.push(text);
+    else this.queue.push({ id: obj.id, text });
   }
 
   sendMessagePromise(msg) {

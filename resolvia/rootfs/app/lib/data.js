@@ -10,6 +10,7 @@ import { rotulo } from "./repete.js";
 
 const pad = (n) => String(n).padStart(2, "0");
 const BACKUP_RE = /^resolvia-[\w-]+\.zip$/;
+export const MAX_BACKUPS = 10; // Backup na pasta share: os últimos 10 (o PADROES.md)
 export const VERSION_RE = /^resolvia-(\d{8})-(\d{6})(\d{3})?-?([\w-]*)\.json$/;
 
 export const fileStamp = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;
@@ -179,6 +180,14 @@ export class Backups {
     let name = `resolvia-${fileStamp()}.zip`;
     for (let n = 2; fs.existsSync(path.join(this.dir, name)); n++) name = `resolvia-${fileStamp()}-${n}.zip`;
     fs.writeFileSync(path.join(this.dir, name), zip);
+    // ficam os últimos 10 (o PADROES.md); os mais velhos saem (cada um leva as fotos: a pasta share enchia)
+    for (const old of this.list().backups.filter((b) => b.name !== name).slice(MAX_BACKUPS - 1)) {
+      try {
+        fs.rmSync(path.join(this.dir, old.name), { force: true });
+      } catch (e) {
+        /* fica para o próximo */
+      }
+    }
     return { name, folder: this.folderLabel };
   }
 

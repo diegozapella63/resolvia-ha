@@ -78,10 +78,16 @@ describe("photos: the field of the item sheet", () => {
     await p._saveTaskPhotos("todo.casa", "x", { photos: [A], photosOrig: [A] });
     assert.equal(p.hass.calls.length, 0, "the same: nothing sent");
     await p._saveTaskPhotos("todo.casa", "x", { photos: [A, B], photosOrig: [A] });
-    assert.deepEqual(p.hass.calls.pop(), { type: "resolvia/photos/set", entity_id: "todo.casa", summary: "x", photos: [A, B] });
+    // revisão: with what the screen saw (antes): a photo that came after it (the CorrerIA) the server keeps
+    assert.deepEqual(p.hass.calls.pop(), { type: "resolvia/photos/set", entity_id: "todo.casa", summary: "x", photos: [A, B], antes: [A] });
     assert.deepEqual(p._photosOf("todo.casa", "x"), [A, B]);
     await p._saveTaskPhotos("todo.casa", "novo", { photos: [A], photosOrig: [A] }, "x");
-    assert.deepEqual(p.hass.calls.pop(), { type: "resolvia/photos/set", entity_id: "todo.casa", summary: "novo", photos: [A], previous_summary: "x" });
+    assert.deepEqual(p.hass.calls.pop(), { type: "resolvia/photos/set", entity_id: "todo.casa", summary: "novo", photos: [A], previous_summary: "x", antes: [A] });
+    // revisão: renamed without photos on the screen, it still goes: the ones that came with the old name go along
+    await p._saveTaskPhotos("todo.casa", "novo", { photos: [], photosOrig: [] }, "x");
+    assert.deepEqual(p.hass.calls.pop(), { type: "resolvia/photos/set", entity_id: "todo.casa", summary: "novo", photos: [], previous_summary: "x", antes: [] });
+    await p._setTaskPhotos("todo.casa", "x", [A]);
+    assert.deepEqual(p.hass.calls.pop(), { type: "resolvia/photos/set", entity_id: "todo.casa", summary: "x", photos: [A] }, "without antes: as before");
     const q = panel({}, { "resolvia/photos/set": new Error("sem espaço") });
     await q._setTaskPhotos("todo.casa", "x", [A]);
     assert.deepEqual(q.toasts, ["sem espaço"]);
