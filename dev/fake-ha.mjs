@@ -11,6 +11,8 @@ const TOKEN = process.env.FAKE_HA_TOKEN || "dev";
 // The app writes photos here (same folder Home Assistant sees as /media).
 const MEDIA_DIR = process.env.FAKE_MEDIA_DIR || process.env.MEDIA_DIR || "./.data/media";
 const WITH_AI = process.env.FAKE_HA_NO_AI !== "1";
+// enquanto este arquivo existe, a IA não responde (o teste segura a IA; o Windows não tem o SIGSTOP)
+const HOLD = process.env.FAKE_HOLD_FILE || "";
 const aiCalls = [];
 const firedEvents = [];
 // Avisar o que vence hoje: two people with the app Home Assistant on their phones (FAKE_NO_PHONES=1: none)
@@ -299,6 +301,7 @@ class Conn {
       this.send({ type: "auth_invalid", message: "Invalid access token" });
       return this.ws.close();
     }
+    if (HOLD && msg.type === "call_service" && msg.domain === "ai_task" && fs.existsSync(HOLD)) return void setTimeout(() => this.onMessage(msg), 20);
     const ok = (result = null) => this.send({ id: msg.id, type: "result", success: true, result });
     try {
       if (FAILS.has(msg.type)) fail("home_assistant_error", `Falha simulada em ${msg.type}`);

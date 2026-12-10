@@ -42,7 +42,7 @@ describe("correria: helpers", () => {
     const f = path.join(dir, "x", "integracao.json");
     writePrivate(f, "{}");
     assert.equal(fs.readFileSync(f, "utf8"), "{}");
-    assert.equal(mode(f), 0o600);
+    if (process.platform !== "win32") assert.equal(mode(f), 0o600);
     assert.deepEqual(fs.readdirSync(path.dirname(f)), ["integracao.json"], "no temp file left");
     const k = keyIn(path.join(dir, "k.key"));
     assert.equal(keyIn(path.join(dir, "k.key")), k);
@@ -57,7 +57,7 @@ describe("correria: the key and the file", () => {
     const { c, keyFile, dir } = make();
     const k = c.chave();
     assert.match(k, /^[A-Za-z0-9_-]{43}$/);
-    assert.equal(mode(keyFile), 0o600);
+    if (process.platform !== "win32") assert.equal(mode(keyFile), 0o600);
     assert.equal(c.chave(), k);
     const again = other(dir);
     assert.equal(again.chave(), k);
@@ -90,7 +90,7 @@ describe("correria: the key and the file", () => {
       gravado_em: "x",
     });
     assert.match(j.gravado_em, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/);
-    assert.equal(mode(file), 0o600);
+    if (process.platform !== "win32") assert.equal(mode(file), 0o600);
     assert.deepEqual(fs.readdirSync(path.dirname(file)), ["correria.json"], "no temp file left");
     state.on = false;
     assert.equal(c.publish(), false);

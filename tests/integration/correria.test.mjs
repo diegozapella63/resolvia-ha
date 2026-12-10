@@ -69,10 +69,10 @@ describe("CorrerIA on", () => {
     // 2.126.0: os novos (o Adicionar do CorrerIA) depois do endereço; a tela só depois de o app ser aberto pelo ingress
     assert.deepEqual(Object.keys(j), ["app", "nome", "assunto", "url", "ip_url", "novos", "chave", "versao", "ferramentas", "gravado_em"]);
     assert.deepEqual([j.app, j.nome, j.url, j.ip_url, j.versao, j.ferramentas], ["resolvia", "ResolvIA", "http://resolvia.local:8099", null, APP_VERSION, ROUTE]);
-    assert.equal(fs.statSync(file()).mode & 0o777, 0o600);
+    if (process.platform !== "win32") assert.equal(fs.statSync(file()).mode & 0o777, 0o600);
     const keyFile = path.join(stack.dirs.data, "correria.key");
     assert.equal(fs.readFileSync(keyFile, "utf8"), j.chave);
-    assert.equal(fs.statSync(keyFile).mode & 0o777, 0o600);
+    if (process.platform !== "win32") assert.equal(fs.statSync(keyFile).mode & 0o777, 0o600);
     assert.ok(j.chave.length >= 43);
   });
 

@@ -180,8 +180,15 @@ export class Stack {
   }
 
   async startFake() {
-    this.fake = new Proc("fake-ha", FAKE_HA, { ...this.baseEnv(), FAKE_HA_PORT: String(this.haPort), FAKE_HA_TOKEN: TOKEN, FAKE_MEDIA_DIR: this.dirs.media, __CWD: this.root, ...this.fakeEnv });
+    this.fake = new Proc("fake-ha", FAKE_HA, { ...this.baseEnv(), FAKE_HA_PORT: String(this.haPort), FAKE_HA_TOKEN: TOKEN, FAKE_MEDIA_DIR: this.dirs.media, FAKE_HOLD_FILE: path.join(this.root, "segura-ia"), __CWD: this.root, ...this.fakeEnv });
     await this.fake.waitLine(/fake Home Assistant on/);
+  }
+
+  /** on: the fake holds every AI call until off (the FAKE_HOLD_FILE file). */
+  holdAI(on) {
+    const f = path.join(this.root, "segura-ia");
+    if (on) fs.writeFileSync(f, "");
+    else fs.rmSync(f, { force: true });
   }
 
   /** Home Assistant restarts (the fake starts again with its first lists), on the same port. pause: ms it stays down. */
@@ -212,6 +219,8 @@ export class Stack {
   /** Stops the app (SIGTERM: it saves what it has) and starts it again on the same folders and port. */
   async restartApp() {
     for (const c of this.clients.splice(0)) c.close();
+    // no Windows, o kill encerra o app na hora, sem o SIGTERM: antes, espera as gravações adiadas (400 ms; as idades, 2 s)
+    if (process.platform === "win32") await new Promise((r) => setTimeout(r, 2500));
     await this.app.stop();
     await this.startApp();
   }

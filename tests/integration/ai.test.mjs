@@ -150,8 +150,8 @@ describe("with the fake AI", () => {
     it("two screens asking at the same time share one AI call ('Pensando…' while it runs)", async () => {
       const before = stack.fake.count(/fake AI call/);
       const other = await stack.client();
-      // Home Assistant frozen: the first run cannot finish before the second request is in
-      stack.fake.child.kill("SIGSTOP");
+      // the AI held: the first run cannot finish before the second request is in
+      stack.holdAI(true);
       let a;
       let b;
       try {
@@ -161,7 +161,7 @@ describe("with the fake AI", () => {
         assert.equal((await c.call("resolvia/suggest/get")).busy, true);
         assert.equal((await other.call("resolvia/suggest/get")).busy, true);
       } finally {
-        stack.fake.child.kill("SIGCONT");
+        stack.holdAI(false);
       }
       const [ra, rb] = await Promise.all([a, b]);
       assert.deepEqual(ra, rb);
