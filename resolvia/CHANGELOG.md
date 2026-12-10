@@ -1,5 +1,20 @@
 # Mudanças
 
+## 2.148.13
+
+- Se o arquivo das tarefas não abre (cortado, sem permissão), ele fica guardado ao lado e o app abre com a versão anterior mais nova. Antes, o app começava vazio e gravava por cima.
+- **Começar do zero** só apaga depois de guardar a cópia em **Versões anteriores**. Sem a cópia, nada é apagado e o app diz o porquê.
+- Concluir sem conexão não manda mais a tarefa depois, quando a conexão volta: a tela já tinha avisado «Sem conexão».
+- Uma foto que o CorrerIA pôs numa tarefa enquanto ela estava aberta na tela não some ao salvar.
+- Concluir ou desmarcar uma tarefa usa os pontos de agora, também os que a IA mudou depois de a tela abrir.
+- Desmarcar logo depois da meia-noite uma tarefa concluída antes dela tira os pontos certos.
+- O **Backup na pasta share** guarda os últimos 10.
+- Com o teclado ainda compondo a palavra (acentos, sugestões), o Enter não salva nem envia.
+- Uma repetição que demorou a criar a tarefa não cria outra igual.
+- Apagar uma tarefa pela tela tira também a repetição dela.
+- O Relatório diz as repetições fixas («toda segunda», «todo dia 5»).
+- A Memória da IA não grava por cima de um arquivo que não abriu. Um .zip maior do que diz ser é recusado no Importar.
+
 ## 2.148.12
 
 - O arrastar para concluir saiu: arrastar para o lado em cima das tarefas volta a trocar de aba.
