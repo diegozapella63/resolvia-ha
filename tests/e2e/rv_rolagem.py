@@ -59,7 +59,11 @@ async def main():
                 e = await pg.evaluate(ESTADO)
                 check(e and e["visivel"] and e["nome"] == "Ir para o começo" and round(e["w"]) == 44 and round(e["h"]) == 44, f"{w} › {tela}: after scrolling, the «Ir para o começo» of 44 px ({e})")
                 await pg.screenshot(path=f"{SP}/shots/rv_rolagem_{w}_{'cfg' if tela.startswith('C') else 'rel'}.png")
-                await a.locator("main > .mwg-topo").click(); await pg.wait_for_timeout(900)
+                await a.locator("main > .mwg-topo").click()
+                try:  # a volta é suave (smooth): no GitHub, mais lenta que 900 ms
+                    await pg.wait_for_function("() => document.querySelector('resolvia-panel').renderRoot.querySelector('main').scrollTop < 2", timeout=5000)
+                except Exception:
+                    pass
                 e = await pg.evaluate(ESTADO)
                 check(e and e["topo"] < 2, f"{w} › {tela}: the tap goes back to the top ({e and e['topo']})")
             # F1: the Procurar of the Configurações

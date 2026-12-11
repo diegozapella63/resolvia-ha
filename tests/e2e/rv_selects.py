@@ -111,6 +111,7 @@ async def main():
             check(prefs().get("voice_engine") in (None, ""), f"{scheme}: automatic again")
             # ---- the report (2.124.0: a tela do app, com a lista na .rep-tools): the same sheet, no hidden lists
             await a.locator(".tab", has_text="Mais").click(); await pg.wait_for_timeout(400)
+            await pg.evaluate("localStorage.setItem('resolvia.relatorioItens', 'true')")  # 2.149.0: o Mostrar itens começa desligado
             await a.locator(".more-row", has_text="Relatório de pendências").click()
             await pg.locator("rel-corpo main > section").first.wait_for()
             rsel = a.locator(".rep-tools select")
