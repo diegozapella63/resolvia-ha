@@ -5111,12 +5111,18 @@ export const styles = css`
 
   /* 2.124.0 (o dono: "pq o relatório do inventaria trás e deixa o menu lateral…"; "Igual ao InventarIA"): a tela do
      Relatório, como a do InventarIA: a lista e o Baixar PDF lado a lado, e o relatório embaixo (o <rel-corpo>) */
+  /* 2.150.0 (o dono, com os prints do Relatório daqui e do CorrerIA: "veja o relatório do correria os campos se expandem na
+     largura… faz igual do correria que ficou top"): as escolhas num cartão (.panel.rep-tools), na largura toda dele, sem o
+     limite de 280 px de cada uma */
   .rep-tools {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 18px 8px;  /* 2.138.0: um embaixo do outro, 18 px, como entre os blocos (o PADROES.md, «Espaçamentos») */
+    gap: 10px;
     margin: 0;
-    max-width: 560px;
+  }
+  .panel.rep-tools {
+    padding: 14px;
+    margin: 0;
   }
   .rep-tools .btn {
     justify-content: center;
@@ -5150,7 +5156,6 @@ export const styles = css`
   @media (min-width: 1000px) {
     .rep-tools {
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      max-width: 856px;
     }
     .rep-tools .select {
       grid-column: auto;

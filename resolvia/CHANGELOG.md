@@ -1,5 +1,10 @@
 # Mudanças
 
+## 2.150.0
+
+- **Gráficos**: no alto, o cartão **Resumo**, como nos outros apps: quantas pendentes (e em quantas listas), quantas concluídas e, com **Controlar prazos**, as atrasadas e as de hoje. Ele fecha num toque no título, como os outros cartões.
+- **Relatório**: a escolha da lista, o **Mostrar itens** e o **Baixar PDF** ficam num cartão, na largura toda: os campos crescem com a tela, como no CorrerIA.
+
 ## 2.149.0
 
 - **Relatório**: a chave **Mostrar itens** fica em cima, ao lado do **Baixar PDF**, desligada de início. Desligada, o relatório e o PDF ficam com o cabeçalho, os números e os gráficos; o aparelho guarda a escolha.

@@ -59,7 +59,7 @@ const share = (n, of) => (n && of ? Math.max(1, Math.round((n / of) * 100)) : 0)
  * lists [{id, name, color, icon, items, pending, noDue}]; due: Controlar prazos on;
  * rooms [{id, nome}] / equips [{id, nome, comodo, room}] (null when off); roomsOf, equipsOf and extOf
  * read a task (listId, summary). A task with several equipments counts for each one, and for each of
- * their rooms (once per room). Returns {pending, lists, rooms, equips, due, ext}: null for a chart that
+ * their rooms (once per room). Returns {pending, done, lists, rooms, equips, due, ext}: null for a chart that
  * is off or has nothing to show.
  */
 export function summarize({ lists = [], due = true, rooms = null, equips = null, roomsOf = () => [], equipsOf = () => [], extOf = () => null, now = new Date() } = {}) {
@@ -71,6 +71,7 @@ export function summarize({ lists = [], due = true, rooms = null, equips = null,
   const parts = Object.fromEntries(DUE_PARTS.map((p) => [p.key, 0]));
   const add = (m, k) => m.set(k, (m.get(k) || 0) + 1);
   let pending = 0;
+  let done = 0;
   let noRoom = 0;
   let noEquip = 0;
   let house = 0;
@@ -80,6 +81,7 @@ export function summarize({ lists = [], due = true, rooms = null, equips = null,
     const open = (l.items || []).filter((i) => !isDone(i));
     const n = l.items ? open.length : Number(l.pending) || 0;
     pending += n;
+    done += (l.items || []).length - open.length;
     const withDue = due && !l.noDue;
     if (withDue && open.length) dated = true;
     for (const i of open) {
@@ -109,6 +111,7 @@ export function summarize({ lists = [], due = true, rooms = null, equips = null,
   });
   return {
     pending,
+    done,
     lists: rank(perList),
     rooms: rooms ? { rows: rank(rooms.map((r) => ({ id: r.id, name: r.nome, n: perRoom.get(r.id) || 0 }))), none: noRoom } : null,
     equips: equips ? { rows: rank(equips.map((e) => ({ id: e.id, name: e.nome, room: e.room || "", n: perEquip.get(e.id) || 0 }))), none: noEquip } : null,
@@ -166,6 +169,36 @@ export const ChartsMixin = (Base) =>
       return html`<div class="panel g-panel" id="g-${key}">
         <div class="mais-head"><span class="mais-ic" aria-hidden="true">${icon(ic)}</span><h2>${title}</h2></div>
         ${body}
+      </div>`;
+    }
+
+    /**
+     * 2.150.0 (o dono, com o print dos Gráficos: "no gráfico do resolvia faltou um resumo, igual dos outros apps"): o cartão
+     * Resumo no alto, na largura toda, com os números (os .g-kpis da CronologIA e do MemorIA): as pendentes, as concluídas e,
+     * com o Controlar prazos, as atrasadas e as de hoje; sem ele, as listas e, havendo, o Serviço externo.
+     */
+    _gResumo(s) {
+      const tot = s.pending + s.done;
+      const parte = (k) => ((s.due || []).find((p) => p.key === k) || { n: 0 }).n;
+      const listas = this._visible().length;
+      const kpis = [
+        { n: s.pending, t: s.pending === 1 ? "Pendente" : "Pendentes", sub: `em ${plural(s.lists.length, "lista", "listas")}` },
+        { n: s.done, t: s.done === 1 ? "Concluída" : "Concluídas", sub: s.done && tot ? `${Math.round((s.done / tot) * 100)}% do total` : "Nenhuma ainda" },
+        ...(this._dueOn()
+          ? [
+              { n: parte("late"), t: parte("late") === 1 ? "Atrasada" : "Atrasadas", sub: "Passaram do prazo", cls: parte("late") ? "late" : "" },
+              { n: parte("today"), t: "Para hoje", sub: "Vencem hoje" },
+            ]
+          : [
+              { n: listas, t: listas === 1 ? "Lista" : "Listas", sub: "Na tela" },
+              ...(s.ext ? [{ n: s.ext.ext, t: "Serviço externo", sub: "Quem é de fora" }] : []),
+            ]),
+      ];
+      return html`<div class="panel g-panel g-full" id="g-resumo">
+        <div class="mais-head"><span class="mais-ic" aria-hidden="true">${icon("chart-column")}</span><h2>Resumo</h2></div>
+        <div class="g-kpis" style="--k:${kpis.length}">
+          ${kpis.map((k) => html`<div class="g-kpi ${k.cls || ""}"><b>${k.n}</b><span>${k.t}</span><small>${k.sub}</small></div>`)}
+        </div>
       </div>`;
     }
 
@@ -267,6 +300,7 @@ export const ChartsMixin = (Base) =>
         ${this._renderPageHead("Gráficos", status, "lateral")}
         ${s.pending
           ? html`${this._dobrarTudo(".g-grid > .panel > .mais-head")}<div class="g-grid">
+              ${this._gResumo(s)}
               ${this._gLists(s.lists)}
               ${s.rooms ? this._gPlaces("rooms", "door-open", "Por cômodo", s.rooms, ["Sem cômodo", "Nenhuma pendência com cômodo.", ["cômodo", "cômodos"]]) : nothing}
               ${s.equips
@@ -291,6 +325,16 @@ export const ChartsMixin = (Base) =>
 export const chartStyles = `
   .g-panel { padding-bottom: 12px; }
   .g-panel.fechada { padding-bottom: 6px; }
+  /* 2.150.0: o Resumo, os números do alto (os .g-kpis da CronologIA e do MemorIA), 18 px até a borda de baixo */
+  .g-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0 0 6px; }
+  .g-kpi { display: grid; gap: 3px; padding: 12px 14px; border-radius: 14px; background: var(--rv-surface-2); border: 1px solid var(--rv-line); min-width: 0; }
+  .g-kpi b { font-family: var(--rv-display); font-size: 26px; font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; }
+  .g-kpi span { font-size: 14px; font-weight: 600; }
+  .g-kpi small { font-size: 12.5px; color: var(--rv-muted); }
+  .g-kpi.late b { color: var(--rv-late); }
+  @media (min-width: 640px) {
+    .g-kpis { grid-template-columns: repeat(var(--k, 4), minmax(0, 1fr)); }
+  }
   .g-split { display: flex; gap: 2px; height: 12px; margin: 0 0 12px; }
   .g-split i { display: block; min-width: 4px; background: var(--c, var(--rv-accent)); }
   .g-split i:first-child { border-radius: 6px 0 0 6px; }
@@ -341,5 +385,6 @@ export const chartStyles = `
     .g-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 24px; align-items: stretch; }
     .g-grid > .g-panel { margin: 0; }
     .g-grid > .g-panel.fechada { align-self: start; }
+    .g-grid > .g-panel.g-full { grid-column: 1 / -1; }
   }
 `;

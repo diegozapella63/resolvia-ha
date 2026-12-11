@@ -30,10 +30,16 @@ describe("o Mostrar itens do Relatório", () => {
     assert.match(r, /<span class="rep-sw-l">\$\{icon\("list-checks"\)\}<span>Mostrar itens<\/span><\/span>/);
     assert.match(r, /role="switch" \.checked=\$\{this\._repItens\(\)\} @change=\$\{\(e\) => this\._setRepItens\(e\.target\.checked\)\} aria-label="Mostrar itens"/);
   });
-  it("o CSS: o nome à esquerda e a chave à direita; no computador, os três do mesmo tamanho, até 280 px", () => {
+  it("o CSS: o nome à esquerda e a chave à direita; no computador, os três do mesmo tamanho", () => {
     assert.match(css, /\.rep-tools \.btn\.rep-sw \{ justify-content: space-between;/);
     assert.match(css, /\.rep-tools \.select \{ min-width: 0; width: 100%; grid-column: 1 \/ -1; \}/);
-    const m = css.indexOf("@media (min-width: 1000px) { .rep-tools { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 856px; }");
+    const m = css.indexOf("@media (min-width: 1000px) { .rep-tools { grid-template-columns: repeat(3, minmax(0, 1fr)); }");
     assert.ok(m > 0, "três colunas no computador");
+  });
+  // 2.150.0 (o dono: "veja o relatório do correria os campos se expandem na largura… faz igual do correria que ficou top")
+  it("2.150.0: as escolhas num cartão, na largura toda, como no CorrerIA", () => {
+    assert.match(corpo("_renderReport"), /<div class="panel rep-tools">/);
+    assert.match(css, /\.panel\.rep-tools \{ padding: 14px; margin: 0; \}/);
+    assert.doesNotMatch(css, /\.rep-tools \{[^}]*max-width/, "sem o limite da largura");
   });
 });

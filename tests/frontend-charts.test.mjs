@@ -78,7 +78,7 @@ describe("charts: counting", () => {
     assert.equal(s.lists[1].name, "casa");
     assert.equal(s.lists[1].icon, "house");
     assert.deepEqual(s.lists[1].color, colorById("azul"));
-    assert.deepEqual(summarize(), { pending: 0, lists: [], rooms: null, equips: null, due: null, ext: null });
+    assert.deepEqual(summarize(), { pending: 0, done: 0, lists: [], rooms: null, equips: null, due: null, ext: null });
   });
 
   it("rooms and equipments: null when off", () => {
@@ -199,7 +199,7 @@ describe("charts: the screen", () => {
 
   it("everything on: by list, room, equipment, deadline and who; the hidden list is not counted", () => {
     const p = new Panel(LISTS(), { rooms: ROOMS_STATE(), ext: { "todo.casa": { "chamar o eletricista": "Eletricista", "consertar a pia": true } } });
-    assert.deepEqual(sections(p), ["Por lista", "Por cômodo", "Por equipamento", "Por prazo", "Quem faz"]);
+    assert.deepEqual(sections(p), ["Resumo", "Por lista", "Por cômodo", "Por equipamento", "Por prazo", "Quem faz"]);
     const t = text(p._renderCharts());
     assert.match(t, /^Gráficos 6 pendentes em 2 listas ‹ Mais/);
     assert.match(t, /Por lista Casa 4 Compras 2 Por cômodo/, "Oculta is not there");
@@ -216,17 +216,17 @@ describe("charts: the screen", () => {
 
   it("the room beside an equipment only with Usar cômodos on; no chart of what is off", () => {
     const p = new Panel(LISTS(), { rooms: ROOMS_STATE({ on: false }), due: false });
-    assert.deepEqual(sections(p), ["Por lista", "Por equipamento"]);
+    assert.deepEqual(sections(p), ["Resumo", "Por lista", "Por equipamento"]);
     assert.match(text(p._renderCharts()), /Por equipamento Geladeira 2 Ar-condicionado 1 Sem equipamento: 4$/);
     const q = new Panel(LISTS(), { rooms: ROOMS_STATE({ equips_on: false }) });
-    assert.deepEqual(sections(q), ["Por lista", "Por cômodo", "Por prazo"]);
+    assert.deepEqual(sections(q), ["Resumo", "Por lista", "Por cômodo", "Por prazo"]);
     assert.match(text(q._renderCharts()), /Por cômodo Cozinha 2 Sala 1 Sem cômodo: 4/, "without equipments: the rooms of the tasks only");
-    assert.deepEqual(sections(new Panel(LISTS(), { rooms: ROOMS_STATE({ itens: [], comodos: [] }) })), ["Por lista", "Por prazo"], "on, but nothing came from the InventarIA");
+    assert.deepEqual(sections(new Panel(LISTS(), { rooms: ROOMS_STATE({ itens: [], comodos: [] }) })), ["Resumo", "Por lista", "Por prazo"], "on, but nothing came from the InventarIA");
   });
 
   it("2.104.0: only Usar bens (without the equipments): Por bens", () => {
     const p = new Panel(LISTS(), { rooms: ROOMS_STATE({ on: false, equips_on: false, bens_on: true }), due: false });
-    assert.deepEqual(sections(p), ["Por lista", "Por bens"]);
+    assert.deepEqual(sections(p), ["Resumo", "Por lista", "Por bens"]);
     assert.match(text(p._renderCharts()), /Por bens Geladeira 2 Ar-condicionado 1 Sem bem: 4$/);
     const q = new Panel([list("todo.casa", [item("a")])], { rooms: ROOMS_STATE({ on: false, equips_on: false, bens_on: true, emap: {} }), due: false });
     assert.match(text(q._renderCharts()), /Por bens Nenhuma pendência com bem\.$/);
@@ -236,8 +236,26 @@ describe("charts: the screen", () => {
     const p = new Panel([list("todo.casa", [item("a")])], { rooms: ROOMS_STATE({ map: {}, emap: {} }), due: false });
     const t = text(p._renderCharts());
     assert.match(t, /Por cômodo Nenhuma pendência com cômodo\. Por equipamento Nenhuma pendência com equipamento\.$/);
-    assert.deepEqual(sections(p), ["Por lista", "Por cômodo", "Por equipamento"]);
+    assert.deepEqual(sections(p), ["Resumo", "Por lista", "Por cômodo", "Por equipamento"]);
     assert.doesNotMatch(render(p._renderCharts()).html, /g-split/, "one list: no split bar");
+  });
+
+  // 2.150.0 (o dono, com o print dos Gráficos: "no gráfico do resolvia faltou um resumo, igual dos outros apps")
+  it("2.150.0: the Resumo on top, the whole width, with the numbers", () => {
+    const p = new Panel(LISTS(), { rooms: ROOMS_STATE() });
+    const t = text(p._renderCharts());
+    assert.match(t, /‹ Mais Resumo 6 Pendentes em 2 listas 1 Concluída 14% do total 1 Atrasada Passaram do prazo 1 Para hoje Vencem hoje Por lista/);
+    const h = render(p._renderCharts()).html;
+    assert.match(h, /<div class="panel g-panel g-full" id="g-resumo">/);
+    assert.match(h, /<div class="g-kpis" style="--k:4">/);
+    assert.match(h, /<div class="g-kpi late">/, "late ones in red");
+    const q = new Panel(LISTS(), { due: false, ext: { "todo.casa": { "consertar a pia": true } } });
+    assert.match(text(q._renderCharts()), /Resumo 6 Pendentes em 2 listas 1 Concluída 14% do total 2 Listas Na tela 1 Serviço externo Quem é de fora Por lista/, "without deadlines: the lists and who is from outside");
+    const r = new Panel([list("todo.casa", [item("a")])], { due: false });
+    assert.match(text(r._renderCharts()), /Resumo 1 Pendente em 1 lista 0 Concluídas Nenhuma ainda 1 Lista Na tela Por lista/);
+    assert.match(render(r._renderCharts()).html, /--k:3/);
+    assert.match(chartStyles, /\.g-grid > \.g-panel\.g-full \{ grid-column: 1 \/ -1; \}/);
+    assert.match(chartStyles, /\.g-kpis \{ grid-template-columns: repeat\(var\(--k, 4\), minmax\(0, 1fr\)\); \}/);
   });
 
   it("nothing pending: Tudo resolvido", () => {

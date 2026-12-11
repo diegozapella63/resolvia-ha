@@ -1092,7 +1092,7 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
     // tela, com o título; o ‹ Mais só sem a barra lateral
     return html`<section class="page relatorio-tela">
       ${this._renderPageHead("Relatório", null, "lateral")}
-      <div class="rep-tools">
+      <div class="panel rep-tools">
         <select class="select" aria-label="Listas do relatório" .value=${this._repLista || ""} @change=${(e) => { this._repLista = e.target.value; this.requestUpdate(); }}>
           <option value="" ?selected=${!this._repLista}>Todas as listas marcadas</option>
           ${marked.map((l) => html`<option value=${l.id} ?selected=${this._repLista === l.id}>${l.name}</option>`)}
