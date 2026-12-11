@@ -60,8 +60,9 @@ async def main():
         # Adicionar item at the top right (like the InventarIA): a window in the middle
         check(await side.locator(".side-add").count() == 0, "no Adicionar on the sidebar: it is at the top right")
         await side.locator(".side-link", has_text="Listas").click(); await pg.wait_for_timeout(600)
-        # 2.112.0: o Adicionar item é o laranja (.btn.nova)
-        await a.locator(".top-acts .btn.nova", has_text="Adicionar item").click(); await pg.wait_for_timeout(600)
+        # 2.112.0: o Adicionar é o laranja (.btn.nova); 2.149.0 (o dono: "lá em cima chamar só de adicionar")
+        await a.locator(".top-acts .btn.nova").click(); await pg.wait_for_timeout(600)
+        check("Novo item" in await a.locator(".sheet h3").first.inner_text(), "in Minhas listas, Adicionar opens the Novo item")
         sh = await a.locator(".sheet").bounding_box()
         check(sh and sh["y"] > 10 and abs((sh["x"] + sh["width"] / 2) - (272 + (1200 - 272) / 2)) < 4, f"Adicionar opens in the middle ({sh})")
         await a.locator(".sheet .icon-btn[aria-label='Fechar']").first.click(); await pg.wait_for_timeout(400)
@@ -78,9 +79,17 @@ async def main():
         g = await a.locator(".panel.grp").first.evaluate("e => getComputedStyle(e).gridTemplateColumns")
         check(len(g.split()) == 2, f"each group with its lists in two columns ({g})")
         acts = [t.strip() for t in await a.locator(".top-acts .btn").all_inner_texts()]
-        check(acts[-1] == "Adicionar item" and await a.locator(".top-acts .mic-top:not(.chat-top)").count() == 1, f"top right: Falar and the actions ({acts})")
+        check(acts[-1] == "Adicionar" and await a.locator(".top-acts .mic-top:not(.chat-top)").count() == 1, f"top right: Falar and the actions ({acts})")
         # 2.121.0 (o dono: "pode tirar o botão ler com IA, o adicionar item já tem o mesmo recurso")
         check(not any("Ler com IA" in t for t in acts), f"no Ler com IA at the top ({acts})")
+        # 2.149.0 (o dono: "quando estou focado aqui, o adicionar lá de cima deve adicionar categoria"): em Mais › Listas, o
+        # Adicionar do alto abre a Nova lista, e a lista não tem mais o Nova lista no fim
+        await a.evaluate("(el) => el._go('/listas')"); await pg.wait_for_timeout(600)
+        check(await a.locator(".lists-panel .nova-fim").count() == 0, "Mais › Listas: no Nova lista at the end")
+        await a.locator(".top-acts .btn.nova").click(); await pg.wait_for_timeout(600)
+        check("Nova lista" in await a.locator(".sheet h3").first.inner_text(), "Mais › Listas: Adicionar opens the Nova lista")
+        await a.locator(".sheet .icon-btn[aria-label='Fechar']").first.click(); await pg.wait_for_timeout(400)
+        await side.locator(".side-link", has_text="Minhas listas").click(); await pg.wait_for_timeout(600)
         await pg.screenshot(path=f"{SP}/shots/rvdk-home.png")
         # 2.125.0: Agora, like the Início of the InventarIA: the notebook page and, beside it, the summary in one column (a
         # fact a row), in the middle of the page's height

@@ -152,23 +152,19 @@ async def main():
 
         # ---- Criar nova lista and the links to Home Assistant (outside it: the page goes there)
         await mais_listas()
-        # 2.103.0: Nova lista at the end of the lists, like the Nova ronda of the CorrerIA; the other card keeps the link
+        # 2.103.0: the other card keeps the link; 2.149.0 (o dono: "dai aqui tirar o nova lista"): with lists, no Nova lista
+        # at the end (the + of the middle and the Adicionar at the top make it here)
         rows = [t.split("\n")[0] for t in await pg.locator("main .page .panel").nth(1).locator(".row .label").all_inner_texts()]
         check(rows == ["Abrir listas padrão do HA"], f"the standard screen ({rows})")
-        nova = pg.locator("main .page .panel.lists-panel .nova-fim .btn", has_text="Nova lista")
-        check(await nova.count() == 1, "Nova lista at the end of the lists")
-        await nova.click()
-        await pg.wait_for_url("**/config/integrations/dashboard/add?domain=local_todo", timeout=5000)
-        check(pg.url.endswith("/config/integrations/dashboard/add?domain=local_todo"), f"Nova lista: Home Assistant's Lista de tarefas local ({pg.url})")
-        # the + of the middle, on Mais › Listas, makes a list too
-        await pg.goto(LISTAS); await pg.wait_for_timeout(1200)
-        await mais_listas()
+        check(await pg.locator("main .page .panel.lists-panel .nova-fim").count() == 0, "with lists, no Nova lista at the end (2.149.0)")
+        # the + of the middle, on Mais › Listas, makes a list: the window Nova lista of the app (the name and the color)
         fab = pg.locator("nav .tab.fab")
         check(await fab.get_attribute("aria-label") == "Nova lista", "the + of the middle says Nova lista there")
-        await fab.click()
-        await pg.wait_for_url("**/add?domain=local_todo", timeout=5000)
-        check(pg.url.endswith("/config/integrations/dashboard/add?domain=local_todo"), "and makes a list")
-        await pg.goto(LISTAS); await pg.wait_for_timeout(1200)
+        await fab.click(); await pg.wait_for_timeout(500)
+        sheet = pg.locator(".sheet")
+        check("Nova lista" in await sheet.locator("h3").first.inner_text() and await sheet.locator("[data-obrigatorio='name']").count() == 1, "the + opens the window Nova lista of the app (2.149.0)")
+        await sheet.locator(".icon-btn[aria-label='Fechar']").click(); await pg.wait_for_timeout(400)
+        check(await pg.locator(".sheet").count() == 0, "nothing written: the X closes it")
         # 2.112.0 (o dono: "O botão nova lista deve sair da parte de Minhas listas e ir para listas"): só em Mais › Listas
         check(await pg.locator(".nova-fim .btn", has_text="Nova lista").count() == 0, "Minhas listas without the Nova lista (2.112.0)")
         await mais_listas()
@@ -182,9 +178,9 @@ async def main():
         fr = pg.frames[1]
         await fr.locator(".tab", has_text="Mais").click(); await pg.wait_for_timeout(400)
         await fr.locator(".more-row", has_text="Listas").click(); await pg.wait_for_timeout(400)
-        await fr.locator(".nova-fim .btn", has_text="Nova lista").click(); await pg.wait_for_timeout(400)
+        await fr.locator(".row", has_text="Abrir listas padrão do HA").click(); await pg.wait_for_timeout(400)
         moves = await pg.evaluate("() => window.__moves")
-        check(moves == ["/config/integrations/dashboard/add?domain=local_todo"] and pg.url.endswith("/config/integrations/dashboard/add?domain=local_todo") and len(pg.frames) == 2, f"inside Home Assistant: its own navigation, the app stays ({moves})")
+        check(moves == ["/todo"] and pg.url.endswith("/todo") and len(pg.frames) == 2, f"inside Home Assistant: its own navigation, the app stays ({moves})")
         await pg.goto(LISTAS); await pg.wait_for_timeout(1200)
 
         # ---- Opções › Exibição

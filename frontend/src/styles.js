@@ -5126,10 +5126,34 @@ export const styles = css`
   .rep-tools .select {
     min-width: 0;
     width: 100%;
+    grid-column: 1 / -1;
+  }
+  /* 2.149.0: o Mostrar itens (o do InventarIA): um botão com contorno, o nome à esquerda e a chave à direita; ao lado do
+     Baixar PDF, embaixo da lista; no computador, os três numa linha, do mesmo tamanho, até 280 px cada (o PADROES.md) */
+  .rep-tools .btn.rep-sw {
+    justify-content: space-between;
+    gap: 10px;
+    padding: 0 12px 0 14px;
+    cursor: pointer;
+  }
+  .rep-sw-l {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
   }
   @media (max-width: 420px) {
     .rep-tools {
       grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @media (min-width: 1000px) {
+    .rep-tools {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      max-width: 856px;
+    }
+    .rep-tools .select {
+      grid-column: auto;
     }
   }
   rel-corpo {

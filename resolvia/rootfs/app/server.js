@@ -1418,14 +1418,17 @@ async function handleReport(url, res, pdf = false) {
   };
   const rep = pendencias({ lists, items: recurring.items, pick: url.searchParams.get("lista") || "", now: Date.now(), extra });
   rep.soBens = bensOn() && !equipsOn(); // 2.104.0: Por bens no lugar de Por equipamento
+  // 2.149.0 (o dono: "no relatório do resolvia criar opção para mostrar itens, desmarcado por padrão"): itens=0 deixa de
+  // fora a parte de cada lista; a tela manda sempre (o Mostrar itens começa desligado nela), e um link sem ele mostra tudo
+  const itens = url.searchParams.get("itens") !== "0";
   if (pdf) {
     // Baixar PDF: the app Home Assistant on the phone downloads it and opens it (to print or share)
-    const file = reportPdf(rep, { cor: url.searchParams.get("cor") });
+    const file = reportPdf(rep, { cor: url.searchParams.get("cor"), itens });
     res.writeHead(200, { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="${pdfName(rep)}"`, "Cache-Control": "no-store", "Content-Length": file.length, "X-Content-Type-Options": "nosniff" });
     return res.end(file);
   }
   const tema = url.searchParams.get("tema");
-  const body = Buffer.from(reportHtml(rep, { tema: tema === "claro" || tema === "escuro" ? tema : null, cor: url.searchParams.get("cor"), parte: url.searchParams.get("parte") === "1" }), "utf8");
+  const body = Buffer.from(reportHtml(rep, { tema: tema === "claro" || tema === "escuro" ? tema : null, cor: url.searchParams.get("cor"), parte: url.searchParams.get("parte") === "1", itens }), "utf8");
   res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Content-Length": body.length, ...SEC_HEADERS, "Content-Security-Policy": csp(body) });
   res.end(body);
 }

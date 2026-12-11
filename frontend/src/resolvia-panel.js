@@ -81,6 +81,9 @@ const VERSION = typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "dev";
 const THEME_KEY = "resolvia.theme";
 const LOCAL_PREFS_KEY = "resolvia.prefs";
 const LAST_LIST_KEY = "resolvia.lastList";
+// 2.149.0 (o dono: "no relatório do resolvia criar opção para mostrar itens, desmarcado por padrão, igual outros padrões
+// dos apps"): o Mostrar itens do Relatório, no aparelho (como o do InventarIA), desligado de início
+const REP_ITENS_KEY = "resolvia.relatorioItens";
 
 const icon = (name, cls = "") =>
   html`<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${unsafeSVG(ICONS[name] || ICONS["list-checks"])}</svg>`;
@@ -1012,14 +1015,25 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
     if (this._view().name !== "relatorio") this._go("/relatorio");
   }
 
-  /** As consultas do relatório: a parte da tela (com o tema) e o PDF (a lista escolhida e a cor do app). */
+  /** As consultas do relatório: a parte da tela (com o tema) e o PDF (a lista escolhida, a cor do app e o Mostrar itens). */
   _repQuery(parte) {
     const q = new URLSearchParams();
     if (parte) q.set("parte", "1");
     if (this._repLista) q.set("lista", this._repLista);
     if (parte) q.set("tema", this._dark ? "escuro" : "claro");
     q.set("cor", this._accent().fill);
+    q.set("itens", this._repItens() ? "1" : "0");
     return q.toString();
+  }
+
+  /** 2.149.0: o Mostrar itens do Relatório (guardado no aparelho; desligado de início). */
+  _repItens() {
+    return store.get(REP_ITENS_KEY, false) === true;
+  }
+
+  _setRepItens(on) {
+    store.set(REP_ITENS_KEY, !!on);
+    this.requestUpdate();
   }
 
   /**
@@ -1083,6 +1097,7 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
           <option value="" ?selected=${!this._repLista}>Todas as listas marcadas</option>
           ${marked.map((l) => html`<option value=${l.id} ?selected=${this._repLista === l.id}>${l.name}</option>`)}
         </select>
+        <label class="btn outline rep-sw"><span class="rep-sw-l">${icon("list-checks")}<span>Mostrar itens</span></span><span class="switch"><input type="checkbox" switch role="switch" .checked=${this._repItens()} @change=${(e) => this._setRepItens(e.target.checked)} aria-label="Mostrar itens" /><span class="track"></span></span></label>
         <a class="btn primary" href=${pdf} download=${nomeDoDia("pendencias")} @click=${(e) => this._baixarPdf(e)}>${icon("download")}Baixar PDF</a>
       </div>
       <rel-corpo class="rep-corpo" .html=${this._repHtml || ""}></rel-corpo>
@@ -2767,7 +2782,11 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
     return !!(this.hass.user && this.hass.user.is_admin);
   }
 
+  /** 2.149.0 (o dono, em Mais › Listas no computador: "quando estou focado aqui, o adicionar lá de cima deve adicionar
+   *  categoria"): a janela Nova lista do app (o Nome e a Cor, a do Adicionar do CorrerIA); sem o servidor do app, o
+   *  Adicionar integração › Lista de tarefas local do Home Assistant. */
   _newList() {
+    if (this._prefsRemote) return this._openNovaLista();
     this._openInHA("/config/integrations/dashboard/add?domain=local_todo");
   }
 
@@ -2858,14 +2877,16 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
 
   // ---------- page header (same pattern as EconomIA / InventarIA)
 
-  /** Computador: the actions at the top right (Conversar, Falar, Adicionar item). 2.121.0 (o dono: "pode tirar o botão ler com
+  /** Computador: the actions at the top right (Conversar, Falar, Adicionar). 2.121.0 (o dono: "pode tirar o botão ler com
    *  IA, o adicionar item já tem o mesmo recurso"): o Ler com IA está dentro do Novo item. */
   _renderTopActs() {
     return html`<div class="top-acts">
       ${this._renderChatBtn()}${this._renderMicBtn()}
       ${'' /* 2.117.0 (o dono, com o print da lista Compras: "se eu clico em adicionar dentro da lista de compras ele deve já
-         sugerir por padrão a lista de compras… vale para todos os apps"): dentro de uma lista, nela, como o + da barra */}
-      <button class="btn nova sm" @click=${() => { const v = this._view(); this._openAdd(v.name === "list" ? v.id : null); }}>${icon("plus")}Adicionar item</button>
+         sugerir por padrão a lista de compras… vale para todos os apps"): dentro de uma lista, nela, como o + da barra.
+         2.149.0 (o dono: "lá em cima chamar só de adicionar"; "quando estou focado aqui, o adicionar lá de cima deve
+         adicionar categoria"): o mesmo _addHere do + (em Mais › Listas, uma lista nova) */}
+      <button class="btn nova sm" @click=${() => this._addHere(this._view())}>${icon("plus")}Adicionar</button>
     </div>`;
   }
 
@@ -4260,8 +4281,10 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
         <div class="panel lists-panel">
           ${this._L.length ? repeat(on, (l) => l.id, row) : html`<div class="row"><div class="hint">Nenhuma lista encontrada.</div></div>`}
           ${this._renderFold("mais-listas", off, row)}
-          ${/* 2.112.0 (o dono: "O botão nova lista deve sair da parte de Minhas listas e ir para listas"): sempre aqui, no fim */ ""}
-          ${this._renderNewList()}
+          ${/* 2.112.0 (o dono: "O botão nova lista deve sair da parte de Minhas listas e ir para listas"); 2.149.0 (o dono: "dai
+             aqui tirar o nova lista"): o Adicionar do alto e o + da barra criam a lista aqui; o Nova lista no fim, só sem
+             nenhuma lista (o PADROES.md, «Nova coisa no fim da lista») */ ""}
+          ${this._L.length ? nothing : this._renderNewList()}
         </div>
 
         ${this.hass.user && this.hass.user.is_admin

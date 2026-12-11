@@ -64,13 +64,22 @@ async def main():
             check(await pg.locator("rel-corpo header.cab svg.ic").count() == 1, f"{scheme}: the icon of the app")
             tiles = [t.replace("\n", " ") for t in await pg.locator("rel-corpo .resumo div").all_inner_texts()]
             check(tiles and tiles[0].startswith("Pendentes"), f"{scheme}: the counts ({tiles})")
+            # 2.149.0 (o dono: "no relatório do resolvia criar opção para mostrar itens, desmarcado por padrão"): de início,
+            # sem a parte de cada lista; o PDF igual; ligado, as listas, e o aparelho lembra
+            sw = a.locator(".rep-tools .rep-sw input[role=switch]")
+            check(await sw.count() == 1 and not await sw.is_checked() and "Mostrar itens" in await a.locator(".rep-tools .rep-sw").inner_text(), f"{scheme}: Mostrar itens, off at first")
+            check(await pg.locator("rel-corpo main > section").count() == 0 and await pg.locator("rel-corpo .graficos").count() == 1, f"{scheme}: off, the counts and the charts without the lists")
+            check("itens=0" in (await a.locator(".rep-tools a.btn").get_attribute("href")), f"{scheme}: off, the PDF without the items")
+            await a.locator(".rep-tools .rep-sw").click(); await pg.wait_for_timeout(1200)
+            check(await sw.is_checked() and "itens=1" in (await a.locator(".rep-tools a.btn").get_attribute("href")), f"{scheme}: on, the PDF with the items")
+            check(await pg.evaluate("localStorage.getItem('resolvia.relatorioItens')") == "true", f"{scheme}: the device keeps it")
             secs = [s.strip() for s in await pg.locator("rel-corpo main > section h2 span").all_inner_texts()]
             check(len(secs) >= 2, f"{scheme}: a section per marked list ({secs})")
             card = await pg.evaluate("getComputedStyle(document.querySelector('resolvia-panel').renderRoot.querySelector('rel-corpo').shadowRoot.querySelector('.cab')).backgroundColor")
             lum = sum(int(x) for x in re.findall(r"\d+", card)[:3])
             check(lum < 200 if scheme == "dark" else lum > 600, f"{scheme}: the theme of the app ({card})")
-            bx = [await a.locator(sel).bounding_box() for sel in (".rep-tools select", ".rep-tools a.btn")]
-            check(abs(bx[0]["width"] - bx[1]["width"]) < 1.5 and abs(bx[0]["height"] - bx[1]["height"]) < 1.5 and bx[1]["y"] > bx[0]["y"] + bx[0]["height"], f"{scheme}: on the phone, the list and Baixar PDF one under the other, the same size ({bx})")
+            bx = [await a.locator(sel).bounding_box() for sel in (".rep-tools select", ".rep-tools .rep-sw", ".rep-tools a.btn")]
+            check(all(abs(bx[0]["width"] - x["width"]) < 1.5 and abs(bx[0]["height"] - x["height"]) < 1.5 for x in bx) and bx[1]["y"] > bx[0]["y"] + bx[0]["height"] and bx[2]["y"] > bx[1]["y"] + bx[1]["height"], f"{scheme}: on the phone, the list, Mostrar itens and Baixar PDF one under the other, the same size ({bx})")
             check((await a.locator(".rep-tools a.btn").inner_text()).strip() == "Baixar PDF", f"{scheme}: Baixar PDF on top")
             async with pg.expect_download(timeout=30000) as dl:  # um download: o arquivo é feito no servidor e pode passar dos 8 s
                 await a.locator(".rep-tools a.btn").click()
@@ -123,13 +132,16 @@ async def main():
         cur = await a.locator('.side .side-link[aria-current="page"]').inner_text()
         check(await a.locator(".side").is_visible() and cur.strip() == "Relatório", f"computer: the side bar stays, with Relatório marked ({cur!r})")
         check(await a.locator(".more-menu").count() == 0 and await pg.locator("rel-corpo .graficos").count() == 1, "computer: the report on the screen")
-        bx = [await a.locator(sel).bounding_box() for sel in (".rep-tools select", ".rep-tools a.btn")]
-        check(abs(bx[0]["width"] - bx[1]["width"]) < 1.5 and abs(bx[0]["y"] - bx[1]["y"]) < 1.5, f"computer: the list and Baixar PDF side by side, the same size ({bx})")
+        bx = [await a.locator(sel).bounding_box() for sel in (".rep-tools select", ".rep-tools .rep-sw", ".rep-tools a.btn")]
+        check(all(abs(bx[0]["width"] - x["width"]) < 1.5 and abs(bx[0]["y"] - x["y"]) < 1.5 for x in bx) and bx[0]["width"] <= 281, f"computer: the list, Mostrar itens and Baixar PDF side by side, the same size, up to 280 px ({bx})")
         # the focus: a click on Baixar PDF leaves no outline; the Tab draws it
         await pg.locator("rel-corpo header.cab").click(); await a.evaluate("(el) => el.renderRoot.querySelector('.rep-tools a.btn').focus()"); await pg.wait_for_timeout(300)
         foco = await pg.evaluate("(() => { let x = document.activeElement; while (x && x.shadowRoot && x.shadowRoot.activeElement) x = x.shadowRoot.activeElement; return [x && x.tagName, x && getComputedStyle(x).outlineStyle, document.querySelector('resolvia-panel').getAttribute('data-foco')]; })()")
         check(foco[1] == "none" and foco[2] == "ponteiro", f"computer: after a click, no outline ({foco})")
-        await pg.keyboard.press("Shift+Tab"); await pg.keyboard.press("Shift+Tab"); await pg.wait_for_timeout(500)  # do Baixar PDF para trás (2.139.1: sem o ‹ Mais no computador)
+        await pg.keyboard.press("Shift+Tab"); await pg.wait_for_timeout(300)  # 2.149.0: o Mostrar itens, o contorno na chave
+        foco = await pg.evaluate("(() => { let x = document.activeElement; while (x && x.shadowRoot && x.shadowRoot.activeElement) x = x.shadowRoot.activeElement; const t = x.nextElementSibling; return [x.tagName, x.getAttribute('aria-label'), t && getComputedStyle(t).outlineStyle]; })()")
+        check(foco == ["INPUT", "Mostrar itens", "solid"], f"computer: the Tab stops on Mostrar itens, with the outline ({foco})")
+        await pg.keyboard.press("Shift+Tab"); await pg.keyboard.press("Shift+Tab"); await pg.wait_for_timeout(500)  # a lista e o de antes dela (2.139.1: sem o ‹ Mais no computador)
         foco = await pg.evaluate("(() => { let x = document.activeElement; while (x && x.shadowRoot && x.shadowRoot.activeElement) x = x.shadowRoot.activeElement; const s = getComputedStyle(x); return [s.outlineStyle, s.outlineWidth, document.querySelector('resolvia-panel').getAttribute('data-foco'), x.tagName + '.' + x.className]; })()")
         check(foco[:3] == ["solid", "2px", "teclado"] and "uplink" not in foco[3], f"computer: with the Tab, the outline ({foco})")
         await pg.screenshot(path=f"{SP}/shots/rvrp-computador.png")

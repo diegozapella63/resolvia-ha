@@ -54,7 +54,7 @@ async def main():
                 await pg.wait_for_timeout(400)
                 await off(pg, f"{w} px › {tab}")
             await pg.screenshot(path=f"{SP}/shots/rv_heights-{w}.png")
-            await pg.get_by_role("button", name="Adicionar item").locator("visible=true").first.click()
+            await pg.locator(".tab.fab, .top-acts .btn.nova").locator("visible=true").first.click()  # o + ou, no computador, o Adicionar (2.149.0)
             await pg.wait_for_timeout(600)
             await off(pg, f"{w} px › Novo item")
             await pg.close()

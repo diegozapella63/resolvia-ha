@@ -1,5 +1,12 @@
 # Mudanças
 
+## 2.149.0
+
+- **Relatório**: a chave **Mostrar itens** fica em cima, ao lado do **Baixar PDF**, desligada de início. Desligada, o relatório e o PDF ficam com o cabeçalho, os números e os gráficos; o aparelho guarda a escolha.
+- **Ir para o começo**: depois de rolar a tela (também nas Configurações e no Relatório), o botão redondo embaixo, à direita, leva ao começo.
+- **Mais › Listas** no computador: o botão do alto diz só **Adicionar** e cria uma lista, na janela do app (o nome e a cor). A **Nova lista** do fim aparece só sem nenhuma lista.
+- No computador: o **F1** põe o cursor no **Procurar**, o **F3** abre a Conversa, o **Ctrl+>** abre tudo, o **Ctrl+<** fecha tudo e o **F6** faz o que o botão diz. O clique numa aba já põe o cursor no **Procurar** dela.
+
 ## 2.148.15
 
 - O **‹** do alto tem 40 px.

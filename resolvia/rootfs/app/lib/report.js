@@ -319,11 +319,12 @@ h2 > span:first-child{display:inline-flex;align-items:center;gap:10px}
  * The page (HTML): a header with the app, what the report is, when and which lists; the choice of the lists
  * and Baixar PDF (not on paper); the counts, the charts and a section per list; at the end, the mark of CorrerIA
  * Code. tema: "claro" | "escuro" (the one of the app; none: the one of the device); cor: the color of the app
- * (#rrggbb). On paper it is always light.
+ * (#rrggbb). On paper it is always light. itens: false leaves out the part of each list (2.149.0: the Mostrar itens of the
+ * screen, off by default there): the header, the counts and the charts stay.
  */
-export function reportHtml(rep, { tema = null, cor = "#ff8a65", parte = false } = {}) {
-  // the PDF of what is on screen (the same list), in the color of the app
-  const pdfHref = `relatorio.pdf?${new URLSearchParams({ ...(rep.pick ? { lista: rep.pick } : {}), cor: /^#[0-9a-f]{6}$/i.test(cor || "") ? cor : "#ff8a65" })}`;
+export function reportHtml(rep, { tema = null, cor = "#ff8a65", parte = false, itens = true } = {}) {
+  // the PDF of what is on screen (the same list, with or without the items), in the color of the app
+  const pdfHref = `relatorio.pdf?${new URLSearchParams({ ...(rep.pick ? { lista: rep.pick } : {}), cor: /^#[0-9a-f]{6}$/i.test(cor || "") ? cor : "#ff8a65", ...(itens ? {} : { itens: "0" }) })}`;
   const attr = tema === "claro" ? ' data-theme="light"' : tema === "escuro" ? ' data-theme="dark"' : "";
   const accent = /^#[0-9a-f]{6}$/i.test(cor || "") ? cor : "#ff8a65";
   const d = new Date(rep.at);
@@ -356,7 +357,7 @@ export function reportHtml(rep, { tema = null, cor = "#ff8a65", parte = false } 
   const conteudo = `<header class="cab">${ICON(accent)}<div><div class="app"><span class="wm">Resolv<b>IA</b></span> · listas de tarefas</div><h1>Relatório de pendências</h1><p>O que falta fazer ${esc(which)} · ${when}</p></div></header>
 ${rep.total ? `<div class="resumo">${tiles}</div>` : ""}
 ${charts.length ? `<div class="graficos">${charts.map(chartHtml).join("")}</div>` : ""}
-${rep.sections.length ? rep.sections.map(section).join("") : `<p class="vazio">Nenhuma lista marcada.</p>`}
+${!rep.sections.length ? `<p class="vazio">Nenhuma lista marcada.</p>` : itens ? rep.sections.map(section).join("") : ""}
 ${MARCA}`;
   // 2.124.0 (o dono: "pq o relatório do inventaria trás e deixa o menu lateral…"; "Igual ao InventarIA"): the part that goes
   // inside the screen of the app (in a shadow root: its look stays its own), in the theme of the app; the app draws the
@@ -426,9 +427,9 @@ function tiltedSquare(cx, cy, s, r, deg) {
 /**
  * The report as a PDF (A4, always light): the same header (the icon and the name of the app, what it is, when and
  * which lists), the counts, the charts two by two and a part per list, a page after another; at the foot of each
- * page, the mark of CorrerIA Code and the page.
+ * page, the mark of CorrerIA Code and the page. itens: false, without the part of each list (2.149.0, as the page).
  */
-export function reportPdf(rep, { cor = "#ff8a65" } = {}) {
+export function reportPdf(rep, { cor = "#ff8a65", itens = true } = {}) {
   const A = /^#[0-9a-f]{6}$/i.test(cor || "") ? cor : "#ff8a65";
   const C = { fg: "#141a22", mut: "#5b6573", line: "#e3e7ec", line2: "#eef1f4", box: "#d6dbe2", late: "#d92d20", pts: "#b7791f", card: "#f6f7f9" };
   const PARTS = { late: C.late, today: "#f59e0b", week: "#7b8590", later: "#aab3bd", none: "#d5dbe2", house: "#aab3bd", ext: "#4f46e5", rest: "#aab3bd" };
@@ -553,7 +554,7 @@ export function reportPdf(rep, { cor = "#ff8a65" } = {}) {
   };
 
   const DUE_W = 120;
-  for (const s of rep.sections) {
+  for (const s of itens ? rep.sections : []) {
     if (y + 60 > BOTTOM) newPage();
     sectionHead(s);
     if (!s.rows.length) {

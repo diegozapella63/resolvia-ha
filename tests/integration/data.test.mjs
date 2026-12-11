@@ -367,6 +367,17 @@ describe("Mais › Relatório de pendências (2.45.0)", () => {
     assert.match(html, /O que falta fazer na lista Minha Casa/);
     assert.equal((html.match(/<section>/g) || []).length, 1);
   });
+  it("2.149.0: ?itens=0 (the Mostrar itens off): the counts and the charts, without the tasks; the PDF the same", async () => {
+    const html = await (await get(`/relatorio?lista=${CASA}&itens=0`)).text();
+    assert.match(html, /<h1>Relatório de pendências<\/h1>/);
+    assert.equal((html.match(/<section>/g) || []).length, 0);
+    assert.doesNotMatch(html, /Passar pano na casa/);
+    assert.match(html, /itens=0/, "the PDF of what is on screen");
+    const pdf = Buffer.from(await (await get(`/relatorio.pdf?lista=${CASA}&itens=0`)).arrayBuffer()).toString("latin1");
+    assert.ok(pdf.includes("(Relat\\363rio de pend\\352ncias) Tj") && !pdf.includes("(Passar pano na casa) Tj"));
+    const com = await (await get(`/relatorio?lista=${CASA}&itens=1`)).text();
+    assert.match(com, /Passar pano na casa/);
+  });
   it("2.47.0: the lists with the names of the app (without the device in front), the charts and the mark of CorrerIA Code", async () => {
     const html = await (await get("/relatorio")).text();
     assert.match(html, /<\/svg><\/span>Shopping list<\/span>/, "Notas e Rotinas do Alexa Shopping list, as in the app");

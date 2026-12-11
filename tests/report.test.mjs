@@ -93,6 +93,28 @@ describe("Relatório de pendências", () => {
     assert.match(html, /<option value="todo.mercado" selected>/);
     assert.match(html, /href="relatorio.pdf\?lista=todo.mercado&amp;cor=%23ff8a65" download="pendencias-mercado-2026-11-07.pdf"/);
   });
+  // 2.149.0 (o dono: "no relatório do resolvia criar opção para mostrar itens, desmarcado por padrão")
+  it("2.149.0: itens: false: the header, the counts and the charts, without the part of each list; the PDF the same", () => {
+    const rep = pendencias({ lists: LISTS, items: ITEMS, now: NOW });
+    const sem = reportHtml(rep, { cor: "#ff5a4f", itens: false });
+    assert.match(sem, /<h1>Relatório de pendências<\/h1>/);
+    assert.match(sem, /<div class="resumo">/);
+    assert.match(sem, /<div class="graficos">/);
+    assert.doesNotMatch(sem, /<section><h2>|Trocar filtro|Pagar &lt;luz&gt;/, "no list and no task");
+    assert.doesNotMatch(sem, /Nenhuma lista marcada/, "there are lists: only not shown");
+    assert.match(sem, /href="relatorio.pdf\?cor=%23ff5a4f&amp;itens=0"/, "the PDF of what is on screen");
+    assert.match(sem, /<footer class="marca">/);
+    const parte = reportHtml(rep, { parte: true, itens: false });
+    assert.doesNotMatch(parte, /<section><h2>/);
+    assert.match(reportHtml(rep, {}), /<section><h2>/, "by default (an old link): with the items");
+    assert.doesNotMatch(reportHtml(rep, {}), /itens=0/);
+    const vazio = reportHtml(pendencias({ lists: [], items: new Map(), now: NOW }), { itens: false });
+    assert.match(vazio, /Nenhuma lista marcada/, "no list marked: says so, with or without the items");
+    const pdf = reportPdf(rep, { itens: false }).toString("latin1");
+    assert.ok(pdf.includes("(Relat\\363rio de pend\\352ncias) Tj") && pdf.includes("(Por lista) Tj") && pdf.includes("(DESENVOLVIMENTO DE SOFTWARES) Tj"));
+    assert.ok(!pdf.includes("(Pagar <luz>) Tj") && !pdf.includes("(Trocar filtro) Tj") && !pdf.includes("(Atrasada h\\341 3 dias) Tj"), "no task in the PDF");
+    assert.ok(reportPdf(rep).toString("latin1").includes("(Pagar <luz>) Tj"), "by default: with the items");
+  });
 });
 
 describe("the PDF (2.45.1)", () => {
