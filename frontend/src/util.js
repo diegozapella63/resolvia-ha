@@ -415,3 +415,30 @@ export async function prepareImage(file, max = 1800) {
   }
 }
 
+/**
+ * 2.153.0 (o mesmo da CronologIA 1.183.0): a altura de dentro da janela de outro app num quadro da mesma origem: a última
+ * .sheet (ou .janela-vazia) à vista, no Shadow DOM do app; se ela rola, o scrollHeight; senão, o fim do último filho mais o
+ * padding e a borda de baixo. 0 sem como medir (outra origem, nada desenhado).
+ */
+export function alturaDentro(quadro) {
+  let doc = null;
+  try {
+    doc = quadro && quadro.contentDocument;
+  } catch (e) {
+    /* outra origem */
+  }
+  if (!doc || !doc.body) return 0;
+  const host = [...doc.body.children].find((x) => x.shadowRoot);
+  const folhas = [...(host ? host.shadowRoot : doc).querySelectorAll(".sheet, .janela-vazia")].filter((x) => x.getClientRects().length);
+  const s = folhas[folhas.length - 1];
+  if (!s) return 0;
+  if (s.scrollHeight > s.clientHeight + 1) return s.scrollHeight;
+  const r = s.getBoundingClientRect();
+  const cs = getComputedStyle(s);
+  let fundo = r.top;
+  for (const k of s.children) {
+    const b = k.getBoundingClientRect();
+    if (b.height) fundo = Math.max(fundo, b.bottom);
+  }
+  return Math.ceil(fundo - r.top + (parseFloat(cs.paddingBottom) || 0) + (parseFloat(cs.borderBottomWidth) || 0));
+}

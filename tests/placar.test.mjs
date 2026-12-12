@@ -68,7 +68,22 @@ describe("Placar.read: the CronologIA scoreboard", () => {
     assert.equal(placar(file({ placar: { ativo: true, participantes: [] } })).p.read(NOW).ativo, false);
     assert.equal(placar(file({ placar: { ativo: false, participantes: ["Ana"] } })).p.read(NOW).ativo, false);
     const bare = placar(file({ placar: null, espelho: null, versao: undefined })).p.read(NOW);
-    assert.deepEqual(bare, { versao: "", ativo: false, desligado: false, periodo: "semana", participantes: [], usuarios: {}, espelho: {}, donos: null });
+    assert.deepEqual(bare, { versao: "", ativo: false, desligado: false, periodo: "semana", participantes: [], usuarios: {}, espelho: {}, donos: null, tela: "" });
+  });
+
+  it("2.153.0: the calendar and the event of each mirrored task (cal, ev) and the screen of the CronologIA (tela)", () => {
+    const esp = { "todo.casa": { a: { pontos: 5, tipo: "rotina", cal: "calendar.casa", ev: " uid-ev " }, b: { pontos: 1, cal: "calendar.Casa X", ev: "e" }, c: { pontos: 1, cal: "calendar.casa", ev: "  " }, d: { pontos: 1, cal: "calendar.casa", ev: 7 }, e: { pontos: 1, cal: "calendar.casa", ev: "v".repeat(400) } } };
+    const v = placar(file({ espelho: esp, tela: "/api/hassio_ingress/AbC_12-x" })).p.read(NOW);
+    assert.deepEqual(v.espelho["todo.casa"].a, { pontos: 5, tipo: "rotina", cal: "calendar.casa", ev: "uid-ev" });
+    for (const k of ["b", "c", "d"]) assert.deepEqual(v.espelho["todo.casa"][k], { pontos: 1, tipo: "manutencao" }, `${k}: without a valid calendar and event, nothing to open`);
+    assert.equal(v.espelho["todo.casa"].e.ev.length, 300);
+    assert.equal(v.tela, "/api/hassio_ingress/AbC_12-x");
+    for (const tela of ["https://outro/api/hassio_ingress/x", "/api/hassio_ingress/a/b", 7, "/app/cronologia"]) assert.equal(placar(file({ tela })).p.read(NOW).tela, "", String(tela));
+    // the view (the screen) gets the tela of the CronologIA too
+    const { p } = placar(file({ tela: "/api/hassio_ingress/AbC_12-x" }));
+    p.read(NOW);
+    p.cache.at = Date.now();
+    assert.equal(p.view("user-ana").tela, "/api/hassio_ingress/AbC_12-x");
   });
 
   it("the CronologIA turned the ResolvIA off: no points and nothing mirrored", () => {

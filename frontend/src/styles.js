@@ -3625,31 +3625,6 @@ export const styles = css`
     line-height: 1.4;
     color: var(--rv-muted);
   }
-  /* Mais › Listas and the tab Listas: the lists turned off, folded at the end under Nome (n): the thin line of every
-     app of the family (as Ocultos (n) in the CronologIA), with the arrow before the name */
-  .inact-head {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-    padding: 10px 4px 8px;
-    text-align: left;
-    color: var(--rv-muted);
-    font-weight: 600;
-    font-size: 14px;
-  }
-  .inact-head .i {
-    flex: none;
-    width: 18px;
-    height: 18px;
-  }
-  .inact-head .count {
-    font-variant-numeric: tabular-nums;
-  }
-  /* 2.78.0: na aba Listas, a linha fica direto na página (sem um cartão em volta); aberta, as listas no cartão delas */
-  .inact-grp > .inact-head {
-    padding: 10px 18px 12px;
-  }
   /* 2.80.0: Onde na alteração em lote: Manter, Nenhum, Casa, Bens */
   .chip-row.where.four {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -4397,7 +4372,8 @@ export const styles = css`
        Agora: "veja no agora também"): o último item sozinho na linha, a linha de cima vai também por cima da coluna vazia */
     .grp-cols > .panel.search-list > .item:nth-child(odd of .item):nth-last-child(1 of .item):not(:nth-child(1 of .item))::after,
     .page > .panel.items > .item:nth-child(odd of .item):nth-last-child(1 of .item):not(:nth-child(1 of .item))::after,
-    .now-cards > .panel.items:only-of-type > .item:nth-child(odd of .item):nth-last-child(1 of .item):not(:nth-child(1 of .item))::after {
+    .now-cards > .panel.items:only-of-type > .item:nth-child(odd of .item):nth-last-child(1 of .item):not(:nth-child(1 of .item))::after,
+    .panel.grp > .list-card:nth-child(odd of .list-card):nth-last-child(1 of .list-card):not(:nth-child(1 of .list-card))::after {
       content: "";
       position: absolute;
       top: -1px;
@@ -4406,12 +4382,11 @@ export const styles = css`
       border-top: 1px solid var(--rv-line);
       pointer-events: none;
     }
-    /* 2.121.0 (o dono, com o print do De todos: "essas linhas estranhas, deixa sem as linhas, fica mais bonito"): as listas
-       de Minhas listas em duas colunas, sem as linhas */
-    .panel.grp > .list-card,
-    .panel.grp > .list-card:nth-child(odd of .list-card) {
-      border-top: 0;
-      box-shadow: none;
+    /* 2.153.0 (o dono, com o print de Minhas listas: "faltou as linhas divisoras aqui igual os outros padroes"): as listas
+       em duas colunas com as linhas, como os itens (a deitada entre uma linha e outra, a em pé entre as colunas e, na
+       última sozinha, a de cima até o fim); a 2.121.0 tinha tirado */
+    .panel.grp > .list-card {
+      position: relative;
     }
     /* 2.134.0 (o dono: "quero que a tela inteira se adeque a tela do notebook, igual o correria faz"; "os outros ficam presos e sobram os lados"): a tela na largura toda, ao lado da barra lateral, como a Conversa do CorrerIA */
     .page {

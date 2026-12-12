@@ -14,9 +14,9 @@ import { MemoriaIaMixin, memoriaIaStyles } from "./memoria-ia.js";
 import { BuscaMixin, buscaStyles } from "./busca.js";
 import { GuardaMixin, guardaStyles } from "./guarda.js";
 import { JanelaMixin } from "./janela.js"; // 2.126.0: a janela de cadastro sozinha, no Adicionar do CorrerIA
+import { CronoMixin, cronoStyles } from "./crono.js"; // 2.153.0: o Editar da CronologIA, num quadro
 import { ensureFonts } from "./fonts.js";
 import { appIcon } from "./appicon.js";
-import { offFold } from "./offfold.js";
 import { campoRecusado } from "./teclado.js"; // 2.123.0: o campo obrigatório recusado (o foco só no computador)
 // 2.119.0: a repetição fixa (toda segunda, todo dia 5): as mesmas regras do servidor
 import { proxima, primeira, rotulo, DIAS_SEMANA } from "../../resolvia/rootfs/app/lib/repete.js";
@@ -112,7 +112,7 @@ const isDone = (item) => item.status === "completed";
 /* 2.151.0 (o dono: "em telas maiores essas telas de adicionar de todos os apps poderiam ter largura pelo menos o dobro
    maior, até para ter mais espaço para os botões, isso vale para TODOS os APPS"): as janelas de adicionar e de editar
    (.sheet.larga, até 1280 px a partir de 1000 px); as confirmações, as listas curtas e a Conversa ficam como estão */
-export const JANELAS_LARGAS = new Set(["item", "customize", "bulk", "lista", "import"]);
+export const JANELAS_LARGAS = new Set(["item", "customize", "bulk", "lista", "import", "crono"]);
 const REPEAT_PICKS = [
   { days: 1, label: "Todo dia" },
   { days: 2, label: "2 dias" },
@@ -176,7 +176,7 @@ const IN_MORE = ["listas", "graficos", "relatorio", "config", "sobre"];
 // Novo/Editar item › Horário: Dia todo, this one or another (2.48.0)
 const DEFAULT_TIME = "08:00";
 
-class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin(ExternalMixin(ChatMixin(RoomsMixin(SuggestMixin(PointsMixin(DataMixin(LitElement))))))))))))) {
+class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin(ExternalMixin(ChatMixin(RoomsMixin(SuggestMixin(PointsMixin(DataMixin(LitElement)))))))))))))) {
   static properties = {
     _photoView: { state: true }, // 2.81.0: a photo of a task opened big
     _busca: { state: true }, // 2.108.0: a busca rápida aberta ({chave: texto})
@@ -203,7 +203,6 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
     _theme: { state: true },
     _doneOpen: { state: true },
     // the sections of what is off (Inativas), folded at the end of a list: which ones are open now
-    _folds: { state: true },
     // Selecionar: several items of one list at once {listId, keys: Set}, or null
     _sel: { state: true },
     // Buscar › Selecionar: pending items of any list at once {path, keys: Set of "list|item"}, or null
@@ -217,7 +216,7 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
     env: { attribute: false },
   };
 
-  static styles = [styles, aboutStyles, unsafeCSS(usageStyles), unsafeCSS(lookStyles), unsafeCSS(equipPickerStyles), unsafeCSS(chatStyles), unsafeCSS(chartStyles), unsafeCSS(calendarStyles), unsafeCSS(memoriaIaStyles), unsafeCSS(buscaStyles), unsafeCSS(guardaStyles)];
+  static styles = [styles, aboutStyles, unsafeCSS(usageStyles), unsafeCSS(lookStyles), unsafeCSS(equipPickerStyles), unsafeCSS(chatStyles), unsafeCSS(chartStyles), unsafeCSS(calendarStyles), unsafeCSS(memoriaIaStyles), unsafeCSS(buscaStyles), unsafeCSS(guardaStyles), unsafeCSS(cronoStyles)];
 
   constructor() {
     super();
@@ -257,7 +256,6 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
     this._searchExt = true;
     this._theme = store.get(THEME_KEY, "auto");
     this._doneOpen = {};
-    this._folds = {};
     this._lastTodoStates = null;
     this._L = [];
     this._rules = [];
@@ -482,7 +480,9 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
       const card = head.parentElement;
       const key = foldKeyOf(card);
       if (!key) continue;
-      const off = shut.has(key);
+      // 2.153.0: um cartão com o data-inicio-fechado (as Inativas de Mais › Listas) começa fechado, e a chave guardada diz
+      // que a pessoa abriu; procurando (.buscando), fica aberto
+      const off = shut.has(key) !== card.hasAttribute("data-inicio-fechado") && !card.classList.contains("buscando");
       card.classList.add("dobra");
       card.classList.toggle("fechada", off);
       head.setAttribute("role", "button");
@@ -1382,6 +1382,7 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
 
   /** O X, o Cancelar, o toque fora e o Esc: numa janela aberta de dentro de outra, volta para ela; senão, o de sempre. */
   _fechar() {
+    if (this._sheet === "crono") return this._cronoFechar(); // 2.153.0: a janela da CronologIA fecha por ela
     if (this._parentSheet && history.state && history.state.rvSub && !this._mudou()) {
       const pai = this._parentSheet;
       const over = !!history.state.rvOver;
@@ -2285,7 +2286,9 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
     this._showToast(`${plural(n, "item adicionado", "itens adicionados")} ${one ? `em ${clip(one.name, 24)}` : `em ${used.size} listas`}`);
   }
 
-  _openEdit(list, item) {
+  _openEdit(list, item, semCrono = false) {
+    // 2.153.0: a tarefa que a CronologIA guarda aqui abre o Editar dela, na CronologIA (crono.js); sem como, a de só ver
+    if (!semCrono && this._mirrored(list.id, item.uid) && this._abrirCrono(list, item)) return;
     const due = parseDue(item.due);
     const rule = this._ruleFor(list.id, item);
     this._openSheet("item", {
@@ -4259,10 +4262,6 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
    * list, folded at first, with its name and how many, Nome (n); a tap opens it. `key` tells the sections apart (each stays as
    * it was while the app is open); `row` draws each one.
    */
-  _renderFold(key, things, row, label = "Inativas") {
-    return offFold(this, key, things, row, label);
-  }
-
   /** Mais › Listas: name, color, icon and show/hide of each list; new lists. */
   _renderListsTab() {
     const sw = (on, label, ev) => html`<label class="switch"><input type="checkbox" switch role="switch" .checked=${on} @change=${ev} aria-label=${label} /><span class="track"></span></label>`;
@@ -4280,16 +4279,28 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
         <span class="abre-sep" aria-hidden="true"></span>${sw(!l.hidden, `Mostrar ${l.name}`, (e) => this._saveListPrefs(l.id, { hidden: e.target.checked ? null : true }))}
       </div>
     `;
+    // 2.153.0 (o dono: "opção de abrir/fechar tudo aqui… a parte Inativas deve ser um card separado embaixo. E dai o abrir
+    // fechar deve vale para todos… Acredito que serão cards de nome 'Ativos' e outro 'Inativos'"): o cartão Ativas e, com
+    // alguma desligada, o Inativas embaixo, fechado de início (o PADROES.md, «Inativos no fim, recolhidos»); o Abrir tudo e
+    // o Fechar tudo dos dois ao lado do Procurar (sem a busca, na linha fina)
+    const buscando = this._buscando("listas");
+    const cab = (ic, titulo, n) => html`<div class="mais-head"><span class="mais-ic" aria-hidden="true">${icon(ic)}</span><h2>${titulo}</h2><small class="mh-count">${n}</small></div>`;
+    const dobrar = this._dobrarTudo(".lists-panel > .mais-head", this._L.length < 2);
     return html`
-        ${this._L.length > 1 ? this._buscaCampo("listas", "Procurar lista", !on.length && !off.length, "Nenhuma lista com esse nome.") : nothing}
-        <div class="panel lists-panel">
-          ${this._L.length ? repeat(on, (l) => l.id, row) : html`<div class="row"><div class="hint">Nenhuma lista encontrada.</div></div>`}
-          ${this._renderFold("mais-listas", off, row)}
-          ${/* 2.112.0 (o dono: "O botão nova lista deve sair da parte de Minhas listas e ir para listas"); 2.149.0 (o dono: "dai
-             aqui tirar o nova lista"): o Adicionar do alto e o + da barra criam a lista aqui; o Nova lista no fim, só sem
-             nenhuma lista (o PADROES.md, «Nova coisa no fim da lista») */ ""}
-          ${this._L.length ? nothing : this._renderNewList()}
-        </div>
+        ${this._L.length > 1 ? this._buscaCampo("listas", "Procurar lista", !on.length && !off.length, "Nenhuma lista com esse nome.", dobrar) : dobrar}
+        ${on.length || !buscando
+          ? html`<section class="panel lists-panel" id="listas-ativas">
+              ${cab("list-checks", "Ativas", on.length)}
+              ${on.length ? repeat(on, (l) => l.id, row) : html`<div class="row"><div class="hint">${this._L.length ? "Nenhuma lista ativa." : "Nenhuma lista encontrada."}</div></div>`}
+              ${/* 2.112.0 (o dono: "O botão nova lista deve sair da parte de Minhas listas e ir para listas"); 2.149.0 (o dono:
+                 "dai aqui tirar o nova lista"): o Adicionar do alto e o + da barra criam a lista aqui; o Nova lista no fim, só
+                 sem nenhuma lista (o PADROES.md, «Nova coisa no fim da lista») */ ""}
+              ${this._L.length ? nothing : this._renderNewList()}
+            </section>`
+          : nothing}
+        ${off.length
+          ? html`<section class="panel lists-panel inativas ${buscando ? "buscando" : ""}" id="listas-inativas" data-inicio-fechado>${cab("eye-off", "Inativas", off.length)}${repeat(off, (l) => l.id, row)}</section>`
+          : nothing}
 
         ${this.hass.user && this.hass.user.is_admin
           ? html`<div class="panel">
@@ -4687,9 +4698,11 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
     else if (this._sheet === "chat") body = this._renderChatSheet();
     else if (this._sheet === "cards") body = this._renderCardsSheet();
     else if (this._sheet === "lista") body = this._renderNovaLista();
+    else if (this._sheet === "crono") body = this._renderCrono(); // 2.153.0: o Editar da CronologIA
+    const cr = this._sheet === "crono" ? `sheet-cr ${this._cq && this._cq.pronto ? "pronto" : ""}` : "";
     return html`
       <div class="scrim ${this._sheet === "chat" ? "chat-scrim" : ""}" @click=${() => this._fechar()}></div>
-      <div class="sheet ${JANELAS_LARGAS.has(this._sheet) ? "larga" : ""} ${this._sheet === "chat" ? "sheet-chat" : ""}" tabindex="-1" role="dialog" aria-modal="true" style=${this._sheetStyle()} @keydown=${(e) => e.key === "Escape" && this._fechar()}>
+      <div class="sheet ${JANELAS_LARGAS.has(this._sheet) ? "larga" : ""} ${this._sheet === "chat" ? "sheet-chat" : ""} ${cr}" tabindex="-1" role="dialog" aria-modal="true" style=${this._sheetStyle() + this._cronoAltura()} @keydown=${(e) => e.key === "Escape" && this._fechar()}>
         <div class="grab"></div>
         ${body}
       </div>

@@ -1,5 +1,11 @@
 # Mudanças
 
+## 2.153.0
+
+- **Tarefas da CronologIA**: tocar numa rotina ou manutenção que vem da CronologIA abre o **Editar** da própria CronologIA, numa janela por cima daqui (com a CronologIA 1.183.0 ou mais nova). O X, o toque fora e o Voltar fecham; com uma mudança, ela pergunta se salva.
+- **Mais › Listas**: dois cartões, **Ativas** e, embaixo, **Inativas** (as desligadas), que começa fechado. O **Abrir tudo** e o **Fechar tudo** ficam ao lado do **Procurar**.
+- **Minhas listas** no computador: as linhas finas entre as listas das duas colunas e a linha em pé no meio, como nos itens.
+
 ## 2.152.2
 
 - **Digitalizar com IA** em http: saiu a frase embaixo dos botões; o próprio botão já diz **Precisa de https**.

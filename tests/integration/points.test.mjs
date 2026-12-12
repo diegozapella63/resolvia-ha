@@ -34,7 +34,8 @@ describe("points off (the default)", () => {
     const p = await ana.call("resolvia/points/get");
     assert.equal(p.on, false);
     assert.deepEqual(p.points, {});
-    assert.deepEqual(p.placar, { versao: "1.40.0", ativo: true, desligado: false, periodo: "semana", participantes: ["Ana", "José"], eu: "Ana" });
+    // 2.153.0: a tela da CronologIA (sem ela no arquivo, "")
+    assert.deepEqual(p.placar, { versao: "1.40.0", ativo: true, desligado: false, periodo: "semana", participantes: ["Ana", "José"], eu: "Ana", tela: "" });
     assert.deepEqual(p.espelho, { [CASA]: { [MIRRORED]: { pontos: 7, tipo: "rotina" } } });
     assert.equal((await stranger.call("resolvia/points/get")).placar.eu, null);
     await ana.call("resolvia/points/set", { entity_id: CASA, summary: "Pagar conta de luz", points: 20 });

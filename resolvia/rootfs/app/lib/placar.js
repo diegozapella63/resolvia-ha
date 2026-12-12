@@ -34,19 +34,24 @@ export class Placar {
         const participantes = Array.isArray(p.participantes) ? p.participantes.filter((x) => typeof x === "string" && x.trim()).map((x) => x.slice(0, 40)) : [];
         const usuarios = {};
         for (const [u, who] of Object.entries(p.usuarios && typeof p.usuarios === "object" ? p.usuarios : {})) if (typeof who === "string" && participantes.includes(who)) usuarios[u] = who;
-        // espelho: the maintenance and routines the CronologIA keeps as tasks here ({list: {uid: {pontos, tipo}}})
+        // espelho: the maintenance and routines the CronologIA keeps as tasks here ({list: {uid: {pontos, tipo}}});
+        // 2.153.0 (the CronologIA 1.183.0): with the calendar and the uid of the event there (cal, ev), to open its Editar
         const espelho = {};
         for (const [list, map] of Object.entries(j.espelho && typeof j.espelho === "object" ? j.espelho : {})) {
           if (!/^todo\.[a-z0-9_]+$/.test(list) || !map || typeof map !== "object") continue;
           for (const [uid, v] of Object.entries(map)) {
             if (!v || typeof v !== "object") continue;
-            (espelho[list] || (espelho[list] = {}))[String(uid).slice(0, 300)] = { pontos: Math.max(0, Math.min(1000, Math.round(Number(v.pontos) || 0))), tipo: v.tipo === "rotina" ? "rotina" : "manutencao" };
+            const ev = typeof v.ev === "string" ? v.ev.trim().slice(0, 300) : "";
+            const onde = typeof v.cal === "string" && /^calendar\.[a-z0-9_]+$/.test(v.cal) && ev ? { cal: v.cal, ev } : {};
+            (espelho[list] || (espelho[list] = {}))[String(uid).slice(0, 300)] = { pontos: Math.max(0, Math.min(1000, Math.round(Number(v.pontos) || 0))), tipo: v.tipo === "rotina" ? "rotina" : "manutencao", ...onde };
           }
         }
+        // 2.153.0: the address of the screen of the CronologIA in the browser (1.95.0), only the one of the ingress
+        const tela = typeof j.tela === "string" && /^\/api\/hassio_ingress\/[A-Za-z0-9_-]+$/.test(j.tela) ? j.tela : "";
         const desligado = j.resolvia === false;
         // donos_listas (1.53.0+): whose each list was there (De quem é), taken here once
         const donos = j.donos_listas && typeof j.donos_listas === "object" && !Array.isArray(j.donos_listas) ? j.donos_listas : null;
-        value = { versao: String(j.versao || "").slice(0, 20), ativo: !desligado && !!p.ativo && participantes.length > 0, desligado, periodo: String(p.periodo || "semana"), participantes, usuarios, espelho: desligado ? {} : espelho, donos };
+        value = { versao: String(j.versao || "").slice(0, 20), ativo: !desligado && !!p.ativo && participantes.length > 0, desligado, periodo: String(p.periodo || "semana"), participantes, usuarios, espelho: desligado ? {} : espelho, donos, tela };
       }
     } catch (e) {
       /* no CronologIA here */

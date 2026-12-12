@@ -1,4 +1,4 @@
-# ResolvIA 2.25.0: Mais › Listas: the lists turned off go last, folded under Inativas (2.77.1: the thin line of the other apps); Dados: buttons of the same size.
+# ResolvIA 2.25.0: Mais › Listas: the lists turned off go last (2.153.0: the Ativas and Inativas cards); Dados: buttons of the same size.
 import os as _os
 CRONOLOGIA = _os.environ.get("E2E_CRONOLOGIA", "")
 RESOLVIA = _os.environ.get("E2E_RESOLVIA", "")
@@ -31,46 +31,46 @@ async def main():
         a = pg.locator("resolvia-panel")
         await a.locator(".tab", has_text="Mais").click(); await pg.wait_for_timeout(300)
         await a.locator(".more-row", has_text="Listas").click(); await pg.wait_for_timeout(500)
-        panel = a.locator(".panel").first
-        async def labels():
-            return [t.strip() for t in await panel.locator(".row:not(.inact-head) .label").all_inner_texts()]
-        async def state():
-            return await panel.locator(".row:not(.inact-head)").evaluate_all("(els) => els.map((e) => [e.querySelector('.label').textContent.trim(), e.querySelector('input').checked])")
-        st = await state(); print("START:", st)
-        off0 = [n for n, on in st if not on]
-        head = panel.locator(".inact-head")
-        # turn Casa off: it leaves the list, Inativas appears
-        await panel.locator("input[aria-label='Mostrar Casa']").click(); await pg.wait_for_timeout(800)
-        st = await state(); print("AFTER:", st)
-        check(all(on for _, on in st), f"only the active ones in the list ({st})")
-        check("Casa" not in [n for n, _ in st], "Casa is not among them")
-        check(await head.count() == 1 and "Inativas" in await head.inner_text(), "Inativas at the end")
-        n_off = len(off0) + 1
-        check(await head.locator(".count").inner_text() == f"({n_off})" and (await head.locator(".label").inner_text()).strip() == f"Inativas ({n_off})", f"with how many, Inativas (n) ({await head.locator('.label').inner_text()})")
-        # 2.103.0: só o Nova lista (o padrão da família: a Nova coisa no fim da lista) vem depois das Inativas
-        last = await panel.evaluate("(p) => { const kids = [...p.children].filter((k) => !k.classList.contains('nova-fim')); return kids[kids.length - 1].className; }")
-        check("inact-head" in last, f"folded: Inativas is the last thing of the list ({last})")
-        # 2.77.1: the thin line of the other apps (as Ocultos (n) in the CronologIA): the arrow before the name, no tile
-        look = await head.evaluate("(h) => { const r = h.getBoundingClientRect(), i = h.querySelector('svg').getBoundingClientRect(), l = h.querySelector('.label').getBoundingClientRect(); return { h: Math.round(r.height), first: h.firstElementChild.tagName.toLowerCase(), before: i.right <= l.left + 1, tile: !!h.querySelector('.tile'), svgs: h.querySelectorAll('svg').length, size: getComputedStyle(h).fontSize, d: h.querySelector('svg').innerHTML }; }")
-        check(look["first"] == "svg" and look["before"] and look["svgs"] == 1 and not look["tile"], f"thin line: the arrow before the name, no tile ({look})")
-        check(look["h"] <= 44 and look["size"] == "14px", f"thin line: lower than a row of the list ({look['h']} px, {look['size']})")
+        # 2.153.0 (o dono: "a parte Inativas deve ser um card separado embaixo… cards de nome 'Ativos' e outro 'Inativos'"):
+        # o cartão Ativas e, embaixo, o Inativas, fechado de início; o Abrir tudo ao lado do Procurar vale para os dois
+        ativas, inativas = a.locator("#listas-ativas"), a.locator("#listas-inativas")
+        async def labels(card):
+            return [t.strip() for t in await card.locator(".row .label").all_inner_texts()]
+        async def state(card):
+            return await card.locator(".row").evaluate_all("(els) => els.filter((e) => e.querySelector('input')).map((e) => [e.querySelector('.label').textContent.trim(), e.querySelector('input').checked])")
+        st = await state(ativas); print("START:", st)
+        check(await inativas.count() == 0, "with every list on, no Inativas card")
+        # turn Casa off: it leaves Ativas, the Inativas card appears below, closed
+        await ativas.locator("input[aria-label='Mostrar Casa']").click(); await pg.wait_for_timeout(800)
+        st = await state(ativas); print("AFTER:", st)
+        check(all(on for _, on in st) and "Casa" not in [n for n, _ in st], f"only the active ones in Ativas ({st})")
+        check(await inativas.count() == 1, "the Inativas card appears")
+        heads = [t.strip() for t in await a.locator(".lists-panel > .mais-head h2").all_inner_texts()]
+        check(heads == ["Ativas", "Inativas"], f"two cards, Ativas then Inativas ({heads})")
+        check(await inativas.locator(".mh-count").inner_text() == "1", "with how many")
+        below = await a.evaluate("(el) => { const r = el.shadowRoot; const x = r.querySelector('#listas-ativas').getBoundingClientRect(), y = r.querySelector('#listas-inativas').getBoundingClientRect(); return y.top >= x.bottom; }")
+        check(below, "Inativas below Ativas")
+        head = inativas.locator(":scope > .mais-head")
+        check(await head.get_attribute("aria-expanded") == "false" and not await inativas.locator(".row").first.is_visible(), "Inativas closed at first")
         await pg.screenshot(path=f"{SP}/shots/rvi-closed.png")
-        # open it
-        await head.click(); await pg.wait_for_timeout(300)
-        check(await head.get_attribute("aria-expanded") == "true", "opens")
-        check(await head.locator("svg").inner_html() != look["d"], "open: the arrow turns down")
-        st = await state(); print("OPEN:", st)
-        tail = st[-n_off:]
-        check(all(not on for _, on in tail) and any(n == "Casa" for n, _ in tail), f"the turned-off ones after Inativas ({tail})")
-        idx_head = await panel.evaluate("(p) => [...p.children].findIndex((k) => k.classList.contains('inact-head'))")
-        idx_casa = await panel.evaluate("(p) => [...p.children].findIndex((k) => k.querySelector && k.querySelector(\"input[aria-label='Mostrar Casa']\"))")
-        check(idx_casa > idx_head, f"below the Inativas line ({idx_head} < {idx_casa})")
+        # the Fechar tudo next to the search (Ativas open) closes both; then Abrir tudo opens both
+        dobrar = a.locator(".busca-linha > .dobrar-tudo")
+        check(await dobrar.is_visible() and "Fechar tudo" in await dobrar.inner_text(), f"Fechar tudo next to Procurar, with Ativas open ({await dobrar.inner_text()})")
+        await dobrar.click(); await pg.wait_for_timeout(300)
+        check(await a.locator(".lists-panel > .mais-head[aria-expanded='true']").count() == 0, "Fechar tudo closes both")
+        check("Abrir tudo" in await dobrar.inner_text(), "now Abrir tudo")
+        await dobrar.click(); await pg.wait_for_timeout(300)
+        check(await head.get_attribute("aria-expanded") == "true" and await inativas.locator("input[aria-label='Mostrar Casa']").is_visible(), "Abrir tudo: Inativas open, with Casa")
         await pg.screenshot(path=f"{SP}/shots/rvi-open.png")
-        # turn it back on: it goes back up
-        await panel.locator("input[aria-label='Mostrar Casa']").click(); await pg.wait_for_timeout(800)
-        idx_head = await panel.evaluate("(p) => [...p.children].findIndex((k) => k.classList.contains('inact-head'))")
-        idx_casa = await panel.evaluate("(p) => [...p.children].findIndex((k) => k.querySelector && k.querySelector(\"input[aria-label='Mostrar Casa']\"))")
-        check(idx_casa >= 0 and (idx_head == -1 or idx_casa < idx_head), f"on again: back among the active ones ({idx_casa}, {idx_head})")
+        # closed, searching opens the Inativas with the match
+        await head.click(); await pg.wait_for_timeout(200)
+        await a.locator("#busca-listas").fill("casa"); await pg.wait_for_timeout(300)
+        check(await inativas.locator("input[aria-label='Mostrar Casa']").is_visible(), "searching: the Inativas card open with the match")
+        await a.locator(".busca-x").click(); await pg.wait_for_timeout(300)
+        # turn it back on: it goes back to Ativas and the Inativas card leaves
+        await head.click(); await pg.wait_for_timeout(200)
+        await a.locator("input[aria-label='Mostrar Casa']").click(); await pg.wait_for_timeout(800)
+        check("Casa" in await labels(ativas) and await inativas.count() == 0, "on again: back in Ativas")
         # Dados: the buttons of the same size, lined up (‹ Mais › Configurações › Dados)
         await a.locator(".uplink", has_text="Mais").click(); await pg.wait_for_timeout(400)
         await a.locator(".more-row", has_text="Configurações").click(); await pg.wait_for_timeout(400)
