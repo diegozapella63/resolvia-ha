@@ -1,5 +1,9 @@
 # Mudanças
 
+## 2.154.1
+
+- **Janelas**: o **Abrir tudo** e o **Fechar tudo** ficam no cabeçalho, ao lado do X, e saiu a linha fina que vinha logo embaixo dele (eram duas linhas seguidas no alto). No celular, só o ícone.
+
 ## 2.154.0
 
 - **Selecionar** (numa lista e em Tarefas): o **Apagar**, em vermelho, apaga de uma vez os itens marcados, com a repetição de cada um. Antes, pergunta; depois, o **Desfazer** põe de volta. Na lista, fica ao lado do **Mover** e do **Alterar**, os três do mesmo tamanho.

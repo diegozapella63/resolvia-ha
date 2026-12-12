@@ -2513,6 +2513,17 @@ export const styles = css`
   .sheet .dobrar-linha.dt-janela {
     margin: -6px 0 8px;
   }
+  /* o Abrir tudo e o Fechar tudo da janela no cabeçalho, antes do X (o dono, com as duas linhas no alto: "gostei da ideia 1,
+     pode seguir"); numa tela estreita, só o ícone */
+  .sheet-head > .dobrar-tudo.dt-cab {
+    flex: none;
+    margin-left: auto;
+  }
+  @media (max-width: 420px) {
+    .sheet-head > .dobrar-tudo.dt-cab .dt-l {
+      display: none;
+    }
+  }
   .res-head .dobrar-tudo {
     margin-left: auto;
   }
