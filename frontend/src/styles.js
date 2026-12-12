@@ -2626,12 +2626,6 @@ export const styles = css`
   .imp-tile[disabled] {
     opacity: 0.45;
   }
-  .imp-help {
-    margin: 10px 0 0;
-    font-size: 13.5px;
-    line-height: 1.5;
-    color: var(--rv-muted);
-  }
   .ai-box {
     display: flex;
     gap: 10px;
@@ -3735,8 +3729,7 @@ export const styles = css`
     color: var(--rv-muted);
     margin: 2px 0 8px;
   }
-  .imp-tiles + .imp-sub,
-  .imp-help + .imp-sub {
+  .imp-tiles + .imp-sub {
     margin-top: 14px;
   }
   .imp-tiles.photo-tiles {

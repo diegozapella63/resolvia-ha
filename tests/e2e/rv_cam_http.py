@@ -39,7 +39,8 @@ async def main():
             if await tile.count() and await tile.is_enabled(): break
             await pg.wait_for_timeout(250)
         check("Precisa de https" in await tile.inner_text() and "no-cam" in (await tile.get_attribute("class")), "the tile says it needs https before the tap")
-        check("Em http a câmera não abre aqui" in await a.locator(".sheet").inner_text(), "and the help line explains")
+        # 2.152.2 (o dono: "pode tirar fora todos esses comentários do app, pq já aparece no botão a informação")
+        check("Em http a câmera não abre aqui" not in await a.locator(".sheet").inner_text() and await a.locator(".sheet .imp-help").count() == 0, "no help line: the tile says it")
         await a.locator(".sheet").screenshot(path=f"{SP}/shots/rvc-tiles.png")
         chooser = []
         pg.on("filechooser", lambda fc: chooser.append(fc))
