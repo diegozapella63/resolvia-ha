@@ -3363,7 +3363,8 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
           <button class="text-btn" @click=${() => (this._sel = { ...this._sel, keys: all ? new Set() : new Set(rows.map(keyOf)) })}>${icon(all ? "x" : "square-check-big")}${all ? "Nenhum" : "Todos"}</button>
         </div>
         <div class="panel items">${repeat(rows, keyOf, (i) => this._renderItem(l, i, { selecting: true, selected: this._sel.keys.has(keyOf(i)) }))}</div>
-        <div class="sel-bar dois">
+        <div class="sel-bar ${has(l.features, F.DELETE) ? "tres" : "dois"}">
+          ${has(l.features, F.DELETE) ? html`<button class="btn outline danger sel-apagar" ?disabled=${!this._apagaveis().length} @click=${() => this._confirmApagarSel()}>${icon("trash")}Apagar</button>` : nothing}
           <button class="btn outline" ?disabled=${!n} @click=${() => this._openSheet("move", { listId: l.id })}>${icon("arrow-right-left")}Mover</button>
           <button class="btn primary" ?disabled=${!n} @click=${() => this._openBulk()}>${icon("pencil")}${n ? `Alterar ${n} ${n === 1 ? "item" : "itens"}` : "Alterar"}</button>
         </div>
@@ -3846,7 +3847,8 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
                 },
               )}</div>
               ${selecting
-                ? html`<div class="sel-bar">
+                ? html`<div class="sel-bar dois">
+                    <button class="btn outline danger sel-apagar" ?disabled=${!this._apagaveis().length} @click=${() => this._confirmApagarSel()}>${icon("trash")}Apagar</button>
                     <button class="btn primary" ?disabled=${!n} @click=${() => this._openBulk()}>${icon("pencil")}${n ? `Alterar ${n} ${n === 1 ? "item" : "itens"}` : "Alterar"}</button>
                   </div>`
                 : nothing}`
@@ -3905,6 +3907,72 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
     const out = [];
     for (const l of this._visible()) for (const i of l.items || []) if (!isDone(i) && this._bsel.keys.has(this._bkey(l, i)) && !this._bulkLocked(l, i)) out.push({ l, i });
     return out;
+  }
+
+  /** 2.154.0: the selected items that can be deleted (their list deletes; not the ones of the CronologIA): [{l, i}]. */
+  _apagaveis() {
+    return this._bulkRows().filter(({ l }) => has(l.features, F.DELETE));
+  }
+
+  /**
+   * 2.154.0 (o dono: "no caso do resolvia quando seleciono varios a opção de excluir em lote"): Apagar, with the question
+   * first (the only red one) and the Desfazer after, as the Apagar of one item.
+   */
+  _confirmApagarSel() {
+    const rows = this._apagaveis();
+    const n = rows.length;
+    if (!n) return;
+    const listas = new Set(rows.map(({ l }) => l.id)).size;
+    this._openSheet("confirm", {
+      title: n === 1 ? `Apagar “${clip(rows[0].i.summary, 28)}”?` : `Apagar ${n} itens?`,
+      text: `${n === 1 ? "Sai" : "Saem"} da${listas > 1 ? "s listas" : " lista"}, com a repetição. Depois, o Desfazer põe de volta.`,
+      label: "Apagar",
+      run: () => this._apagarSel(rows),
+    });
+  }
+
+  /** Each list once (remove_item with the keys), the repetition of each goes too; the Desfazer adds them again. */
+  async _apagarSel(rows) {
+    this._closeSheet();
+    if (this._bsel) this._endBulk();
+    else this._endSelect();
+    this._haptic("warning");
+    const porLista = new Map();
+    for (const { l, i } of rows) {
+      const g = porLista.get(l.id) || { l, itens: [] };
+      g.itens.push(i);
+      porLista.set(l.id, g);
+    }
+    const feitos = [];
+    for (const { l, itens } of porLista.values()) {
+      const keys = new Set(itens.map(keyOf));
+      this._setItems(l.id, (l.items || []).filter((i) => !keys.has(keyOf(i))));
+      if (!(await this._call("remove_item", { item: [...keys] }, l.id))) {
+        this._setItems(l.id, l.items);
+        continue;
+      }
+      for (const item of itens) {
+        const rule = this._ruleFor(l.id, item);
+        if (rule) await this._setRule(l.id, { uid: rule.uid, summary: rule.match || rule.summary, days: null });
+        feitos.push({ l, item });
+      }
+    }
+    if (!feitos.length) return;
+    const voltam = feitos.filter(({ l }) => has(l.features, F.CREATE));
+    this._showToast(
+      feitos.length === rows.length ? plural(feitos.length, "item apagado", "itens apagados") : `Apagados ${feitos.length} de ${rows.length}`,
+      voltam.length
+        ? {
+            label: "Desfazer",
+            run: async () => {
+              for (const { l, item } of voltam) {
+                const due = parseDue(item.due);
+                await this._addFull(this._list(l.id) || l, { summary: item.summary, description: item.description, date: due ? due.date : null, time: due ? due.time : null });
+              }
+            },
+          }
+        : null,
+    );
   }
 
   /** Alterar N itens: each field starts on Manter (nothing changes until another choice). */

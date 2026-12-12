@@ -1368,8 +1368,15 @@ export const styles = css`
     grid-template-columns: 1fr 1fr;
     gap: 10px;
   }
-  .sel-bar.dois .btn.outline {
+  .sel-bar.dois .btn.outline,
+  .sel-bar.tres .btn.outline {
     background: var(--rv-surface);
+  }
+  /* 2.154.0: na lista, o Apagar, o Mover e o Alterar lado a lado, do mesmo tamanho */
+  .sel-bar.tres {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
   }
   .it-body {
     flex: 1;

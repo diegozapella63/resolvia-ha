@@ -171,14 +171,14 @@ const PLACAR = { placar: { ativo: true, periodo: "quinzena", participantes: ["An
 describe("ferramentas: the list", () => {
   it("everything on: 8 tools, the reads first, apagar marked", () => {
     const t = toolList(ON);
-    assert.deepEqual(t.map((x) => x.nome), ["resumo", "tarefas", "repeticoes", "pontos", "criar_tarefa", "editar_tarefa", "concluir_tarefa", "apagar_tarefa", "anexar_foto", "ler_arquivo", "comece_por_aqui", "nova_lista", "editar_lista", "alterar_tarefas", "relatorio", "opcoes", "mudar_opcoes", "tirar_fotos", "apagar_repeticoes", "fazer_backup", "agora", "por_pessoa"]);
+    assert.deepEqual(t.map((x) => x.nome), ["resumo", "tarefas", "repeticoes", "pontos", "criar_tarefa", "editar_tarefa", "concluir_tarefa", "apagar_tarefa", "anexar_foto", "ler_arquivo", "comece_por_aqui", "nova_lista", "editar_lista", "alterar_tarefas", "apagar_tarefas", "relatorio", "opcoes", "mudar_opcoes", "tirar_fotos", "apagar_repeticoes", "fazer_backup", "agora", "por_pessoa"]);
     for (const x of t) {
       assert.match(x.nome, /^[a-z0-9_]{1,40}$/);
       assert.ok(x.titulo && x.descricao);
       assert.equal(x.entrada.type, "object");
       assert.equal(x.entrada.additionalProperties, false);
       assert.equal(typeof x.grava, "boolean");
-      assert.equal(x.apaga, ["apagar_tarefa", "tirar_fotos", "apagar_repeticoes"].includes(x.nome));
+      assert.equal(x.apaga, ["apagar_tarefa", "apagar_tarefas", "tirar_fotos", "apagar_repeticoes"].includes(x.nome));
       assert.equal(x.grava, !["resumo", "tarefas", "repeticoes", "pontos", "ler_arquivo", "comece_por_aqui", "relatorio", "opcoes", "agora", "por_pessoa"].includes(x.nome));
     }
     assert.deepEqual(Object.keys(t[4].entrada.properties), ["lista", "texto", "prazo", "horario", "notas", "repetir_dias", "repetir_semana", "repetir_dia_mes", "pontos", "comodos", "equipamentos", "externo"]);
@@ -189,12 +189,12 @@ describe("ferramentas: the list", () => {
   });
   it("only what is on: no points, no repetition, no rooms", () => {
     const t = toolList(OFF);
-    assert.deepEqual(t.map((x) => x.nome), ["resumo", "tarefas", "criar_tarefa", "editar_tarefa", "concluir_tarefa", "apagar_tarefa", "anexar_foto", "ler_arquivo", "comece_por_aqui", "nova_lista", "editar_lista", "alterar_tarefas", "relatorio", "opcoes", "mudar_opcoes", "tirar_fotos", "fazer_backup", "agora", "por_pessoa"]);
+    assert.deepEqual(t.map((x) => x.nome), ["resumo", "tarefas", "criar_tarefa", "editar_tarefa", "concluir_tarefa", "apagar_tarefa", "anexar_foto", "ler_arquivo", "comece_por_aqui", "nova_lista", "editar_lista", "alterar_tarefas", "apagar_tarefas", "relatorio", "opcoes", "mudar_opcoes", "tirar_fotos", "fazer_backup", "agora", "por_pessoa"]);
     assert.deepEqual(Object.keys(t[2].entrada.properties), ["lista", "texto", "notas"]);
     assert.deepEqual(Object.keys(t[3].entrada.properties), ["id", "lista", "texto", "notas", "mover_para"]);
     assert.deepEqual(Object.keys(t[4].entrada.properties), ["id", "lista", "concluida"]);
     assert.deepEqual(Object.keys(t[1].entrada.properties), ["lista", "busca", "situacao", "na_lista_ha_dias", "limite"]);
-    assert.equal(setup({ on: OFF }).tools.lista().length, 19);
+    assert.equal(setup({ on: OFF }).tools.lista().length, 20);
     assert.deepEqual(Object.keys(t[10].entrada.properties), ["lista", "nome", "cor", "ativa"], "sem De quem é: sem de_quem");
     assert.ok("de_quem" in toolList({ ...OFF, owners: true })[10].entrada.properties);
   });
@@ -815,6 +815,22 @@ describe("ferramentas: 2.98.0, alterar_tarefas (o Alterar do Selecionar)", () =>
     await s.fails("alterar_tarefas", { ids: ["todo.casa:u1"] }, /Diga o que muda: prazo/);
     await s.fails("alterar_tarefas", { ids: [], prazo: "hoje" }, /ids: a lista/);
     await s.fails("alterar_tarefas", { ids: ["todo.casa:nao-existe"], prazo: "hoje" }, /Nenhuma mudou/);
+  });
+});
+
+describe("ferramentas: 2.154.0, apagar_tarefas (o Apagar do Selecionar)", () => {
+  it("apaga várias de uma vez, com a repetição de cada uma; o que não dá vem dito", async () => {
+    const s = setup();
+    const def = s.tools.lista().find((t) => t.nome === "apagar_tarefas");
+    assert.equal(def.grava, true);
+    assert.equal(def.apaga, true);
+    assert.deepEqual(def.entrada.required, ["ids"]);
+    const txt = await s.run("apagar_tarefas", { ids: ["todo.casa:u1", "todo.casa:u2", "todo.casa:u1", "todo.casa:nao-existe"] });
+    assert.match(txt, /^2 tarefas apagadas\. Não deu em 1: todo\.casa:nao-existe: /);
+    assert.equal(await s.run("apagar_tarefas", { ids: ["todo.casa:u3"] }), "1 tarefa apagada.");
+    await s.fails("apagar_tarefas", { ids: [] }, /ids: a lista/);
+    await s.fails("apagar_tarefas", { ids: "todo.casa:u4" }, /ids: a lista/);
+    await s.fails("apagar_tarefas", { ids: ["todo.casa:nao-existe"] }, /Nenhuma foi apagada/);
   });
 });
 

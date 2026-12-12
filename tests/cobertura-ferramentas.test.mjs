@@ -92,6 +92,16 @@ describe("ferramentas: alterar_tarefas (o Alterar de várias)", () => {
   });
 });
 
+describe("ferramentas: apagar_tarefas (o Apagar de várias)", () => {
+  it("um erro do Home Assistant (não da ferramenta) para tudo e chega como está", async () => {
+    const { run, ctx } = montar();
+    ctx.call = async () => {
+      throw new Error("o Home Assistant caiu");
+    };
+    await assert.rejects(run("apagar_tarefas", { ids: ["todo.casa:c1"] }), /o Home Assistant caiu/);
+  });
+});
+
 describe("ferramentas: comece_por_aqui", () => {
   it("sem o Comece por aqui no app: a IA ainda não escolheu; a escolha que não é de uma lista some; sem o motivo, só a tarefa", async () => {
     const semComece = montar();

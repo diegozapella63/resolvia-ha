@@ -261,6 +261,15 @@ export function toolList(on) {
     entrada: obj({ ids: { type: "array", minItems: 1, maxItems: 100, items: { type: "string" }, description: "Os ids das tarefas (todo.lista:…)." }, ...lote, mover_para: { ...LISTA, description: "Move para esta lista (id ou nome)." } }, ["ids"]),
     grava: true,
   });
+  // 2.154.0 (o dono: "quando seleciono varios a opção de excluir em lote"): o Apagar do Selecionar
+  tools.push({
+    nome: "apagar_tarefas",
+    titulo: "Apagar várias tarefas",
+    descricao: "Apaga de uma vez várias tarefas (e a repetição de cada uma), como o Apagar do Selecionar. Para marcar como feitas, use resolvia_concluir_tarefa.",
+    entrada: obj({ ids: { type: "array", minItems: 1, maxItems: 100, items: { type: "string" }, description: "Os ids das tarefas (todo.lista:…)." } }, ["ids"]),
+    grava: true,
+    apaga: true,
+  });
   // 2.99.0: os números do Relatório de pendências (Mais › Relatório), sem a lista das tarefas
   tools.push({
     nome: "relatorio",
@@ -447,6 +456,7 @@ export class Ferramentas {
       editar_lista: () => this.editarLista(a, on),
       ler_arquivo: () => this.lerArquivo(a, anexo, anexos),
       alterar_tarefas: () => this.alterarVarias(a, on),
+      apagar_tarefas: () => this.apagarVarias(a),
       agora: () => this.agora(on),
       por_pessoa: () => this.porPessoa(on),
     }[String(nome || "")];
@@ -474,6 +484,25 @@ export class Ferramentas {
     }
     if (!feitas) throw err(`Nenhuma mudou. ${falhas.join(" ")}`);
     return `${feitas} ${feitas === 1 ? "tarefa alterada" : "tarefas alteradas"}.${falhas.length ? ` Não deu em ${falhas.length}: ${falhas.join(" ")}` : ""}`;
+  }
+
+  /** 2.154.0: o Apagar do Selecionar: cada tarefa pelo apagar (as mesmas regras); o que não dá vem dito. */
+  async apagarVarias(a) {
+    const ids = Array.isArray(a.ids) ? [...new Set(a.ids.filter((x) => typeof x === "string" && x.trim()))].slice(0, 100) : [];
+    if (!ids.length) throw err("ids: a lista dos ids das tarefas (de resolvia_tarefas).");
+    const falhas = [];
+    let feitas = 0;
+    for (const id of ids) {
+      try {
+        await this.apagar({ id });
+        feitas += 1;
+      } catch (e) {
+        if (!(e instanceof ErroFerramenta)) throw e;
+        falhas.push(`${id}: ${e.message}`);
+      }
+    }
+    if (!feitas) throw err(`Nenhuma foi apagada. ${falhas.join(" ")}`);
+    return `${feitas} ${feitas === 1 ? "tarefa apagada" : "tarefas apagadas"}.${falhas.length ? ` Não deu em ${falhas.length}: ${falhas.join(" ")}` : ""}`;
   }
 
   // ---------------------------------------------------------------- 2.91.0: Comece por aqui e as listas

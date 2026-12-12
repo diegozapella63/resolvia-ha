@@ -46,10 +46,12 @@ async def main():
         check(head == "Selecionar" and await rows.count() == 3 and await a.locator(".progress").count() == 0, f"selecting: the pending items, nothing else ({head}, {await rows.count()})")
         mover = a.locator(".sel-bar .btn.outline", has_text="Mover")
         alterar = a.locator(".sel-bar .btn.primary", has_text="Alterar")
-        check(await mover.is_disabled() and await alterar.is_disabled(), "Mover and Alterar off with nothing selected")
-        # 2.127.0 (o dono: "opção para alteração em massa, além de transferir de lista"): o Mover e o Alterar lado a lado, do mesmo tamanho
-        bm, ba = await mover.bounding_box(), await alterar.bounding_box()
-        check(abs(bm["width"] - ba["width"]) < 2 and abs(bm["y"] - ba["y"]) < 2, f"Mover and Alterar side by side, same width ({bm['width']:.0f}/{ba['width']:.0f})")
+        apagar = a.locator(".sel-bar .btn.danger.sel-apagar", has_text="Apagar")
+        check(await mover.is_disabled() and await alterar.is_disabled() and await apagar.is_disabled(), "Apagar, Mover and Alterar off with nothing selected")
+        # 2.127.0 (o dono: "opção para alteração em massa, além de transferir de lista"): o Mover e o Alterar lado a lado, do mesmo tamanho;
+        # 2.154.0 (o dono: "quando seleciono varios a opção de excluir em lote"): o Apagar antes deles, do mesmo tamanho
+        bp, bm, ba = await apagar.bounding_box(), await mover.bounding_box(), await alterar.bounding_box()
+        check(abs(bm["width"] - ba["width"]) < 2 and abs(bp["width"] - ba["width"]) < 2 and abs(bm["y"] - ba["y"]) < 2 and abs(bp["y"] - ba["y"]) < 2 and bp["x"] < bm["x"] < ba["x"], f"Apagar, Mover and Alterar side by side, same width ({bp['width']:.0f}/{bm['width']:.0f}/{ba['width']:.0f})")
         await rows.filter(has_text="Pagar conta de luz").click(); await pg.wait_for_timeout(150)
         await rows.filter(has_text="Trocar filtro do ar").locator(".check").click(); await pg.wait_for_timeout(150)
         check((await a.locator(".sel-head h1").inner_text()).strip() == "2 selecionados" and await a.locator(".item.selecting.picked").count() == 2 and await mover.is_enabled(), "two picked (row or circle): 2 selecionados, Mover on")
@@ -95,6 +97,23 @@ async def main():
         pts = stored().get("points", {})
         check(pts.get("todo.google_tasks", {}).get("pagar conta de luz") == 20, f"the points changed to 20 ({pts.get('todo.google_tasks')})")
         check(await a.locator(".item.selecting").count() == 0, "the selection is over after Aplicar")
+        # 2.154.0: o Apagar de vários: a pergunta (o Apagar em vermelho), os itens saem, o Desfazer põe de volta
+        nomes = lambda: a.locator(".item .it-text").all_inner_texts()
+        antes = [t.strip() for t in await nomes()]
+        await a.locator(".res-head button", has_text="Selecionar").click(); await pg.wait_for_timeout(300)
+        await a.locator(".sel-head .text-btn", has_text="Todos").click(); await pg.wait_for_timeout(150)
+        n = await a.locator(".item.selecting.picked").count()
+        await apagar.click(); await pg.wait_for_timeout(400)
+        titulo = (await sheet.locator(".sheet-head h3").inner_text()).strip()
+        check(titulo == f"Apagar {n} itens?" and await sheet.locator(".sheet-actions .btn.danger", has_text="Apagar").count() == 1, f"the question first ({titulo})")
+        await sheet.screenshot(path=f"{SP}/shots/rvs-apagar.png")
+        await sheet.locator(".sheet-actions .btn.danger", has_text="Apagar").click(); await pg.wait_for_timeout(1500)
+        toast = await a.locator(".toast").inner_text() if await a.locator(".toast").count() else ""
+        sobra = [t.strip() for t in await nomes()]
+        check(f"{n} itens apagados" in toast and await a.locator(".item.selecting").count() == 0 and len(sobra) == len(antes) - n, f"deleted, selection over ({toast!r}, {sobra})")
+        await a.locator(".toast button", has_text="Desfazer").click(); await pg.wait_for_timeout(1800)
+        volta = sorted(t.strip() for t in await nomes())
+        check(volta == sorted(antes), f"Desfazer: back again ({volta})")
         check(not errs, f"no page errors {errs[:2]}")
         await b.close()
 try:

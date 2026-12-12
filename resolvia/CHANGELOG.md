@@ -1,5 +1,10 @@
 # Mudanças
 
+## 2.154.0
+
+- **Selecionar** (numa lista e em Tarefas): o **Apagar**, em vermelho, apaga de uma vez os itens marcados, com a repetição de cada um. Antes, pergunta; depois, o **Desfazer** põe de volta. Na lista, fica ao lado do **Mover** e do **Alterar**, os três do mesmo tamanho.
+- **CorrerIA**: a ferramenta **Apagar várias tarefas** faz o mesmo pela conversa.
+
 ## 2.153.0
 
 - **Tarefas da CronologIA**: tocar numa rotina ou manutenção que vem da CronologIA abre o **Editar** da própria CronologIA, numa janela por cima daqui (com a CronologIA 1.183.0 ou mais nova). O X, o toque fora e o Voltar fecham; com uma mudança, ela pergunta se salva.
