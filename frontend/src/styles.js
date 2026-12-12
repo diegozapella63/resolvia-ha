@@ -465,7 +465,8 @@ export const styles = css`
   }
   /* computer only: the actions at the top right and the numbers beside the notebook */
   .top-acts,
-  .facts {
+  .facts,
+  .home-side > .panel.home-resumo {
     display: none;
   }
   /* Mais: section headings like the InventarIA (icon in a soft square + big title) */
@@ -4601,8 +4602,17 @@ export const styles = css`
     .page .home-side > .home-search {
       margin: 0 0 18px;
     }
-    .home-side > .facts {
+    /* 2.152.0: o resumo no cartão Resumo, sem a linha de cima (o título separa) nem a do fim */
+    .home-side > .panel.home-resumo {
+      display: block;
       margin: 0;
+    }
+    .home-resumo > .facts {
+      margin: 0;
+      border-top: 0;
+    }
+    .home-resumo .fact-row:last-child {
+      border-bottom: 0;
     }
     .facts {
       display: grid;

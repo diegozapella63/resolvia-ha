@@ -246,7 +246,7 @@ describe("suggest: the AI", () => {
 
 describe("suggest: the page", () => {
   it("nothing pending: the notebook page says it (2.97.0), with the summary beside it (2.125.0), without Ordem dos cards; without lists, Tudo em dia", () => {
-    assert.equal(text(new Panel([list("todo.a", [])])._renderSuggest()), `Agora Folha 0 ${SEM_PRAZOS} Mais cheia Tudo resolvido`);
+    assert.equal(text(new Panel([list("todo.a", [])])._renderSuggest()), `Agora Folha 0 Resumo ${SEM_PRAZOS} Mais cheia Tudo resolvido`);
     assert.equal(text(new Panel([])._renderSuggest()), "Agora Nada pendente Tudo em dia");
   });
   it("Comece por aqui with the reasons; no card Compras (2.106.0): the shopping items there like the others", () => {
@@ -254,13 +254,13 @@ describe("suggest: the page", () => {
     p._ages = { "todo.mercado": { "todo.mercado-0": ago(15) } };
     const v = p._renderSuggest();
     const t = text(v);
-    assert.ok(t.startsWith(`Agora Folha 5 ${SEM_PRAZOS} Mais cheia casa 2 pendentes Comece por aqui 5 leite (Na lista há 2 semanas · Faltam 2 para zerar a lista)`), t);
+    assert.ok(t.startsWith(`Agora Folha 5 Resumo ${SEM_PRAZOS} Mais cheia casa 2 pendentes Comece por aqui 5 leite (Na lista há 2 semanas · Faltam 2 para zerar a lista)`), t);
     assert.match(t, /alface \(É o último da lista\)/);
     assert.doesNotMatch(t, /Compras/);
     assert.doesNotMatch(t, /Sugerir com IA/, "AI off: no button");
     // 2.120.0 (o dono, com o print do Agora com o Comece por aqui: "opção de abrir e fechar tudo aqui também"): o Abrir
     // tudo e o Fechar tudo dos cartões, já com um cartão só; 2.136.0: ao lado do Procurar, sem a linha própria
-    assert.deepEqual(p.dobrar, [".now-cards .panel > .mais-head", false, 1]);
+    assert.deepEqual(p.dobrar, [".home-resumo > .mais-head, .now-cards .panel > .mais-head", false, 1]); // 2.152.0: e o Resumo
   });
   const dated = () => {
     const p = new Panel([list("todo.casa", [{ summary: "Pagar luz", due: ymd(-1) }, "Varrer", "Lavar", { summary: "Consertar", due: ymd(3) }])]);
@@ -277,19 +277,19 @@ describe("suggest: the page", () => {
   };
   it("2.48.0: the start of the app: late and today first, then Comece por aqui (without them), then the rest of what is due", () => {
     const t = text(dated()._renderSuggest());
-    assert.match(t, /^Agora Folha 4 Atrasados Pagar luz 1 .* Mais cheia casa 4 pendentes Atrasados 1 Comece por aqui 2 Varrer .* Lavar .* Próximos 7 dias 1 Voltam sozinhas 1 Ordem dos cards$/);
+    assert.match(t, /^Agora Folha 4 Resumo Atrasados Pagar luz 1 .* Mais cheia casa 4 pendentes Atrasados 1 Comece por aqui 2 Varrer .* Lavar .* Próximos 7 dias 1 Voltam sozinhas 1 Ordem dos cards$/);
     assert.doesNotMatch(t, /Comece por aqui.*Pagar luz/, "a late one is not repeated in Comece por aqui");
   });
   it("2.48.0: nothing pending but a task that comes back by itself: it shows", () => {
     const p = new Panel([list("todo.a", [])]);
     p.due = { cards: {}, coming: html`<div>Voltam sozinhas 1</div>`, comingN: 1, rows: [], late: 0, today: 0 };
-    assert.equal(text(p._renderSuggest()), `Agora Folha 0 ${SEM_PRAZOS} Mais cheia Tudo resolvido Voltam sozinhas 1 Ordem dos cards`);
+    assert.equal(text(p._renderSuggest()), `Agora Folha 0 Resumo ${SEM_PRAZOS} Mais cheia Tudo resolvido Voltam sozinhas 1 Ordem dos cards`);
   });
   it("2.125.0: the summary of the lists beside the notebook page (the owner: \"essas infos devem aparecer do lado do card bonitão ali no agora, igual o inventaria faz\")", () => {
     const p = dated();
     const { html: h } = render(p._renderSuggest());
     // the notebook page and the summary in the same .home-top, before the cards
-    assert.match(h, /<div class="home-top"><div class="hero">Folha 4<\/div><div class="home-side"><div class="busca-linha agora-linha"><form class="home-search"><\/form>.*?<\/div><dl class="facts">/); // 2.127.0: o Procurar em cima do resumo; 2.136.0: com o Abrir tudo ao lado
+    assert.match(h, /<div class="home-top"><div class="hero">Folha 4<\/div><div class="home-side"><div class="busca-linha agora-linha"><form class="home-search"><\/form>.*?<\/div><section class="panel home-resumo" id="home-resumo">\s*<div class="mais-head">.*?<h2>Resumo<\/h2><\/div>\s*<dl class="facts">/); // 2.127.0: o Procurar em cima do resumo; 2.136.0: com o Abrir tudo ao lado
     assert.ok(h.indexOf('class="home-top"') < h.indexOf('class="now-cards"'));
     const facts = p._renderHomeFacts(p._visible());
     // one row a fact: what is late (the first one and how many), for today, the next deadline (its day) and the fullest list
@@ -340,7 +340,7 @@ describe("suggest: the page", () => {
     fire(facts, "Para hoje Nada para hoje", "keydown", { key: "Enter" });
     assert.equal(p.went, undefined);
     p._app_.due_off = true;
-    assert.equal(text(p._renderHomeFacts(p._visible())), "Mais cheia casa 1 pendente Resolvidos 2 itens feitos");
+    assert.equal(text(p._renderHomeFacts(p._visible())), "Resumo Mais cheia casa 1 pendente Resolvidos 2 itens feitos");
   });
   it("2.60.0: nowOrder: every card, without repeats or unknowns; one missing goes after the one before it by default", () => {
     assert.deepEqual(nowOrder(null), NOW_CARDS);

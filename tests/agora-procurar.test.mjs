@@ -14,6 +14,15 @@ describe("o Procurar no Agora", () => {
   });
   it("no computador, o .home-side sem margem (2.137.0: os 18 px do bloco) e o resumo sem a margem dele", () => {
     assert.match(css, /\.home-side \{\s*margin: 0;/);
-    assert.match(css, /\.home-side > \.facts \{\s*margin: 0;/);
+    assert.match(css, /\.home-side > \.panel\.home-resumo \{\s*display: block;\s*margin: 0;/);
+  });
+  // 2.152.0 (o dono: "colocar dentro de uma sessão resumo este cara do agora, igual fizemos no inventaria")
+  it("2.152.0: o resumo num cartão Resumo, que fecha pelo título e entra no Abrir tudo", () => {
+    assert.match(sug, /<section class="panel home-resumo" id="home-resumo">\s*<div class="mais-head"><span class="mais-ic" aria-hidden="true">\$\{icon\("chart-pie"\)\}<\/span><h2>Resumo<\/h2><\/div>\s*<dl class="facts">/);
+    assert.match(sug, /this\._dobrarTudo\("\.home-resumo > \.mais-head, \.now-cards \.panel > \.mais-head", false, 1\)/);
+    // no celular, como antes, sem o resumo; no cartão, sem a linha de cima nem a do fim
+    assert.match(css, /\.facts,\s*\.home-side > \.panel\.home-resumo \{\s*display: none;/);
+    assert.match(css, /\.home-resumo > \.facts \{\s*margin: 0;\s*border-top: 0;/);
+    assert.match(css, /\.home-resumo \.fact-row:last-child \{\s*border-bottom: 0;/);
   });
 });

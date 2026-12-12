@@ -95,7 +95,7 @@ async def main():
         # fact a row), in the middle of the page's height
         await side.locator(".side-link", has_text="Agora").click(); await pg.wait_for_timeout(800)
         hero = await a.locator(".home-top > .hero").bounding_box()
-        facts = await a.locator(".home-top > .home-side > .facts").bounding_box()  # 2.127.0: com o Procurar em cima, no .home-side
+        facts = await a.locator(".home-top > .home-side > .home-resumo > .facts").bounding_box()  # 2.127.0: com o Procurar em cima, no .home-side; 2.152.0: no cartão Resumo
         check(hero and facts and facts["x"] >= hero["x"] + hero["width"] + 20, f"Agora: the summary beside the notebook page ({hero}, {facts})")
         mid = lambda bx: bx["y"] + bx["height"] / 2
         lado = await a.locator(".home-top > .home-side").bounding_box()  # 2.127.0: o Procurar e o resumo, juntos, no meio da folha

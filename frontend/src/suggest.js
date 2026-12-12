@@ -393,7 +393,11 @@ export const SuggestMixin = (Base) =>
       }
       fact("list-checks", "", "Mais cheia", full ? full.name : "Tudo resolvido", full ? plural(full.pending, "pendente", "pendentes") : "", full ? () => this._go(`/lista/${full.id}`) : null);
       if (!this._dueOn()) fact("circle-check", "", "Resolvidos", plural(done, "item feito", "itens feitos"), "", null);
-      return html`<dl class="facts">
+      // 2.152.0 (o dono: "colocar dentro de uma sessão resumo este cara do agora, igual fizemos no inventaria"): num cartão,
+      // o Resumo (o #home-resumo do InventarIA), que fecha pelo título como os outros e entra no Abrir tudo
+      return html`<section class="panel home-resumo" id="home-resumo">
+        <div class="mais-head"><span class="mais-ic" aria-hidden="true">${icon("chart-pie")}</span><h2>Resumo</h2></div>
+        <dl class="facts">
         ${facts.map(
           (f) => html`<div class="fact-row ${f.go ? "go" : ""}" role=${f.go ? "link" : "group"} tabindex=${f.go ? "0" : "-1"} @click=${f.go || (() => {})} @keydown=${(e) => f.go && e.key === "Enter" && f.go()}>
             <dt><span class="sec-ic ${f.tone}" aria-hidden="true">${icon(f.ic)}</span>${f.label}</dt>
@@ -401,7 +405,8 @@ export const SuggestMixin = (Base) =>
             <dd class="fv ${f.tone}">${f.right}</dd>
           </div>`,
         )}
-      </dl>`;
+      </dl>
+      </section>`;
     }
 
     /** 2.125.0: um cartão do Agora (Atrasados, Hoje) pelo resumo: aberto, se estava fechado, e à vista. */
@@ -439,7 +444,7 @@ export const SuggestMixin = (Base) =>
             (o _renderHomeSearch das Listas, que leva ao Buscar) em cima do resumo, como o .homesearch do Início do InventarIA */ ""}
           ${/* 2.136.0 (o dono: "Em todos os buscar e selecionar que tem padroniza o fechar e abrir ao lado do campo procurar"):
             o Abrir tudo e o Fechar tudo dos cartões à direita do Procurar; sem o Procurar, no fim da linha fina */ ""}
-          ${listed ? html`<div class="home-top">${this._renderHero()}<div class="home-side">${any ? html`<div class="busca-linha agora-linha">${this._renderHomeSearch()}${this._dobrarTudo(".now-cards .panel > .mais-head", false, 1)}</div>` : this._renderHomeSearch()}${this._renderHomeFacts(this._visible())}</div></div>` : nothing}
+          ${listed ? html`<div class="home-top">${this._renderHero()}<div class="home-side">${any ? html`<div class="busca-linha agora-linha">${this._renderHomeSearch()}${this._dobrarTudo(".home-resumo > .mais-head, .now-cards .panel > .mais-head", false, 1)}</div>` : this._renderHomeSearch()}${this._renderHomeFacts(this._visible())}</div></div>` : nothing}
           ${any
             ? html`${/* 2.120.0 (o dono, com o print do Agora com o Comece por aqui: "opção de abrir e fechar tudo aqui também"):
                  já com um cartão */ ""}${listed ? nothing : this._dobrarTudo(".now-cards .panel > .mais-head", true, 1)}<div class="now-cards">${this._nowOrder().map((id) => parts[id] || nothing)}</div>

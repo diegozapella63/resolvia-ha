@@ -1,5 +1,9 @@
 # Mudanças
 
+## 2.152.0
+
+- No **Agora**, no computador, o resumo ao lado do caderno (**Atrasados**, **Para hoje**, **Próximo prazo** e **Mais cheia**) fica num cartão, o **Resumo**, como no InventarIA. Ele fecha num toque no título e entra no **Abrir tudo** e no **Fechar tudo**.
+
 ## 2.151.0
 
 - **Gráficos**: cada cartão do **Resumo** tem o ícone ao lado do nome, e as **Concluídas** mostram quantas foram feitas num anel («1/7»), como os **Remédios de hoje** da CronologIA.
