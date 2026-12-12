@@ -1,5 +1,9 @@
 # Mudanças
 
+## 2.152.1
+
+- No computador, o Tab para uma vez só em cada campo de escolhas (também nas cores) e vai para o que vem depois; as setas andam entre as opções. O Tab também não para mais no ‹ Voltar de uma janela nem no **Ver mais**.
+
 ## 2.152.0
 
 - No **Agora**, no computador, o resumo ao lado do caderno (**Atrasados**, **Para hoje**, **Próximo prazo** e **Mais cheia**) fica num cartão, o **Resumo**, como no InventarIA. Ele fecha num toque no título e entra no **Abrir tudo** e no **Fechar tudo**.
