@@ -120,7 +120,7 @@ async def main():
         check((await a.locator(".page-title").inner_text()).strip() == "Gráficos" and (await a.locator(".brand-head .uplink").inner_text()).strip() == "Mais" and (await a.locator("nav .tab.on").inner_text()).strip() == "Mais", "title Gráficos, ‹ Mais at the top, Mais lit in the bar")
         check(await a.locator(".brand-head .status").count() == 0, "2.110.0: no line under the title")
         h = [x.strip() for x in await heads()]
-        check(h == ["Por lista", "Por cômodo", "Por equipamento", "Por prazo", "Quem faz"], f"the charts ({h})")
+        check(h == ["Resumo", "Por lista", "Por cômodo", "Por equipamento", "Por prazo", "Quem faz"], f"the charts ({h})")
         await pg.screenshot(path=f"{SP}/shots/rvg-top-dark.png")
 
         # ---- Por lista: the 6 with the most, "+2 listas", a split bar in the colors of the lists
@@ -210,7 +210,7 @@ async def main():
         await a.locator("#comodos input[aria-label='Usar cômodos']").uncheck(); await pg.wait_for_timeout(1500)
         await charts()
         h = [x.strip() for x in await heads()]
-        check(h == ["Por lista", "Por equipamento", "Por prazo", "Quem faz"], f"Usar cômodos off: no Por cômodo ({h})")
+        check(h == ["Resumo", "Por lista", "Por equipamento", "Por prazo", "Quem faz"], f"Usar cômodos off: no Por cômodo ({h})")
         er = await rows("g-equips")
         check([r[3] for r in er] == ["", "", ""], f"... and no room beside the equipments ({er})")
         await menu()
@@ -222,7 +222,7 @@ async def main():
         await a.locator("input[aria-label='Controlar prazos']").uncheck(); await pg.wait_for_timeout(800)
         await charts()
         h = [x.strip() for x in await heads()]
-        check(h == ["Por lista", "Quem faz"], f"Usar equipamentos and Controlar prazos off: Por lista and Quem faz ({h})")
+        check(h == ["Resumo", "Por lista", "Quem faz"], f"Usar equipamentos and Controlar prazos off: Por lista and Quem faz ({h})")
         await menu()
         line = (await a.locator(".more-row", has_text="Gráficos").locator(".mb > span").inner_text()).strip()
         check(line == "Pendências por lista.", f"the menu: only by list ({line})")
@@ -243,7 +243,10 @@ async def main():
             await pg.goto(LISTAS); await pg.wait_for_timeout(1800)
             a = pg.locator("resolvia-panel")
             await a.evaluate("(el) => el._go('/graficos')"); await pg.wait_for_timeout(700)
-            check(len(await a.locator(".g-panel").all()) == 5, f"{scheme}: the five charts")
+            check(len(await a.locator(".g-panel:not(#g-resumo)").all()) == 5, f"{scheme}: the five charts")
+            # 2.151.0: o Resumo com um ícone em cada cartão e o anel nas Concluídas («feitos/total»)
+            kp = await a.evaluate("(el) => [...el.renderRoot.querySelectorAll('#g-resumo .g-kpi')].map((k) => [!!k.querySelector('.g-kpi-ic svg'), k.querySelector('.g-kpi-anel')?.getAttribute('aria-label') || ''])")
+            check(len(kp) == 4 and all(k[0] for k in kp) and sum(1 for k in kp if k[1]) == 1, f"{scheme}: the Resumo with an icon on each card and one ring ({kp})")
             for w in (320, 390, 1200):
                 await pg.set_viewport_size({"width": w, "height": 844 if w < 1000 else 900}); await pg.wait_for_timeout(400)
                 over = await a.evaluate(OVER)

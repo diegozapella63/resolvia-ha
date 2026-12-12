@@ -4283,6 +4283,10 @@ export const styles = css`
     .sheet .grab {
       display: none;
     }
+    /* 2.151.0: as janelas de adicionar e de editar com o dobro da largura (até 1280 px), 24 px de folga de cada lado */
+    .sheet.larga {
+      max-width: min(1280px, calc(100vw - var(--rv-side-w) - 48px));
+    }
     /* a wide sheet: the import tiles stop being squares */
     .imp-tile {
       aspect-ratio: auto;

@@ -115,6 +115,16 @@ describe("Relatório de pendências", () => {
     assert.ok(!pdf.includes("(Pagar <luz>) Tj") && !pdf.includes("(Trocar filtro) Tj") && !pdf.includes("(Atrasada h\\341 3 dias) Tj"), "no task in the PDF");
     assert.ok(reportPdf(rep).toString("latin1").includes("(Pagar <luz>) Tj"), "by default: with the items");
   });
+  // 2.151.0 (o dono: "o mesmo vale para resumos dos relatórios, para todos os apps")
+  it("2.151.0: each count of the summary with its icon, the name above and the number below", () => {
+    const rep = pendencias({ lists: LISTS, items: ITEMS, now: NOW });
+    const html = reportHtml(rep, { itens: false });
+    const resumo = html.match(/<div class="resumo">([\s\S]*?)<\/div><\/div>/)[0];
+    const tiles = [...resumo.matchAll(/<div class="[^"]*"><span class="hic"><svg class="i"[\s\S]*?<\/svg><\/span><span class="rt">([^<]+)<\/span><b>\d+<\/b>/g)].map((m) => m[1]);
+    assert.ok(tiles.length >= 2 && tiles[0] === "Pendentes" && tiles.at(-1) === "Sem prazo", tiles.join());
+    assert.match(html, /\.resumo div\{display:grid;grid-template-columns:30px minmax\(0,1fr\)/);
+    assert.match(html, /\.resumo b\{grid-column:1\/-1/);
+  });
 });
 
 describe("the PDF (2.45.1)", () => {

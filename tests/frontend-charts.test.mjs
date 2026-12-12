@@ -4,7 +4,7 @@ import { describe, it, beforeEach, afterEach, mock } from "node:test";
 import assert from "node:assert/strict";
 import { html } from "../frontend/vendor/lit-all.min.js";
 import { text, click, labels, render, fakeHass, hostOf } from "./_lit.mjs";
-import { ChartsMixin, chartStyles, summarize, rank, foldTop, dueKey, DUE_PARTS, TOP } from "../frontend/src/charts.js";
+import { ChartsMixin, chartStyles, summarize, rank, foldTop, dueKey, DUE_PARTS, TOP, anelKpi } from "../frontend/src/charts.js";
 import { RoomsMixin } from "../frontend/src/rooms.js";
 import { ExternalMixin } from "../frontend/src/external.js";
 import { colorById } from "../frontend/src/util.js";
@@ -244,15 +244,20 @@ describe("charts: the screen", () => {
   it("2.150.0: the Resumo on top, the whole width, with the numbers", () => {
     const p = new Panel(LISTS(), { rooms: ROOMS_STATE() });
     const t = text(p._renderCharts());
-    assert.match(t, /‹ Mais Resumo 6 Pendentes em 2 listas 1 Concluída 14% do total 1 Atrasada Passaram do prazo 1 Para hoje Vencem hoje Por lista/);
+    assert.match(t, /‹ Mais Resumo 6 Pendentes em 2 listas 14% Concluída 1 Atrasada Passaram do prazo 1 Para hoje Vencem hoje Por lista/);
     const h = render(p._renderCharts()).html;
     assert.match(h, /<div class="panel g-panel g-full" id="g-resumo">/);
     assert.match(h, /<div class="g-kpis" style="--k:4">/);
     assert.match(h, /<div class="g-kpi late">/, "late ones in red");
+    // 2.151.0 (o dono: "faltou uns icones nesses cards de resumo, de todos os apps"; o anel em todo «X de Y")
+    assert.equal((h.match(/<span class="g-kpi-ic">/g) || []).length, 4, "um ícone em cada cartão");
+    assert.match(h, /<div class="g-kpi  com-anel">[\s\S]*?aria-label="1 de 7"[\s\S]*?<b class="">1\/7<\/b>/, "as Concluídas com o anel");
+    assert.match(render(anelKpi(120, 133)).html, /<b class="longo">120\/133<\/b>/, "o número comprido, menor");
+    assert.match(render(anelKpi(3, 3)).html, /class="g-kpi-anel anel ok"/, "tudo feito, verde");
     const q = new Panel(LISTS(), { due: false, ext: { "todo.casa": { "consertar a pia": true } } });
-    assert.match(text(q._renderCharts()), /Resumo 6 Pendentes em 2 listas 1 Concluída 14% do total 2 Listas Na tela 1 Serviço externo Quem é de fora Por lista/, "without deadlines: the lists and who is from outside");
+    assert.match(text(q._renderCharts()), /Resumo 6 Pendentes em 2 listas 14% Concluída 2 Listas Na tela 1 Serviço externo Quem é de fora Por lista/, "without deadlines: the lists and who is from outside");
     const r = new Panel([list("todo.casa", [item("a")])], { due: false });
-    assert.match(text(r._renderCharts()), /Resumo 1 Pendente em 1 lista 0 Concluídas Nenhuma ainda 1 Lista Na tela Por lista/);
+    assert.match(text(r._renderCharts()), /Resumo 1 Pendente em 1 lista 0% Concluídas 1 Lista Na tela Por lista/);
     assert.match(render(r._renderCharts()).html, /--k:3/);
     assert.match(chartStyles, /\.g-grid > \.g-panel\.g-full \{ grid-column: 1 \/ -1; \}/);
     assert.match(chartStyles, /\.g-kpis \{ grid-template-columns: repeat\(var\(--k, 4\), minmax\(0, 1fr\)\); \}/);

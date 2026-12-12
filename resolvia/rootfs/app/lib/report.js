@@ -201,6 +201,8 @@ const IC = {
   "hard-hat": '<path d="M10 10V5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v5"/><path d="M14 6a6 6 0 0 1 6 6v3"/><path d="M4 15v-3a6 6 0 0 1 6-6"/><rect x="2" y="15" width="20" height="4" rx="1"/>',
   "chevron-left": '<path d="m15 18-6-6 6-6"/>',
   download: '<path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/>',
+  "triangle-alert": '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  "calendar-off": '<path d="M4.2 4.2A2 2 0 0 0 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 1.82-1.18"/><path d="M21 15.5V6a2 2 0 0 0-2-2H9.5"/><path d="M16 2v4"/><path d="M3 10h7"/><path d="M21 10h-5.5"/><path d="m2 2 20 20"/>',
 };
 const svg = (name) => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[name] || IC["list-todo"]}</svg>`;
 /** The icon of each chart, as in Mais › Gráficos. */
@@ -267,11 +269,12 @@ const CSS = `.cab{display:flex;gap:14px;align-items:center;background:var(--card
 .cab .app .wm b{color:var(--a)}
 .cab h1{font:700 30px/1.05 "Barlow Condensed",Barlow,sans-serif;margin:4px 0 4px;letter-spacing:-.01em}
 .cab p{margin:0;color:var(--mut);font-size:13.5px}
-.resumo{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:18px;margin-bottom:0}
-.resumo div{background:var(--card);border:1px solid var(--linha);border-radius:12px;padding:10px 12px}
-.resumo b{display:block;font:700 26px/1.1 "Barlow Condensed",Barlow,sans-serif}
+.resumo{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:18px;margin-bottom:0}
+.resumo div{display:grid;grid-template-columns:30px minmax(0,1fr);gap:6px 10px;align-items:center;background:var(--card);border:1px solid var(--linha);border-radius:12px;padding:10px 12px}
+.resumo b{grid-column:1/-1;display:block;font:700 26px/1.1 "Barlow Condensed",Barlow,sans-serif}
 .resumo .late b{color:var(--late)}
-.resumo span{color:var(--mut);font-size:13px}
+.resumo .late .hic{--c:var(--late)}
+.resumo .rt{min-width:0;font-size:14px;font-weight:600;line-height:1.2;color:var(--fg);overflow-wrap:anywhere}
 section{background:var(--card);border:1px solid var(--linha);border-radius:16px;padding:6px 16px 10px;margin-top:18px}
 h2{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px;border-bottom:2px solid var(--a);padding:8px 0 6px;margin:0 0 4px}
 h2 span{font:700 20px/1.2 "Barlow Condensed",Barlow,sans-serif}
@@ -334,12 +337,13 @@ export function reportHtml(rep, { tema = null, cor = "#ff8a65", parte = false, i
   const options = [`<option value=""${rep.pick ? "" : " selected"}>Todas as listas marcadas</option>`]
     .concat(marked.map((l) => `<option value="${esc(l.id)}"${rep.pick === l.id ? " selected" : ""}>${esc(l.name)}</option>`))
     .join("");
+  // 2.151.0 (o dono: "o mesmo vale para resumos dos relatórios, para todos os apps"): o ícone de cada número
   const tiles = [
-    ["Pendentes", rep.total, ""],
-    ...(rep.dueOn ? [["Atrasadas", rep.late, rep.late ? "late" : ""], ["Para hoje", rep.today, ""]] : []),
-    ["Sem prazo", rep.undated, ""],
+    ["Pendentes", rep.total, "", "list-todo"],
+    ...(rep.dueOn ? [["Atrasadas", rep.late, rep.late ? "late" : "", "triangle-alert"], ["Para hoje", rep.today, "", "calendar-clock"]] : []),
+    ["Sem prazo", rep.undated, "", "calendar-off"],
   ]
-    .map(([t, n, c]) => `<div class="${c}"><span>${t}</span><b>${n}</b></div>`)
+    .map(([t, n, c, ic]) => `<div class="${c}"><span class="hic">${svg(ic)}</span><span class="rt">${t}</span><b>${n}</b></div>`)
     .join("");
   const section = (s) => {
     const rows = s.rows

@@ -109,6 +109,10 @@ const store = {
 };
 
 const isDone = (item) => item.status === "completed";
+/* 2.151.0 (o dono: "em telas maiores essas telas de adicionar de todos os apps poderiam ter largura pelo menos o dobro
+   maior, até para ter mais espaço para os botões, isso vale para TODOS os APPS"): as janelas de adicionar e de editar
+   (.sheet.larga, até 1280 px a partir de 1000 px); as confirmações, as listas curtas e a Conversa ficam como estão */
+export const JANELAS_LARGAS = new Set(["item", "customize", "bulk", "lista", "import"]);
 const REPEAT_PICKS = [
   { days: 1, label: "Todo dia" },
   { days: 2, label: "2 dias" },
@@ -4685,7 +4689,7 @@ class ResolviaPanel extends JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(Co
     else if (this._sheet === "lista") body = this._renderNovaLista();
     return html`
       <div class="scrim ${this._sheet === "chat" ? "chat-scrim" : ""}" @click=${() => this._fechar()}></div>
-      <div class="sheet ${this._sheet === "chat" ? "sheet-chat" : ""}" tabindex="-1" role="dialog" aria-modal="true" style=${this._sheetStyle()} @keydown=${(e) => e.key === "Escape" && this._fechar()}>
+      <div class="sheet ${JANELAS_LARGAS.has(this._sheet) ? "larga" : ""} ${this._sheet === "chat" ? "sheet-chat" : ""}" tabindex="-1" role="dialog" aria-modal="true" style=${this._sheetStyle()} @keydown=${(e) => e.key === "Escape" && this._fechar()}>
         <div class="grab"></div>
         ${body}
       </div>

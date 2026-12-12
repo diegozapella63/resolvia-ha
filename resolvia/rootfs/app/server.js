@@ -1615,6 +1615,9 @@ function publishPresence() {
     // order; not the ones unmarked in Mais › Listas) and whether they take a deadline: the InventarIA creates tasks with it
     const listas = publishedLists();
     lastLists = JSON.stringify(listas);
+    // inativas (2.151.0): the lists unmarked in Mais › Listas (Personalizar › Ativa off), so the CronologIA leaves them out
+    // too (o dono: "as listas inativas no resolvia continuam aparecendo no cronologia para adicionar, não faz sentido")
+    const inativas = [...todoStates.keys()].filter((id) => (store.prefs.lists[id] || {}).hidden === true);
     // prazos_app: the deadlines the app keeps for the lists without dates ({todo.x: {task key: deadline}}), so the
     // CronologIA shows those tasks in the calendar too (only with Controlar prazos on)
     const prazosApp = prazos ? Object.fromEntries(Object.entries(store.dues).filter(([id]) => appDueIds.has(id) && !(store.prefs.lists[id] || {}).dates_info)) : {};
@@ -1626,7 +1629,7 @@ function publishPresence() {
     // tela (2.139.0): o endereço desta tela no navegador (o X-Ingress-Path, o mesmo do correria.json), para o InventarIA
     // abrir a janela Novo item daqui (?novo=item&janela=1&equipamento=<id>) na ficha de um item de lá
     const tela = telaGuardada(TELA_ARQ);
-    fs.writeFileSync(tmp, JSON.stringify({ app: "ResolvIA", nome: "ResolvIA", versao: VERSION, gravado_em: new Date().toISOString(), ...(tela ? { tela } : {}), prazos, sem_prazo: semPrazo, prazos_app: prazosApp, com_prazo_app: comPrazoApp, pontos, repete, donos, listas, ...(comodos ? { comodos } : {}), ...(equipamentos ? { equipamentos } : {}) }, null, 1));
+    fs.writeFileSync(tmp, JSON.stringify({ app: "ResolvIA", nome: "ResolvIA", versao: VERSION, gravado_em: new Date().toISOString(), ...(tela ? { tela } : {}), prazos, sem_prazo: semPrazo, prazos_app: prazosApp, com_prazo_app: comPrazoApp, pontos, repete, donos, listas, inativas, ...(comodos ? { comodos } : {}), ...(equipamentos ? { equipamentos } : {}) }, null, 1));
     fs.renameSync(tmp, path.join(dir, "integracao.json"));
     publishWarned = false;
   } catch (err) {

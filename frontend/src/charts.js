@@ -5,7 +5,7 @@
 // and the Uso da IA: no chart library. summarize() counts (pure, tested); ChartsMixin draws it into
 // <resolvia-panel>. A tap on a list opens it; on a room, an equipment or Serviço externo, Buscar with
 // the word; on a deadline, Prazos.
-import { html, nothing, unsafeSVG } from "../vendor/lit-all.min.js";
+import { html, svg, nothing, unsafeSVG } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
 import { plural, colorVars, dueInfo, fold } from "./util.js";
 
@@ -181,23 +181,29 @@ export const ChartsMixin = (Base) =>
       const tot = s.pending + s.done;
       const parte = (k) => ((s.due || []).find((p) => p.key === k) || { n: 0 }).n;
       const listas = this._visible().length;
+      // 2.151.0 (o dono: "faltou uns icones nesses cards de resumo, de todos os apps"; e o anel dos Remédios de hoje da
+      // CronologIA em todo cartão que conta quantos de quantos, o PADROES.md «Quantos de quantos»): as Concluídas com o anel
       const kpis = [
-        { n: s.pending, t: s.pending === 1 ? "Pendente" : "Pendentes", sub: `em ${plural(s.lists.length, "lista", "listas")}` },
-        { n: s.done, t: s.done === 1 ? "Concluída" : "Concluídas", sub: s.done && tot ? `${Math.round((s.done / tot) * 100)}% do total` : "Nenhuma ainda" },
+        { ic: "list-todo", n: s.pending, t: s.pending === 1 ? "Pendente" : "Pendentes", sub: `em ${plural(s.lists.length, "lista", "listas")}` },
+        tot
+          ? { ic: "circle-check", n: `${Math.round((s.done / tot) * 100)}%`, t: s.done === 1 ? "Concluída" : "Concluídas", sub: "", de: [s.done, tot] }
+          : { ic: "circle-check", n: 0, t: "Concluídas", sub: "Nenhuma ainda" },
         ...(this._dueOn()
           ? [
-              { n: parte("late"), t: parte("late") === 1 ? "Atrasada" : "Atrasadas", sub: "Passaram do prazo", cls: parte("late") ? "late" : "" },
-              { n: parte("today"), t: "Para hoje", sub: "Vencem hoje" },
+              { ic: "triangle-alert", n: parte("late"), t: parte("late") === 1 ? "Atrasada" : "Atrasadas", sub: "Passaram do prazo", cls: parte("late") ? "late" : "" },
+              { ic: "calendar-clock", n: parte("today"), t: "Para hoje", sub: "Vencem hoje" },
             ]
           : [
-              { n: listas, t: listas === 1 ? "Lista" : "Listas", sub: "Na tela" },
-              ...(s.ext ? [{ n: s.ext.ext, t: "Serviço externo", sub: "Quem é de fora" }] : []),
+              { ic: "layout-list", n: listas, t: listas === 1 ? "Lista" : "Listas", sub: "Na tela" },
+              ...(s.ext ? [{ ic: "hard-hat", n: s.ext.ext, t: "Serviço externo", sub: "Quem é de fora" }] : []),
             ]),
       ];
       return html`<div class="panel g-panel g-full" id="g-resumo">
         <div class="mais-head"><span class="mais-ic" aria-hidden="true">${icon("chart-column")}</span><h2>Resumo</h2></div>
         <div class="g-kpis" style="--k:${kpis.length}">
-          ${kpis.map((k) => html`<div class="g-kpi ${k.cls || ""}"><b>${k.n}</b><span>${k.t}</span><small>${k.sub}</small></div>`)}
+          ${kpis.map(
+            (k) => html`<div class="g-kpi ${k.cls || ""}${k.de ? " com-anel" : ""}"><span class="g-kpi-ic">${icon(k.ic)}</span><b>${k.n}</b><span class="g-kpi-t">${k.t}</span>${k.de ? anelKpi(k.de[0], k.de[1]) : nothing}${k.sub ? html`<small>${k.sub}</small>` : nothing}</div>`,
+          )}
         </div>
       </div>`;
     }
@@ -322,16 +328,46 @@ export const ChartsMixin = (Base) =>
     }
   };
 
+/**
+ * 2.151.0: o anel dos Remédios de hoje da CronologIA (o PADROES.md, «Quantos de quantos»): 44 px, «feitos/total» no meio,
+ * a volta na cor do app e verde com tudo feito.
+ */
+export const anelKpi = (feitos, total) => {
+  const r = 15;
+  const c = 2 * Math.PI * r;
+  const v = total ? Math.max(0, Math.min(1, feitos / total)) : 1;
+  const rot = `${feitos}/${total}`;
+  return html`<span class="g-kpi-anel anel ${feitos >= total ? "ok" : ""}" role="img" aria-label="${feitos} de ${total}"
+    ><svg viewBox="0 0 36 36" aria-hidden="true"
+      ><circle class="a-bg" cx="18" cy="18" r=${r}></circle>${v > 0 ? svg`<circle class="a-fg" cx="18" cy="18" r=${r} stroke-dasharray=${`${(v * c).toFixed(2)} ${c.toFixed(2)}`}></circle>` : nothing}</svg
+    ><b class=${rot.length > 5 ? "longo" : ""}>${rot}</b></span
+  >`;
+};
+
 export const chartStyles = `
   .g-panel { padding-bottom: 12px; }
   .g-panel.fechada { padding-bottom: 6px; }
   /* 2.150.0: o Resumo, os números do alto (os .g-kpis da CronologIA e do MemorIA), 18 px até a borda de baixo */
   .g-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0 0 6px; }
-  .g-kpi { display: grid; gap: 3px; padding: 12px 14px; border-radius: 14px; background: var(--rv-surface-2); border: 1px solid var(--rv-line); min-width: 0; }
-  .g-kpi b { font-family: var(--rv-display); font-size: 26px; font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; }
-  .g-kpi span { font-size: 14px; font-weight: 600; }
-  .g-kpi small { font-size: 12.5px; color: var(--rv-muted); }
-  .g-kpi.late b { color: var(--rv-late); }
+  /* 2.151.0: o ícone e o nome em cima, o número embaixo e, num que conta, o anel à direita do número */
+  .g-kpi { display: grid; grid-template-columns: 30px minmax(0, 1fr); align-items: center; align-content: start; column-gap: 10px; row-gap: 6px;
+    padding: 12px 14px; border-radius: 14px; background: var(--rv-surface-2); border: 1px solid var(--rv-line); min-width: 0; }
+  .g-kpi.com-anel { grid-template-columns: 30px minmax(0, 1fr) auto; }
+  .g-kpi-ic { grid-column: 1; grid-row: 1; width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: var(--rv-accent-soft); color: var(--rv-accent-ink); }
+  .g-kpi-ic .i { width: 18px; height: 18px; }
+  .g-kpi > .g-kpi-t { grid-column: 2 / -1; grid-row: 1; min-width: 0; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .g-kpi > b { grid-column: 1 / 3; grid-row: 2; min-width: 0; font-family: var(--rv-display); font-size: 26px; font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; }
+  .g-kpi > small { grid-column: 1 / -1; grid-row: 3; margin-top: -4px; font-size: 12.5px; color: var(--rv-muted); }
+  .g-kpi.late > b { color: var(--rv-late); }
+  .g-kpi > .g-kpi-anel { grid-column: 3; grid-row: 2; }
+  .anel { position: relative; width: 44px; height: 44px; flex: none; display: inline-grid; place-items: center; }
+  .anel svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+  .anel circle { fill: none; stroke-width: 3.6; }
+  .anel .a-bg { stroke: var(--rv-line); }
+  .anel .a-fg { stroke: var(--rv-accent); stroke-linecap: round; }
+  .anel.ok .a-fg { stroke: var(--rv-ok, #2f9e44); }
+  .anel b { position: relative; font-family: var(--rv-display); font-size: 13px; font-weight: 700; color: var(--rv-text); font-variant-numeric: tabular-nums; }
+  .anel b.longo { font-size: 10px; letter-spacing: -0.2px; }
   @media (min-width: 640px) {
     .g-kpis { grid-template-columns: repeat(var(--k, 4), minmax(0, 1fr)); }
   }

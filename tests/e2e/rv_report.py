@@ -133,7 +133,7 @@ async def main():
         check(await a.locator(".side").is_visible() and cur.strip() == "Relatório", f"computer: the side bar stays, with Relatório marked ({cur!r})")
         check(await a.locator(".more-menu").count() == 0 and await pg.locator("rel-corpo .graficos").count() == 1, "computer: the report on the screen")
         bx = [await a.locator(sel).bounding_box() for sel in (".rep-tools select", ".rep-tools .rep-sw", ".rep-tools a.btn")]
-        check(all(abs(bx[0]["width"] - x["width"]) < 1.5 and abs(bx[0]["y"] - x["y"]) < 1.5 for x in bx) and bx[0]["width"] <= 281, f"computer: the list, Mostrar itens and Baixar PDF side by side, the same size, up to 280 px ({bx})")
+        check(all(abs(bx[0]["width"] - x["width"]) < 1.5 and abs(bx[0]["y"] - x["y"]) < 1.5 for x in bx) and bx[0]["width"] > 280, f"2.150.0, computer: the list, Mostrar itens and Baixar PDF side by side, the same size, the card's width ({bx})")
         # the focus: a click on Baixar PDF leaves no outline; the Tab draws it
         await pg.locator("rel-corpo header.cab").click(); await a.evaluate("(el) => el.renderRoot.querySelector('.rep-tools a.btn').focus()"); await pg.wait_for_timeout(300)
         foco = await pg.evaluate("(() => { let x = document.activeElement; while (x && x.shadowRoot && x.shadowRoot.activeElement) x = x.shadowRoot.activeElement; return [x && x.tagName, x && getComputedStyle(x).outlineStyle, document.querySelector('resolvia-panel').getAttribute('data-foco')]; })()")

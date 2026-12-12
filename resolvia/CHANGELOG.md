@@ -1,5 +1,13 @@
 # Mudanças
 
+## 2.151.0
+
+- **Gráficos**: cada cartão do **Resumo** tem o ícone ao lado do nome, e as **Concluídas** mostram quantas foram feitas num anel («1/7»), como os **Remédios de hoje** da CronologIA.
+- **Relatório**: cada número do resumo (Pendentes, Atrasadas, Para hoje e Sem prazo) tem o seu ícone, com o nome em cima.
+- As listas desmarcadas em **Mais › Listas** não aparecem mais na CronologIA (1.180.0): nem as tarefas delas no Agora, nem como lugar para adicionar uma tarefa.
+
+- No computador, as janelas de adicionar e de editar ficam bem mais largas (até 1280 px): os campos e os botões têm mais espaço. As confirmações e a Conversa ficam como estavam.
+- No computador, os botões de escolha (as pessoas, os tipos, os períodos) ficam numa linha só quando todos cabem inteiros; senão, ficam como antes.
 ## 2.150.0
 
 - **Gráficos**: no alto, o cartão **Resumo**, como nos outros apps: quantas pendentes (e em quantas listas), quantas concluídas e, com **Controlar prazos**, as atrasadas e as de hoje. Ele fecha num toque no título, como os outros cartões.

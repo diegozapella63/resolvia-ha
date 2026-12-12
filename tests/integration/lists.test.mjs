@@ -185,8 +185,11 @@ describe("the lists in the integration file (listas, for the Nova tarefa of the 
     await c.call("resolvia/prefs/set_app", { prefs: { due_off: false } });
     await c.call("resolvia/prefs/set_list", { entity_id: CASA, prefs: { hidden: true } });
     await waitFor(() => !stack.presence().listas.some((l) => l.id === CASA), { what: "an unmarked list goes away" });
+    // 2.151.0: and comes in inativas, so the CronologIA leaves it out too
+    assert.deepEqual(stack.presence().inativas, [CASA]);
     await c.call("resolvia/prefs/set_list", { entity_id: CASA, prefs: { hidden: null, name: "Casa toda" } });
     await waitFor(() => (stack.presence().listas.find((l) => l.id === CASA) || {}).nome === "Casa toda", { what: "the new name" });
+    assert.deepEqual(stack.presence().inativas, [], "active again: out of inativas");
     await c.call("resolvia/prefs/set_list", { entity_id: CASA, prefs: { name: "Minha Casa" } });
     await waitFor(() => stack.presence().listas.find((l) => l.id === CASA).nome === "Minha Casa", { what: "the name back" });
   });
