@@ -39,6 +39,7 @@ function falso(ok = true) {
     _saveTaskExternal: async () => {},
     _saveTaskPhotos: async () => {},
     _janelaSalvou: () => (feito.push("janelaSalvou"), false),
+    _janelaAdicionou: (n) => feito.push(["adicionado", n]),
     _showToast: (m) => feito.push(["aviso", m]),
     _view: () => ({ id: "todo.casa" }),
   };
@@ -51,7 +52,7 @@ describe("2.156.0: Adicionar e abrir outro", () => {
     const t = falso();
     await saveItem().call(t, store, (s) => s, "k", true);
     assert.deepEqual(t.feito, [["abre", "todo.casa", { room: "sala", equips: ["e1"] }], ["add", "todo.casa", "Trocar a lâmpada"],
-      ["lugar", "Trocar a lâmpada", "sala"], ["aviso", "Adicionado. Pode adicionar o próximo."]]);
+      ["lugar", "Trocar a lâmpada", "sala"], ["adicionado", "Trocar a lâmpada"], ["aviso", "Adicionado. Pode adicionar o próximo."]]);
   });
 
   it("sem dar certo, sem o aviso; o Adicionar de sempre fecha a janela", async () => {
@@ -64,7 +65,72 @@ describe("2.156.0: Adicionar e abrir outro", () => {
     assert.ok(!t.feito.some((x) => x[0] === "abre"));
   });
 
-  it("o botão só ao adicionar e fora da janela de outro app, com contorno, antes do Adicionar", () => {
-    assert.match(src, /\$\{f\.mode === "add" && !this\._janela\n\s+\? html`<button class="btn outline outro" @click=\$\{\(\) => this\._saveItem\(true\)\}>\$\{icon\("plus"\)\}Adicionar e abrir outro<\/button>`\n\s+: nothing\}\n\s+<button class="btn primary" @click=\$\{\(\) => this\._saveItem\(\)\}>/);
+  it("o botão só ao adicionar (2.157.0: também na janela de outro app), com contorno, antes do Adicionar", () => {
+    assert.match(src, /\$\{f\.mode === "add"\n\s+\? html`<button class="btn outline outro" @click=\$\{\(\) => this\._saveItem\(true\)\}>\$\{icon\("plus"\)\}Adicionar e abrir outro<\/button>`\n\s+: nothing\}\n\s+<button class="btn primary" @click=\$\{\(\) => this\._saveItem\(\)\}>/);
+  });
+});
+
+/** O _saveNovaLista, com o clip de mentira (o resto vem do this). */
+function saveNovaLista() {
+  const i = src.indexOf("  async _saveNovaLista(outro = false) {");
+  assert.ok(i > 0);
+  const corpo = src.slice(src.indexOf("{", i) + 1, src.indexOf("\n  }\n", i));
+  return new AsyncFunction("clip", "outro", corpo);
+}
+
+function falsaLista(ok = true) {
+  const feito = [];
+  const t = {
+    feito,
+    _sheet: "lista",
+    _form: { name: " Mercado ", color: "azul" },
+    renderRoot: { querySelector: () => ({ scrollTop: 90 }) },
+    hass: { callWS: async (m) => { feito.push(["cria", m.name, m.color]); if (!ok) throw new Error("Sem conexão"); } },
+    _loadPrefs: async () => {},
+    _recusar: (c) => feito.push(["recusar", c]),
+    _openSheet(s, f) { this._sheet = s; this._form = f; feito.push(["abre", f.name, f.color]); },
+    _setForm(x) { this._form = { ...this._form, ...x }; },
+    _corMenosUsada: () => "verde",
+    _janelaSalva: () => feito.push("janelaSalva"),
+    _closeSheet: () => feito.push("fecha"),
+    _janelaSalvou: () => (feito.push("janelaSalvou"), false),
+    _janelaAdicionou: (n) => feito.push(["adicionado", n]),
+    _showToast: (m) => feito.push(["aviso", m]),
+  };
+  return t;
+}
+
+describe("2.157.0: Adicionar e abrir outro também na Nova lista e na janela do CorrerIA", () => {
+  // o dono: "Cadê os adicionar e abrir outra? Tem um monte de lugar faltando"
+  it("cria a lista e a janela fica, limpa, com a próxima cor livre; na janela do CorrerIA, o adicionado", async () => {
+    const t = falsaLista();
+    await saveNovaLista().call(t, (s) => s, true);
+    assert.deepEqual(t.feito, [["abre", "", "azul"], ["cria", "Mercado", "azul"], ["adicionado", "Mercado"], ["aviso", "Adicionado. Pode adicionar o próximo."]]);
+    assert.deepEqual([t._sheet, t._form.name, t._form.color], ["lista", "", "verde"]);
+  });
+
+  it("sem dar certo, a janela volta com o que estava; o Adicionar de sempre fecha", async () => {
+    let t = falsaLista(false);
+    await saveNovaLista().call(t, (s) => s, true);
+    assert.deepEqual(t.feito.at(-1), ["abre", " Mercado ", "azul"]);
+    assert.ok(!t.feito.some((x) => x[0] === "adicionado"));
+    t = falsaLista();
+    await saveNovaLista().call(t, (s) => s, false);
+    assert.deepEqual(t.feito.slice(0, 2), ["janelaSalva", "fecha"]);
+  });
+
+  it("o botão da Nova lista, com contorno, antes do Adicionar; o adicionado na janela", () => {
+    assert.match(src, /<button class="btn outline outro" @click=\$\{\(\) => this\._saveNovaLista\(true\)\}>\$\{icon\("plus"\)\}Adicionar e abrir outro<\/button>\n\s+<button class="btn primary" @click=\$\{\(\) => this\._saveNovaLista\(\)\}>/);
+    const jan = readFileSync(new URL("../frontend/src/janela.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+    assert.match(jan, /_janelaAdicionou\(nome\) \{\n\s+const j = this\._janela;\n\s+if \(!j\) return;\n\s+this\._janelaAvisa\(nome \? \{ novo: "adicionado", tipo: j\.tipo, nome \}/);
+  });
+});
+
+describe("2.157.0: o Abrir tudo também com um grupo só (o Agrupar por Nenhum)", () => {
+  // o dono: "Abrir e fechar tudo deve sempre aparecer, mesmo quando marcado nenhum, padrão, todos os apps"
+  it("o data-min é 1 de início, também nas Configurações", () => {
+    assert.match(src, /_dobrarTudo\(cabecas, linha = true, min = 1, todas = false\)/);
+    assert.match(src, /this\._dobrarTudo\("\.panel > \.mais-head", false, 1, true\)/);
+    assert.doesNotMatch(src, /_dobrarTudo\([^)]*, 2[,)]/);
   });
 });

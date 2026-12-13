@@ -1,5 +1,11 @@
 # Mudanças
 
+## 2.157.0
+
+- O **Adicionar e abrir outro** também na **Nova lista** e na janela que o CorrerIA abre: cada um adicionado avisa o CorrerIA, e a janela fica aberta, limpa, para o próximo.
+- O **Abrir tudo** e o **Fechar tudo** aparecem também com um grupo só, como no **Agrupar por Nenhum** das Minhas listas.
+- Os botões não perdem mais o ícone no celular estreito: o nome quebra a linha antes.
+
 ## 2.156.1
 
 - No celular estreito, o **Adicionar e abrir outro** e o **Adicionar** ficam com a altura dos outros botões: o nome em duas linhas justas, sem o ícone.

@@ -864,12 +864,19 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
     return PALETTE.reduce((a, c) => (n.get(c.id) < n.get(a.id) ? c : a)).id;
   }
 
-  async _saveNovaLista() {
+  async _saveNovaLista(outro = false) {
     const f = this._form;
     const name = (f.name || "").trim();
     if (!name) return this._recusar("name");
-    this._janelaSalva(); // na janela do CorrerIA, o salvo vem depois (sem o fechou)
-    this._closeSheet();
+    if (outro) {
+      // 2.157.0 (o dono: "Cadê os adicionar e abrir outra? Tem um monte de lugar faltando"): a janela fica, limpa
+      this._openSheet("lista", { name: "", color: f.color });
+      const sh = this.renderRoot && this.renderRoot.querySelector(".sheet");
+      if (sh) sh.scrollTop = 0;
+    } else {
+      this._janelaSalva(); // na janela do CorrerIA, o salvo vem depois (sem o fechou)
+      this._closeSheet();
+    }
     let ok = false;
     try {
       await this.hass.callWS({ type: "resolvia/lists/create", name, color: f.color || null });
@@ -877,6 +884,14 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
       await this._loadPrefs(); // a cor da lista nova, que o servidor guardou
     } catch (e) {
       this._showToast((e && e.message) || "Não consegui criar a lista");
+    }
+    if (outro) {
+      if (!ok) return this._openSheet("lista", f); // sem dar certo, o que estava, para tentar de novo
+      // a próxima com a cor que menos listas usam (a escolhida antes, se a pessoa já não trocou)
+      if (this._sheet === "lista" && this._form.color === f.color) this._setForm({ color: this._corMenosUsada() });
+      this._janelaAdicionou(name);
+      this._showToast("Adicionado. Pode adicionar o próximo.");
+      return;
     }
     // na janela do CorrerIA: o salvo com o nome (sem dar certo, a janela de novo, com o que estava)
     if (this._janelaSalvou(ok, name, () => this._openSheet("lista", f))) return;
@@ -2447,6 +2462,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
       if (ok) await this._saveTaskExternal(target.id, summary, f);
       if (ok) await this._saveTaskPhotos(target.id, summary, { ...f, photosOrig: [] });
       if (outro) {
+        if (ok) this._janelaAdicionou(summary); // 2.157.0: na janela do CorrerIA, o adicionado (a janela fica)
         if (ok) this._showToast("Adicionado. Pode adicionar o próximo.");
         return;
       }
@@ -2818,7 +2834,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
   /** 2.112.0 (o dono: "Em todas as telas de configurações, algum atalho para expandir e retrair TUDO, no resolvia isso vale
    *  para dentro das listas, vale para o agora, o buscar"): o botão do dobrartudo.js (o mesmo em todos os apps), à direita;
    *  linha: numa linha só dele (sem: dentro da linha da contagem). */
-  _dobrarTudo(cabecas, linha = true, min = 2, todas = false) {
+  _dobrarTudo(cabecas, linha = true, min = 1, todas = false) {
     const b = html`<button type="button" class="dobrar-tudo" data-cabecas=${cabecas} data-escopo=".page" data-min=${min} ?data-todas=${todas} hidden></button>`;
     return linha ? html`<div class="dobrar-linha">${b}</div>` : b;
   }
@@ -4327,7 +4343,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
     return html`
       <section class="page config-page">
         ${this._renderPageHead("Configurações", null, true)}
-        ${this._buscaCampo("config", "Procurar", false, "", this._dobrarTudo(".panel > .mais-head", false, 2, true))}<p class="busca-nada" id="config-nada" hidden>Nenhuma configuração com isso.</p>
+        ${this._buscaCampo("config", "Procurar", false, "", this._dobrarTudo(".panel > .mais-head", false, 1, true))}<p class="busca-nada" id="config-nada" hidden>Nenhuma configuração com isso.</p>
         ${busca
           ? html`<div class="config-tudo cfg-pares">${body}</div>`
           : html`<div class="tabs-wrap"><div class="seg compact more-tabs" role="tablist" aria-label="Seções de Configurações" @scroll=${() => this._markTabs()}>
@@ -4813,6 +4829,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
         </div>
       </div>
       <div class="sheet-actions">
+        <button class="btn outline outro" @click=${() => this._saveNovaLista(true)}>${icon("plus")}Adicionar e abrir outro</button>
         <button class="btn primary" @click=${() => this._saveNovaLista()}>${icon("plus")}Adicionar</button>
       </div>
     `;
@@ -5040,7 +5057,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
         : nothing}
       <div class="sheet-actions">
         ${canDelete ? html`<button class="btn danger" @click=${() => this._deleteItem()} aria-label="Apagar">${icon("trash")}</button>` : nothing}
-        ${f.mode === "add" && !this._janela
+        ${f.mode === "add"
           ? html`<button class="btn outline outro" @click=${() => this._saveItem(true)}>${icon("plus")}Adicionar e abrir outro</button>`
           : nothing}
         <button class="btn primary" @click=${() => this._saveItem()}>${icon(f.mode === "add" ? "plus" : f.target !== f.listId ? "arrow-right-left" : "check")}${f.mode === "add" ? "Adicionar" : f.target !== f.listId ? "Mover" : "Salvar"}</button>

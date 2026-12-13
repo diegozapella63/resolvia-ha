@@ -2450,8 +2450,8 @@ export const styles = css`
     gap: 10px;
     margin-top: 8px;
   }
-  /* o Adicionar e abrir outro (PADROES.md): o nome em duas linhas justas cabe nos 50 px da família; no celular estreito, sem o
-     ícone (em 320 px, com ele, ia para três linhas) */
+  /* o Adicionar e abrir outro (PADROES.md): o nome em duas linhas justas cabe nos 50 px da família, com o ícone (o dono:
+     "Botões devem ter ícone"; onde nem assim cabe, o semcorte.js diminui a letra antes de tirar o ícone) */
   .sheet-actions > .btn.outro,
   .sheet-actions > .btn.outro ~ .btn.primary {
     white-space: normal;
@@ -2459,12 +2459,6 @@ export const styles = css`
     padding-top: 3px;
     padding-bottom: 3px;
     text-wrap: balance;
-  }
-  @media (max-width: 430px) {
-    .sheet-actions > .btn.outro > .i,
-    .sheet-actions > .btn.outro ~ .btn.primary > .i {
-      display: none;
-    }
   }
   .btn {
     flex: 1;
@@ -3868,11 +3862,7 @@ export const styles = css`
     min-width: 0;
     padding: 0 10px;
   }
-  @media (max-width: 359px) {
-    #dados .sec-actions.two .btn svg {
-      display: none;
-    }
-  }
+  /* 2.157.0 (o dono: "Botões devem ter ícone"): o ícone do Criar backup e do Ver backups fica; o semcorte.js quebra o nome antes */
   @media (min-width: 1000px) {
     #dados .sec-actions.two {
       grid-template-columns: 280px 280px;

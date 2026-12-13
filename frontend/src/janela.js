@@ -193,6 +193,14 @@ export const JanelaMixin = (Base) =>
       this.requestUpdate();
     }
 
+    /** 2.157.0 (o dono: "Cadê os adicionar e abrir outra? Tem um monte de lugar faltando"): o Adicionar e abrir outro
+     *  também na janela do CorrerIA: cada um gravado avisa adicionado, e a janela fica aberta, limpa. */
+    _janelaAdicionou(nome) {
+      const j = this._janela;
+      if (!j) return;
+      this._janelaAvisa(nome ? { novo: "adicionado", tipo: j.tipo, nome } : { novo: "adicionado", tipo: j.tipo });
+    }
+
     /** Antes de fechar a janela para salvar: o fechou não vai (o salvo vem depois). */
     _janelaSalva() {
       if (this._janela) this._janela.salvando = true;
