@@ -32,6 +32,8 @@ As caixas de seleção (como **Fala para texto**, o horário do aviso ou a lista
 
 **Atalhos no computador**: o **F2** abre o Adicionar; o **F4** toca no botão verde (o **Salvar**, o **Adicionar**) da janela aberta ou, sem janela, no do cartão onde você está. Passando o mouse no botão, ele mostra a tecla. O **F1** põe o cursor no **Procurar** da janela aberta ou da tela; o **F3** abre a Conversa; o **Ctrl+>** é o **Abrir tudo**, o **Ctrl+<** é o **Fechar tudo** e o **F6** faz o que o botão diz. No computador, o clique numa aba já põe o cursor no **Procurar** dela. O Tab passa pelos campos e botões, mas não pelo **Abrir tudo**, pelo **Fechar tudo**, pelo X das janelas (o **Esc** fecha), pela alça de arrastar nem pela lixeira de uma linha.
 
+**Adicionar e abrir outro**: na janela da tarefa nova, este botão (com contorno, ao lado do **Adicionar**) adiciona e deixa a janela aberta, limpa, na mesma lista e no mesmo cômodo, para a próxima.
+
 **Campo obrigatório**: o **Item** tem a borda na cor do app. Tocar em **Salvar** com ele vazio deixa a borda vermelha até você escrever; no computador, o cursor vai para ele; no celular, o teclado não abre sozinho.
 
 **No celular**: o teclado só abre quando você toca num campo. Gravando, o Voltar do celular só para de gravar; com o menu do clipe aberto na Conversa, ele fecha só o menu. A janela do **Falar** tem só o **Pronto**: o X fecha sem mandar nada.

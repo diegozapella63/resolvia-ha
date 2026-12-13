@@ -2418,7 +2418,9 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
     return new Date(y, m - 1, d).getTime();
   }
 
-  async _saveItem() {
+  /** outro (2.156.0, o dono, com o Adicionar e abrir outro do GerencIA: "faz para todos os apps"): adiciona e deixa a mesma
+   *  janela aberta, limpa, na mesma lista, no mesmo cômodo e com os mesmos equipamentos (sem fechar: o Voltar continua certo). */
+  async _saveItem(outro = false) {
     const f = this._form;
     const summary = (f.summary || "").trim();
     if (!summary) return this._recusar("summary");
@@ -2429,8 +2431,14 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
     if (f.mode === "add") {
       if (!target) return;
       store.set(LAST_LIST_KEY, target.id);
-      this._janelaSalva(); // 2.126.0: na janela do CorrerIA, o salvo vem depois (sem o fechou)
-      this._closeSheet();
+      if (outro) {
+        this._openAdd(target.id, { room: f.room, equips: f.equips || [] });
+        const sh = this.renderRoot && this.renderRoot.querySelector(".sheet");
+        if (sh) sh.scrollTop = 0;
+      } else {
+        this._janelaSalva(); // 2.126.0: na janela do CorrerIA, o salvo vem depois (sem o fechou)
+        this._closeSheet();
+      }
       this._haptic("light");
       const ok = await this._addFull(target, { summary, description, date: f.date, time: f.time });
       if (ok && rep) await this._setRule(target.id, { summary, ...rep });
@@ -2438,6 +2446,10 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
       if (ok) await this._saveTaskPlace(target.id, summary, f);
       if (ok) await this._saveTaskExternal(target.id, summary, f);
       if (ok) await this._saveTaskPhotos(target.id, summary, { ...f, photosOrig: [] });
+      if (outro) {
+        if (ok) this._showToast("Adicionado. Pode adicionar o próximo.");
+        return;
+      }
       // na janela do CorrerIA: o salvo (e, sem dar certo, a janela de novo, com o que estava)
       if (this._janelaSalvou(ok, summary, () => this._openSheet("item", f))) return;
       if (ok && this._view().id !== target.id) this._showToast(`Adicionado em ${clip(target.name, 28)}`);
@@ -5028,6 +5040,9 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
         : nothing}
       <div class="sheet-actions">
         ${canDelete ? html`<button class="btn danger" @click=${() => this._deleteItem()} aria-label="Apagar">${icon("trash")}</button>` : nothing}
+        ${f.mode === "add" && !this._janela
+          ? html`<button class="btn outline outro" @click=${() => this._saveItem(true)}>${icon("plus")}Adicionar e abrir outro</button>`
+          : nothing}
         <button class="btn primary" @click=${() => this._saveItem()}>${icon(f.mode === "add" ? "plus" : f.target !== f.listId ? "arrow-right-left" : "check")}${f.mode === "add" ? "Adicionar" : f.target !== f.listId ? "Mover" : "Salvar"}</button>
       </div>
     `;

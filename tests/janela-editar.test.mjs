@@ -67,7 +67,7 @@ describe("2.140.0: a tarefa da janela", () => {
     assert.match(src, /editar \? "Essa tarefa não está mais aberta nessa lista\."/);
   });
   it("salvar e apagar: o salvo depois de gravar; sem dar certo, a janela de novo", () => {
-    const save = /async _saveItem\(\) \{([\s\S]*?)\n  \}\n/.exec(src)[1];
+    const save = /async _saveItem\(outro = false\) \{([\s\S]*?)\n  \}\n/.exec(src)[1];
     const edit = save.slice(save.indexOf("const list = this._list(f.listId);"));
     assert.match(edit, /this\._janelaSalva\(\);/);
     assert.match(edit, /if \(this\._janelaSalvou\(true, summary\)\) return;/);

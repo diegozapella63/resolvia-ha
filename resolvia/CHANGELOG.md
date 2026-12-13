@@ -1,5 +1,9 @@
 # Mudanças
 
+## 2.156.0
+
+- Na janela da tarefa nova, o **Adicionar e abrir outro**, com contorno, ao lado do **Adicionar**: adiciona e deixa a janela aberta, limpa, para o próximo, na mesma lista, no mesmo cômodo e com os mesmos equipamentos.
+
 ## 2.155.2
 
 - No **Repetir**, saíram as frases que só repetiam o campo: «Volta sozinha… depois de concluída», «Volta toda…», «Volta todo dia…», «Marque os dias» e «Escreva o dia do mês». Fica só o aviso do dia 29, 30 ou 31: num mês mais curto, no último dia.
