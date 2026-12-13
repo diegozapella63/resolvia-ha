@@ -1,5 +1,9 @@
 # Mudanças
 
+## 2.157.3
+
+- O **Adicionar e abrir outro** também no que a IA leu (da mensagem, da foto ou do que você falou): adiciona os marcados e volta para o começo da leitura, na mesma lista, sem fechar a janela.
+
 ## 2.157.2
 
 - No celular estreito, o **Adicionar e abrir outro** e o **Adicionar** ficam com o ícone e na altura de sempre (em 320 px, iam para três linhas).

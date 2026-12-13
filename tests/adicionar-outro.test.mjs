@@ -134,3 +134,56 @@ describe("2.157.0: o Abrir tudo também com um grupo só (o Agrupar por Nenhum)"
     assert.doesNotMatch(src, /_dobrarTudo\([^)]*, 2[,)]/);
   });
 });
+
+describe("2.157.3: Adicionar e abrir outro também no que a IA leu", () => {
+  // o dono: "Já falei 200x que vale pra tudo"
+  function importAdd() {
+    const i = src.indexOf("  async _importAdd(outro = false) {");
+    assert.ok(i > 0);
+    const corpo = src.slice(src.indexOf("{", i) + 1, src.indexOf("\n  }\n", i));
+    return new AsyncFunction("store", "clip", "plural", "LAST_LIST_KEY", "history", "outro", corpo);
+  }
+  const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
+  function falsa(parent = null) {
+    const feito = [];
+    const lista = { id: "todo.casa", name: "Casa" };
+    return {
+      feito,
+      _form: { step: "review", target: "todo.casa", text: "pilhas e lâmpada", images: [{}], items: [{ text: "Comprar pilhas", on: true }, { text: "Trocar a lâmpada", on: true }] },
+      _parentSheet: parent,
+      _passo: false,
+      renderRoot: { querySelector: () => ({ scrollTop: 90 }) },
+      _list: (id) => (id === lista.id ? lista : null),
+      _importListOf: () => "todo.casa",
+      _releaseImages: () => feito.push("solta"),
+      _setForm(x) { this._form = { ...this._form, ...x }; },
+      _janelaSalva: () => feito.push("janelaSalva"),
+      _closeSheet: () => feito.push("fecha"),
+      _haptic: () => {},
+      _call: async (_, d) => (feito.push(["add", d.item]), true),
+      _roomsOn: () => false,
+      _equipsOn: () => false,
+      _janelaSalvou: () => (feito.push("janelaSalvou"), false),
+      _janelaAdicionou: (n) => feito.push(["adicionado", n]),
+      _showToast: (m) => feito.push(["aviso", m]),
+    };
+  }
+
+  it("adiciona as marcadas e volta para as opções, limpo, na mesma lista; a janela não fecha", async () => {
+    const t = falsa();
+    await importAdd().call(t, store, (s) => s, plural, "k", { state: null }, true);
+    assert.deepEqual(t.feito, ["solta", ["add", "Comprar pilhas"], ["add", "Trocar a lâmpada"], ["adicionado", "2 itens"], ["aviso", "Adicionado. Pode adicionar o próximo."]]);
+    assert.deepEqual([t._form.step, t._form.text, t._form.items, t._form.target], ["pick", "", [], "todo.casa"]);
+  });
+
+  it("aberta de dentro de outra janela, ou o Adicionar de sempre: fecha como antes", async () => {
+    const t = falsa({ sheet: "item" });
+    await importAdd().call(t, store, (s) => s, plural, "k", { state: null }, true);
+    assert.deepEqual(t.feito.slice(0, 3), ["solta", "janelaSalva", "fecha"]);
+    assert.ok(t.feito.some((x) => x[0] === "aviso" && /adicionados/.test(x[1])));
+  });
+
+  it("o botão com contorno, antes do Adicionar, fora da janela aberta de dentro de outra", () => {
+    assert.match(src, /\$\{this\._parentSheet \? nothing : html`<button class="btn outline outro" \?disabled=\$\{!chosen\} @click=\$\{\(\) => this\._importAdd\(true\)\}>\$\{icon\("plus"\)\}Adicionar e abrir outro<\/button>`\}\n\s+<button class="btn primary" \?disabled=\$\{!chosen\} @click=\$\{\(\) => this\._importAdd\(\)\}>/);
+  });
+});

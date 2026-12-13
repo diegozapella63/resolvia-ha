@@ -2276,15 +2276,26 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
     return (it.list && ok.some((l) => l.id === it.list) && it.list) || this._form.target;
   }
 
-  async _importAdd() {
+  /** 2.157.3 (o dono: "Já falei 200x que vale pra tudo"): o outro também no que a IA leu: adiciona e volta para as opções,
+   *  limpo, na mesma lista (pelo Voltar da entrada do passo, como a seta); a janela não fecha. */
+  async _importAdd(outro = false) {
     const f = this._form;
     const target = this._list(f.target);
     const items = f.items.filter((i) => i.on && i.text.trim()).map((i) => ({ ...i, dest: this._importListOf(i) }));
     if (!target || !items.length) return;
     store.set(LAST_LIST_KEY, target.id);
     this._releaseImages();
-    this._janelaSalva();
-    this._closeSheet();
+    if (outro && !this._parentSheet) {
+      this._importToken = 0;
+      this._setForm({ step: "pick", rec: "off", text: "", images: [], items: [], provider: null, error: null, note: null });
+      if (this._passo && history.state && history.state.rvStep) history.go(history.state.rvOver ? -2 : -1);
+      const sh = this.renderRoot && this.renderRoot.querySelector(".sheet");
+      if (sh) sh.scrollTop = 0;
+    } else {
+      outro = false;
+      this._janelaSalva();
+      this._closeSheet();
+    }
     this._haptic("success");
     let n = 0;
     const used = new Set();
@@ -2295,6 +2306,11 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
         if (it.room && this._roomsOn()) await this._setTaskRoom(it.dest, it.text.trim(), it.room === "*" ? this._houseRooms().map((c) => c.id) : it.room);
         if (it.equip && this._equipsOn()) await this._setTaskEquip(it.dest, it.text.trim(), it.equip);
       } else break;
+    }
+    if (outro) {
+      if (n) this._janelaAdicionou(n === 1 ? items[0].text.trim() : plural(n, "item", "itens"));
+      if (n) this._showToast("Adicionado. Pode adicionar o próximo.");
+      return;
     }
     if (this._janelaSalvou(n > 0, n === 1 ? items[0].text.trim() : plural(n, "item", "itens"), () => this._openSheet("import", f))) return;
     if (!n) return;
@@ -5230,6 +5246,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
             </div>`
           : nothing}
         <div class="sheet-actions">
+          ${this._parentSheet ? nothing : html`<button class="btn outline outro" ?disabled=${!chosen} @click=${() => this._importAdd(true)}>${icon("plus")}Adicionar e abrir outro</button>`}
           <button class="btn primary" ?disabled=${!chosen} @click=${() => this._importAdd()}>
             ${icon("plus")}${chosen ? `Adicionar ${plural(chosen, "item", "itens")}` : "Nenhum item marcado"}${chosen && dests.size > 1 ? ` em ${dests.size} listas` : chosen && dests.size === 1 && this._list([...dests][0]) ? ` em ${clip(this._list([...dests][0]).name, 18)}` : ""}
           </button>
