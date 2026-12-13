@@ -1,12 +1,14 @@
 // Hook do Claude (PreToolUse em Read, Bash e PowerShell), igual em todos os apps (tools/iguais.py): barra a leitura
-// inteira dos arquivos grandes de consulta (PADROES.md, HISTORICO.md, CHANGELOG.md, DOCS.md) e a dos gerados pelo
-// build. Ler só o trecho do assunto gasta uma fração dos tokens. Só módulos do Node.
+// inteira dos arquivos grandes de consulta (PADROES.md, HISTORICO.md, CHANGELOG.md, DOCS.md), a do código com mais de
+// 40 KB e a dos gerados pelo build. Ler só o trecho do assunto gasta uma fração dos tokens. Só módulos do Node.
 // Saída 2 = barrado, e o texto do stderr vai para o Claude; qualquer outro problema deixa passar (saída 0).
 import { statSync } from "node:fs";
 
 const CONSULTA = /(^|[\\/])(PADROES|HISTORICO|CHANGELOG|DOCS)\.md$/i;
 const GERADO = /([\\/]rootfs[\\/]app[\\/]www[\\/]|[\\/]preview[\\/][^\\/]+\.html$|[\\/]frontend[\\/]vendor[\\/]|[\\/]economia[\\/]app[\\/]www[\\/]index\.html$)/i;
 const MINIMO = 20 * 1024; // abaixo disso, ler inteiro sai barato
+const TEXTO = /\.(m?js|py|css|html|json|ya?ml|sh|txt|md)$/i;
+const FONTE_MAX = 40 * 1024; // código acima disso se lê em blocos
 
 function kb(caminho) {
   try { return statSync(caminho).size; } catch { return 0; }
@@ -29,6 +31,11 @@ function conferirArquivo(caminho, temLimite) {
       `grep -n "palavra" (no PADROES.md, o título em negrito da seção, ex.: grep -n -F "**Abas**") e leia com offset ` +
       `e limit (ou sed -n 'A,Bp'). CHANGELOG.md: só o topo (limit 40). HISTORICO.md: grep pela tela, função ou versão. ` +
       `Para ler tudo de propósito, passe limit.`);
+  }
+  if (TEXTO.test(caminho) && tamanho > FONTE_MAX) {
+    barrar(`${caminho} tem ${Math.round(tamanho / 1024)} KB: código se lê em blocos. Ache a função com grep -n e leia ` +
+      `100 a 300 linhas em volta (offset e limit, ou sed -n 'A,Bp'); não releia o que não mudou. Para ler tudo de ` +
+      `propósito, passe limit.`);
   }
 }
 

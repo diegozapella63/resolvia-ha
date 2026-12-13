@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/ler-por-partes.mjs\"",
+            "command": "e=$(cat); case \"$e\" in *'\"Read\"'*|*cat\\ *|*type\\ *|*gc\\ *|*Get-Content*) printf '%s' \"$e\" | node \"$CLAUDE_PROJECT_DIR/.claude/hooks/ler-por-partes.mjs\";; esac",
             "timeout": 10
           }
         ]

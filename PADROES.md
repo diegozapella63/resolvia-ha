@@ -622,8 +622,8 @@ Android não imprime: o PDF é feito pelo servidor e baixado (**Baixar PDF**).
 A lista fica em `tools/iguais.py` (também igual em todos): `python3 tools/iguais.py` confere os daqui com os dos apps ao
 lado (`../resolvia-ha`, …) e o GitHub confere a cada push (job **Arquivos iguais aos dos outros apps**, que baixa os
 outros apps). Mudou um arquivo da lista? Copie para os outros do grupo e publique todos. Um arquivo que passa a ser igual
-entra em `GRUPOS`, aqui e nas cópias. Hoje: este `PADROES.md`, o que o Claude usa para gastar menos tokens (em `.claude/`:
-as skills que apontam para ele e o hook que barra a leitura inteira dos arquivos grandes), as caixas de seleção (`selectsheet.js`), os campos que
+entra em `GRUPOS`, aqui e nas cópias. Hoje: este `PADROES.md`, o que o Claude usa para gastar menos tokens (em `.claude/`: as
+skills, as regras por pasta, o subagente `investigador`, o hook que lê por partes e o `settings.json`), as caixas de seleção (`selectsheet.js`), os campos que
 aumentam (`textareas.js`), o tema do Home Assistant (`hatema.js`), o teclado no computador (`teclas.js`), o Abrir tudo
 e o Fechar tudo (`dobrartudo.js`), a aba nova pela barra lateral (`abanova.js`), o texto dos botões que nunca corta
 (`semcorte.js`), a Memória da IA (`memoria_ia.py`, `memoria-ia.js`), o
