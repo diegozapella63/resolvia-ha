@@ -1,5 +1,9 @@
 # Mudanças
 
+## 2.156.1
+
+- No celular estreito, o **Adicionar e abrir outro** e o **Adicionar** ficam com a altura dos outros botões: o nome em duas linhas justas, sem o ícone.
+
 ## 2.156.0
 
 - Na janela da tarefa nova, o **Adicionar e abrir outro**, com contorno, ao lado do **Adicionar**: adiciona e deixa a janela aberta, limpa, para o próximo, na mesma lista, no mesmo cômodo e com os mesmos equipamentos.
