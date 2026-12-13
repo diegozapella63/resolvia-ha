@@ -4577,9 +4577,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
                     )}</div>
                     ${without.length
                       ? html`<p class="field-hint">${icon("info")}<span>Sem celular para ${list(without)}: ligue o celular à pessoa no Home Assistant.</span></p>`
-                      : chosen && !people.some(isOn)
-                        ? html`<p class="field-hint">${icon("info")}<span>Escolha quem recebe.</span></p>`
-                        : nothing}`
+                      : nothing}`
                   : html`<p class="field-hint">${icon("info")}<span>Nenhuma pessoa da casa no Home Assistant.</span></p>`}
             </div>
             <button class="btn outline remind-test" ?disabled=${!me || !me.phone} title=${why} @click=${() => this._testDueAlert()}>${icon("send")}Testar no meu celular</button>
@@ -4989,9 +4987,6 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
                         <input type="number" inputmode="numeric" min="1" max="365" class="num" .value=${String(f.repeat || "")} @input=${(e) => this._setForm({ repeat: Math.max(0, Math.min(365, parseInt(e.target.value, 10) || 0)) })} />
                         <span class="tl">dias</span>
                       </div>`
-                    : nothing}
-                  ${f.repeat
-                    ? html`<div class="field-hint">${icon("repeat")}<span>Volta sozinha ${f.repeat === 1 ? "no dia seguinte" : `em ${f.repeat} dias`} depois de concluída.</span></div>`
                     : nothing}`
               : nothing}
             ${f.rmodo === "semana"
@@ -5000,15 +4995,14 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
                       const on = (f.rdias || []).includes(i);
                       return html`<button type="button" class="wdp ${on ? "on" : ""}" aria-pressed=${on ? "true" : "false"} aria-label=${DIAS_SEMANA[i]} @click=${() => this._toggleRepDia(i, feat)}>${SEMANA_LETRA[i]}</button>`;
                     })}
-                  </div>
-                  <div class="field-hint">${icon("repeat")}<span>${(f.rdias || []).length ? `Volta ${rotulo(this._repSpec(f))}, depois de concluída.` : "Marque os dias em que ela volta."}</span></div>`
+                  </div>`
               : nothing}
             ${f.rmodo === "mes"
               ? html`<div class="time-row">
                     <span class="tl">Todo dia</span>
                     <input type="number" inputmode="numeric" min="1" max="31" class="num" aria-label="Dia do mês" .value=${String(f.rdia || "")} @input=${(e) => this._setRepDia(parseInt(e.target.value, 10), feat)} />
                   </div>
-                  <div class="field-hint">${icon("repeat")}<span>${f.rdia ? `Volta todo dia ${f.rdia}, depois de concluída.${f.rdia > 28 ? " Num mês mais curto, no último dia." : ""}` : "Escreva o dia do mês, de 1 a 31."}</span></div>`
+                  ${f.rdia > 28 ? html`<div class="field-hint">${icon("info")}<span>Num mês mais curto, no último dia.</span></div>` : nothing}`
               : nothing}
           </div>`
         : nothing}

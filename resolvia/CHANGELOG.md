@@ -1,5 +1,10 @@
 # Mudanças
 
+## 2.155.2
+
+- No **Repetir**, saíram as frases que só repetiam o campo: «Volta sozinha… depois de concluída», «Volta toda…», «Volta todo dia…», «Marque os dias» e «Escreva o dia do mês». Fica só o aviso do dia 29, 30 ou 31: num mês mais curto, no último dia.
+- No **Avisar o que vence hoje**, saiu o «Escolha quem recebe».
+
 ## 2.155.1
 
 - O **Ir para o começo** fica bem no fim da tela, ou logo acima da barra de baixo do app. Antes ficava mais alto, com um vão embaixo.

@@ -117,7 +117,7 @@ async def main():
                 check(app_prefs().get("due_alert_people") == ["person.ana"] and await prazos.locator(".due-who .dw.on").all_inner_texts() == ["Ana"], f"{tag}: Beto out of Quem recebe ({app_prefs().get('due_alert_people')})")
                 await pg.screenshot(path=f"{SP}/shots/rvda-quem.png")
                 await prazos.locator(".due-who .dw", has_text="Ana").click(); await pg.wait_for_timeout(700)
-                check(app_prefs().get("due_alert_people") == [] and (await prazos.locator(".due-alert .field-hint").inner_text()).strip() == "Escolha quem recebe.", f"{tag}: nobody: Escolha quem recebe.")
+                check(app_prefs().get("due_alert_people") == [] and await prazos.locator(".due-alert .field-hint").count() == 0, f"{tag}: nobody: no obvious line (2.x: sem o Escolha quem recebe)")
                 await prazos.locator(".due-who .dw", has_text="Ana").click(); await pg.wait_for_timeout(500)
                 await prazos.locator(".due-who .dw", has_text="Beto").click(); await pg.wait_for_timeout(700)
                 check("due_alert_people" not in app_prefs() and await prazos.locator(".due-who .dw.on").count() == 2, f"{tag}: everyone again: back to every person of the house ({app_prefs().get('due_alert_people')})")
