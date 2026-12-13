@@ -30,7 +30,7 @@ time.sleep(1.2)
 ESTADO = """() => { const r = document.querySelector('resolvia-panel').renderRoot, m = r.querySelector('main'),
   b = m && m.querySelector(':scope > .mwg-topo'); if (!b) return null; const s = getComputedStyle(b), q = b.getBoundingClientRect();
   return {visivel: s.visibility === 'visible' && s.opacity === '1', nome: b.getAttribute('aria-label'), w: q.width, h: q.height,
-          direita: innerWidth - q.right, topo: m.scrollTop, alto: m.scrollHeight - m.clientHeight, botoes: r.querySelectorAll('.mwg-topo').length}; }"""
+          direita: innerWidth - q.right, fundo: innerHeight - q.bottom, barra: innerHeight - m.getBoundingClientRect().bottom, topo: m.scrollTop, alto: m.scrollHeight - m.clientHeight, botoes: r.querySelectorAll('.mwg-topo').length}; }"""
 
 
 async def main():
@@ -58,6 +58,10 @@ async def main():
                 await pg.wait_for_timeout(500)
                 e = await pg.evaluate(ESTADO)
                 check(e and e["visivel"] and e["nome"] == "Ir para o começo" and round(e["w"]) == 44 and round(e["h"]) == 44, f"{w} › {tela}: after scrolling, the «Ir para o começo» of 44 px ({e})")
+                # 1.116.1 do CorrerIA (o dono: "O voltar proctop sempre deve ficar bem no finalzinho"): 12 px acima da barra
+                # de baixo no celular; no computador, sem a barra embaixo, 24 px do fim
+                quer = (e["barra"] + 12) if e and e["barra"] > 0 else 24
+                check(e and abs(e["fundo"] - quer) <= 1, f"{w} › {tela}: right above the bottom bar ({e and e['fundo']} px from the end, the bar {e and e['barra']} px)")
                 await pg.screenshot(path=f"{SP}/shots/rv_rolagem_{w}_{'cfg' if tela.startswith('C') else 'rel'}.png")
                 await a.locator("main > .mwg-topo").click()
                 try:  # a volta é suave (smooth): no GitHub, mais lenta que 900 ms
