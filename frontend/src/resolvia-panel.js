@@ -406,6 +406,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
     this.toggleAttribute("dark", this._dark);
     this._overSync();
     this._buscaConfig();
+    this._cfgPares(); // 2.155.0: as Configurações em linhas de dois no computador (busca.js)
     this._realcarDepois(this._query); // o termo marcado depois de a tela parar de mudar (busca.js)
     this._markTabs();
     this._applyFolds();
@@ -4316,11 +4317,11 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
         ${this._renderPageHead("Configurações", null, true)}
         ${this._buscaCampo("config", "Procurar", false, "", this._dobrarTudo(".panel > .mais-head", false, 2, true))}<p class="busca-nada" id="config-nada" hidden>Nenhuma configuração com isso.</p>
         ${busca
-          ? html`<div class="config-tudo">${body}</div>`
+          ? html`<div class="config-tudo cfg-pares">${body}</div>`
           : html`<div class="tabs-wrap"><div class="seg compact more-tabs" role="tablist" aria-label="Seções de Configurações" @scroll=${() => this._markTabs()}>
           ${tabs.map(([k, label, ic]) => html`<button class=${tab === k ? "on" : ""} role="tab" aria-selected=${tab === k ? "true" : "false"} @click=${() => go(k)}>${icon(ic)}<span>${label}</span></button>`)}
         </div><span class="tabs-fim esq" aria-hidden="true">${icon("chevron-left")}</span><span class="tabs-fim dir" aria-hidden="true">${icon("chevron-right")}</span></div>
-        <div role="tabpanel" aria-label=${tabs.find((t) => t[0] === tab)[1]}>${body}</div>`}
+        <div class="cfg-pares" role="tabpanel" aria-label=${tabs.find((t) => t[0] === tab)[1]}>${body}</div>`}
       </section>
     `;
   }

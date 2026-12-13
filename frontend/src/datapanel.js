@@ -237,7 +237,7 @@ export const DataMixin = (Base) =>
         <div class="ot"><b>${icon(EXP_IC[fmt], "lbl-ic")}${title}</b><span>${text}</span></div>
         <a class="btn outline sm" href=${api.url(fmt) || "#"} download @click=${(e) => this._exportData(fmt, e)}>${icon("download")}${label}</a>
       </li>`;
-      return html`<div id="dados">
+      return html`<div id="dados" class="cfg-junto">
         <div class="panel">
           ${this._secHead("download", "Exportar")}
           <ul class="opts">

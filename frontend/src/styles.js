@@ -3866,6 +3866,21 @@ export const styles = css`
       width: 280px;
     }
   }
+  /* 2.155.0 (o dono: "amei a ideia de duas colunas nas config. faz em TODOS os apps na config."): nas linhas de dois das
+     Configurações o cartão tem meia largura; os dois botões dividem a linha até 280 px cada, sem sair do cartão, e o
+     Baixar de cada formato fica à direita da linha */
+  @media (min-width: 1000px) {
+    .cfg-pares #dados .sec-actions.two {
+      grid-template-columns: repeat(2, minmax(0, 280px));
+    }
+    .cfg-pares #dados .sec-actions.two .btn {
+      width: auto;
+    }
+    .cfg-pares #dados .opts .btn {
+      margin-left: auto;
+      max-width: 100%;
+    }
+  }
   /* Sensores no Home Assistant: the entities, one per line */
   .sensor-list {
     display: grid;

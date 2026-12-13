@@ -205,6 +205,11 @@ const IC = {
   "calendar-off": '<path d="M4.2 4.2A2 2 0 0 0 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 1.82-1.18"/><path d="M21 15.5V6a2 2 0 0 0-2-2H9.5"/><path d="M16 2v4"/><path d="M3 10h7"/><path d="M21 10h-5.5"/><path d="m2 2 20 20"/>',
 };
 const svg = (name) => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[name] || IC["list-todo"]}</svg>`;
+/** A color mixed with white (k: how much of the color stays), as #rrggbb: the light fill of the icon squares in the PDF. */
+export const mixWhite = (hex, k) => {
+  const c = /^#[0-9a-f]{6}$/i.test(hex || "") ? hex : "#ff8a65";
+  return `#${[1, 3, 5].map((i) => Math.round(255 - (255 - parseInt(c.slice(i, i + 2), 16)) * k).toString(16).padStart(2, "0")).join("")}`;
+};
 /** The icon of each chart, as in Mais › Gráficos. */
 const CHART_IC = { "Por lista": "list-todo", "Por prazo": "calendar-clock", "Por cômodo": "door-open", "Por equipamento": "package", "Por bens": "car", "Quem faz": "hard-hat" };
 
@@ -477,16 +482,20 @@ export function reportPdf(rep, { cor = "#ff8a65", itens = true } = {}) {
 
   // the counts
   if (rep.total) {
-    const tiles = [["Pendentes", rep.total, C.fg], ...(rep.dueOn ? [["Atrasadas", rep.late, rep.late ? C.late : C.fg], ["Para hoje", rep.today, C.fg]] : []), ["Sem prazo", rep.undated, C.fg]];
+    // the owner: "nos relatórios pdf não tem os icones, igual da tela mesmo": each count with the icon in a square (the late
+    // one in red) and the name above, as on the screen
+    const tiles = [["Pendentes", rep.total, C.fg, "list-todo"], ...(rep.dueOn ? [["Atrasadas", rep.late, rep.late ? C.late : C.fg, "triangle-alert"], ["Para hoje", rep.today, C.fg, "calendar-clock"]] : []), ["Sem prazo", rep.undated, C.fg, "calendar-off"]];
     const gap = 10;
     const tw = (W - gap * (tiles.length - 1)) / tiles.length;
-    tiles.forEach(([label, num, color], i) => {
+    tiles.forEach(([label, num, color, ic], i) => {
       const x = M + i * (tw + gap);
-      pdf.rect(x, y, tw, 50, { stroke: C.line, r: 8 });
-      pdf.text(x + 12, y + 18, label, { size: 9, color: C.mut });
-      pdf.text(x + 12, y + 40, String(num), { size: 18, bold: true, color });
+      const late = color === C.late;
+      pdf.rect(x, y, tw, 60, { stroke: C.line, r: 8 });
+      pdf.iconBox(x + 10, y + 9, 17, IC[ic], { color: late ? C.late : A, fill: mixWhite(late ? C.late : A, 0.16) });
+      pdf.text(x + 33, y + 21, label, { size: 9, color: C.mut });
+      pdf.text(x + 12, y + 48, String(num), { size: 18, bold: true, color });
     });
-    y += 64;
+    y += 74;
   }
 
   const newPage = () => {
@@ -507,7 +516,8 @@ export function reportPdf(rep, { cor = "#ff8a65", itens = true } = {}) {
     pdf.rect(x, top, w, h, { stroke: C.line, r: 8 });
     const ix = x + 12;
     const iw = w - 24;
-    pdf.text(ix, top + 20, c.title, { size: 12.5, bold: true, color: C.fg });
+    pdf.iconBox(ix, top + 7, 17, IC[CHART_IC[c.title] || "list-todo"], { color: A, fill: mixWhite(A, 0.16) });
+    pdf.text(ix + 24, top + 20, c.title, { size: 12.5, bold: true, color: C.fg });
     let cy = top + 30;
     const split = [...f.shown, ...(f.more ? [{ key: "rest", n: f.moreN }] : [])];
     if (c.split && split.length > 1) {
@@ -551,7 +561,9 @@ export function reportPdf(rep, { cor = "#ff8a65", itens = true } = {}) {
   if (charts.length) y += 6;
   const sectionHead = (s, cont = false) => {
     const meta = [s.owner ? `de ${s.owner}` : "", plural(s.rows.length, "pendente", "pendentes"), s.late ? `${s.late} ${s.late === 1 ? "atrasada" : "atrasadas"}` : ""].filter(Boolean).join(" · ");
-    pdf.text(M, y + 14, `${s.name}${cont ? " (continuação)" : ""}`, { size: 14, bold: true, color: C.fg });
+    const cor = /^#[0-9a-f]{6}$/i.test(s.color || "") ? s.color : A;  // the icon of the list in its color, as on the screen
+    pdf.iconBox(M, y + 1, 19, IC["list-todo"], { color: cor, fill: mixWhite(cor, 0.16) });
+    pdf.text(M + 26, y + 14, `${s.name}${cont ? " (continuação)" : ""}`, { size: 14, bold: true, color: C.fg });
     pdf.text(M + W, y + 14, meta, { size: 9, color: C.mut, align: "right" });
     pdf.line(M, y + 21, M + W, y + 21, { color: A, width: 1.5 });
     y += 30;
