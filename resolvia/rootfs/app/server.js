@@ -16,6 +16,7 @@ import { Store, datesInfo, taskKey, PHOTO_RE, photoList } from "./lib/store.js";
 import { TaskSensors } from "./lib/sensors.js";
 import { pendencias, reportHtml, reportPdf, pdfName, listLooks } from "./lib/report.js";
 import { Recurring } from "./lib/recurring.js";
+import { FeriadosApi } from "./lib/feriados-api.js";
 import { intervalo, rotulo } from "./lib/repete.js";
 import { AI, comLembrancas } from "./lib/ai.js";
 import * as memoriaIa from "./lib/memoria-ia.js";
@@ -189,6 +190,11 @@ const prazosDe = (id) => {
   const f = Number(st && st.attributes && st.attributes.supported_features) || 0;
   return store.prefs.app.due_off !== true && !!(f & F_DUE) && !datesInfo(store.prefs.lists[id], f);
 };
+// 2.158.0 (o dono: «os prazos podem contar só os dias úteis»): os feriados nacionais da BrasilAPI, um pedido por ano,
+// em /data/feriados.json; sem ela, a conta do lib/feriados.js
+const feriadosApi = new FeriadosApi({ dir: DATA_DIR, log, app: "ResolvIA" });
+feriadosApi.carregar();
+const buscarFeriados = () => feriadosApi.atualizar().catch((err) => log.warn(`Feriados: ${err.message}`));
 const recurring = new Recurring({ ha: haApp, store, log, states: todoStates, dayMs: DAY_MS, enabled: repeatOn, prazos: prazosDe });
 const restore = new Restore({ ha: haApp, store, recurring, states: todoStates, log });
 const backups = new Backups({ dir: path.join(SHARE_DIR, "resolvia") });
@@ -863,6 +869,8 @@ class Session {
           states: Object.fromEntries(todoStates),
           entities: reg.entities,
           devices: reg.devices,
+          // 2.158.0: os feriados da BrasilAPI (o ano que falta, a tela calcula)
+          feriados: feriadosApi.paraTela(),
         });
       }
 
@@ -919,7 +927,7 @@ class Session {
       }
 
       case "resolvia/recurring/set": {
-        const rule = recurring.setRule({ entity_id: msg.entity_id, uid: msg.uid, summary: msg.summary, days: msg.days, tipo: msg.tipo, dias: msg.dias, dia: msg.dia });
+        const rule = recurring.setRule({ entity_id: msg.entity_id, uid: msg.uid, summary: msg.summary, days: msg.days, tipo: msg.tipo, dias: msg.dias, dia: msg.dia, uteis: msg.uteis });
         return this.result(id, rule);
       }
 
@@ -1639,6 +1647,8 @@ function publishPresence() {
 }
 publishPresence();
 setInterval(publishPresence, 15 * 60 * 1000);
+setTimeout(buscarFeriados, 20 * 1000);
+setInterval(buscarFeriados, 6 * 3600 * 1000);
 setInterval(() => taskSensors.publish().catch(() => {}), 15 * 60 * 1000); // the day turns: today's tasks become late
 // CorrerIA: the file is written again at the start and every 15 minutes while on (the address may change); off, a file
 // left from before goes away

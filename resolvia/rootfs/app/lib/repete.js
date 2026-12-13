@@ -4,6 +4,9 @@
 // - "semana": volta no próximo dia da semana marcado (`dias`: 0 domingo … 6 sábado);
 // - "mes": volta no próximo dia `dia` do mês (1 a 31; num mês mais curto, o último dia dele).
 // As fixas voltam no dia certo do calendário, não importa quando a tarefa foi concluída.
+// 2.158.0 (o dono: «os prazos podem contar só os dias úteis»): `uteis` (Somente dias úteis) leva a volta que cai num
+// fim de semana ou num feriado nacional (lib/feriados.js) para o dia útil seguinte.
+import { diaUtil } from "./feriados.js";
 
 const pad = (n) => String(n).padStart(2, "0");
 export const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -50,8 +53,27 @@ export function fixa(tipo, dias, dia) {
   throw new Error("tipo: depois, semana ou mes");
 }
 
+/** The first business day (no weekend, no national holiday) on or after `d` (AAAA-MM-DD). */
+export function diaUtilDesde(d) {
+  let t = parse(d);
+  for (let i = 0; i < 30 && !diaUtil(t); i++) t = new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1);
+  return ymd(t);
+}
+
+/** The day a rule of N days after done comes back, done on `hoje` (AAAA-MM-DD); with `uteis`, a business day. */
+export function voltaDepois(rule, hoje) {
+  const d = parse(hoje);
+  const t = ymd(new Date(d.getFullYear(), d.getMonth(), d.getDate() + (Number(rule && rule.days) || 0)));
+  return rule && rule.uteis ? diaUtilDesde(t) : t;
+}
+
 /** The first day of a fixed rule after `depoisDe` (AAAA-MM-DD), as AAAA-MM-DD; null for a rule that is not fixed. */
 export function proxima(rule, depoisDe) {
+  const t = proximaFixa(rule, depoisDe);
+  return t && rule.uteis ? diaUtilDesde(t) : t;
+}
+
+function proximaFixa(rule, depoisDe) {
   const base = parse(depoisDe);
   if (rule && rule.tipo === "semana" && Array.isArray(rule.dias) && rule.dias.length) {
     for (let i = 1; i <= 7; i++) {
@@ -87,6 +109,10 @@ const junta = (xs) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", 
 /** How a rule repeats, said short: "todo dia", "a cada 3 dias", "toda segunda", "segunda e quinta", "todo dia 5". */
 export function rotulo(rule) {
   if (!rule) return "";
+  if (rule.uteis) {
+    const r = rotulo({ ...rule, uteis: false });
+    return r === "todo dia" ? "todo dia útil" : `${r}, em dia útil`;
+  }
   if (rule.tipo === "semana") {
     const d = rule.dias || [];
     if (d.length === 7) return "todo dia";

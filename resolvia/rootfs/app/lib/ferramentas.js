@@ -9,6 +9,7 @@ import { MIMES, correriaFiles, noArquivo } from "./anexos.js";
 import { taskKey, externalValue, MAX_PHOTOS } from "./store.js";
 import { dueText, pendencias, graficos } from "./report.js";
 import { rotulo, fixa, primeira, proxima, intervalo } from "./repete.js";
+import { feriado } from "./feriados.js";
 
 const F = { CREATE: 1, DELETE: 2, UPDATE: 4, DUE_DATE: 16, DUE_DATETIME: 32, DESCRIPTION: 64 };
 const has = (features, flag) => ((features || 0) & flag) === flag;
@@ -33,14 +34,17 @@ const stripMark = (s) => String(s || "").replace(MARK, "").trim();
 const markOf = (s) => (/\[cr:[0-9a-f]{8}\]/.exec(String(s || "")) || [""])[0];
 const keyOf = (item) => item.uid || item.summary;
 // 2.119.0: the repetition of a rule as the tools take it ({days} or the fixed {tipo, dias | dia}), and if two are the same
-const specOf = (rule) => (!rule ? { days: 0 } : rule.tipo === "semana" ? { tipo: "semana", dias: rule.dias } : rule.tipo === "mes" ? { tipo: "mes", dia: rule.dia } : { days: rule.days });
+const specOf = (rule) => {
+  const s = !rule ? { days: 0 } : rule.tipo === "semana" ? { tipo: "semana", dias: rule.dias } : rule.tipo === "mes" ? { tipo: "mes", dia: rule.dia } : { days: rule.days };
+  return rule && rule.uteis ? { ...s, uteis: true } : s; // 2.158.0: Somente dias úteis
+};
 const sameSpec = (a, rule) => JSON.stringify(a) === JSON.stringify(specOf(rule));
 const repeats = (spec) => !!(spec && (spec.tipo || spec.days));
 const SEMANA = ["domingo", "segunda", "terca", "quarta", "quinta", "sexta", "sabado"];
 const NOBODY = new Set(["ninguem", "ninguem do placar", "nenhum", "sem pontos"]);
 const empty = (v) => v === undefined || v === null || v === "" || v === 0 || v === false || (Array.isArray(v) && !v.length);
 // what editar_tarefa can change
-const EDITS = ["texto", "prazo", "horario", "notas", "repetir_dias", "repetir_semana", "repetir_dia_mes", "pontos", "comodos", "equipamentos", "externo", "mover_para"];
+const EDITS = ["texto", "prazo", "horario", "notas", "repetir_dias", "repetir_semana", "repetir_dia_mes", "repetir_dias_uteis", "pontos", "comodos", "equipamentos", "externo", "mover_para"];
 
 export const INSTRUCOES =
   "ResolvIA: as listas de tarefas da casa no Home Assistant (afazeres, compras, manutenção), com prazos, repetição e pontos. " +
@@ -101,6 +105,8 @@ function taskProps(on, edit) {
     // 2.119.0: the fixed ones, on the calendar
     p.repetir_semana = { type: "array", items: { type: "string", enum: SEMANA }, description: `Repetição fixa: depois de concluída, volta no próximo dia marcado da semana (["segunda"]: toda segunda, como o lixo reciclável). No lugar de repetir_dias${edit ? "; [] para de repetir" : ""}.` };
     p.repetir_dia_mes = { type: "integer", minimum: edit ? 0 : 1, maximum: 31, description: `Repetição fixa: depois de concluída, volta todo mês nesse dia (5: todo dia 5, como uma conta; 31: o último dia do mês). No lugar de repetir_dias${edit ? "; 0 para de repetir" : ""}.` };
+    // 2.158.0 (o dono: «os prazos podem contar só os dias úteis»)
+    p.repetir_dias_uteis = { type: "boolean", description: `Somente dias úteis: a volta que cai num fim de semana ou feriado nacional vai para o dia útil seguinte (com repetir_dias 1: todo dia útil). Junto de uma repetição${edit ? " ou sozinho, na repetição que a tarefa já tem; false desliga" : ""}.` };
   }
   if (on.points) p.pontos = { type: "integer", minimum: 0, maximum: 1000, description: `Pontos no placar do CronologIA para quem concluir${edit ? "; 0 tira" : ""}.` };
   if (on.rooms) p.comodos = { type: "array", items: { type: "string" }, description: `Os cômodos (nome ou id, do InventarIA)${edit ? "; [] tira" : ""}.` };
@@ -806,6 +812,7 @@ export class Ferramentas {
       const when = due.time ? `${due.date} ${due.time}` : due.date;
       if (list.due) {
         out.prazo = when;
+        if (feriado(due.date)) out.prazo_feriado = feriado(due.date); // 2.158.0
         if (item.status !== "completed" && dueText(item.due, now.getTime()).late) out.atrasada = true;
       } else out.data = when; // the dates of this list are information, not deadlines
     }
@@ -917,11 +924,17 @@ export class Ferramentas {
         if (!Number.isInteger(n) || n < (edit ? 0 : 1) || n > 31) throw err(`repetir_dia_mes: de ${edit ? 0 : 1} a 31.`);
         f.repeat = n ? { tipo: "mes", dia: n } : { days: 0 };
       }
+      if (a.repetir_dias_uteis !== undefined && a.repetir_dias_uteis !== null) {
+        const base = f.repeat || (edit && item ? specOf(this.ruleOf(list.id, item)) : null);
+        if (!repeats(base)) throw err("repetir_dias_uteis vale com uma repetição: repetir_dias, repetir_semana ou repetir_dia_mes.");
+        const { uteis, ...resto } = base;
+        f.repeat = { ...resto, uteis: a.repetir_dias_uteis === true };
+      }
       if (repeats(f.repeat) && !has(list.features, F.UPDATE) && !has(list.features, F.CREATE)) throw err(`A lista ${list.name} não deixa repetir.`);
       // a fixed one on a task without a deadline starts on its first day (as on the screen)
       const canDue = has(list.features, F.DUE_DATE) || has(list.features, F.DUE_DATETIME);
       if (f.repeat && f.repeat.tipo && on.due && canDue && !("date" in f) && !(item && item.due)) f.date = primeira(f.repeat, ymd(this.now()));
-    } else for (const k of ["repetir_dias", "repetir_semana", "repetir_dia_mes"]) off(k, "Repetir tarefas está");
+    } else for (const k of ["repetir_dias", "repetir_semana", "repetir_dia_mes", "repetir_dias_uteis"]) off(k, "Repetir tarefas está");
     if (on.points) {
       if (a.pontos !== undefined && a.pontos !== null) {
         const n = Number(a.pontos);

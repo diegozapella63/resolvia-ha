@@ -1,4 +1,5 @@
 // Pure helpers: features, palette, dates, links, names.
+import { feriado } from "../../resolvia/rootfs/app/lib/feriados.js";
 
 export const F = {
   CREATE: 1,
@@ -276,8 +277,11 @@ export function dueInfo(due, now = new Date()) {
   else if (diff > 1 && diff < 7) text = WEEKDAYS[fromYmd(p.date).getDay()];
   else text = shortDate(p.date, now);
   if (p.time) text += `, ${p.time}`;
+  // 2.158.0: o prazo num feriado nacional diz qual
+  const holiday = feriado(p.date);
+  if (holiday) text += ` · ${holiday}`;
   const tone = overdue ? "late" : diff === 0 ? "today" : diff <= 2 ? "soon" : "later";
-  return { ...p, diff, overdue, text, tone };
+  return { ...p, diff, overdue, text, tone, holiday };
 }
 
 export function quickDates(now = new Date()) {

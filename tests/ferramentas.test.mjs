@@ -181,7 +181,7 @@ describe("ferramentas: the list", () => {
       assert.equal(x.apaga, ["apagar_tarefa", "apagar_tarefas", "tirar_fotos", "apagar_repeticoes"].includes(x.nome));
       assert.equal(x.grava, !["resumo", "tarefas", "repeticoes", "pontos", "ler_arquivo", "comece_por_aqui", "relatorio", "opcoes", "agora", "por_pessoa"].includes(x.nome));
     }
-    assert.deepEqual(Object.keys(t[4].entrada.properties), ["lista", "texto", "prazo", "horario", "notas", "repetir_dias", "repetir_semana", "repetir_dia_mes", "pontos", "comodos", "equipamentos", "externo"]);
+    assert.deepEqual(Object.keys(t[4].entrada.properties), ["lista", "texto", "prazo", "horario", "notas", "repetir_dias", "repetir_semana", "repetir_dia_mes", "repetir_dias_uteis", "pontos", "comodos", "equipamentos", "externo"]);
     assert.deepEqual(t[4].entrada.required, ["lista", "texto"]);
     assert.ok("quem" in t[6].entrada.properties);
     assert.ok("quando" in t[1].entrada.properties && "comodo" in t[1].entrada.properties);
@@ -507,7 +507,7 @@ describe("ferramentas: editar_tarefa", () => {
   it("a task of the CronologIA is edited there; nothing to change is refused, saying what can", async () => {
     const s = setup({ placar: PLACAR });
     await s.fails("editar_tarefa", { id: "todo.casa:cr1", texto: "x" }, /Rotina da manhã vem do CronologIA: para editar, use o CronologIA/);
-    await s.fails("editar_tarefa", { id: "Passar pano" }, /Diga o que muda: texto, prazo, horario, notas, repetir_dias, repetir_semana, repetir_dia_mes, pontos, comodos, equipamentos, externo, mover_para\./);
+    await s.fails("editar_tarefa", { id: "Passar pano" }, /Diga o que muda: texto, prazo, horario, notas, repetir_dias, repetir_semana, repetir_dia_mes, repetir_dias_uteis, pontos, comodos, equipamentos, externo, mover_para\./);
     await setup({ on: OFF }).fails("editar_tarefa", { id: "Passar pano", lista: "Casa" }, /Diga o que muda: texto, notas, mover_para\./);
   });
 });
@@ -1049,5 +1049,30 @@ describe("2.119.0: a repetição fixa pelas ferramentas", () => {
     assert.equal("dias" in row, false);
     const out = await s.run("concluir_tarefa", { id: "Lixo reciclável" });
     assert.match(out, /Repete toda segunda: volta sozinha para 2026-11-16\./);
+  });
+});
+
+describe("2.158.0: repetir_dias_uteis e o prazo no feriado (o dono: «os prazos podem contar só os dias úteis»)", () => {
+  it("criar com a repetição em dia útil; editar sozinho na repetição que já tem; sem repetição, recusa", async () => {
+    const s = setup();
+    const txt = await s.run("criar_tarefa", { lista: "casa", texto: "Comprar pão", repetir_dias: 1, repetir_dias_uteis: true });
+    assert.match(txt, /repete todo dia útil/);
+    const rule = Object.values(s.store.rules).find((r) => r.summary === "Comprar pão");
+    assert.equal(rule.uteis, true);
+    await s.run("editar_tarefa", { id: "Comprar pão", repetir_dias_uteis: false });
+    assert.equal(rule.uteis, undefined);
+    await s.run("editar_tarefa", { id: "Comprar pão", repetir_dias_uteis: true });
+    assert.equal(rule.uteis, true);
+    await s.run("editar_tarefa", { id: "Comprar pão", repetir_dias: 2 });
+    assert.deepEqual([rule.days, rule.uteis], [2, true], "a outra repetição mantém o dia útil");
+    await s.fails("criar_tarefa", { lista: "casa", texto: "Sem repetir", repetir_dias_uteis: true }, /repetir_dias_uteis vale com uma repetição/);
+    await s.fails("editar_tarefa", { id: "Consulta", repetir_dias_uteis: true }, /repetir_dias_uteis vale com uma repetição/);
+  });
+  it("o prazo num feriado diz qual", async () => {
+    const s = setup();
+    await s.run("criar_tarefa", { lista: "casa", texto: "Levar o lixo", prazo: "2026-11-20" });
+    const t = (await s.read("tarefas", {})).tarefas.find((x) => x.texto === "Levar o lixo");
+    assert.equal(t.prazo_feriado, "Dia da consciência negra");
+    assert.equal((await s.read("tarefas", {})).tarefas.find((x) => x.texto === "Consulta").prazo_feriado, undefined);
   });
 });

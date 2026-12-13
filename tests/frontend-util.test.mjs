@@ -217,7 +217,8 @@ describe("dates", () => {
 
   describe("dueInfo", () => {
     const cases = [
-      ["2026-11-02", "Hoje", "today", false],
+      // 2.158.0: the deadline on a national holiday says which (2026-11-02 is Finados)
+      ["2026-11-02", "Hoje · Finados", "today", false],
       ["2026-11-03", "Amanhã", "soon", false],
       ["2026-11-04", "Quarta", "soon", false],
       ["2026-11-05", "Quinta", "later", false],
@@ -226,8 +227,9 @@ describe("dates", () => {
       ["2026-11-01", "Ontem", "late", true],
       ["2026-10-20", "20 out", "late", true],
       ["2027-01-05", "5 jan 2027", "later", false],
-      ["2026-11-02T12:00:00Z", "Hoje, 09:00", "late", true],
-      ["2026-11-02T21:00:00Z", "Hoje, 18:00", "today", false],
+      ["2026-11-02T12:00:00Z", "Hoje, 09:00 · Finados", "late", true],
+      ["2026-11-02T21:00:00Z", "Hoje, 18:00 · Finados", "today", false],
+      ["2026-11-15", "15 nov · Proclamação da República", "later", false],
       ["2026-11-03T11:15:00Z", "Amanhã, 08:15", "soon", false],
     ];
     for (const [due, text, tone, overdue] of cases) {

@@ -1,5 +1,12 @@
 # Mudanças
 
+## 2.158.0
+
+- **Somente dias úteis** na repetição: embaixo de **Repetir**, a chave faz a tarefa voltar só em dia útil. A volta que cairia num fim de semana ou num feriado nacional vai para o dia útil seguinte (com **Todo dia**, ela volta todo dia útil).
+- O prazo que cai num **feriado nacional** diz qual, como «Sexta, 25 dez · Natal».
+- A lista dos feriados vem da BrasilAPI uma vez por ano e fica guardada; sem internet, o app calcula as datas fixas, o Carnaval, a Sexta-feira Santa e o Corpus Christi pela Páscoa.
+- No CorrerIA, o **repetir_dias_uteis** ao criar ou mudar uma tarefa, e o feriado do prazo na lista das tarefas.
+
 ## 2.157.3
 
 - O **Adicionar e abrir outro** também no que a IA leu (da mensagem, da foto ou do que você falou): adiciona os marcados e volta para o começo da leitura, na mesma lista, sem fechar a janela.

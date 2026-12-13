@@ -139,6 +139,8 @@ Ligue em **Mais › Configurações › Opções › Repetição › Repetir tar
 - **Dias da semana**: volta no próximo dia marcado (D S T Q Q S S), como o lixo reciclável toda segunda.
 - **Dia do mês**: volta todo mês naquele dia, como uma conta no dia 5. O dia 31 vira o último dia num mês mais curto.
 
+Com qualquer um dos três, a chave **Somente dias úteis** (2.158.0) leva a volta que cairia num sábado, num domingo ou num feriado nacional para o dia útil seguinte: **Todo dia** vira todo dia útil, e a conta do dia 2 que cai em Finados volta no dia 3. Os feriados vêm da BrasilAPI uma vez por ano, guardados em `/data/feriados.json`; sem internet, o app calcula as datas fixas e, pela Páscoa, o Carnaval, a Sexta-feira Santa e o Corpus Christi. O prazo que cai num feriado mostra o nome dele ao lado da data.
+
 Nos dois últimos, a tarefa volta no dia certo do calendário, não importa quando foi feita. Numa lista com prazos, ela volta no dia seguinte ao que foi feita, já com o próximo dia como prazo; sem prazos, volta no próprio dia. O próximo dia conta a partir do prazo: a conta de 10 de novembro, paga no dia 2, volta para 10 de dezembro. Num item sem prazo, o prazo já vem preenchido com o primeiro dia.
 
 As tarefas que se repetem aparecem no quadro logo abaixo da chave, com a lista e quando cada uma volta; o **X** para de repetir.
@@ -221,7 +223,7 @@ Pelo CorrerIA dá para:
 
 - ver o resumo do dia (o que está atrasado, vence hoje e nos próximos 7 dias) e buscar tarefas por lista, texto, prazo ou cômodo;
 - ver as tarefas que se repetem e quanto vale cada tarefa no placar (com **Repetir tarefas** e **Usar recompensas** ligados);
-- criar tarefas (várias de uma vez, uma por linha) com prazo, horário, notas, repetição, pontos, cômodos, equipamentos e quem faz, conforme o que a lista aceita e o que está ligado no app;
+- criar tarefas (várias de uma vez, uma por linha) com prazo, horário, notas, repetição (também **Somente dias úteis**), pontos, cômodos, equipamentos e quem faz, conforme o que a lista aceita e o que está ligado no app;
 - editar, mover para outra lista, concluir e desfazer, e apagar (apagar tira também a repetição);
 - mudar várias tarefas de uma vez (o prazo, os cômodos, os equipamentos, quem faz ou a lista), como o Alterar do Selecionar;
 - apagar várias tarefas de uma vez, como o Apagar do Selecionar;

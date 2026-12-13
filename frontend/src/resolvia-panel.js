@@ -19,7 +19,7 @@ import { ensureFonts } from "./fonts.js";
 import { appIcon } from "./appicon.js";
 import { campoRecusado } from "./teclado.js"; // 2.123.0: o campo obrigatório recusado (o foco só no computador)
 // 2.119.0: a repetição fixa (toda segunda, todo dia 5): as mesmas regras do servidor
-import { proxima, primeira, rotulo, DIAS_SEMANA } from "../../resolvia/rootfs/app/lib/repete.js";
+import { proxima, primeira, rotulo, DIAS_SEMANA, voltaDepois, diasEntre } from "../../resolvia/rootfs/app/lib/repete.js";
 import "./teclas.js"; // 2.110.0: o Tab e as setas no computador (o mesmo arquivo em todos os apps)
 import "./abanova.js"; // a tela numa aba nova pelo botão do meio (o mesmo arquivo em todos os apps)
 import "./dobrartudo.js"; // 2.112.0: Abrir tudo e Fechar tudo (o mesmo arquivo em todos os apps)
@@ -1516,10 +1516,10 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
     return new Date(d.getFullYear(), d.getMonth(), d.getDate() + days).getTime();
   }
 
-  _setRule(entityId, { uid, summary, days, tipo, dias, dia }) {
+  _setRule(entityId, { uid, summary, days, tipo, dias, dia, uteis }) {
     if (!this._rulesOk) return Promise.resolve();
     return this.hass
-      .callWS({ type: "resolvia/recurring/set", entity_id: entityId, uid: uid || undefined, summary, days: days || null, tipo, dias, dia })
+      .callWS({ type: "resolvia/recurring/set", entity_id: entityId, uid: uid || undefined, summary, days: days || null, tipo, dias, dia, uteis: !!uteis })
       .catch(() => this._showToast("Não consegui salvar a repetição"));
   }
 
@@ -2378,15 +2378,17 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
       repeatCustom: !!days && !REPEAT_PICKS.some((p) => p.days === days),
       rdias: rule && rule.tipo === "semana" ? [...rule.dias] : [],
       rdia: rule && rule.tipo === "mes" ? rule.dia : null,
+      ruteis: !!(rule && rule.uteis),
     };
     return { ...f, repeatOrig: this._repKey(f) };
   }
 
   /** What the form says about repeating: null, {days}, {tipo: "semana", dias} or {tipo: "mes", dia}. */
   _repSpec(f) {
-    if (f.rmodo === "depois" && f.repeat > 0) return { days: f.repeat };
-    if (f.rmodo === "semana" && (f.rdias || []).length) return { tipo: "semana", dias: f.rdias.toSorted((a, b) => a - b) };
-    if (f.rmodo === "mes" && f.rdia >= 1 && f.rdia <= 31) return { tipo: "mes", dia: f.rdia };
+    const u = f.ruteis ? { uteis: true } : {}; // 2.158.0: Somente dias úteis
+    if (f.rmodo === "depois" && f.repeat > 0) return { days: f.repeat, ...u };
+    if (f.rmodo === "semana" && (f.rdias || []).length) return { tipo: "semana", dias: f.rdias.toSorted((a, b) => a - b), ...u };
+    if (f.rmodo === "mes" && f.rdia >= 1 && f.rdia <= 31) return { tipo: "mes", dia: f.rdia, ...u };
     return null;
   }
 
@@ -2396,7 +2398,8 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
 
   /** The repetition of a saved rule, to send again (a move to another list). */
   _ruleSpec(rule) {
-    return rule.tipo === "semana" ? { tipo: "semana", dias: rule.dias } : rule.tipo === "mes" ? { tipo: "mes", dia: rule.dia } : { days: rule.days };
+    const s = rule.tipo === "semana" ? { tipo: "semana", dias: rule.dias } : rule.tipo === "mes" ? { tipo: "mes", dia: rule.dia } : { days: rule.days };
+    return rule.uteis ? { ...s, uteis: true } : s;
   }
 
   /**
@@ -2421,6 +2424,11 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
     this._setForm({ rmodo: id, repeat: next.repeat, rdias: next.rdias, rdia: next.rdia, ...this._repDate(next, feat) });
   }
 
+  /** 2.158.0: Somente dias úteis; a data que a repetição pôs (a primeira) segue. */
+  _setRepUteis(on, feat) {
+    this._setForm({ ruteis: on, ...this._repDate({ ...this._form, ruteis: on }, feat) });
+  }
+
   _toggleRepDia(i, feat) {
     const f = this._form;
     const rdias = (f.rdias || []).includes(i) ? f.rdias.filter((d) => d !== i) : [...(f.rdias || []), i].sort((a, b) => a - b);
@@ -2434,7 +2442,10 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
 
   /** After done: when it comes back (N days later) or its next day (a fixed one, after the deadline or today). */
   _voltaTexto(rule, item) {
-    if (!rule.tipo) return `volta ${this._returnLabel(this._reopenAt(rule.days))}`;
+    if (!rule.tipo) {
+      const hoje = ymd(new Date());
+      return `volta ${this._returnLabel(this._reopenAt(rule.uteis ? diasEntre(hoje, voltaDepois(rule, hoje)) : rule.days))}`;
+    }
     const due = parseDue(item && item.due);
     return `próxima ${this._returnLabel(this._diaMs(proxima(rule, (due && due.date) || ymd(new Date()))))}`;
   }
@@ -5048,6 +5059,13 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
                     <input type="number" inputmode="numeric" min="1" max="31" class="num" aria-label="Dia do mês" .value=${String(f.rdia || "")} @input=${(e) => this._setRepDia(parseInt(e.target.value, 10), feat)} />
                   </div>
                   ${f.rdia > 28 ? html`<div class="field-hint">${icon("info")}<span>Num mês mais curto, no último dia.</span></div>` : nothing}`
+              : nothing}
+            ${f.rmodo && f.rmodo !== "nao"
+              ? // 2.158.0 (o dono: «os prazos podem contar só os dias úteis»)
+                html`<div class="row switch-row rep-uteis">
+                  <div class="grow"><div class="label">Somente dias úteis</div><div class="hint" style="white-space:normal">No fim de semana ou feriado, volta no dia útil seguinte.</div></div>
+                  <label class="switch"><input type="checkbox" switch role="switch" .checked=${!!f.ruteis} @change=${(e) => this._setRepUteis(e.target.checked, feat)} aria-label="Somente dias úteis" /><span class="track"></span></label>
+                </div>`
               : nothing}
           </div>`
         : nothing}

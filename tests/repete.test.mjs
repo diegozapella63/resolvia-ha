@@ -2,7 +2,7 @@
 // como o Recurring a usa e como o arquivo a guarda.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { fixa, proxima, primeira, rotulo, intervalo, diaDaSemana, diasEntre } from "../resolvia/rootfs/app/lib/repete.js";
+import { fixa, proxima, primeira, rotulo, intervalo, diaDaSemana, diasEntre, diaUtilDesde, voltaDepois } from "../resolvia/rootfs/app/lib/repete.js";
 import { Recurring } from "../resolvia/rootfs/app/lib/recurring.js";
 import { normalize } from "../resolvia/rootfs/app/lib/store.js";
 import { fakeLog, local, flushPromises } from "./_helpers.mjs";
@@ -195,5 +195,51 @@ describe("o arquivo (importar, restaurar) guarda a fixa", () => {
     assert.deepEqual([d.rules.a.tipo, d.rules.a.dias, d.rules.a.days], ["semana", [1, 4], null]);
     assert.deepEqual([d.rules.b.dia, d.rules.b.next_due, d.rules.b.reopen_at], [5, "2026-12-05", 20]);
     assert.equal(d.rules.e.next_due, undefined, "sem estar concluída, o próximo dia não vale");
+  });
+});
+
+describe("2.158.0: Somente dias úteis (o dono: «os prazos podem contar só os dias úteis»)", () => {
+  // 2026-11-02 (segunda) é Finados; 2026-11-15 (domingo), Proclamação da República; 2026-11-20 (sexta), Consciência negra
+  it("diaUtilDesde, voltaDepois, proxima e primeira levam ao dia útil seguinte", () => {
+    assert.equal(diaUtilDesde("2026-11-02"), "2026-11-03", "Finados");
+    assert.equal(diaUtilDesde("2026-11-20"), "2026-11-23", "sexta de feriado, o fim de semana: segunda");
+    assert.equal(diaUtilDesde("2026-11-04"), "2026-11-04");
+    assert.equal(voltaDepois({ days: 1, uteis: true }, "2026-11-19"), "2026-11-23");
+    assert.equal(voltaDepois({ days: 1 }, "2026-11-19"), "2026-11-20");
+    assert.equal(voltaDepois(null, "2026-11-19"), "2026-11-19");
+    assert.equal(proxima({ ...SEG, uteis: true }, "2026-10-28"), "2026-11-03", "a segunda de Finados: terça");
+    assert.equal(proxima(SEG, "2026-10-28"), "2026-11-02");
+    assert.equal(proxima({ tipo: "mes", dia: 15, uteis: true }, "2026-11-01"), "2026-11-16");
+    assert.equal(primeira({ tipo: "mes", dia: 2, uteis: true }, "2026-11-01"), "2026-11-03");
+    assert.equal(proxima({ days: 3, uteis: true }, "2026-11-01"), null, "a de N dias não é fixa");
+  });
+  it("rotulo diz", () => {
+    assert.equal(rotulo({ days: 1, uteis: true }), "todo dia útil");
+    assert.equal(rotulo({ days: 3, uteis: true }), "a cada 3 dias, em dia útil");
+    assert.equal(rotulo({ tipo: "mes", dia: 5, uteis: true }), "todo dia 5, em dia útil");
+  });
+  it("Recurring: a de N dias volta no dia útil; a fixa, com o prazo no dia útil", () => {
+    const r = fixaRegra({ tipo: undefined, dias: undefined, days: 1, uteis: true });
+    delete r.tipo;
+    delete r.dias;
+    const { rec } = setup({ rules: { r1: r }, now: local(2026, 11, 19, 10, 0) });
+    rec.process("todo.casa", [item({ status: "completed" })]);
+    assert.equal(r.reopen_at, local(2026, 11, 23).getTime(), "quinta + 1 = sexta de feriado: segunda");
+    const f = fixaRegra({ uteis: true });
+    const s = setup({ rules: { r1: f }, now: local(2026, 10, 30, 10, 0) });
+    s.rec.process("todo.casa", [item({ status: "completed", due: "2026-10-26" })]);
+    assert.equal(f.next_due, "2026-11-03");
+  });
+  it("setRule: true liga, false desliga, sem dizer fica como estava", () => {
+    const { rec, store } = setup();
+    const r = rec.setRule({ entity_id: "todo.casa", summary: "Pão", days: 1, uteis: true });
+    assert.equal(r.uteis, true);
+    rec.setRule({ entity_id: "todo.casa", summary: "Pão", days: 2 });
+    assert.equal(store.rules[r.id].uteis, true, "sem uteis: fica");
+    rec.setRule({ entity_id: "todo.casa", summary: "Pão", days: 2, uteis: false });
+    assert.equal(store.rules[r.id].uteis, undefined);
+    rec.setRule({ entity_id: "todo.casa", summary: "Pão", days: 2, uteis: null });
+    assert.equal(store.rules[r.id].uteis, undefined);
+    assert.equal(rec.setRule({ entity_id: "todo.casa", summary: "Leite", days: 3, uteis: false }).uteis, undefined);
   });
 });

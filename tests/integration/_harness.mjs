@@ -206,6 +206,7 @@ export class Stack {
       HA_REST_URL: `${this.haUrl}/api`,
       HA_TOKEN: TOKEN,
       DATA_DIR: this.dirs.data,
+      BRASILAPI_URL: "http://127.0.0.1:9/api", // os feriados: nunca a BrasilAPI de verdade nos testes
       SHARE_DIR: this.dirs.share,
       MEDIA_DIR: this.dirs.media,
       ...(this.dev ? { RESOLVIA_DEV: "1" } : {}),

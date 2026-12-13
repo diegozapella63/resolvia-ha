@@ -1,5 +1,6 @@
 // Builds a `hass`-like object on top of the app's own websocket (/ws),
 // so the same panel component runs inside the Home Assistant app (ingress).
+import { definir as definirFeriados } from "../../resolvia/rootfs/app/lib/feriados.js";
 
 class AppConnection {
   constructor(url, onStatus) {
@@ -183,6 +184,7 @@ export async function createAppHass(onChange) {
   };
   const conn = new AppConnection(url.href, (up) => hass && update({ connected: up }));
   const boot = await conn.sendMessagePromise({ type: "resolvia/bootstrap" });
+  definirFeriados(boot.feriados); // 2.158.0: os da BrasilAPI (o ano que falta, a conta)
   const p = parentHass();
   hass = {
     states: boot.states || {},
@@ -294,6 +296,7 @@ export async function createAppHass(onChange) {
   conn.onReconnect(async () => {
     try {
       const b = await conn.sendMessagePromise({ type: "resolvia/bootstrap" });
+      definirFeriados(b.feriados);
       update({ states: b.states || {}, entities: b.entities || {}, devices: b.devices || {} });
     } catch (e) {
       /* next reconnect */

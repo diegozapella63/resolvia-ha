@@ -4,7 +4,7 @@
 // already with that next day as the deadline). If the completed item was deleted meanwhile, it is created again.
 import crypto from "node:crypto";
 import { EventEmitter } from "node:events";
-import { fixa, proxima, diasEntre } from "./repete.js";
+import { fixa, proxima, diasEntre, voltaDepois } from "./repete.js";
 
 const F = { CREATE: 1, DELETE: 2, UPDATE: 4, DUE_DATE: 16, DUE_DATETIME: 32, DESCRIPTION: 64 };
 const has = (features, flag) => ((features || 0) & flag) === flag;
@@ -71,7 +71,9 @@ export class Recurring extends EventEmitter {
    */
   _agendar(rule, at, item) {
     if (!rule.tipo) {
-      rule.reopen_at = this.reopenTime(at, rule.days);
+      // Somente dias úteis (2.158.0): N days later, or the business day after it
+      const hoje = ymd(new Date(at));
+      rule.reopen_at = this.reopenTime(at, rule.uteis ? diasEntre(hoje, voltaDepois(rule, hoje)) : rule.days);
       delete rule.next_due;
       return;
     }
@@ -154,7 +156,7 @@ export class Recurring extends EventEmitter {
    * days (1–365): comes back N days after done; or tipo "semana" with dias (0–6) or tipo "mes" with dia (1–31), the
    * fixed ones (2.119.0). Nothing (days 0 and no tipo) removes it.
    */
-  setRule({ entity_id, uid, summary, days, tipo, dias, dia }) {
+  setRule({ entity_id, uid, summary, days, tipo, dias, dia, uteis }) {
     if (typeof entity_id !== "string" || !entity_id.startsWith("todo.")) throw new Error("Not a to-do entity");
     const fx = fixa(tipo, dias, dia);
     const n = fx || days == null ? 0 : Number(days);
@@ -170,8 +172,14 @@ export class Recurring extends EventEmitter {
       }
       return null;
     }
+    // Somente dias úteis (2.158.0): true or false changes it; not sent (an older screen, a tool), it stays
+    const soUteis = (r) => {
+      if (uteis === true) r.uteis = true;
+      else if (uteis !== undefined && uteis !== null) delete r.uteis;
+    };
     if (existing) {
       comoRepete(existing, fx, n);
+      soUteis(existing);
       if (existing.completed_at) {
         const items = this.items.get(entity_id) || [];
         this._agendar(existing, existing.completed_at, existing.uid ? items.find((i) => i.uid === existing.uid) : null);
@@ -193,6 +201,7 @@ export class Recurring extends EventEmitter {
       created_at: this.now(),
     };
     comoRepete(rule, fx, n);
+    soUteis(rule);
     this.rules[rule.id] = rule;
     this._changed();
     const items = this.items.get(entity_id);
