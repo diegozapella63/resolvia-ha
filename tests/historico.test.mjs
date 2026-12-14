@@ -193,6 +193,21 @@ describe("historico: the snapshot of the day", () => {
     assert.deepEqual(Object.keys(h.dias), ["2026-12-10", "2026-12-11"]);
     assert.deepEqual(h.ler(), { inicio: "2026-12-10", dias: h.dias, feitas: h.feitas });
   });
+  // 2.162.0: o retrato dos lugares (Por cômodo e Por bens com a mudança em 7 dias)
+  it("2.162.0: the rooms and equipments of each list, by id; without them, the ones of before in the day stay", (t) => {
+    const { h } = hist(t);
+    h.retrato({ "todo.casa": { p: 3, a: 0, h: 0, rc: { cozinha: 2, sala: 1.4, "x y": 1, zero: 0 }, ec: { geladeira: 1, "": 2 } } });
+    assert.deepEqual(h.dias["2026-12-10"].l["todo.casa"], { p: 3, a: 0, h: 0, rc: { cozinha: 2, sala: 1 }, ec: { geladeira: 1 } }, "only valid ids and counts");
+    h.retrato({ "todo.casa": { p: 4, a: 0, h: 0 } });
+    assert.deepEqual(h.dias["2026-12-10"].l["todo.casa"], { p: 4, a: 0, h: 0, rc: { cozinha: 2, sala: 1 }, ec: { geladeira: 1 } }, "the InventarIA not read yet: the places of before stay");
+    h.retrato({ "todo.casa": { p: 4, a: 0, h: 0, rc: {}, ec: [] } });
+    assert.deepEqual(h.dias["2026-12-10"].l["todo.casa"], { p: 4, a: 0, h: 0, rc: {}, ec: { geladeira: 1 } }, "an empty map: nothing in any room");
+    h.retrato({});
+    assert.equal(h.dias["2026-12-10"].l["todo.casa"], undefined, "the list went: its places too");
+    const muitos = Object.fromEntries(Array.from({ length: 400 }, (_, k) => [`c${k}`, 1]));
+    h.retrato({ "todo.casa": { p: 1, a: 0, h: 0, rc: muitos } });
+    assert.equal(Object.keys(h.dias["2026-12-10"].l["todo.casa"].rc).length, 300);
+  });
 });
 
 describe("historico: the files", () => {

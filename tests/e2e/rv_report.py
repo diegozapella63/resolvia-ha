@@ -105,6 +105,10 @@ async def main():
             check(len(bars) >= 2 and len(set(bars)) == len(bars), f"{scheme}: each list in its color ({bars})")
             names = [t.strip() for t in await lista.locator(".gl .nm b").all_inner_texts()]
             check("Shopping list" in names and not any(n.startswith("Notas e Rotinas") for n in names), f"{scheme}: the names of the app ({names})")
+            # 2.162.0: Por prazo with its signal, as in Gráficos
+            ps = pg.locator("rel-corpo .graficos .g", has_text="Por prazo").locator(".sinal")
+            pst = (await ps.inner_text()).strip() if await ps.count() else ""
+            check(pst.endswith("das que têm prazo") and "ruim" in (await ps.get_attribute("class") or ""), f"{scheme}: Por prazo says the late ones, in red ({pst!r})")
             box = await pg.locator("rel-corpo .graficos").bounding_box()
             check(box["width"] <= 360, f"{scheme}: the charts one under the other on the phone ({box['width']:.0f} px)")
             marca = pg.locator("rel-corpo footer.marca")

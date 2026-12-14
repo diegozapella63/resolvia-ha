@@ -3,6 +3,8 @@
 // CronologIA, the integration file and the AI reading with rooms and equipment.
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { Stack, waitFor } from "./_harness.mjs";
 import { httpServer, json } from "../_helpers.mjs";
 
@@ -131,6 +133,26 @@ describe("equipment", () => {
     r = await c.call("resolvia/rooms/set", { entity_id: CASA, summary: "Limpeza geral", rooms: [] });
     assert.equal(r.map[CASA]["limpeza geral"], undefined);
     await assert.rejects(c.call("resolvia/equips/set", { entity_id: CASA, summary: "x", equips: ["ok_1", "a b"] }), { message: "Equipamento inválido" });
+  });
+
+  // 2.162.0 (o dono: «pode fazer o 1, 2, 3, 4, 5, 6»; o 5, gráficos que importam): Por cômodo e Por bens com a mudança em 7 dias
+  it("2.162.0: the snapshot of the day has the pending ones of each room and equipment (by id); the Relatório, their names", async () => {
+    await c.call("resolvia/equips/set", { entity_id: CASA, summary: "Passar pano na casa", equips: ["pia_1", "geladeira_1"] });
+    await c.call("resolvia/rooms/set", { entity_id: CASA, summary: "Pagar conta de luz", rooms: ["quarto", "nao_existe"] });
+    await c.call("resolvia/historico/get", {});
+    const arq = path.join(stack.dirs.data, "historico_dias.json");
+    const dia = await waitFor(() => {
+      const d = fs.existsSync(arq) && JSON.parse(fs.readFileSync(arq, "utf8"));
+      const l = d && Object.values(d.dias).at(-1).l[CASA];
+      return l && l.ec && l.ec.pia_1 ? l : null;
+    }, { what: "the places in historico_dias.json", timeout: 8000 });
+    assert.deepEqual([dia.rc.cozinha, dia.rc.quarto, dia.rc.nao_existe, dia.ec.pia_1, dia.ec.geladeira_1], [1, 1, undefined, 1, 1], "the room of the two equipments once; a room the InventarIA does not have, out");
+    const page = await (await fetch(`${stack.appUrl}/relatorio?itens=0`)).text();
+    assert.match(page, /Por cômodo/);
+    assert.match(page, /<b>Cozinha<\/b>/);
+    // as the other tests found it
+    await c.call("resolvia/equips/set", { entity_id: CASA, summary: "Passar pano na casa", equips: [] });
+    for (const s of ["Passar pano na casa", "Pagar conta de luz"]) await c.call("resolvia/rooms/set", { entity_id: CASA, summary: s, rooms: [] });
   });
 
   it("the integration file lists the items with their room name", async () => {

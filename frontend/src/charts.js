@@ -10,6 +10,7 @@
 import { html, svg, nothing, unsafeSVG } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
 import { plural, colorVars, dueInfo, fold } from "./util.js";
+import { subLugar, somaD7, sinalLugares, sinalPrazo, sinalQuemFaz } from "../../resolvia/rootfs/app/lib/sinal-graficos.js";
 
 const icon = (name, cls = "") =>
   html`<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${unsafeSVG(ICONS[name] || ICONS["list-checks"])}</svg>`;
@@ -84,6 +85,7 @@ export function summarize({ lists = [], due = true, rooms = null, equips = null,
   let noEquip = 0;
   let house = 0;
   let ext = 0;
+  let extLate = 0;
   let dated = false;
   const perList = lists.map((l) => {
     const open = (l.items || []).filter((i) => !isDone(i));
@@ -117,6 +119,7 @@ export function summarize({ lists = [], due = true, rooms = null, equips = null,
       if (!e) house++;
       else {
         ext++;
+        if (atrasada) extLate++;
         if (typeof e === "string") {
           const w = who.get(fold(e)) || { name: e, n: 0 };
           w.n++;
@@ -134,7 +137,8 @@ export function summarize({ lists = [], due = true, rooms = null, equips = null,
     rooms: rooms ? { rows: rank(rooms.map((r) => ({ id: r.id, name: r.nome, n: perRoom.get(r.id) || 0, late: lateRoom.get(r.id) || 0 }))), none: noRoom } : null,
     equips: equips ? { rows: rank(equips.map((e) => ({ id: e.id, name: e.nome, room: e.room || "", n: perEquip.get(e.id) || 0, late: lateEquip.get(e.id) || 0 }))), none: noEquip } : null,
     due: dated ? DUE_PARTS.map((p) => ({ ...p, n: parts[p.key] })).filter((p) => p.n) : null,
-    ext: ext ? { house, ext, who: rank([...who.values()]) } : null,
+    // 2.162.0: late, os serviços externos atrasados; prazos, alguma lista com prazo (o sinal de Quem faz)
+    ext: ext ? { house, ext, late: extLate, prazos: dated, who: rank([...who.values()]) } : null,
   };
 }
 
@@ -266,31 +270,37 @@ export const ChartsMixin = (Base) =>
     _gLists(rows, h = this._hist) {
       const f = foldTop(rows, this._chartsOpen("lists"));
       const tone = (l) => colorVars(l.color, this._dark);
-      const sub = (l) => {
-        const d7 = h && h.listas && h.listas[l.id] ? h.listas[l.id].d7 : 0;
-        return [l.late ? plural(l.late, "atrasada", "atrasadas") : "", d7 ? `${Math.abs(d7)} a ${d7 > 0 ? "mais" : "menos"} em 7 dias` : ""].filter(Boolean).join(" · ");
-      };
+      const d7 = (l) => (h && h.listas && h.listas[l.id] ? h.listas[l.id].d7 : 0);
+      const sub = (l) => subLugar(l.late, d7(l));
+      // 2.162.0: o sinal do alto (lib/sinal-graficos.js), o mesmo do Relatório
+      const s = sinalLugares(rows.map((l) => ({ ...l, d7: d7(l) })), h && h.listas ? somaD7(Object.fromEntries(Object.entries(h.listas).map(([k, v]) => [k, v.d7]))) : null);
       const split = [...f.shown.map((l) => ({ name: l.name, n: l.n, style: tone(l) })), ...(f.more ? [{ name: `+${plural(f.more, "lista", "listas")}`, n: f.moreN, cls: "k-rest" }] : [])];
       return this._gPanel(
         "listas",
         "list-checks",
         "Por lista",
-        html`${this._gSplit("Pendentes por lista", split)}
+        html`${s.frase ? this._gSinal(s.sinal, s.frase) : nothing}${this._gSplit("Pendentes por lista", split)}
           ${f.shown.map((l) => this._gRow({ name: l.name, sub: sub(l), n: l.n, max: rows[0].n, tile: l.icon, style: tone(l), cls: l.late ? "tem-late" : "", go: () => this._go(`/lista/${l.id}`), label: `${l.name}: ${plural(l.n, "pendente", "pendentes")}` }))}
           ${this._gMore("lists", rows, f, ["lista", "listas"])}`,
       );
     }
 
-    /** Por cômodo and Por equipamento: the most pending first (a task in two counts in both); a tap searches it. */
-    _gPlaces(key, ic, title, data, words) {
+    /**
+     * Por cômodo and Por equipamento: the most pending first (a task in two counts in both); a tap searches it. 2.162.0:
+     * beside each, the late ones and the change in 7 days (h.lugares, by id, from the history), and the signal on top.
+     */
+    _gPlaces(key, ic, title, data, words, h = this._hist) {
       const [none, empty, unit] = words;
       if (!data.rows.length) return this._gPanel(key, ic, title, html`<p class="panel-lead g-empty">${empty}</p>`);
       const f = foldTop(data.rows, this._chartsOpen(key));
+      const mudou = h && h.lugares ? h.lugares[key === "rooms" ? "comodos" : "equipamentos"] : null;
+      const d7 = (r) => (mudou ? mudou[r.id] || 0 : 0);
+      const s = sinalLugares(data.rows.map((r) => ({ ...r, d7: d7(r) })), somaD7(mudou));
       return this._gPanel(
         key,
         ic,
         title,
-        html`${f.shown.map((r) => this._gRow({ name: r.name, sub: [r.room || "", r.late ? plural(r.late, "atrasada", "atrasadas") : ""].filter(Boolean).join(" · "), n: r.n, max: data.rows[0].n, cls: r.late ? "tem-late" : "", go: () => this._chartsSearch(r.name, key), label: `${r.name}: ${plural(r.n, "pendente", "pendentes")}` }))}
+        html`${s.frase ? this._gSinal(s.sinal, s.frase) : nothing}${f.shown.map((r) => this._gRow({ name: r.name, sub: subLugar(r.late, d7(r), r.room || ""), n: r.n, max: data.rows[0].n, cls: r.late ? "tem-late" : "", go: () => this._chartsSearch(r.name, key), label: `${r.name}: ${plural(r.n, "pendente", "pendentes")}` }))}
           ${this._gMore(key, data.rows, f, unit)}
           ${data.none ? html`<p class="g-foot">${none}: <b>${data.none}</b></p>` : nothing}`,
       );
@@ -300,11 +310,13 @@ export const ChartsMixin = (Base) =>
     _gDue(parts) {
       const total = parts.reduce((n, p) => n + p.n, 0);
       const max = Math.max(...parts.map((p) => p.n));
+      // 2.162.0: o sinal: as atrasadas e a parte delas nas que têm prazo, ou Nada atrasado
+      const s = sinalPrazo(parts);
       return this._gPanel(
         "prazos",
         "calendar-clock",
         "Por prazo",
-        html`${this._gSplit("Pendentes por prazo", parts.map((p) => ({ name: p.label, n: p.n, cls: `k-${p.key}` })))}
+        html`${this._gSinal(s.sinal, s.frase)}${this._gSplit("Pendentes por prazo", parts.map((p) => ({ name: p.label, n: p.n, cls: `k-${p.key}` })))}
           ${parts.map((p) =>
             this._gRow({ name: p.label, n: p.n, max, pct: share(p.n, total), tile: p.icon, cls: `k-${p.key}`, go: p.key === "none" ? null : () => this._go(""), label: `${p.label}: ${plural(p.n, "pendente", "pendentes")}` }),
           )}`,
@@ -320,11 +332,13 @@ export const ChartsMixin = (Base) =>
         { key: "house", name: "Nós mesmos", n: x.house, icon: "house" },
         { key: "ext", name: "Serviço externo", n: x.ext, icon: "hard-hat", sub: names, go: () => this._chartsSearch("Serviço externo", "ext") },
       ].filter((p) => p.n);
+      // 2.162.0: o sinal: os serviços externos atrasados (sem o Controlar prazos, sem frase)
+      const s = sinalQuemFaz(x.late || 0, !!x.prazos);
       return this._gPanel(
         "quem",
         "hard-hat",
         "Quem faz",
-        html`${this._gSplit("Quem faz", parts.map((p) => ({ name: p.name, n: p.n, cls: `k-${p.key}` })))}
+        html`${s.frase ? this._gSinal(s.sinal, s.frase) : nothing}${this._gSplit("Quem faz", parts.map((p) => ({ name: p.name, n: p.n, cls: `k-${p.key}` })))}
           ${parts.map((p) => this._gRow({ name: p.name, sub: p.sub, n: p.n, max: Math.max(x.house, x.ext), pct: share(p.n, total), tile: p.icon, cls: `k-${p.key}`, go: p.go, label: `${p.name}: ${plural(p.n, "pendente", "pendentes")}` }))}`,
       );
     }

@@ -615,19 +615,30 @@ function pessoaDoUsuario(u) {
   return (p && p.usuarios && p.usuarios[u]) || pessoasPorUsuario.get(u) || "";
 }
 let retratoPessoas = {};
-/** O retrato de agora no histórico: cada lista {p, a, h}; cada pessoa (o De quem é das listas que aparecem) {p, a}. */
+/**
+ * O retrato de agora no histórico: cada lista {p, a, h} e, com os cômodos ou os equipamentos (ou bens) ligados e o
+ * InventarIA já lido, rc e ec (2.162.0: as pendentes de cada cômodo e de cada equipamento ou bem, pelos ids, como o
+ * Relatório as conta); cada pessoa (o De quem é das listas que aparecem) {p, a}.
+ */
 function retratoAgora() {
   const now = Date.now();
   const listas = {};
   const pessoas = {};
+  const salas = roomsOn() && inventario.state.comodos.length ? new Set(inventario.state.comodos.map((c) => c.id)) : null;
+  const coisas = itemsOn() && inventario.state.itens.length ? new Set(inventario.state.itens.map((c) => c.id)) : null;
+  const conta = (m, xs, valem) => {
+    for (const k of new Set(xs)) if (valem.has(k)) m[k] = (m[k] || 0) + 1;
+  };
   for (const [id, l] of dueLists()) {
     const items = recurring.items.get(id);
     if (!items) continue;
     const due = store.prefs.app.due_off !== true && !datesInfo(l.prefs, l.features);
-    const x = { p: 0, a: 0, h: 0 };
+    const x = { p: 0, a: 0, h: 0, ...(salas ? { rc: {} } : {}), ...(coisas ? { ec: {} } : {}) };
     for (const i of items) {
       if (!i || i.status === "completed" || !String(i.summary || "").trim()) continue;
       x.p++;
+      if (salas) conta(x.rc, store.roomsFor(id, i.summary), salas);
+      if (coisas) conta(x.ec, store.equipsFor(id, i.summary), coisas);
       const d = due && i.due ? dueText(i.due, now) : null;
       if (d && d.late) x.a++;
       else if (d && d.days === 0) x.h++;
@@ -1643,12 +1654,17 @@ async function montarRelatorio(pick) {
   const itemName = (id) => (inventario.state.itens.find((i) => i.id === id) || {}).nome || "";
   const extra = (listId, i) => {
     const rule = repeatOn ? rules.find((r) => r.entity_id === listId && ((r.uid && r.uid === i.uid) || (!r.uid && r.match === i.summary))) : null;
+    // 2.162.0: os nomes e, ao lado, os ids (a mudança em 7 dias de Por cômodo e Por bens vem do histórico, pelos ids)
+    const salas = roomsOn() ? store.roomsFor(listId, i.summary).map((id) => [id, inventario.nameOf(id)]).filter(([, n]) => n) : [];
+    const coisas = itemsOn() ? store.equipsFor(listId, i.summary).map((id) => [id, itemName(id)]).filter(([, n]) => n) : [];
     return {
       // as palavras (rotulo): as fixas (toda segunda, todo dia 5) não têm days, e o relatório não dizia que repetem
       repeat: rule ? rotulo(rule) : "",
       points: app.points_on ? store.pointsFor(listId, i.summary) : 0,
-      rooms: roomsOn() ? store.roomsFor(listId, i.summary).map((id) => inventario.nameOf(id)).filter(Boolean) : [],
-      equips: itemsOn() ? store.equipsFor(listId, i.summary).map(itemName).filter(Boolean) : [],
+      rooms: salas.map(([, n]) => n),
+      roomIds: salas.map(([id]) => id),
+      equips: coisas.map(([, n]) => n),
+      equipIds: coisas.map(([id]) => id),
       external: app.ext_off !== true ? store.externalFor(listId, i.summary) : null,
       photos: store.photosFor(listId, i.summary).length,
     };

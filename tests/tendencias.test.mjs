@@ -134,6 +134,22 @@ describe("tendencias: each list in 7 days, today's numbers, the months", () => {
     const t = tendencias({ hist: h, ids: IDS, now: NOW });
     assert.deepEqual(t.listas, { "todo.casa": { d7: 7 } });
     assert.deepEqual(t.hojeTem, { p: 11, a: 1, h: 2 });
+    assert.deepEqual(t.lugares, { comodos: null, equipamentos: null }, "2.162.0: no snapshot of the places: no change");
+  });
+  // 2.162.0 (o dono: «pode fazer o 1, 2, 3, 4, 5, 6»; o 5, gráficos que importam): Por cômodo e Por bens com a tendência
+  it("2.162.0: the change of each room and equipment (by id), from the lists with the places on both days", () => {
+    const h = historia(8, (k) => ({
+      l: {
+        "todo.casa": k === 0 ? { p: 5, rc: { cozinha: 3, sala: 1 }, ec: { geladeira: 1 } } : k === 7 ? { p: 4, rc: { cozinha: 1, banheiro: 2 }, ec: {} } : { p: 4 },
+        "todo.mercado": k === 0 ? { p: 1, rc: { cozinha: 9 } } : { p: 1 }, // no places 7 days ago: out
+        "todo.oculta": { p: 1, rc: { cozinha: 50 } }, // not asked for
+      },
+      q: {},
+    }));
+    const t = tendencias({ hist: h, ids: IDS, now: NOW });
+    assert.deepEqual(t.lugares, { comodos: { cozinha: 2, sala: 1, banheiro: -2 }, equipamentos: { geladeira: 1 } });
+    h.dias[dia(-7)].l["todo.casa"].rc = ["cozinha"];
+    assert.equal(tendencias({ hist: h, ids: IDS, now: NOW }).lugares.comodos, null, "not a map: as if there were none");
   });
   it("mensal: the last snapshot of each month and the created and done per week (the average), up to 12", () => {
     const dias = {};
@@ -179,7 +195,19 @@ describe("tendencias: the signals and the indicadores tool", () => {
       { id: "criadas_semana", titulo: "Criadas na semana", valor: 14, unidade: "itens", sinal: "neutro", detalhe: "14 na semana anterior" },
       { id: "concluidas_semana", titulo: "Concluídas na semana", valor: 21, unidade: "itens", sinal: "bom", detalhe: "7 na semana anterior" },
     ]);
-    assert.deepEqual(out.pessoas, { Ana: { concluidas_semana: 2, pendentes: 4, atrasados: 1 }, Beto: { concluidas_semana: 0 }, Carla: { concluidas_semana: 0, pendentes: 2, atrasados: 0 } });
+    // 2.162.0: as chaves da Carga por pessoa do CorrerIA (feitas_30_dias, abertas e atrasadas)
+    assert.deepEqual(out.pessoas, {
+      Ana: { feitas_30_dias: 2, concluidas_semana: 2, abertas: 4, atrasadas: 1 },
+      Beto: { feitas_30_dias: 1, concluidas_semana: 0 },
+      Carla: { feitas_30_dias: 0, concluidas_semana: 0, abertas: 2, atrasadas: 0 },
+    });
+    const h29 = { ...h, feitas: [...h.feitas, { em: NOW - 29 * DIA, l: "todo.casa", u: "9", q: "Davi" }, { em: NOW - 31 * DIA, l: "todo.casa", u: "8", q: "Davi" }] };
+    const t29 = tendencias({ hist: h29, ids: IDS, now: NOW });
+    assert.ok(!t29.pessoas.linhas.some((p) => p.nome === "Davi"), "29 days: not in the 4 weeks of the chart");
+    assert.deepEqual(indicadores({ t: t29, agora: t29.hojeTem, due: false, retratoPessoas: { Ana: { p: 4, a: 1 } } }).pessoas.Davi, { feitas_30_dias: 1, concluidas_semana: 0 });
+    assert.deepEqual(indicadores({ t: t29, agora: t29.hojeTem, due: false, retratoPessoas: { Ana: { p: 4, a: 1 } } }).pessoas.Ana, { feitas_30_dias: 2, concluidas_semana: 2, abertas: 4 }, "Controlar prazos off: no atrasadas");
+    const velho = { ...t, pessoas: { ...t.pessoas, feitas30: undefined } };
+    assert.deepEqual(indicadores({ t: velho, agora: t.hojeTem }).pessoas.Ana, { feitas_30_dias: 0, concluidas_semana: 2 });
     assert.deepEqual(out.mensal, [{ mes: "2026-11", atrasados: 2, pendentes: 10, criadas_semana: 14, concluidas_semana: 7 }, { mes: "2026-12", atrasados: 5, pendentes: 10, criadas_semana: 14, concluidas_semana: 14.5 }]);
     assert.equal(out.graficos, undefined);
     assert.ok(JSON.stringify(out).length < 6000);
@@ -202,7 +230,7 @@ describe("tendencias: the signals and the indicadores tool", () => {
     const fotos = {
       lists: { rows: [{ name: "Casa", n: 3, late: 1 }, { name: "Mercado", n: 1, late: 0 }] },
       due: { rows: [{ key: "late", name: "Atrasadas", n: 1 }] },
-      rooms: { rows: [{ name: "Cozinha", n: 2 }], none: 1 },
+      rooms: { rows: [{ name: "Cozinha", n: 2, late: 1, d7: 2 }], none: 1, sinal: "ruim", frase: "Crescendo em 7 dias: Cozinha +2" },
       equips: { title: "Por bens", rows: [{ name: "Carro", n: 1 }] },
       who: null,
     };
@@ -220,6 +248,9 @@ describe("tendencias: the signals and the indicadores tool", () => {
     assert.doesNotMatch(JSON.stringify(g), /Regar/);
     assert.deepEqual(g[5].serie, [{ nome: "Casa", n: 3, atrasadas: 1 }, { nome: "Mercado", n: 1 }]);
     assert.deepEqual([g[7].sem, g[8].titulo], [1, "Por bens"]);
+    // 2.162.0: o sinal e a frase de cada um e, nos lugares, as atrasadas e a mudança em 7 dias
+    assert.deepEqual([g[7].sinal, g[7].nota, g[7].serie], ["ruim", "Crescendo em 7 dias: Cozinha +2", [{ nome: "Cozinha", n: 2, atrasadas: 1, d7: 2 }]]);
+    assert.deepEqual([g[8].sinal, g[8].nota], ["neutro", undefined]);
     const sem = graficosCompactos({ ...pouco(), repetidas: null }, null, false);
     assert.deepEqual(sem.map((x) => [x.id, x.ainda || ""]), [["criadas_concluidas", "juntando dados: aparece com 14 dias de histórico"], ["idade_pendencias", ""], ["concluidas_pessoa", ""]]);
     const nova = graficosCompactos(pouco(), null, true);

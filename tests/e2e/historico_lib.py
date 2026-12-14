@@ -9,8 +9,10 @@ TZ = ZoneInfo("America/Sao_Paulo")
 DIA_MS = 86400000
 
 
-def semear(data, casa="todo.casa", outra="todo.shopping_list", dias=35):
-    """Writes the two files of the history in `data` (before the app starts). Today stays for the app."""
+def semear(data, casa="todo.casa", outra="todo.shopping_list", dias=35, lugares7=None):
+    """Writes the two files of the history in `data` (before the app starts). Today stays for the app.
+    lugares7 (2.162.0): {"rc": {room id: n}, "ec": {item id: n}} of the first list 7 days ago (Por cômodo and Por bens
+    with the change in 7 days)."""
     meio_dia = datetime.now(TZ).replace(hour=12, minute=0, second=0, microsecond=0)
     hoje_ms = int(meio_dia.timestamp() * 1000)
     ymd = lambda k: (meio_dia - timedelta(days=k)).strftime("%Y-%m-%d")
@@ -19,6 +21,8 @@ def semear(data, casa="todo.casa", outra="todo.shopping_list", dias=35):
         late = 1 if k <= 3 else 2 if k <= 10 else 3 if k <= 20 else 4  # going down: 2 a week ago, 1 today
         d[ymd(k)] = {"l": {casa: {"p": 12 if k >= 7 else 11, "a": late, "h": 1 if k % 4 == 0 else 0, "c": 2 if k % 3 == 0 else 1, "f": 2},
                            outra: {"p": 3, "a": 0, "h": 0, "c": 1 if k % 2 else 0, "f": 1}}, "q": {}}
+        if k == 7 and lugares7:
+            d[ymd(k)]["l"][casa].update(lugares7)
     quem = ["Ana", "Beto", "Ana", "Carla", None, "Ana", "Beto"]
     feitas = []
     for k in range(28, 0, -1):

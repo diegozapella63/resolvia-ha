@@ -216,6 +216,37 @@ describe("Gráficos no relatório (2.47.0)", () => {
     rep.soBens = true;
     const b = graficos(rep).equips;
     assert.deepEqual([b.title, b.noneLabel, b.unit], ["Por bens", "Sem bem", ["bem", "bens"]]);
+    // 2.162.0: Por prazo e Quem faz com o sinal; sem o histórico, os lugares sem frase
+    assert.deepEqual([g.due.sinal, g.due.frase], ["ruim", "1 atrasada: 33% das que têm prazo"]);
+    assert.deepEqual([g.who.sinal, g.who.frase], ["ruim", "1 serviço externo atrasado"], "the plumber of the filter is late");
+    assert.deepEqual([g.rooms.sinal, g.rooms.frase, g.rooms.rows.map((x) => x.sub)], ["neutro", undefined, ["1 atrasada", "1 atrasada"]]);
+    const emDia = graficos(pendencias({ lists: LISTS, items: ITEMS, now: NOW, extra: (l, i) => (i.uid === "e" ? { external: "Dentista" } : {}) }));
+    assert.deepEqual([emDia.who.sinal, emDia.who.frase], ["bom", "Nenhum serviço externo atrasado"]);
+    const semPrazo = graficos(pendencias({ lists: LISTS, items: ITEMS, now: NOW, pick: "todo.mercado", extra: () => ({ external: true }) }));
+    assert.deepEqual([semPrazo.who.sinal, semPrazo.who.frase], ["neutro", undefined], "no list with deadlines: nothing late to say");
+    const nada = graficos(pendencias({ lists: LISTS, items: new Map([["todo.casa", [{ uid: "b", summary: "Pagar", status: "needs_action", due: "2026-11-07" }, { uid: "c", summary: "Lavar", status: "needs_action" }]]]), now: NOW }));
+    assert.deepEqual([nada.due.sinal, nada.due.frase], ["bom", "Nada atrasado; 1 vence nos próximos 7 dias"]);
+  });
+  it("2.162.0: Por cômodo e Por bens with the change in 7 days (by the ids, from the history) and the signal", () => {
+    const extra = (l, i) =>
+      ({
+        a: { rooms: ["Cozinha", "Área"], roomIds: ["coz", "area"], equips: ["Geladeira"], equipIds: ["gel"] },
+        b: { rooms: ["Cozinha"], roomIds: ["coz"] },
+        c: { rooms: ["Cozinha"], roomIds: ["coz2"] }, // two rooms with the same name: one row, the change of both
+      })[i.uid] || {};
+    const rep = pendencias({ lists: LISTS, items: ITEMS, now: NOW, extra });
+    rep.tend = { ...tendencias({ hist: null, ids: ["todo.casa"], now: NOW }), listas: { "todo.casa": { d7: 3 }, "todo.mercado": { d7: -2 } }, lugares: { comodos: { coz: 1, coz2: 1, area: -1, sala: -4 }, equipamentos: { gel: 1 } } };
+    const g = graficos(rep);
+    assert.deepEqual(g.rooms.rows.map((x) => [x.name, x.n, x.d7, x.sub]), [["Cozinha", 3, 2, "1 atrasada · 2 a mais em 7 dias"], ["Área", 1, -1, "1 atrasada · 1 a menos em 7 dias"]]);
+    assert.deepEqual([g.rooms.sinal, g.rooms.frase], ["bom", "Diminuindo em 7 dias: Área −1"], "the whole went down (the room now empty too)");
+    assert.deepEqual([g.equips.sinal, g.equips.frase], ["ruim", "Crescendo em 7 dias: Geladeira +1"]);
+    assert.deepEqual([g.lists.sinal, g.lists.frase], ["ruim", "Crescendo em 7 dias: Casa +3"]);
+    rep.tend.lugares = { comodos: { coz: 0 }, equipamentos: null };
+    const igual = graficos(rep);
+    assert.deepEqual([igual.rooms.sinal, igual.rooms.frase, igual.equips.frase, igual.equips.rows[0].sub], ["neutro", "Igual a 7 dias atrás", undefined, "1 atrasada"]);
+    const html = reportHtml(rep, {});
+    assert.match(html, /<h3><span class="hic">[^]*?<\/span>Por cômodo<\/h3><p class="sinal neutro">Igual a 7 dias atrás<\/p>/);
+    assert.ok(reportPdf(rep, { itens: false }).toString("latin1").includes("(Igual a 7 dias atr\\341s) Tj"), "the PDF the same");
   });
   it("many lists: the first six and +N", () => {
     const lists = Array.from({ length: 9 }, (_, k) => ({ id: `todo.l${k}`, name: `L${k}`, hidden: false, due: false, color: "#62B5FF" }));

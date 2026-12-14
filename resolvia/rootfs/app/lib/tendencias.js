@@ -9,6 +9,7 @@ const meioDia = (dia) => {
   return new Date(y, m - 1, d, 12).getTime();
 };
 const somaDias = (dia, n) => ymd(meioDia(dia) + n * DIA);
+const mapa = (x) => (x && typeof x === "object" && !Array.isArray(x) ? x : null);
 const entre = (a, b) => Math.round((meioDia(b) - meioDia(a)) / DIA);
 /** "13/12". */
 export const curto = (dia) => `${Number(dia.slice(8, 10))}/${Number(dia.slice(5, 7))}`;
@@ -19,6 +20,7 @@ export const MIN_LINHA = 7;
 export const MIN_SEMANAS = 14;
 export const SEMANAS = 8;
 export const PESSOAS_DIAS = 28;
+export const FEITAS_DIAS = 30; // 2.162.0: o feitas_30_dias de cada pessoa (a Carga por pessoa do CorrerIA)
 export const REPETIDAS_DIAS = 90;
 export const FAIXAS = [
   { key: "novas", nome: "Até 7 dias", ate: 7 },
@@ -127,10 +129,13 @@ export function tendencias({ hist, idades = {}, idadesInicio = 0, ids = [], now 
   // quem concluiu (4 semanas) e as repetidas (90 dias), das conclusões das listas
   const feitas = ((hist && hist.feitas) || []).filter((e) => so.has(e.l));
   const p28 = now - PESSOAS_DIAS * DIA;
+  const p30 = now - FEITAS_DIAS * DIA;
   const p7 = ymd(now - 6 * DIA);
   const quem = new Map();
+  const feitas30 = {};
   let semQuem = 0;
   for (const e of feitas) {
+    if (e.q && e.em >= p30) feitas30[e.q] = (feitas30[e.q] || 0) + 1;
     if (e.em < p28) continue;
     if (!e.q) {
       semQuem++;
@@ -141,7 +146,7 @@ export function tendencias({ hist, idades = {}, idadesInicio = 0, ids = [], now 
     if (ymd(e.em) >= p7) p.semana++;
     quem.set(e.q, p);
   }
-  const pessoas = { linhas: [...quem.values()].sort((a, b) => b.n - a.n || a.nome.localeCompare(b.nome, "pt-BR")), sem: semQuem, dias: PESSOAS_DIAS };
+  const pessoas = { linhas: [...quem.values()].sort((a, b) => b.n - a.n || a.nome.localeCompare(b.nome, "pt-BR")), sem: semQuem, dias: PESSOAS_DIAS, feitas30 };
 
   let repetidas = null;
   if (repete) {
@@ -172,6 +177,21 @@ export function tendencias({ hist, idades = {}, idadesInicio = 0, ids = [], now 
     const b = antesD && antesD.l[id];
     if (a && b && Number.isFinite(a.p) && Number.isFinite(b.p)) listas[id] = { d7: a.p - b.p };
   }
+  // 2.162.0: cada cômodo (rc) e cada equipamento ou bem (ec): quanto as pendentes mudaram em 7 dias, das listas com o
+  // retrato dos lugares nos dois dias (desde a 2.162.0); sem ele, null (Por cômodo e Por bens ficam sem a tendência)
+  const lugar = (k) => {
+    let out = null;
+    for (const id of ids) {
+      const a = hojeD && hojeD.l[id] && mapa(hojeD.l[id][k]);
+      const b = antesD && antesD.l[id] && mapa(antesD.l[id][k]);
+      if (!a || !b) continue;
+      out = out || {};
+      for (const [x, n] of Object.entries(a)) out[x] = (out[x] || 0) + (Number(n) || 0);
+      for (const [x, n] of Object.entries(b)) out[x] = (out[x] || 0) - (Number(n) || 0);
+    }
+    return out;
+  };
+  const lugares = { comodos: lugar("rc"), equipamentos: lugar("ec") };
 
   // as concluídas e as criadas dos últimos 7 dias (hoje incluído) e dos 7 de antes
   const conta = (de, n) => {
@@ -196,6 +216,7 @@ export function tendencias({ hist, idades = {}, idadesInicio = 0, ids = [], now 
     pessoas,
     repetidas,
     listas,
+    lugares,
     feitas7: s7.f,
     criadas7: s7.c,
     feitasAntes: s14.f,
@@ -259,10 +280,12 @@ export function indicadores({ t, agora, due = true, meses = [], retratoPessoas =
   itens.push({ id: "concluidas_semana", titulo: "Concluídas na semana", valor: t.feitas7, unidade: "itens", sinal: t.feitas7 > t.criadas7 ? "bom" : t.feitas7 < t.criadas7 ? "ruim" : "neutro", detalhe: `${t.feitasAntes} na semana anterior` });
   for (const i of itens) if (!i.detalhe) delete i.detalhe;
   const out = { app: "resolvia", em: t.hoje, itens, mensal: meses };
+  // 2.162.0: as chaves da Carga por pessoa do CorrerIA: feitas_30_dias (quem concluiu), abertas e atrasadas (o De quem é)
   const pessoas = {};
-  for (const p of t.pessoas.linhas) pessoas[p.nome] = { concluidas_semana: p.semana };
+  for (const [nome, n] of Object.entries(t.pessoas.feitas30 || {})) pessoas[nome] = { feitas_30_dias: n, concluidas_semana: 0 };
+  for (const p of t.pessoas.linhas) pessoas[p.nome] = { feitas_30_dias: 0, ...(pessoas[p.nome] || {}), concluidas_semana: p.semana };
   for (const [nome, r] of Object.entries(retratoPessoas)) {
-    pessoas[nome] = { concluidas_semana: 0, ...(pessoas[nome] || {}), pendentes: r.p, ...(due ? { atrasados: r.a } : {}) };
+    pessoas[nome] = { feitas_30_dias: 0, concluidas_semana: 0, ...(pessoas[nome] || {}), abertas: r.p, ...(due ? { atrasadas: r.a } : {}) };
   }
   if (Object.keys(pessoas).length) out.pessoas = pessoas;
   if (comGraficos) out.graficos = graficosCompactos(t, fotos, due);
@@ -282,12 +305,15 @@ export function graficosCompactos(t, fotos, due = true) {
   if (t.repetidas) {
     g.push({ id: "repetidas", titulo: "Repetidas: em dia × atrasadas", pergunta: "As tarefas que se repetem são feitas no prazo?", sinal: t.repetidas.sinal, serie: t.repetidas.linhas.slice(0, 24).map((r) => ({ em_dia: r.ok, atrasadas: r.late })), em_dia: t.repetidas.ok, atrasadas: t.repetidas.late });
   }
-  const cada = (id, titulo, pergunta, c, fn) => c && g.push({ id, titulo, pergunta, sinal: "neutro", serie: c.rows.slice(0, 24).map(fn), ...(c.none ? { sem: c.none } : {}) });
+  // 2.162.0: o sinal e a frase de cada um (lib/sinal-graficos.js) e, nos lugares, as atrasadas e a mudança em 7 dias
+  const cada = (id, titulo, pergunta, c, fn) =>
+    c && g.push({ id, titulo, pergunta, sinal: c.sinal || "neutro", ...(c.frase ? { nota: c.frase } : {}), serie: c.rows.slice(0, 24).map(fn), ...(c.none ? { sem: c.none } : {}) });
+  const lugar = (r) => ({ nome: nm(r.name), n: r.n, ...(r.late ? { atrasadas: r.late } : {}), ...(r.d7 ? { d7: r.d7 } : {}) });
   if (fotos) {
-    cada("por_lista", "Por lista", "Onde estão as pendências e as atrasadas?", fotos.lists, (r) => ({ nome: nm(r.name), n: r.n, ...(r.late ? { atrasadas: r.late } : {}) }));
+    cada("por_lista", "Por lista", "Onde estão as pendências e as atrasadas?", fotos.lists, lugar);
     cada("por_prazo", "Por prazo", "Quanto já passou do prazo?", fotos.due, (r) => ({ nome: r.name, n: r.n }));
-    cada("por_comodo", "Por cômodo", "Qual cômodo tem mais coisa para fazer?", fotos.rooms, (r) => ({ nome: nm(r.name), n: r.n }));
-    cada("por_equipamento", fotos.equips ? fotos.equips.title : "Por equipamento", "Qual equipamento tem mais coisa para fazer?", fotos.equips, (r) => ({ nome: nm(r.name), n: r.n }));
+    cada("por_comodo", "Por cômodo", "Qual cômodo tem mais coisa para fazer?", fotos.rooms, lugar);
+    cada("por_equipamento", fotos.equips ? fotos.equips.title : "Por equipamento", "Qual equipamento tem mais coisa para fazer?", fotos.equips, lugar);
     cada("quem_faz", "Quem faz", "Quanto é serviço externo?", fotos.who, (r) => ({ nome: nm(r.name), n: r.n }));
   }
   return g;

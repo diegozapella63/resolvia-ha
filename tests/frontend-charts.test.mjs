@@ -132,8 +132,12 @@ describe("charts: counting", () => {
   it("who does it: Nós mesmos × Serviço externo, the names together whatever the case; null when nobody from outside", () => {
     const ext = { a: "Eletricista", b: "eletricista", c: true, d: "Encanador" };
     const s = summarize({ lists: [list("todo.casa", [item("a"), item("b"), item("c"), item("d"), item("e"), done("d")])], extOf: (l, sm) => ext[sm] || null, now: NOW });
-    assert.deepEqual(s.ext, { house: 1, ext: 4, who: [{ name: "Eletricista", n: 2 }, { name: "Encanador", n: 1 }] });
+    assert.deepEqual(s.ext, { house: 1, ext: 4, late: 0, prazos: true, who: [{ name: "Eletricista", n: 2 }, { name: "Encanador", n: 1 }] });
     assert.equal(summarize({ lists: [list("todo.casa", [item("a")])], now: NOW }).ext, null);
+    // 2.162.0: os serviços externos atrasados (o sinal de Quem faz)
+    const late = summarize({ lists: [list("todo.casa", [item("a", { due: ymd(-1) }), item("b", { due: ymd(-2) }), item("e", { due: ymd(-1) }), item("c", { due: ymd(3) })])], extOf: (l, sm) => ext[sm] || null, now: NOW });
+    assert.deepEqual([late.ext.late, late.ext.prazos], [2, true]);
+    assert.equal(summarize({ lists: [list("todo.casa", [item("a", { due: ymd(-1) })])], due: false, extOf: () => true, now: NOW }).ext.prazos, false);
   });
 });
 
@@ -206,8 +210,10 @@ describe("charts: the screen", () => {
     assert.match(t, /Por lista Casa 1 atrasada 4 Compras 2 Por cômodo/, "Oculta is not there");
     assert.match(t, /Por cômodo Cozinha 1 atrasada 3 Sala 1 atrasada 1 Sem cômodo: 3/, "the kitchen: the filter (two rooms), the fridge (from its item) and the sink");
     assert.match(t, /Por equipamento Geladeira Cozinha · 1 atrasada 2 Ar-condicionado Sala · 1 atrasada 1 Sem equipamento: 4/);
-    assert.match(t, /Por prazo Atrasados 1 25% Hoje 1 25% Próximos 7 dias 1 25% Sem prazo 1 25% Quem faz/, "only the list with deadlines");
-    assert.match(t, /Quem faz Nós mesmos 4 67% Serviço externo Eletricista 2 33%$/);
+    // 2.162.0: Por prazo e Quem faz com o sinal no alto; sem histórico, Por lista e os lugares sem frase
+    assert.match(t, /Por prazo 1 atrasada: 33% das que têm prazo Atrasados 1 25% Hoje 1 25% Próximos 7 dias 1 25% Sem prazo 1 25% Quem faz/, "only the list with deadlines");
+    assert.match(t, /Quem faz Nenhum serviço externo atrasado Nós mesmos 4 67% Serviço externo Eletricista 2 33%$/);
+    assert.match(render(p._renderCharts()).html.split('id="g-prazos"')[1], /^[^]*?<p class="g-sinal ruim">/);
     const h = render(p._renderCharts()).html;
     assert.match(h, /aria-label="Pendentes por lista: Casa 4, Compras 2"/, "the split bar says what it shows");
     assert.match(h, /title="Casa: 4"/);
@@ -318,7 +324,7 @@ describe("charts: the screen", () => {
   it("who does it: only from outside (no split bar), and how many others besides the first name", () => {
     const ext = { "todo.casa": { a: "Pintor", b: "Pintor", c: "Eletricista", d: "Encanador", e: true } };
     const p = new Panel([list("todo.casa", ["a", "b", "c", "d", "e"].map((s) => item(s)), { noDue: true })], { ext });
-    assert.match(text(p._renderCharts()), /Quem faz Serviço externo Pintor \+2 5 100%$/);
+    assert.match(text(p._renderCharts()), /Quem faz Serviço externo Pintor \+2 5 100%$/, "no list with deadlines: no signal");
     assert.doesNotMatch(render(p._renderCharts()).html.split('id="g-quem"')[1], /g-split/);
     const q = new Panel([list("todo.casa", [item("a"), item("b")], { noDue: true })], { ext: { "todo.casa": { a: true } } });
     assert.match(text(q._renderCharts()), /Quem faz Nós mesmos 1 50% Serviço externo 1 50%$/, "no name: nothing beside it");
@@ -456,7 +462,26 @@ describe("charts: the history (2.159.0)", () => {
   it("Por lista: the late ones and how much it changed in 7 days", () => {
     const h = hist(30);
     h.listas = { "todo.casa": { d7: 2 }, "todo.compras": { d7: -1 } };
-    assert.match(text(panel(h)._renderCharts()), /Por lista Casa 1 atrasada · 2 a mais em 7 dias 4 Compras 1 a menos em 7 dias 2/);
+    assert.match(text(panel(h)._renderCharts()), /Por lista Crescendo em 7 dias: Casa \+2 Casa 1 atrasada · 2 a mais em 7 dias 4 Compras 1 a menos em 7 dias 2/);
+    // 2.162.0: o sinal do alto: crescendo (ruim), diminuindo (bom), igual (neutro)
+    assert.match(render(panel(h)._renderCharts()).html.split('id="g-listas"')[1], /^[^]*?<p class="g-sinal ruim">/);
+    h.listas = { "todo.casa": { d7: -2 }, "todo.compras": { d7: 1 } };
+    assert.match(text(panel(h)._renderCharts()), /Por lista Diminuindo em 7 dias: Casa −2 Casa/);
+    h.listas = { "todo.casa": { d7: 0 } };
+    assert.match(text(panel(h)._renderCharts()), /Por lista Igual a 7 dias atrás Casa 1 atrasada 4/);
+  });
+
+  it("2.162.0: Por cômodo e Por equipamento: the change in 7 days (by id, from the history) and the signal; without it, the late ones only", () => {
+    const h = hist(30);
+    h.lugares = { comodos: { cozinha: 2, sala: 1, banheiro: -1 }, equipamentos: { geladeira: -1, ar: 0 } };
+    const t = text(panel(h, { rooms: ROOMS_STATE() })._renderCharts());
+    assert.match(t, /Por cômodo Crescendo em 7 dias: Cozinha \+2, Sala \+1 Cozinha 1 atrasada · 2 a mais em 7 dias 3 Sala 1 atrasada · 1 a mais em 7 dias 1 Sem cômodo: 3/);
+    assert.match(t, /Por equipamento Diminuindo em 7 dias: Geladeira −1 Geladeira Cozinha · 1 atrasada · 1 a menos em 7 dias 2 Ar-condicionado Sala · 1 atrasada 1/);
+    h.lugares = { comodos: null, equipamentos: {} };
+    const sem = text(panel(h, { rooms: ROOMS_STATE() })._renderCharts());
+    assert.match(sem, /Por cômodo Cozinha 1 atrasada 3 Sala 1 atrasada 1 Sem cômodo: 3 Por equipamento Geladeira Cozinha · 1 atrasada 2/, "no snapshot of 7 days ago: no signal, no change");
+    delete h.lugares;
+    assert.match(text(panel(h, { rooms: ROOMS_STATE() })._renderCharts()), /Por cômodo Cozinha 1 atrasada 3/, "a history of before 2.162.0");
   });
 
   it("nothing pending: Tudo resolvido, and the history still there", () => {

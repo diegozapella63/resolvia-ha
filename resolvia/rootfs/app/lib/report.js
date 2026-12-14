@@ -8,6 +8,7 @@
 // per week (columns), the age of the pending ones, who did them and the repeated ones on time × late.
 import { Pdf, wrap, textWidth } from "./pdf.js";
 import { curto } from "./tendencias.js";
+import { subLugar, somaD7, sinalLugares, sinalPrazo, sinalQuemFaz } from "./sinal-graficos.js";
 
 // The colors of the lists, the same as frontend/src/util.js (PALETTE and AUTO_COLORS): a list without a chosen
 // color takes the warm ones in turn, in the order of the app (by device, then by name).
@@ -101,6 +102,8 @@ export function pendencias({ lists = [], items = new Map(), pick = "", now = Dat
       rows.push({
         title: String(i.summary).trim(), due: d, at: d ? dueMs(i.due) : Infinity, tags, points: x.points || 0,
         rooms: x.rooms || [], equips: x.equips || [], external: x.external || null,
+        // 2.162.0: os ids, ao lado dos nomes (a mudança em 7 dias de Por cômodo e Por bens é pelos ids)
+        roomIds: x.roomIds || [], equipIds: x.equipIds || [],
         // its part in Por prazo: the same as the counts above (a list whose dates are no deadlines: sem prazo)
         part: !d ? "none" : d.late ? "late" : d.days === 0 ? "today" : d.days < 7 ? "week" : "later",
       });
@@ -153,14 +156,17 @@ export function graficos(rep) {
   if (!total) return { lists: null, due: null, rooms: null, equips: null, who: null, ...hist };
   const t = rep.tend || null;
   const d7 = (id) => (t && t.listas[id] ? t.listas[id].d7 : 0);
-  // 2.159.0 (o dono: «Por lista só se mostrar uma tendência ou um problema»): as atrasadas e quanto mudou em 7 dias
-  const lists = rank(rep.sections.map((s) => ({ name: s.name, n: s.rows.length, color: s.color, late: s.late, sub: subLista(s.late, d7(s.id)) })));
+  // 2.159.0 (o dono: «Por lista só se mostrar uma tendência ou um problema»): as atrasadas e quanto mudou em 7 dias;
+  // 2.162.0: e o sinal do alto (lib/sinal-graficos.js), o mesmo da tela
+  const lists = rank(rep.sections.map((s) => ({ name: s.name, n: s.rows.length, color: s.color, late: s.late, d7: d7(s.id), sub: subLugar(s.late, d7(s.id)) })));
   const parts = Object.fromEntries(DUE_PARTS.map(([k]) => [k, 0]));
   for (const r of rows) parts[r.part]++;
   const due = DUE_PARTS.map(([key, name]) => ({ key, name, n: parts[key] })).filter((p) => p.n);
-  const places = (get) => {
+  // 2.162.0: cada lugar com a mudança em 7 dias (mudou, o mapa {id: d7} do histórico: a soma dos ids com o mesmo nome)
+  const places = (get, getIds, mudou) => {
     const m = new Map();
     const late = new Map();
+    const deIds = new Map();
     let none = 0;
     for (const r of rows) {
       const xs = [...new Set(get(r))];
@@ -169,8 +175,12 @@ export function graficos(rep) {
         m.set(x, (m.get(x) || 0) + 1);
         if (r.part === "late") late.set(x, (late.get(x) || 0) + 1);
       }
+      const nomes = get(r);
+      getIds(r).forEach((id, k) => deIds.set(nomes[k], (deIds.get(nomes[k]) || new Set()).add(id)));
     }
-    return { rows: rank([...m].map(([name, n]) => ({ name, n, late: late.get(name) || 0, sub: subLista(late.get(name) || 0, 0) }))), none };
+    const d7De = (name) => (mudou ? [...(deIds.get(name) || [])].reduce((n, id) => n + (mudou[id] || 0), 0) : 0);
+    const rs = rank([...m].map(([name, n]) => ({ name, n, late: late.get(name) || 0, d7: d7De(name), sub: subLugar(late.get(name) || 0, d7De(name)) })));
+    return { rows: rs, none, ...sinalLugares(rs, somaD7(mudou)) };
   };
   const chart = (title, rs, extra = {}) => ({ title, rows: rs, max: Math.max(0, ...rs.map((x) => x.n)), total: rs.reduce((n, x) => n + x.n, 0), pct: false, split: true, ...extra });
   const ext = rows.filter((r) => r.external);
@@ -181,30 +191,35 @@ export function graficos(rep) {
     else acc.push({ k, name: r.external.trim(), n: 1 });
     return acc;
   }, []));
-  const rooms = rows.some((r) => r.rooms.length) ? places((r) => r.rooms) : null;
-  const equips = rows.some((r) => r.equips.length) ? places((r) => r.equips) : null;
+  const lug = (t && t.lugares) || {};
+  const rooms = rows.some((r) => r.rooms.length) ? places((r) => r.rooms, (r) => r.roomIds, lug.comodos) : null;
+  const equips = rows.some((r) => r.equips.length) ? places((r) => r.equips, (r) => r.equipIds, lug.equipamentos) : null;
+  const sinal = (x) => ({ sinal: x.sinal, ...(x.frase ? { frase: x.frase } : {}) });
+  const D7 = (mapa) => somaD7(mapa && Object.fromEntries(Object.entries(mapa).map(([k, v]) => [k, v.d7])));
   return {
-    lists: lists.length > 1 ? chart("Por lista", lists, { unit: ["lista", "listas"] }) : null,
-    due: rep.dueOn && due.length > 1 ? chart("Por prazo", due, { pct: true }) : null,
-    rooms: rooms ? chart("Por cômodo", rooms.rows, { none: rooms.none, noneLabel: "Sem cômodo", unit: ["cômodo", "cômodos"], split: false }) : null,
+    lists: lists.length > 1 ? chart("Por lista", lists, { unit: ["lista", "listas"], ...sinal(sinalLugares(lists, t ? D7(t.listas) : null)) }) : null,
+    due: rep.dueOn && due.length > 1 ? chart("Por prazo", due, { pct: true, ...sinal(sinalPrazo(due)) }) : null,
+    rooms: rooms ? chart("Por cômodo", rooms.rows, { none: rooms.none, noneLabel: "Sem cômodo", unit: ["cômodo", "cômodos"], split: false, ...sinal(rooms) }) : null,
     // 2.104.0 (o dono: "deveria ter ali por bens"): só com o Usar bens (sem os equipamentos), os itens são bens
     equips: equips
       ? rep.soBens
-        ? chart("Por bens", equips.rows, { none: equips.none, noneLabel: "Sem bem", unit: ["bem", "bens"], split: false })
-        : chart("Por equipamento", equips.rows, { none: equips.none, noneLabel: "Sem equipamento", unit: ["equipamento", "equipamentos"], split: false })
+        ? chart("Por bens", equips.rows, { none: equips.none, noneLabel: "Sem bem", unit: ["bem", "bens"], split: false, ...sinal(equips) })
+        : chart("Por equipamento", equips.rows, { none: equips.none, noneLabel: "Sem equipamento", unit: ["equipamento", "equipamentos"], split: false, ...sinal(equips) })
       : null,
     who: ext.length
-      ? chart("Quem faz", [
-          { key: "house", name: "Nós mesmos", n: total - ext.length },
-          { key: "ext", name: "Serviço externo", n: ext.length, sub: who.length ? who[0].name + (who.length > 1 ? ` +${who.length - 1}` : "") : "" },
-        ].filter((p) => p.n), { pct: true })
+      ? chart(
+          "Quem faz",
+          [
+            { key: "house", name: "Nós mesmos", n: total - ext.length },
+            { key: "ext", name: "Serviço externo", n: ext.length, sub: who.length ? who[0].name + (who.length > 1 ? ` +${who.length - 1}` : "") : "" },
+          ].filter((p) => p.n),
+          { pct: true, ...sinal(sinalQuemFaz(ext.filter((r) => r.part === "late").length, rep.sections.some((s) => s.due && s.rows.length))) },
+        )
       : null,
     ...hist,
   };
 }
 
-/** "2 atrasadas · 3 a mais em 7 dias" (o que vai ao lado do nome, em Por lista e nos lugares). */
-const subLista = (late, d7) => [late ? plural(late, "atrasada", "atrasadas") : "", d7 ? `${Math.abs(d7)} a ${d7 > 0 ? "mais" : "menos"} em 7 dias` : ""].filter(Boolean).join(" · ");
 
 /** As frases de quando ainda não há histórico bastante (o gráfico não aparece vazio nem reto). */
 export const AINDA = {

@@ -26,6 +26,8 @@ const stamp = (d = new Date()) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${p
 const corta = (s, n) => String(s || "").trim().slice(0, n);
 const obj = (x) => x && typeof x === "object" && !Array.isArray(x);
 const num = (x) => (Number.isFinite(x) && x >= 0 ? Math.round(x) : 0);
+/** {id: n} só com os ids que valem (os do InventarIA) e os números maiores que zero, até 300. */
+const ids = (m) => Object.fromEntries(Object.entries(m).filter(([k, n]) => /^[A-Za-z0-9_-]{1,64}$/.test(k) && num(n) > 0).slice(0, 300).map(([k, n]) => [k, num(n)]));
 
 /** Atrasada ao concluir? Pelo dia: no dia do prazo ou antes, em dia. null sem prazo. */
 export function atrasou(due, emMs) {
@@ -225,9 +227,13 @@ export class Historico {
       delete l.p;
       delete l.a;
       delete l.h;
+      delete l.rc;
+      delete l.ec;
       if (!Object.keys(l).length) delete d.l[id];
     }
-    for (const [id, v] of Object.entries(listas)) d.l[id] = { ...(d.l[id] || {}), p: num(v.p), a: num(v.a), h: num(v.h) };
+    // 2.162.0: rc e ec, as pendentes de cada cômodo e de cada equipamento ou bem (só os ids); sem eles (o InventarIA ainda
+    // não respondeu), fica o retrato de antes do dia
+    for (const [id, v] of Object.entries(listas)) d.l[id] = { ...(d.l[id] || {}), p: num(v.p), a: num(v.a), h: num(v.h), ...(obj(v.rc) ? { rc: ids(v.rc) } : {}), ...(obj(v.ec) ? { ec: ids(v.ec) } : {}) };
     for (const [q, p] of Object.entries(d.q)) {
       if (pessoas[q]) continue;
       delete p.p;

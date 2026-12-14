@@ -34,7 +34,8 @@ json.dump({"format": "inventario-casa", "schema": 1, "rev": 1, "items": [
 # cômodos and equipamentos on (the tasks get their rooms, equipments and who does them below, as the item sheet saves them)
 CASA = "todo.casa"
 json.dump({"version": 1, "prefs": {"lists": {}, "app": {"rooms_on": True, "equips_on": True, "repeat_on": True}}}, open(f"{DATA}/resolvia.json", "w"))
-semear(DATA)
+# 2.162.0: the rooms and the equipments 7 days ago (Cozinha 1 → 3 today; Chuveiro 3 → 1)
+semear(DATA, lugares7={"rc": {"cozinha": 1, "sala": 2, "banheiro": 1}, "ec": {"coz-001": 2, "sal-001": 1, "ban-001": 3}})
 n_ok, failed = 0, []
 def check(c, label):
     global n_ok
@@ -167,6 +168,12 @@ async def main():
         lr = await rows("g-listas")
         check(len(lr) == 6 and lr[0][:2] == ["Casa", 10] and lr[1][:2] == ["Lista de compras", 3] and [r[1] for r in lr] == sorted([r[1] for r in lr], reverse=True), f"Por lista: the most first, 6 of them ({lr})")
         check(lr[0][3] == "1 atrasada · 2 a menos em 7 dias", f"Por lista: the late ones and the change in 7 days ({lr[0][3]})")
+        # 2.162.0: the signal of each chart (o dono: «gráficos que importam»): what changed in 7 days, in its color
+        async def faixa(id):
+            s = a.locator(f"#{id} .g-sinal")
+            return ((await s.inner_text()).strip(), (await s.get_attribute("class")).split()[-1]) if await s.count() else ("", "")
+        fl = await faixa("g-listas")
+        check(fl[0].startswith("Diminuindo em 7 dias: Casa −2") and fl[1] == "bom", f"Por lista: going down, in green ({fl})")
         more = a.locator("#g-listas .g-more")
         check((await more.locator(".g-more-t").inner_text()).strip() == "+2 listas" and (await more.locator(".g-n").inner_text()).strip() == "2", f"+2 listas, with their pending ({await more.inner_text()!r})")
         check(await a.locator("#g-listas .g-split i").count() == 7, "the split bar: the 6 lists and the rest")
@@ -185,11 +192,16 @@ async def main():
         # ---- Por cômodo: from the rooms and the equipments (two equipments, two rooms); Sem cômodo below
         rr = await rows("g-rooms")
         check([r[:2] for r in rr] == [["Cozinha", 3], ["Sala", 2], ["Banheiro", 1]], f"Por cômodo: Cozinha 3 (pia, geladeira, filtro), Sala 2, Banheiro 1 ({rr})")
+        check([r[3] for r in rr] == ["2 a mais em 7 dias", "", ""], f"Por cômodo: the change in 7 days beside the name, as in Por lista ({rr})")
+        fr = await faixa("g-rooms")
+        check(fr == ("Crescendo em 7 dias: Cozinha +2", "ruim"), f"Por cômodo: growing, in red ({fr})")
         foot = (await a.locator("#g-rooms .g-foot").inner_text()).strip()
         check(foot == "Sem cômodo: 17", f"Sem cômodo: the others ({foot})")
         # ---- Por equipamento: Fogão has nothing, so it is not there; the room beside the name
         er = await rows("g-equips")
-        check([r[:2] for r in er] == [["Geladeira", 2], ["Ar-condicionado", 1], ["Chuveiro", 1]] and [r[3] for r in er] == ["Cozinha", "Sala", "Banheiro"], f"Por equipamento: Geladeira 2, the tie in the order of the InventarIA, the room beside ({er})")
+        check([r[:2] for r in er] == [["Geladeira", 2], ["Ar-condicionado", 1], ["Chuveiro", 1]] and [r[3] for r in er] == ["Cozinha", "Sala", "Banheiro · 2 a menos em 7 dias"], f"Por equipamento: Geladeira 2, the tie in the order of the InventarIA, the room and the change beside ({er})")
+        fe = await faixa("g-equips")
+        check(fe == ("Diminuindo em 7 dias: Chuveiro −2", "bom"), f"Por equipamento: going down, in green ({fe})")
         check((await a.locator("#g-equips .g-foot").inner_text()).strip() == "Sem equipamento: 19", "Sem equipamento: the others")
         # ---- Por prazo: the lists with deadlines (Casa, Google Tasks and, since 2.58.0, the ones without dates, with the
         # deadlines of the app: the Shopping lists and the Alexa one; not the Problem List, whose dates are information)
@@ -198,9 +210,13 @@ async def main():
         late = await a.evaluate("(el) => [getComputedStyle(el.renderRoot.querySelector('#g-prazos .g-row.k-late .g-bar i')).backgroundColor, getComputedStyle(el.renderRoot.querySelector('#g-prazos .g-row.k-today .g-bar i')).backgroundColor]")
         check(late[0] != late[1], f"late and today in their colors ({late})")
         check(await a.locator("#g-prazos div.g-row").count() == 1 and await a.locator("#g-prazos button.g-row").count() == 4, "Sem prazo is not a button (nothing to open)")
+        fp = await faixa("g-prazos")
+        check(fp == ("1 atrasada: 20% das que têm prazo", "ruim"), f"Por prazo: the late ones, in red ({fp})")
         # ---- Quem faz
         wr = await rows("g-quem")
         check([r[:3] for r in wr] == [["Nós mesmos", 19, "86%"], ["Serviço externo", 3, "14%"]] and wr[1][3] == "Eletricista +1", f"Quem faz: Nós mesmos 19, Serviço externo 3 with who ({wr})")
+        fq = await faixa("g-quem")
+        check(fq == ("Nenhum serviço externo atrasado", "bom"), f"Quem faz: nobody from outside late, in green ({fq})")
         ext = await a.evaluate("(el) => getComputedStyle(el.renderRoot.querySelector('#g-quem .k-ext .g-bar i')).backgroundColor")
         tag = await a.evaluate("(el) => { const d = document.createElement('span'); d.className = 'tag ext'; el.renderRoot.querySelector('main').appendChild(d); const c = getComputedStyle(d).color; d.remove(); return c; }")
         check(ext == tag, f"Serviço externo in its color (the one of its tag) ({ext} {tag})")
@@ -253,7 +269,7 @@ async def main():
         h = [x.strip() for x in await heads()]
         check(h == ["Resumo", "Atrasadas ao longo do tempo", "Criadas × concluídas por semana", "Idade das pendências", "Por lista", "Por equipamento", "Por prazo", "Concluídas por pessoa", "Repetidas: em dia × atrasadas", "Quem faz"], f"Usar cômodos off: no Por cômodo ({h})")
         er = await rows("g-equips")
-        check([r[3] for r in er] == ["", "", ""], f"... and no room beside the equipments ({er})")
+        check([r[3] for r in er] == ["", "", "2 a menos em 7 dias"], f"... and no room beside the equipments (the change stays) ({er})")
         await menu()
         line = (await a.locator(".more-row", has_text="Gráficos").locator(".mb > span").inner_text()).strip()
         check(line == "Pendências por lista, equipamento e prazo.", f"the line of the menu too ({line})")

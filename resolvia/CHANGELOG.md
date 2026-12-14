@@ -1,5 +1,13 @@
 # Mudanças
 
+## 2.162.0
+
+- Nos **Gráficos** e no **Relatório**, **Por cômodo** e **Por equipamento** (ou **Por bens**) mostram, ao lado do nome, quanto cada um mudou em 7 dias, como o **Por lista** já fazia. A mudança aparece depois de 7 dias com a versão nova.
+- **Por lista**, **Por cômodo** e **Por equipamento** ganham uma frase no alto: vermelha quando as pendências cresceram em 7 dias (e onde), verde quando diminuíram.
+- **Por prazo** diz quantas estão atrasadas e quanto isso é das que têm prazo (vermelho), ou «Nada atrasado» com as que vencem nos próximos 7 dias (verde).
+- **Quem faz** diz quantos serviços externos estão atrasados (vermelho) ou que nenhum está (verde).
+- O **CorrerIA** passa a ver, de cada pessoa (pelo **De quem é** das listas), as abertas, as atrasadas e as concluídas nos últimos 30 dias, para a **Carga por pessoa**.
+
 ## 2.161.0
 
 - O campo **Fotos** virou **Anexos**: cada tarefa guarda fotos e PDFs (um boleto, uma guia, um orçamento, um manual, uma nota fiscal, o último comprovante), até 6, de até 15 MB cada. **Escolher arquivo** aceita foto ou PDF; o PDF vai como está.

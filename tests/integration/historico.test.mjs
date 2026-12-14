@@ -89,6 +89,8 @@ describe("the history (2.159.0)", () => {
     assert.equal(r.app, "resolvia");
     assert.deepEqual(r.itens.map((i) => i.id), ["pendentes", "atrasados", "vencem_hoje", "paradas_30d", "criadas_semana", "concluidas_semana"]);
     assert.equal(r.itens.find((i) => i.id === "concluidas_semana").valor, 2);
+    // 2.162.0: a Carga por pessoa do CorrerIA: feitas_30_dias (e, com o De quem é, abertas e atrasadas)
+    assert.deepEqual(r.pessoas, { Ana: { feitas_30_dias: 1, concluidas_semana: 1 }, Beto: { feitas_30_dias: 1, concluidas_semana: 1 } });
     assert.equal(r.graficos, undefined);
     const g = await call({ graficos: true });
     assert.ok(g.graficos.some((x) => x.id === "concluidas_pessoa" && x.serie.map((s) => s.nome).join() === "Ana,Beto"));
