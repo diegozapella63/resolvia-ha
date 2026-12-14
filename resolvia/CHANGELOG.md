@@ -1,5 +1,12 @@
 # Mudanças
 
+## 2.160.0
+
+- Os feriados da BrasilAPI só são buscados com **Controlar prazos** ligado e alguma tarefa que repete em **Somente dias úteis**; sem isso, o app não pede nada à internet e conta os feriados sozinho.
+- Com **Usar IA** desligado, o **Falar** não manda o áudio para lugar nenhum.
+- Com **Controlar prazos** desligado, os sensores de atrasados e de vence hoje saem do Home Assistant (antes ficavam em 0), e o aviso **Atrasadas crescendo** não aparece.
+- O CorrerIA fica sabendo o que está ligado aqui (prazos, pontos, de quem é e IA) e é avisado na hora em que uma dessas opções muda.
+
 ## 2.159.0
 
 - **Gráficos** que mostram se as coisas melhoram ou pioram, com uma frase em verde ou vermelho no alto de cada um:

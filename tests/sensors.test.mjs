@@ -54,9 +54,11 @@ describe("sensors: what they say", () => {
     const none = sensorStates(new Map([["todo.mercado", L("Mercado")]]), new Map([["todo.mercado", [item("Ovos", null, "completed")]]]), { now: NOW })["binary_sensor.resolvia_compras"];
     assert.deepEqual([none.state, none.attributes.icon], ["off", "mdi:cart-outline"]);
   });
-  it("Controlar prazos off: nothing late or due (the shopping stays)", () => {
+  // 2.160.0 (o dono, na revisão das configurações: «Sim, todos»): desligado, o sensor sai, não fica em 0
+  it("Controlar prazos off: no sensor of deadlines (the shopping stays)", () => {
     const s = sensorStates(LISTS, ITEMS, { now: NOW, dueOn: false });
-    assert.deepEqual([s["sensor.resolvia_atrasados"].state, s["sensor.resolvia_vence_hoje"].state, s["binary_sensor.resolvia_compras"].state], [0, 0, "on"]);
+    assert.deepEqual(Object.keys(s), ["binary_sensor.resolvia_compras"]);
+    assert.equal(s["binary_sensor.resolvia_compras"].state, "on");
   });
 });
 
@@ -92,6 +94,39 @@ describe("sensors: publishing", () => {
       await off.publish(NOW);
       off.schedule();
       assert.equal(calls.length, n, "Sensores off: nothing");
+    } finally {
+      globalThis.fetch = orig;
+    }
+  });
+  it("2.160.0: Controlar prazos off: the two of the deadlines are deleted once; back on, sent again", async () => {
+    const calls = [];
+    const orig = globalThis.fetch;
+    globalThis.fetch = fakeFetch(calls);
+    try {
+      let due = true;
+      const { s } = make({ dueOn: () => due });
+      await s.publish(NOW);
+      due = false;
+      await s.publish(NOW);
+      assert.deepEqual(calls.slice(3).map((c) => c.slice(0, 2)), [["DELETE", "sensor.resolvia_atrasados"], ["DELETE", "sensor.resolvia_vence_hoje"]]);
+      await s.publish(NOW);
+      assert.equal(calls.length, 5, "deleted: not again");
+      due = true;
+      await s.publish(NOW);
+      assert.deepEqual(calls.slice(5).map((c) => c.slice(0, 2)), [["POST", "sensor.resolvia_atrasados"], ["POST", "sensor.resolvia_vence_hoje"]]);
+    } finally {
+      globalThis.fetch = orig;
+    }
+  });
+  it("2.160.0: a delete that fails (offline) is tried again", async () => {
+    const calls = [];
+    const orig = globalThis.fetch;
+    globalThis.fetch = fakeFetch(calls, false);
+    try {
+      const { s } = make({ dueOn: () => false });
+      await s.publish(NOW);
+      await s.publish(NOW);
+      assert.equal(calls.filter((c) => c[0] === "DELETE").length, 4);
     } finally {
       globalThis.fetch = orig;
     }

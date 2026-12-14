@@ -110,7 +110,7 @@ Com os sensores ligados, também (2.64.0):
 - `sensor.resolvia_vence_hoje`: quantas vencem hoje, com o horário de cada uma;
 - `binary_sensor.resolvia_compras`: ligado quando uma lista de compras (a de ícone de carrinho, ou com compra, mercado ou feira no nome) tem algo para comprar, com os itens nos atributos.
 
-Valem as listas que aparecem (as ocultas e as de datas só como informação ficam de fora); com **Controlar prazos** desligado, nada fica atrasado nem vence hoje. Exemplos de automação: ao chegar em casa, se `sensor.resolvia_atrasados` for maior que 0, a Alexa avisa quantos são; ao entrar na zona do mercado, com `binary_sensor.resolvia_compras` ligado, o celular recebe os itens (`{{ state_attr('binary_sensor.resolvia_compras', 'itens') | map(attribute='item') | join(', ') }}`).
+Valem as listas que aparecem (as ocultas e as de datas só como informação ficam de fora); com **Controlar prazos** desligado, os dois sensores de prazo saem do Home Assistant (2.160.0); fica o de compras. Exemplos de automação: ao chegar em casa, se `sensor.resolvia_atrasados` for maior que 0, a Alexa avisa quantos são; ao entrar na zona do mercado, com `binary_sensor.resolvia_compras` ligado, o celular recebe os itens (`{{ state_attr('binary_sensor.resolvia_compras', 'itens') | map(attribute='item') | join(', ') }}`).
 
 O ResolvIA não tem IA própria e não guarda chave de API. Ele usa a ação `ai_task.generate_data` do Home Assistant, então funciona com a integração de IA que você configurar lá, e dá para trocar quando quiser:
 
@@ -139,7 +139,7 @@ Ligue em **Mais › Configurações › Opções › Repetição › Repetir tar
 - **Dias da semana**: volta no próximo dia marcado (D S T Q Q S S), como o lixo reciclável toda segunda.
 - **Dia do mês**: volta todo mês naquele dia, como uma conta no dia 5. O dia 31 vira o último dia num mês mais curto.
 
-Com qualquer um dos três, a chave **Somente dias úteis** (2.158.0) leva a volta que cairia num sábado, num domingo ou num feriado nacional para o dia útil seguinte: **Todo dia** vira todo dia útil, e a conta do dia 2 que cai em Finados volta no dia 3. Os feriados vêm da BrasilAPI uma vez por ano, guardados em `/data/feriados.json`; sem internet, o app calcula as datas fixas e, pela Páscoa, o Carnaval, a Sexta-feira Santa e o Corpus Christi. O prazo que cai num feriado mostra o nome dele ao lado da data.
+Com qualquer um dos três, a chave **Somente dias úteis** (2.158.0) leva a volta que cairia num sábado, num domingo ou num feriado nacional para o dia útil seguinte: **Todo dia** vira todo dia útil, e a conta do dia 2 que cai em Finados volta no dia 3. Os feriados vêm da BrasilAPI uma vez por ano, guardados em `/data/feriados.json`, só com **Controlar prazos** ligado e alguma tarefa em **Somente dias úteis** (2.160.0); sem isso ou sem internet, o app calcula as datas fixas e, pela Páscoa, o Carnaval, a Sexta-feira Santa e o Corpus Christi. O prazo que cai num feriado mostra o nome dele ao lado da data.
 
 Nos dois últimos, a tarefa volta no dia certo do calendário, não importa quando foi feita. Numa lista com prazos, ela volta no dia seguinte ao que foi feita, já com o próximo dia como prazo; sem prazos, volta no próprio dia. O próximo dia conta a partir do prazo: a conta de 10 de novembro, paga no dia 2, volta para 10 de dezembro. Num item sem prazo, o prazo já vem preenchido com o primeiro dia.
 
@@ -238,6 +238,17 @@ Ao concluir uma tarefa que vale pontos, eles vão para quem está falando (a pes
 O cartão mostra quem usou por último (**Claude usou hoje às 09:41**). Desligando, o arquivo de conexão some e a chave deixa de valer na hora. Nada de fotos, backups ou ajustes passa pelo CorrerIA.
 
 **Adicionar pelo CorrerIA** (2.126.0): no CorrerIA, o **Adicionar** ao lado do **Tela cheia** mostra os apps da casa; no ResolvIA, **Item**. O clique abre a janela do **Novo item** daqui por cima do CorrerIA, a mesma do + do app: a última lista usada, as fotos e mensagens, o prazo, a repetição e o que mais estiver ligado. **Adicionar** salva no Home Assistant e fecha a janela. O X, o Cancelar, o Esc, o Voltar e o toque fora fecham sem salvar; se você mudou algo, antes vem a pergunta **Salvar as mudanças?** O CorrerIA abre a janela pelo endereço do ResolvIA no navegador, que o ResolvIA aprende quando você abre o app. Antes de abrir o ResolvIA uma vez, o clique leva ao app, com o Novo item já aberto. Desde a 2.128.0, o Adicionar também tem **Lista**: a janela **Nova lista**, com o Nome e a Cor (a nova vem com a cor que menos listas usam). **Adicionar** cria a lista de tarefas no Home Assistant, como o Adicionar integração › Lista de tarefas local, e ela já aparece aqui. Só quem administra o Home Assistant cria listas; para as outras pessoas, a janela diz isso.
+
+**O que está ligado** (2.160.0): o arquivo de conexão diz ao CorrerIA, em `recursos`, o que está ligado aqui, e é gravado de novo na hora em que uma dessas opções muda:
+
+| recurso | Opção do ResolvIA |
+|---|---|
+| `prazos` | **Controlar prazos** (Opções › Prazos) |
+| `pontos` | **Usar recompensas** (Integrações › recompensas do CronologIA) |
+| `responsaveis` | **De quem é** (Opções › Exibição) |
+| `ia` | **Usar IA** (Integrações › IA) |
+
+As ferramentas seguem as mesmas opções: o que está desligado não aparece na lista nem nas descrições.
 
 **Ler foto ou PDF** (2.87.0, com o CorrerIA 1.24.0): mande no CorrerIA a foto de uma lista, de um bilhete ou um PDF e peça as tarefas. A IA do ResolvIA lê (como no Ler com a IA daqui; precisa do Usar IA ligado) e o CorrerIA mostra o que achou para você escolher o que criar.
 

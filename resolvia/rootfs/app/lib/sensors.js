@@ -12,6 +12,7 @@ import { datesInfo } from "./store.js";
 
 const MAX = 30;
 export const SENSOR_IDS = ["sensor.resolvia_atrasados", "sensor.resolvia_vence_hoje", "binary_sensor.resolvia_compras"];
+const GONE = "apagado";
 const SHOP_RE = /shopping|compra|mercado|supermerc|feira/;
 
 /** A shopping list: the icon chosen in Personalizar, or the name (the same rule of the screen). */
@@ -51,6 +52,14 @@ export function sensorStates(lists, items, { now = new Date(), dueOn = true } = 
   }
   late.sort((a, b) => a.prazo.localeCompare(b.prazo) || a.tarefa.localeCompare(b.tarefa, "pt-BR"));
   due.sort((a, b) => (a.horario || "99").localeCompare(b.horario || "99") || a.tarefa.localeCompare(b.tarefa, "pt-BR"));
+  const shopping = {
+    "binary_sensor.resolvia_compras": {
+      state: shop.length ? "on" : "off",
+      attributes: { friendly_name: "ResolvIA: compras", icon: shop.length ? "mdi:cart" : "mdi:cart-outline", quantidade: shop.length, listas: [...shopLists], itens: shop.slice(0, MAX) },
+    },
+  };
+  // 2.160.0: sem o Controlar prazos, os sensores de prazo saem do Home Assistant (não ficam em 0)
+  if (!dueOn) return shopping;
   return {
     "sensor.resolvia_atrasados": {
       state: late.length,
@@ -60,10 +69,7 @@ export function sensorStates(lists, items, { now = new Date(), dueOn = true } = 
       state: due.length,
       attributes: { friendly_name: "ResolvIA: vence hoje", icon: "mdi:calendar-today", unit_of_measurement: "tarefas", tarefas: due.slice(0, MAX) },
     },
-    "binary_sensor.resolvia_compras": {
-      state: shop.length ? "on" : "off",
-      attributes: { friendly_name: "ResolvIA: compras", icon: shop.length ? "mdi:cart" : "mdi:cart-outline", quantidade: shop.length, listas: [...shopLists], itens: shop.slice(0, MAX) },
-    },
+    ...shopping,
   };
 }
 
@@ -88,6 +94,16 @@ export class TaskSensors {
   async publish(now = new Date()) {
     if (!this.rest || !this.token || !this.enabled()) return;
     const states = sensorStates(this.lists(), this.items, { now, dueOn: this.dueOn() });
+    // 2.160.0: o que saiu (o Controlar prazos desligado) é apagado do Home Assistant, uma vez
+    for (const id of SENSOR_IDS) {
+      if (id in states || this.last[id] === GONE) continue;
+      try {
+        const res = await fetch(`${this.rest}/states/${id}`, { method: "DELETE", headers: { authorization: `Bearer ${this.token}` }, signal: AbortSignal.timeout(10000) });
+        if (res.ok || res.status === 404) this.last[id] = GONE;
+      } catch (err) {
+        /* offline: tries again next time */
+      }
+    }
     for (const [id, body] of Object.entries(states)) {
       const sig = JSON.stringify(body);
       if (this.last[id] === sig) continue;

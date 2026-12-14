@@ -227,9 +227,10 @@ export function mensal(hist, ids, now = Date.now()) {
 }
 
 /** Os sinais ruins de agora, para o Agora do CorrerIA e as rondas: [{id, texto, detalhe}]. */
-export function sinais(t) {
+export function sinais(t, { due = true } = {}) {
   const out = [];
-  if (t.atrasadas.antes !== null && t.atrasadas.agora > t.atrasadas.antes)
+  // 2.160.0: sem o Controlar prazos, nada de atrasadas
+  if (due && t.atrasadas.antes !== null && t.atrasadas.agora > t.atrasadas.antes)
     out.push({ id: "atrasadas_crescendo", texto: "Atrasadas crescendo", detalhe: `${t.atrasadas.agora} agora, ${t.atrasadas.antes} há 7 dias` });
   if (t.idades.paradas) out.push({ id: "paradas_30d", texto: "Paradas há mais de 30 dias", detalhe: umDois(t.idades.paradas, "tarefa", "tarefas") });
   return out;

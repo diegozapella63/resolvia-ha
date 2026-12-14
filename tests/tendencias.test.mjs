@@ -162,6 +162,7 @@ describe("tendencias: the signals and the indicadores tool", () => {
     ]);
     const bom = tendencias({ hist: historia(3, () => ({ l: { "todo.casa": { p: 1, a: 0 } }, q: {} })), ids: IDS, now: NOW });
     assert.deepEqual(sinais(bom), []);
+    assert.deepEqual(sinais(t, { due: false }).map((s) => s.id), ["paradas_30d"], "2.160.0: Controlar prazos off: no late ones");
     const duas = tendencias({ hist: null, idades: { "todo.casa": { a: NOW - 40 * DIA, b: NOW - 50 * DIA } }, ids: IDS, now: NOW });
     assert.equal(sinais(duas)[0].detalhe, "2 tarefas");
   });

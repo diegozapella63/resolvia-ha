@@ -196,7 +196,10 @@ const prazosDe = (id) => {
 // em /data/feriados.json; sem ela, a conta do lib/feriados.js
 const feriadosApi = new FeriadosApi({ dir: DATA_DIR, log, app: "ResolvIA" });
 feriadosApi.carregar();
-const buscarFeriados = () => feriadosApi.atualizar().catch((err) => log.warn(`Feriados: ${err.message}`));
+// 2.160.0 (o dono, na revisão das configurações: «Sim, todos»): a BrasilAPI só com o Controlar prazos, a repetição ligada e
+// alguma repetição em Somente dias úteis; sem isso, nenhum pedido (a tela e o prazo usam a conta do lib/feriados.js)
+const precisaFeriados = () => store.prefs.app.due_off !== true && repeatOn() && Object.values(store.rules || {}).some((r) => r && r.uteis === true);
+const buscarFeriados = () => (precisaFeriados() ? feriadosApi.atualizar().catch((err) => log.warn(`Feriados: ${err.message}`)) : Promise.resolve());
 const recurring = new Recurring({ ha: haApp, store, log, states: todoStates, dayMs: DAY_MS, enabled: repeatOn, prazos: prazosDe });
 const restore = new Restore({ ha: haApp, store, recurring, states: todoStates, log });
 const backups = new Backups({ dir: path.join(SHARE_DIR, "resolvia") });
@@ -338,6 +341,8 @@ const taskSensors = new TaskSensors({ rest: HA_REST, token: TOKEN, log, enabled:
 // Mais › Configurações › Integrações › CorrerIA (off by default; it does not need Usar IA): the WhatsApp, the Claude and
 // the Gemini read and change the lists through the tools (lib/ferramentas.js), with the key of share/resolvia/correria.json
 const correriaOn = () => store.prefs.app.correria_on === true;
+/** O recursos do correria.json: cada recurso do app e se está ligado. */
+const recursosLigados = () => ({ prazos: store.prefs.app.due_off !== true, pontos: store.prefs.app.points_on === true, responsaveis: store.prefs.app.owners_on === true, ia: store.prefs.app.ai_off !== true });
 // as lembranças da casa (do CorrerIA) vão para a IA daqui, só com a opção CorrerIA ligada
 // 1 memória só, da casa, de todos os apps da família: na pasta share do Home Assistant, fora da pasta de cada app
 const MEMORIA_ARQ = process.env.MEMORIA_IA_ARQ || path.join(SHARE_DIR, "familia", "memoria_ia.json");
@@ -354,7 +359,9 @@ const correria = new Correria({
   about: { app: "resolvia", nome: "ResolvIA", assunto: "listas de tarefas da casa: o que fazer, prazos, compras, repetição e pontos" },
   dir: path.join(SHARE_DIR, "resolvia"), dataDir: DATA_DIR, port: PORT, version: VERSION, log, enabled: correriaOn,
   url: process.env.RESOLVIA_URL_INTERNA || "",
-  extra: () => ({ tela: telaGuardada(TELA_ARQ) || undefined, novos: NOVOS }),
+  // 2.160.0: o que está ligado (config/recursos.md, o contrato da família): prazos = Controlar prazos, pontos = Usar
+  // recompensas, responsaveis = De quem é, ia = Usar IA
+  extra: () => ({ tela: telaGuardada(TELA_ARQ) || undefined, novos: NOVOS, recursos: recursosLigados() }),
 });
 /** The lists for the tools, in the order of the app, with the names and what each one takes. */
 /** 2.101.0: a list of shopping, as the screen sees it (the icon chosen, or the one the name gives: guessIcon of util.js). */
@@ -434,7 +441,9 @@ function applyApp(raw) {
     publishPresence();
   }
   // CorrerIA: on writes share/resolvia/correria.json, off removes it (and the key stops working)
-  if ("correria_on" in p) correria.publish();
+  if (["correria_on", "due_off", "points_on", "owners_on", "ai_off"].some((k) => k in p)) correria.publish();
+  // os feriados: ligou o Controlar prazos ou a repetição (com alguma em dia útil), eles vêm
+  if ("due_off" in p || "repeat_on" in p) buscarFeriados();
   return prefs;
 }
 
@@ -645,7 +654,7 @@ function tendenciasDe(ids = listasQueAparecem()) {
 /** Os sinais ruins de agora (Atrasadas crescendo, Paradas há mais de 30 dias): o agora do CorrerIA e as rondas. */
 function sinaisAgora() {
   retratoAgora();
-  return sinais(tendenciasDe());
+  return sinais(tendenciasDe(), { due: store.prefs.app.due_off !== true });
 }
 /** A ferramenta indicadores do CorrerIA: os números de agora, os meses e, com graficos, as séries de cada gráfico. */
 async function indicadoresAgora(a = {}) {
@@ -1038,6 +1047,7 @@ class Session {
 
       case "resolvia/recurring/set": {
         const rule = recurring.setRule({ entity_id: msg.entity_id, uid: msg.uid, summary: msg.summary, days: msg.days, tipo: msg.tipo, dias: msg.dias, dia: msg.dia, uteis: msg.uteis });
+        if (msg.uteis === true) buscarFeriados(); // 2.160.0: a primeira em dia útil traz os feriados da BrasilAPI
         return this.result(id, rule);
       }
 
@@ -1490,6 +1500,11 @@ function handlePhotoGet(file, req, res) {
 }
 
 async function handleVoice(req, res) {
+  // 2.160.0: com o Usar IA desligado, o áudio não vai a lugar nenhum (o mesmo 409 do MemorIA)
+  if (store.prefs.app.ai_off) {
+    req.resume();
+    return sendJson(res, 409, { error: "A IA está desligada em Mais › Configurações › Integrações", code: "ai_off" });
+  }
   const started = Date.now();
   try {
     const pcm = await readRaw(req, MAX_VOICE_BYTES + 1024);
@@ -1774,7 +1789,7 @@ function publishPresence() {
 }
 publishPresence();
 setInterval(publishPresence, 15 * 60 * 1000);
-setTimeout(buscarFeriados, 20 * 1000);
+setTimeout(buscarFeriados, (DEV && Number(process.env.RESOLVIA_FERIADOS_MS)) || 20 * 1000);
 setInterval(buscarFeriados, 6 * 3600 * 1000);
 setInterval(() => taskSensors.publish().catch(() => {}), 15 * 60 * 1000); // the day turns: today's tasks become late
 // CorrerIA: the file is written again at the start and every 15 minutes while on (the address may change); off, a file

@@ -67,7 +67,7 @@ describe("CorrerIA on", () => {
   it("writes the file of the contract (600) with its own key, kept in /data/correria.key (600)", async () => {
     const j = await waitFor(() => fs.existsSync(file()) && conn(), { what: "correria.json" });
     // 2.126.0: os novos (o Adicionar do CorrerIA) depois do endereço; a tela só depois de o app ser aberto pelo ingress
-    assert.deepEqual(Object.keys(j), ["app", "nome", "assunto", "url", "ip_url", "novos", "chave", "versao", "ferramentas", "gravado_em"]);
+    assert.deepEqual(Object.keys(j), ["app", "nome", "assunto", "url", "ip_url", "novos", "recursos", "chave", "versao", "ferramentas", "gravado_em"]);
     assert.deepEqual([j.app, j.nome, j.url, j.ip_url, j.versao, j.ferramentas], ["resolvia", "ResolvIA", "http://resolvia.local:8099", null, APP_VERSION, ROUTE]);
     if (process.platform !== "win32") assert.equal(fs.statSync(file()).mode & 0o777, 0o600);
     const keyFile = path.join(stack.dirs.data, "correria.key");
@@ -275,7 +275,7 @@ describe("2.126.0: o Adicionar do CorrerIA (a tela e os novos no correria.json)"
   it("a tela: o X-Ingress-Path dos pedidos da tela, guardado em /data/tela.txt (600); mudou, o arquivo é gravado de novo", async () => {
     assert.equal((await fetch(`${stack.appUrl}/`, { headers: { "x-ingress-path": `${TELA}/` } })).status, 200);
     const j = await waitFor(() => conn().tela === TELA && conn(), { what: "a tela no correria.json" });
-    assert.deepEqual(Object.keys(j), ["app", "nome", "assunto", "url", "ip_url", "tela", "novos", "chave", "versao", "ferramentas", "gravado_em"]);
+    assert.deepEqual(Object.keys(j), ["app", "nome", "assunto", "url", "ip_url", "tela", "novos", "recursos", "chave", "versao", "ferramentas", "gravado_em"]);
     assert.deepEqual(j.novos, ITEM);
     assert.equal(fs.readFileSync(telaTxt(), "utf8"), TELA);
     if (process.platform !== "win32") assert.equal(fs.statSync(telaTxt()).mode & 0o777, 0o600);
