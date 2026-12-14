@@ -2,10 +2,10 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { Store, normalize, taskKey, datesInfo } from "../resolvia/rootfs/app/lib/store.js";
+import { Store, normalize, taskKey, datesInfo, photoList, anexoNome } from "../resolvia/rootfs/app/lib/store.js";
 import { tmpDir, fakeLog, local } from "./_helpers.mjs";
 
-const EMPTY = { version: 1, prefs: { lists: {}, app: {} }, rules: {}, points: {}, rooms: {}, equips: {}, ext: {}, photos: {}, dues: {} };
+const EMPTY = { version: 1, prefs: { lists: {}, app: {} }, rules: {}, points: {}, rooms: {}, equips: {}, ext: {}, photos: {}, anexos: {}, dues: {} };
 
 /** A store in a fresh temp dir, with its timers and clock under the test's control. */
 function newStore(t, { now = local(2026, 11, 2, 9, 0, 0), file } = {}) {
@@ -934,5 +934,37 @@ describe("photos of a task", () => {
     assert.throws(() => store.setPhotos("light.x", "a", [A]), /Not a to-do entity/);
     assert.throws(() => store.setPhotos("todo.casa", "  ", [A]), /Task name required/);
     assert.deepEqual(normalize({ photos: { "todo.casa": { "Lavar  Louça": [A, "x"], vazio: [] }, "light.x": { a: [A] }, "todo.b": 3 } }).photos, { "todo.casa": { "lavar louca": [A] } });
+  });
+});
+
+// 2.161.0 (Anexos; o dono: «Pode fazer conforme todas suas sugestões»): a PNG and a PDF on the same map; the name each one
+// had (only for the screen) and when it came, in data.anexos, kept only while a task has the file
+describe("2.161.0: Anexos", () => {
+  const P = "0123456789abcdef.pdf";
+  const J = "fedcba9876543210.jpg";
+  it("a PDF and a PNG are attachments like a photo; any other kind is not", () => {
+    assert.deepEqual(photoList([P, "fedcba9876543210.png", J, "0123456789abcdef.docx", "../x.pdf"]), [P, "fedcba9876543210.png", J]);
+  });
+  it("the name: no path, no control characters, up to 120 letters", () => {
+    assert.equal(anexoNome("../boleto\u0000 de\tluz?.pdf"), ".. boleto de luz .pdf");
+    assert.equal(anexoNome("x".repeat(300)).length, 120);
+    assert.equal(anexoNome(42), "");
+  });
+  it("kept with the file; out when the file leaves the task; a file in no task is left out when it opens again", () => {
+    const dir = tmpDir();
+    const s = new Store(dir, fakeLog());
+    s.setAnexoMeta(P, { nome: "conta-de-luz.pdf", em: 1000 });
+    s.setAnexoMeta(J, { em: 2000 });
+    s.setAnexoMeta("nada.exe", { nome: "x" });
+    s.setPhotos("todo.casa", "Pagar a luz", [P, J]);
+    assert.deepEqual(s.anexoMeta(P), { nome: "conta-de-luz.pdf", em: 1000 });
+    assert.deepEqual(s.anexoMeta("nada.exe"), {});
+    assert.deepEqual(s.setPhotos("todo.casa", "Pagar a luz", [J]), [P]);
+    assert.deepEqual(s.anexos, { [J]: { em: 2000 } });
+    s.setAnexoMeta(P, { nome: "outro.pdf", em: 3000 }); // came, but no task took it
+    s.flush();
+    const again = new Store(dir, fakeLog());
+    assert.deepEqual(again.anexos, { [J]: { em: 2000 } });
+    assert.deepEqual(normalize({ photos: { "todo.casa": { "pagar a luz": [J] } }, anexos: { [J]: { nome: 5, em: "x" }, [P]: "x" } }).anexos, {}, "nothing good: nothing");
   });
 });

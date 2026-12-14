@@ -2,6 +2,11 @@
 // galeria): até 6 por tarefa. A tela diminui cada foto (1600 px, JPEG) antes de mandar; o servidor guarda o arquivo em
 // /data/fotos e, como os pontos e o cômodo, lembra de qual tarefa é pelo nome dela. Na lista, a tarefa mostra quantas
 // fotos tem; um toque na foto abre ela grande. Mixed into <resolvia-panel>.
+// 2.161.0 (Anexos; o dono: «Pode fazer conforme todas suas sugestões»): o campo Fotos virou Anexos: as fotos e os PDFs
+// (um boleto, uma guia, um orçamento, um manual, uma nota fiscal), no mesmo lugar e no mesmo limite de 6. O PDF vai como
+// está (até 15 MB). Cada anexo tem o nome, o tipo, o tamanho e a data; Baixar; Apagar, com confirmação; Ler com a IA (com
+// o Usar IA ligado), que sugere o nome e o prazo e a pessoa usa um por um; e Mandar ao Gemini Notebook (só com o CorrerIA
+// conectado a ele), com como foi o envio.
 import { html, nothing, unsafeSVG } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
 import { taskKey } from "./rooms.js";
@@ -10,9 +15,26 @@ const icon = (name, cls = "") =>
   html`<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${unsafeSVG(ICONS[name] || ICONS["circle"])}</svg>`;
 
 export const MAX_PHOTOS = 6;
-const FILE_RE = /^[a-f0-9]{16}\.jpg$/;
+export const MAX_ANEXO = 15 * 1024 * 1024;
+const FILE_RE = /^[a-f0-9]{16}\.(?:jpg|png|pdf)$/;
 const clean = (v) => (Array.isArray(v) ? v.filter((f) => typeof f === "string" && (FILE_RE.test(f) || f.startsWith("blob:"))) : []).slice(0, MAX_PHOTOS);
 const same = (a, b) => a.length === b.length && a.every((f, i) => f === b[i]);
+const isPdf = (x) => !!x && (x.type === "application/pdf" || /\.pdf$/i.test(x.name || ""));
+
+/** 120 KB, 1,2 MB */
+export function tamanho(n) {
+  if (!(n > 0)) return "";
+  return n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1).replace(".", ",")} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
+}
+const pad = (n) => String(n).padStart(2, "0");
+/** 13/12/2026 (ms) */
+export function dataDe(ms) {
+  if (!(ms > 0)) return "";
+  const d = new Date(ms);
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+}
+/** "2027-01-10" -> 10/01/2027 */
+const dataBR = (ymd) => String(ymd || "").split("-").reverse().join("/");
 
 /** A photo made small for sending: at most 1600 px on its longer side, JPEG. Resolves to a Blob. */
 export async function shrinkPhoto(file, max = 1600, quality = 0.82) {
@@ -40,10 +62,17 @@ export async function shrinkPhoto(file, max = 1600, quality = 0.82) {
 
 export const PhotosMixin = (Base) =>
   class extends Base {
+    /** What the server says: the photos map, the info of each attachment and the Gemini Notebook. */
+    _takePhotos(r) {
+      this._photos = (r && r.photos) || {};
+      if (r && r.info) this._anexoInfo = { ...(this._anexoInfo || {}), ...r.info };
+      if (r && r.notebook) this._nb = r.notebook;
+    }
+
     async _loadPhotos() {
       if (!this.hass || !this.hass.resolvia) return;
       try {
-        this._photos = (await this.hass.callWS({ type: "resolvia/photos/get" })).photos || {};
+        this._takePhotos(await this.hass.callWS({ type: "resolvia/photos/get" }));
       } catch (e) {
         this._photos = this._photos || {};
       }
@@ -63,14 +92,23 @@ export const PhotosMixin = (Base) =>
       return api && api.photoUrl ? api.photoUrl(file) : "";
     }
 
+    /** 2.161.0: the name, the type, the size and the date of an attachment ({} when unknown). */
+    _anexo(file) {
+      return (this._anexoInfo && this._anexoInfo[file]) || {};
+    }
+
+    _isPdfFile(file) {
+      return /\.pdf$/.test(file) || this._anexo(file).tipo === "PDF";
+    }
+
     // antes: as fotos que a tela via ao abrir a tarefa; a que chegou depois (a anexar_foto do CorrerIA) o servidor guarda
     async _setTaskPhotos(listId, summary, files, previous = null, antes = null) {
       if (!this.hass || !this.hass.resolvia) return;
       try {
-        this._photos = (await this.hass.callWS({ type: "resolvia/photos/set", entity_id: listId, summary, photos: clean(files), ...(previous != null ? { previous_summary: previous } : {}), ...(antes ? { antes: clean(antes) } : {}) })).photos || {};
+        this._takePhotos(await this.hass.callWS({ type: "resolvia/photos/set", entity_id: listId, summary, photos: clean(files), ...(previous != null ? { previous_summary: previous } : {}), ...(antes ? { antes: clean(antes) } : {}) }));
         this.requestUpdate();
       } catch (err) {
-        this._showToast(err.message || "Não consegui guardar as fotos");
+        this._showToast(err.message || "Não consegui guardar os anexos");
       }
     }
 
@@ -90,25 +128,30 @@ export const PhotosMixin = (Base) =>
       return this._addPhotoFiles(files);
     }
 
+    /** 2.161.0: the photos are made small (JPEG); a PDF goes as it is, up to 15 MB. */
     async _addPhotoFiles(list) {
-      const files = [...(list || [])].filter((x) => /^image\//.test(x.type || "image/"));
+      const files = [...(list || [])].filter((x) => isPdf(x) || /^image\//.test(x.type || "image/"));
       const f = this._form;
       if (!f || !files.length) return;
       const room = MAX_PHOTOS - clean(f.photos).length;
-      if (room <= 0) return this._showToast(`No máximo ${MAX_PHOTOS} fotos por tarefa`);
+      if (room <= 0) return this._showToast(`No máximo ${MAX_PHOTOS} anexos por tarefa`);
       const api = this.hass && this.hass.resolvia;
       this._setForm({ photosBusy: (f.photosBusy || 0) + Math.min(room, files.length) });
       for (const file of files.slice(0, room)) {
         try {
-          const blob = await shrinkPhoto(file);
-          const name = api && api.uploadPhoto ? await api.uploadPhoto(blob) : URL.createObjectURL(blob);
+          const pdf = isPdf(file);
+          if (pdf && file.size > MAX_ANEXO) throw new Error("O arquivo é grande demais (até 15 MB).");
+          const blob = pdf ? file : await shrinkPhoto(file);
+          const nome = String(file.name || "").slice(0, 120);
+          const name = api && api.uploadPhoto ? await api.uploadPhoto(blob, nome) : URL.createObjectURL(blob);
+          this._anexoInfo = { ...(this._anexoInfo || {}), [name]: { nome, tipo: pdf ? "PDF" : "JPG", tam: blob.size || 0, em: Date.now() } };
           if (this._form) this._setForm({ photos: [...clean(this._form.photos), name].slice(0, MAX_PHOTOS) });
         } catch (err) {
-          this._showToast(err.message || "Não consegui guardar a foto");
+          this._showToast(err.message || "Não consegui guardar o arquivo");
         }
         if (this._form) this._setForm({ photosBusy: Math.max(0, (this._form.photosBusy || 1) - 1) });
       }
-      if (files.length > room) this._showToast(`No máximo ${MAX_PHOTOS} fotos por tarefa`);
+      if (files.length > room) this._showToast(`No máximo ${MAX_PHOTOS} anexos por tarefa`);
     }
 
     /**
@@ -125,7 +168,8 @@ export const PhotosMixin = (Base) =>
     _taskPhotoInput(camera = false) {
       const input = document.createElement("input");
       input.type = "file";
-      input.accept = "image/*";
+      // 2.161.0: Escolher arquivo: uma foto ou um PDF
+      input.accept = camera ? "image/*" : "image/*,application/pdf,.pdf";
       if (camera) input.setAttribute("capture", "environment");
       else input.multiple = !(this._isHaAndroid && this._isHaAndroid());
       input.style.display = "none";
@@ -152,46 +196,151 @@ export const PhotosMixin = (Base) =>
       return this._addPhotoFiles(files);
     }
 
-    /** On the task in a list: how many photos it has. */
+    /** On the task in a list: how many attachments it has. */
     _renderPhotoTag(listId, item) {
       const n = this._photosOf(listId, item.summary).length;
-      return n ? html`<span class="tag fotos" title="${n === 1 ? "1 foto" : `${n} fotos`}">${icon("camera")}${n}</span>` : nothing;
+      return n ? html`<span class="tag fotos" title="${n === 1 ? "1 anexo" : `${n} anexos`}">${icon("paperclip")}${n}</span>` : nothing;
     }
 
-    /** Item sheet: Fotos, with Tirar foto and Escolher fotos; a tap on a photo opens it. */
+    /** 2.161.0: Apagar, confirmed: a saved one leaves the task now; a new one (not saved yet) leaves the server now. */
+    async _apagarAnexo(file) {
+      const f = this._form;
+      if (!f) return;
+      const saved = clean(f.photosOrig);
+      const era = saved.includes(file);
+      this._setForm({ photos: clean(f.photos).filter((x) => x !== file), anexoApagar: null, ...(era ? { photosOrig: saved.filter((x) => x !== file) } : {}), ...(f.anexoSug && f.anexoSug.file === file ? { anexoSug: null } : {}) });
+      if (era && f.photosAt) await this._setTaskPhotos(f.photosAt.list, f.photosAt.summary, saved.filter((x) => x !== file), null, saved);
+      else if (!String(file).startsWith("blob:") && this.hass && this.hass.resolvia) {
+        try {
+          await this.hass.callWS({ type: "resolvia/anexos/apagar", file });
+        } catch (e) {
+          /* the sweep takes it later */
+        }
+      }
+      this._showToast("Anexo apagado");
+    }
+
+    /** 2.161.0: Ler com a IA: the suggestions (the name and the prazo) under the attachment; nothing changes by itself. */
+    async _lerAnexo(file) {
+      const f = this._form;
+      if (!f || f.anexoLendo) return;
+      this._setForm({ anexoLendo: file, anexoSug: null });
+      try {
+        const r = await this.hass.callWS({ type: "resolvia/anexos/ler", file });
+        const s = (r && r.sugestoes) || {};
+        const sug = { file, ...(s.titulo ? { titulo: s.titulo } : {}), ...(s.prazo && (!this._dueOn || this._dueOn()) ? { prazo: s.prazo } : {}) };
+        if (!sug.titulo && !sug.prazo) this._showToast("A IA não achou o nome nem o prazo nesse anexo");
+        if (this._form) this._setForm({ anexoLendo: null, anexoSug: sug.titulo || sug.prazo ? sug : null });
+      } catch (err) {
+        if (this._form) this._setForm({ anexoLendo: null });
+        this._showToast(err.message || "A IA não conseguiu ler o anexo");
+      }
+    }
+
+    /** Usar: one suggestion goes into its field (the person still saves). */
+    _usarSugestao(campo) {
+      const f = this._form;
+      const s = f && f.anexoSug;
+      if (!s || !s[campo]) return;
+      const rest = { ...s };
+      delete rest[campo];
+      const resta = rest.titulo || rest.prazo ? rest : null;
+      if (campo === "titulo") this._setForm({ summary: s.titulo, anexoSug: resta });
+      else this._setForm({ date: s.prazo, cal: null, anexoSug: resta });
+    }
+
+    /** 2.161.0: Mandar ao Gemini Notebook: a copy in the drop folder of the CorrerIA; the state comes from it. */
+    async _mandarAnexo(file) {
+      const f = this._form;
+      try {
+        const r = await this.hass.callWS({ type: "resolvia/notebook/mandar", file, titulo: (f && f.summary) || "" });
+        if (r && r.notebook) this._nb = r.notebook;
+        this._showToast("Na fila do CorrerIA para o Gemini Notebook");
+        this.requestUpdate();
+      } catch (err) {
+        this._showToast(err.message || "Não consegui mandar ao Gemini Notebook");
+      }
+    }
+
+    /** One attachment: the thumbnail (a photo) or the PDF, the name, type · size · date, and what can be done with it. */
+    _renderAnexo(f, file, i) {
+      const info = this._anexo(file);
+      const pdf = this._isPdfFile(file);
+      const tipo = pdf ? "PDF" : info.tipo || "JPG";
+      const nome = info.nome || `${pdf ? "PDF" : "Foto"} ${i + 1}`;
+      const url = this._photoUrl(file);
+      const local = String(file).startsWith("blob:");
+      const baixar = local ? url : url ? `${url}?baixar=1` : "";
+      const meta = [tipo, tamanho(info.tam), dataDe(info.em)].filter(Boolean).join(" · ");
+      const saved = clean(f.photosOrig).includes(file);
+      const nb = this._nb || {};
+      const st = nb.anexos && nb.anexos[file];
+      const lendo = f.anexoLendo === file;
+      const sug = f.anexoSug && f.anexoSug.file === file ? f.anexoSug : null;
+      return html`<div class="anexo" data-file=${file}>
+        ${pdf
+          ? html`<a class="anexo-thumb pdf" href=${url} target="_blank" rel="noopener" aria-label="Abrir ${nome}">${icon("file-text")}</a>`
+          : html`<button class="anexo-thumb photo-open" @click=${() => (this._photoView = file)} aria-label="Abrir a foto ${i + 1}"><img src=${url} alt="Foto ${i + 1}" width="56" height="56" loading="lazy" decoding="async" /></button>`}
+        <div class="anexo-txt">
+          <span class="anexo-nome">${nome}</span>
+          <span class="anexo-meta">${meta}</span>
+          ${st ? html`<span class="anexo-nb ${st.estado === "erro" ? "erro" : ""}">${st.texto}</span>` : nothing}
+        </div>
+        <div class="anexo-acts">
+          ${baixar ? html`<a class="text-btn" href=${baixar} download=${nome}>${icon("download")}Baixar</a>` : nothing}
+          ${this._aiOn && this._aiOn() && !local && this.hass && this.hass.resolvia
+            ? html`<button class="text-btn" ?disabled=${!!f.anexoLendo} @click=${() => this._lerAnexo(file)}>${icon(lendo ? "loader-circle" : "sparkles", lendo ? "ai-spin" : "")}${lendo ? "Lendo…" : "Ler com a IA"}</button>`
+            : nothing}
+          ${nb.conectado && saved ? html`<button class="text-btn" @click=${() => this._mandarAnexo(file)}>${icon("send")}Mandar ao Gemini Notebook</button>` : nothing}
+          <button class="text-btn perigo" @click=${() => this._setForm({ anexoApagar: file })} aria-label="Apagar o anexo ${i + 1}">${icon("trash")}Apagar</button>
+        </div>
+        ${f.anexoApagar === file
+          ? html`<div class="anexo-confirma" role="alert">
+              <span>Apagar ${nome}? ${saved ? "Ele sai da tarefa agora." : "Ele ainda não foi salvo."}</span>
+              <button class="btn outline sm" @click=${() => this._setForm({ anexoApagar: null })}>Cancelar</button>
+              <button class="btn danger sm" @click=${() => this._apagarAnexo(file)}>${icon("trash")}Apagar</button>
+            </div>`
+          : nothing}
+        ${sug
+          ? html`<div class="anexo-sug">
+              <span class="anexo-sug-t">${icon("sparkles")}Sugestões da IA</span>
+              ${sug.titulo ? html`<div class="anexo-sug-l"><span>Item: <b>${sug.titulo}</b></span><button class="btn outline sm" @click=${() => this._usarSugestao("titulo")} aria-label="Usar o item sugerido">Usar</button></div>` : nothing}
+              ${sug.prazo ? html`<div class="anexo-sug-l"><span>Prazo: <b>${dataBR(sug.prazo)}</b></span><button class="btn outline sm" @click=${() => this._usarSugestao("prazo")} aria-label="Usar o prazo sugerido">Usar</button></div>` : nothing}
+              <button class="text-btn" @click=${() => this._setForm({ anexoSug: null })}>Fechar</button>
+            </div>`
+          : nothing}
+      </div>`;
+    }
+
+    /** Item sheet: Anexos, with Tirar foto and Escolher arquivo; each attachment in a row. */
     _renderPhotosField(f, { inline = false } = {}) {
       if (f.mirrored) return nothing;
       const list = clean(f.photos);
       const full = list.length + (f.photosBusy || 0) >= MAX_PHOTOS;
-      const grid =
+      const rows =
         list.length || f.photosBusy
-          ? html`<div class="photo-grid">
-              ${list.map(
-                (file, i) => html`<div class="photo">
-                  <button class="photo-open" @click=${() => (this._photoView = file)} aria-label="Abrir a foto ${i + 1}"><img src=${this._photoUrl(file)} alt="Foto ${i + 1}" width="96" height="96" loading="lazy" decoding="async" /></button>
-                  <button class="photo-x" @click=${() => this._setForm({ photos: list.filter((x) => x !== file) })} aria-label="Tirar a foto ${i + 1}">${icon("x")}</button>
-                </div>`,
-              )}
-              ${Array.from({ length: f.photosBusy || 0 }, () => html`<div class="photo busy" aria-label="Enviando">${icon("loader-circle", "ai-spin")}</div>`)}
+          ? html`<div class="anexo-list">
+              ${list.map((file, i) => this._renderAnexo(f, file, i))}
+              ${Array.from({ length: f.photosBusy || 0 }, () => html`<div class="anexo busy" aria-label="Enviando">${icon("loader-circle", "ai-spin")}<span>Enviando…</span></div>`)}
             </div>`
           : nothing;
       // 2.83.0: in Novo item, inside the block at the top (Fotos e mensagens), as a second row of tiles: only to keep the
-      // photo with the task, without the AI reading it
+      // file with the task, without the AI reading it
       if (inline) {
         return html`<div class="imp-sub photos-sub">Anexar na tarefa${list.length ? html` <span class="count">(${list.length})</span>` : nothing}</div>
           <div class="imp-tiles photo-tiles">
             <button type="button" class="imp-tile" ?disabled=${full} @click=${() => this._taskPhotoCamera()}>${icon("camera")}<span>Tirar foto</span></button>
-            <button type="button" class="imp-tile" ?disabled=${full} @click=${() => this._taskPhotoInput()}>${icon("images")}<span>Escolher fotos</span></button>
+            <button type="button" class="imp-tile" ?disabled=${full} @click=${() => this._taskPhotoInput()}>${icon("upload")}<span>Escolher arquivo</span></button>
           </div>
-          ${grid}`;
+          ${rows}`;
       }
       return html`<div class="field photos-field">
-        <span class="flabel">${icon("camera", "lbl-ic")}Fotos${list.length ? html` <span class="count">(${list.length})</span>` : nothing}</span>
+        <span class="flabel">${icon("paperclip", "lbl-ic")}Anexos${list.length ? html` <span class="count">(${list.length})</span>` : nothing}</span>
         <div class="chip-row photo-acts">
           <button class="pick" ?disabled=${full} @click=${() => this._taskPhotoCamera()}>${icon("camera")}<span>Tirar foto</span></button>
-          <button class="pick" ?disabled=${full} @click=${() => this._taskPhotoInput()}>${icon("images")}<span>Escolher fotos</span></button>
+          <button class="pick" ?disabled=${full} @click=${() => this._taskPhotoInput()}>${icon("upload")}<span>Escolher arquivo</span></button>
         </div>
-        ${grid}
+        ${rows}
       </div>`;
     }
 

@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { AI, matchExact, matchList, cleanItems, cleanItemsWithLists, cleanSuggestItems, suggestInstructions, parseSuggestions } from "../resolvia/rootfs/app/lib/ai.js";
+import { AI, matchExact, matchList, cleanItems, cleanItemsWithLists, cleanSuggestItems, suggestInstructions, parseSuggestions, semNumeros, sugestoesDoAnexo } from "../resolvia/rootfs/app/lib/ai.js";
 import { tmpDir, fakeLog, local, flushPromises } from "./_helpers.mjs";
 
 const LISTS = [
@@ -692,5 +692,67 @@ describe("AI.suggest", () => {
 
   it("refuses when Home Assistant is not connected", async () => {
     await assert.rejects(newAI({ ready: false }).ai.suggest(items), { code: "no_ai" });
+  });
+});
+
+// 2.161.0 (Anexos; o dono: «Pode fazer conforme todas suas sugestões»): Ler com a IA um anexo da tarefa: só sugestões (o
+// nome e o prazo); nunca um número de série, IMEI, telefone, CPF, cartão, conta ou a linha digitável. Documentos inventados.
+describe("2.161.0: Ler com a IA um anexo", () => {
+  const PDF = Buffer.from("%PDF-1.4\n% Conta de luz inventada do Banco Sol\n%%EOF\n");
+  it("the long numbers and their labels go; dates, amounts and short references stay", () => {
+    const t = (s) => semNumeros(s);
+    assert.equal(t("Pagar a conta de luz do Banco Sol IMEI 356938035643809"), "Pagar a conta de luz do Banco Sol");
+    assert.equal(t("CPF 123.456.789-09 Pagar o IPTU (parcela 3)"), "Pagar o IPTU (parcela 3)");
+    assert.equal(t("Ligar (47) 99999-1234 amanhã"), "Ligar amanhã");
+    assert.equal(t("Cartão 4111 1111 1111 1111"), "");
+    assert.equal(t("Boleto 23793.38128 60000.000003 00000.000400 1 84340000012345"), "Boleto");
+    assert.equal(t("Geladeira série AB12345678 com defeito"), "Geladeira com defeito");
+    assert.equal(t("Conserto da TV S/N: XY-998877"), "Conserto da TV");
+    assert.equal(t("Pagar dia 10/01/2027 R$ 1.234,56 (nota 12345)"), "Pagar dia 10/01/2027 R$ 1.234,56 (nota 12345)");
+    assert.equal(t(null), "");
+  });
+  it("only the name and the prazo, checked; every other key is left behind", () => {
+    assert.deepEqual(sugestoesDoAnexo({ titulo: "pagar a luz IMEI 356938035643809", vencimento: "10/01/2027", imei: "356938035643809", linha_digitavel: "2379" }), { titulo: "Pagar a luz", prazo: "2027-01-10" });
+    assert.deepEqual(sugestoesDoAnexo({ titulo: "Pagar o IPTU", vencimento: "2027-02-28T00:00:00" }), { titulo: "Pagar o IPTU", prazo: "2027-02-28" });
+    assert.deepEqual(sugestoesDoAnexo({ titulo: "x", vencimento: "2027-02-30" }), {}, "a date that does not exist, a name too short");
+    assert.deepEqual(sugestoesDoAnexo({ titulo: 5, vencimento: "1999-01-01" }), {});
+    assert.deepEqual(sugestoesDoAnexo({ vencimento: "amanhã" }), {});
+    assert.deepEqual([sugestoesDoAnexo(null), sugestoesDoAnexo(["x"])], [{}, {}]);
+  });
+  it("the PDF goes as an attachment to the AI that reads files, with the rules of privacy; the file leaves after; it counts as photos", async () => {
+    const rec = [];
+    let seen = null;
+    const { ai, ha, mediaDir } = newAI({
+      usage: { record: (r) => rec.push(r) },
+      answer: (d) => {
+        seen = d;
+        const p = path.join(mediaDir, d.attachments[0].media_content_id.replace("media-source://media_source/local/", ""));
+        assert.ok(fs.readFileSync(p).equals(PDF), "the file is where Home Assistant reads it");
+        return { titulo: "Pagar a conta de luz CPF 123.456.789-09", vencimento: "2027-01-10", serie: "AB12345678" };
+      },
+    });
+    const out = await ai.lerAnexo({ mime: "application/pdf", data: PDF });
+    assert.deepEqual(out, { sugestoes: { titulo: "Pagar a conta de luz", prazo: "2027-01-10" }, provider: "Google AI" });
+    assert.equal(seen.task_name, "ResolvIA: ler anexo");
+    assert.equal(seen.entity_id, "ai_task.google");
+    assert.deepEqual(Object.keys(seen.structure), ["titulo", "vencimento"]);
+    assert.equal(seen.attachments[0].media_content_type, "application/pdf");
+    assert.match(seen.instructions, /nunca extraia nem devolva número de série, IMEI, telefone, CPF, CNPJ, número de cartão, de conta ou de agência bancária, nem a linha digitável/);
+    assert.equal(fs.readdirSync(path.join(mediaDir, "resolvia", "ia-temp")).length, 0, "the copy leaves after the reading");
+    assert.deepEqual([rec[0].kind, rec[0].images, rec[0].result], ["fotos", 1, "ok"]);
+    assert.ok(serviceCall(ha));
+  });
+  it("refused: not a photo nor a PDF; no Home Assistant; the AI fails (counted)", async () => {
+    const { ai } = newAI();
+    await assert.rejects(ai.lerAnexo({ mime: "text/plain", data: PDF }), { code: "invalid_format" });
+    await assert.rejects(ai.lerAnexo({ mime: "application/pdf", data: "x" }), { code: "invalid_format" });
+    await assert.rejects(newAI({ ready: false }).ai.lerAnexo({ mime: "application/pdf", data: PDF }), { code: "no_ai" });
+    const rec = [];
+    const falha = newAI({ usage: { record: (r) => rec.push(r) }, answer: () => { throw new Error("caiu"); } });
+    await assert.rejects(falha.ai.lerAnexo({ mime: "image/png", data: PDF }), /caiu/);
+    assert.equal(rec[0].output, 0);
+    const semMidia = newAI({ mediaDir: path.join(tmpDir(), "arquivo.txt") });
+    fs.writeFileSync(semMidia.mediaDir, "x");
+    await assert.rejects(semMidia.ai.lerAnexo({ mime: "image/jpeg", data: PDF }), { code: "no_media" });
   });
 });

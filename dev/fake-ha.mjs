@@ -225,6 +225,18 @@ function fakeAI(msg) {
     }
     return { context: { id: "ctx" }, response: { conversation_id: "c1", data: { resposta, acoes } } };
   }
+  // 2.161.0: Ler com a IA um anexo: a conta de luz inventada, com um IMEI, um CPF e um número de série que o app tira
+  if (d.task_name === "ResolvIA: ler anexo") {
+    const sent = (d.attachments || []).map((a) => {
+      const p = path.join(MEDIA_DIR, String(a.media_content_id || "").replace("media-source://media_source/local/", ""));
+      if (!fs.existsSync(p)) fail("service_validation_error", `attachment not found: ${p}`);
+      return { path: p, bytes: fs.statSync(p).size, type: a.media_content_type };
+    });
+    if (!d.structure || !d.structure.titulo || !d.structure.vencimento) fail("service_validation_error", "structure missing");
+    aiCalls.push({ entity_id: d.entity_id, files: sent, anexo: d.instructions });
+    console.log("fake AI anexo", JSON.stringify({ entity_id: d.entity_id, files: sent }));
+    return { context: { id: "ctx" }, response: { conversation_id: "c1", data: { titulo: "Pagar a conta de luz do Banco Sol IMEI 356938035643809 CPF 123.456.789-09", vencimento: "2027-01-10", serie: "AB12345678", imei: "356938035643809" } } };
+  }
   if (!d.structure || !d.structure.items) fail("service_validation_error", "structure missing");
   const files = (d.attachments || []).map((a) => {
     const prefix = "media-source://media_source/local/";

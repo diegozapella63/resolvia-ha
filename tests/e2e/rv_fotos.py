@@ -1,6 +1,6 @@
 # ResolvIA 2.81.0: fotos numa tarefa. No Novo item e no Editar item, Tirar foto e Escolher fotos; a foto aparece no
 # quadro, fica guardada com a tarefa (pelo nome dela), a tarefa mostra quantas tem na lista, um toque abre a foto grande
-# e tirar a foto apaga o arquivo.
+# e tirar a foto apaga o arquivo. 2.161.0: o campo é Anexos (Escolher arquivo; Apagar pergunta antes).
 import os as _os
 RESOLVIA = _os.environ.get("E2E_RESOLVIA", "")
 import asyncio, json, os, struct, subprocess, time, shutil, zlib
@@ -54,7 +54,7 @@ async def main():
         ordem = await sheet.evaluate("(s) => [...s.querySelectorAll(':scope .field > .flabel, :scope label.field > .flabel')].map((l) => l.textContent.trim())")
         check(ordem[:2] == ["Fotos e mensagens", "Item"], f"em cima, antes do Item ({ordem[:3]})")
         bts = campo.locator(".photo-tiles .imp-tile")
-        check([t.strip() for t in await bts.all_inner_texts()] == ["Tirar foto", "Escolher fotos"], "Tirar foto e Escolher fotos")
+        check([t.strip() for t in await bts.all_inner_texts()] == ["Tirar foto", "Escolher arquivo"], "Tirar foto e Escolher arquivo")
         cx = await bts.evaluate_all("(bs) => bs.map((b) => { const r = b.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), Math.round(r.top), !!b.querySelector('svg'), b.scrollWidth > b.clientWidth + 1]; })")
         check(abs(cx[0][0] - cx[1][0]) <= 1 and cx[0][1] == cx[1][1] and cx[0][2] == cx[1][2] and all(c[3] for c in cx) and not any(c[4] for c in cx), f"os dois do mesmo tamanho, lado a lado, com ícone ({cx})")
         ia = await campo.locator(".imp-tiles").first.locator(".imp-tile").evaluate_all("(bs) => bs.map((b) => Math.round(b.getBoundingClientRect().height))")
@@ -69,10 +69,10 @@ async def main():
         async with pg.expect_file_chooser() as fc:
             await bts.nth(1).click()
         ch = await fc.value
-        check(ch.is_multiple(), "Escolher fotos aceita várias (fora do app do Android)")
+        check(ch.is_multiple(), "Escolher arquivo aceita várias (fora do app do Android)")
         await ch.set_files([FOTO1, FOTO2]); await pg.wait_for_timeout(1500)
-        check(await campo.locator(".photo img").count() == 2 and (await campo.locator(".photos-sub").inner_text()).upper().split() == ["ANEXAR", "NA", "TAREFA", "(2)"], "as duas fotos no bloco de cima, e a contagem na linha")
-        ok = await campo.locator(".photo img").evaluate_all("(is) => is.map((i) => i.complete && i.naturalWidth > 0)")
+        check(await campo.locator(".anexo img").count() == 2 and (await campo.locator(".photos-sub").inner_text()).upper().split() == ["ANEXAR", "NA", "TAREFA", "(2)"], "as duas fotos no bloco de cima, e a contagem na linha")
+        ok = await campo.locator(".anexo img").evaluate_all("(is) => is.map((i) => i.complete && i.naturalWidth > 0)")
         check(ok == [True, True], f"as fotos carregam do servidor ({ok})")
         fs = arquivos()
         check(len(fs) == 2 and all(os.path.getsize(f"{DATA}/fotos/{f}") < 400_000 for f in fs), f"guardadas em /data/fotos, já pequenas ({[(f, os.path.getsize(DATA + '/fotos/' + f)) for f in fs]})")
@@ -87,20 +87,23 @@ async def main():
         check(list(ph.get("todo.casa", {}).keys()) == ["arrumar o piso do banheiro"] and sorted(ph["todo.casa"]["arrumar o piso do banheiro"]) == fs, f"guardadas com a tarefa, pelo nome dela ({ph})")
         await a.evaluate("(el) => el._go('/lista/todo.casa')"); await pg.wait_for_timeout(700)
         linha = a.locator(".item", has_text="Arrumar o piso do banheiro")
-        check((await linha.locator(".tag.fotos").inner_text()).strip() == "2" and await linha.locator(".tag.fotos svg").count() == 1, "na lista, a tarefa mostra quantas fotos tem")
+        check((await linha.locator(".tag.fotos").inner_text()).strip() == "2" and await linha.locator(".tag.fotos svg").count() == 1 and await linha.locator(".tag.fotos").get_attribute("title") == "2 anexos", "na lista, a tarefa mostra quantos anexos tem")
         await linha.screenshot(path=f"{SP}/shots/rvf-linha.png")
         # ---- Editar: as fotos estão lá; um toque abre grande; tirar uma apaga o arquivo; renomear leva as fotos junto
         await linha.locator(".it-text").click(); await pg.wait_for_timeout(600)
-        check(await sheet.locator(".photos-field .photo img").count() == 2, "Editar item: as fotos da tarefa")
+        check(await sheet.locator(".photos-field .anexo img").count() == 2, "Editar item: as fotos da tarefa")
         ordem = await sheet.evaluate("(s) => [...s.querySelectorAll(':scope .field > .flabel, :scope label.field > .flabel')].map((l) => l.textContent.trim().replace(/\\s*\\(.*/, ''))")
-        check(ordem[:2] == ["Item", "Fotos"] and await sheet.locator(".imp-field").count() == 0, f"Editar item: as Fotos logo abaixo do Item, em cima ({ordem[:3]})")
+        check(ordem[:2] == ["Item", "Anexos"] and await sheet.locator(".imp-field").count() == 0, f"Editar item: os Anexos logo abaixo do Item, em cima ({ordem[:3]})")
         await sheet.locator(".photo-open").first.click(); await pg.wait_for_timeout(300)
         big = a.locator(".photo-view img")
         check(await big.count() == 1 and await big.evaluate("(i) => i.complete && i.naturalWidth > 0 && i.getBoundingClientRect().width <= innerWidth"), "um toque abre a foto grande, dentro da tela")
         await pg.screenshot(path=f"{SP}/shots/rvf-grande.png")
         await a.locator(".photo-view .photo-close").click(); await pg.wait_for_timeout(200)
         check(await a.locator(".photo-view").count() == 0 and await sheet.locator(".photos-field").count() == 1, "Fechar volta para a janela")
-        await sheet.locator(".photo-x").first.click(); await pg.wait_for_timeout(200)
+        # 2.161.0: Apagar pergunta antes; o anexo já salvo sai da tarefa na hora
+        await sheet.locator(".anexo").first.locator(".anexo-acts .perigo").click(); await pg.wait_for_timeout(200)
+        check(await sheet.locator(".anexo-confirma").count() == 1, "Apagar: a pergunta na própria linha")
+        await sheet.locator(".anexo-confirma .btn.danger").click(); await pg.wait_for_timeout(600)
         await sheet.locator("textarea").first.fill("Arrumar o piso do banheiro das visitas")
         await sheet.locator(".sheet-actions .btn.primary, .btn.primary").last.click(); await pg.wait_for_timeout(1800)
         ph = stored().get("photos", {}).get("todo.casa", {})

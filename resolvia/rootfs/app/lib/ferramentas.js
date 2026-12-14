@@ -325,6 +325,14 @@ export function toolList(on) {
       grava: true,
       apaga: true,
     },
+    {
+      // 2.161.0 (Anexos; o dono: «Pode fazer conforme todas suas sugestões»): só os nomes, nunca o conteúdo
+      nome: "anexos",
+      titulo: "Anexos de uma tarefa",
+      descricao: "Os anexos guardados numa tarefa (fotos e PDFs, como um boleto, um orçamento ou uma nota fiscal): o nome, o tipo, o tamanho e a data de cada um, na ordem da tela. Não lê o que está dentro.",
+      entrada: obj({ id: ID, lista: { ...LISTA, description: "A lista da tarefa, se o id for o nome." } }, ["id"]),
+      grava: false,
+    },
     ...(on.repeat
       ? [
           {
@@ -467,6 +475,7 @@ export class Ferramentas {
       opcoes: () => this.opcoes(on),
       mudar_opcoes: () => this.mudarOpcoes(a),
       tirar_fotos: () => this.tirarFotos(a),
+      anexos: () => this.anexos(a),
       apagar_repeticoes: () => this.apagarRepeticoes(on),
       fazer_backup: () => this.fazerBackup(),
       nova_lista: () => this.novaLista(a),
@@ -665,6 +674,28 @@ export class Ferramentas {
     if (!mud.length) throw err("Nada a mudar: mande ao menos uma opção. As de agora estão em resolvia_opcoes.");
     this.c.setApp(p);
     return `Opções mudadas: ${mud.join("; ")}.`;
+  }
+
+  /** 2.161.0: os nomes dos anexos de uma tarefa (o tipo, o tamanho e a data); o conteúdo, nunca. */
+  async anexos(a) {
+    const ymdLocal = (ms) => {
+      const d = new Date(ms);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    };
+    const lists = await this.lists();
+    const { list, item } = await this.findTask(lists, a);
+    const files = this.c.store.photosFor(list.id, item.summary);
+    const info = (f) => (this.c.anexoInfo ? this.c.anexoInfo(f) : {});
+    const kb = (n) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1).replace(".", ",")} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+    return {
+      tarefa: item.summary,
+      lista: list.name,
+      anexos: files.map((f, k) => {
+        const x = info(f);
+        const tipo = x.tipo || f.split(".").pop().toUpperCase();
+        return { numero: k + 1, nome: x.nome || (tipo === "PDF" ? `PDF ${k + 1}` : `Foto ${k + 1}`), tipo, tamanho: x.tam ? kb(x.tam) : "", em: x.em ? ymdLocal(x.em) : "" };
+      }),
+    };
   }
 
   async tirarFotos(a) {

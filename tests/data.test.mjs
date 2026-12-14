@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { snapshot, toCSV, backupZip, parseImport, Backups, MAX_BACKUPS, listVersions, readVersion, fileStamp, VERSION_RE } from "../resolvia/rootfs/app/lib/data.js";
+import { snapshot, toCSV, backupZip, parseImport, Backups, MAX_BACKUPS, listVersions, readVersion, fileStamp, VERSION_RE, tipoDoArquivo } from "../resolvia/rootfs/app/lib/data.js";
 import { makeZip, readZip } from "../resolvia/rootfs/app/lib/zip.js";
 import { Store } from "../resolvia/rootfs/app/lib/store.js";
 import { tmpDir, fakeLog, local } from "./_helpers.mjs";
@@ -101,7 +101,7 @@ describe("2.82.0: the photos of the tasks in the .zip", () => {
     const files = readZip(zip);
     assert.deepEqual(files.map((f) => f.name).slice(-2), [`fotos/${A}`, "LEIA-ME.txt"], "only the files of the app");
     assert.ok(files.find((f) => f.name === `fotos/${A}`).data.equals(JPG));
-    assert.match(files.at(-1).data.toString(), /a pasta fotos tem as fotos das tarefas/);
+    assert.match(files.at(-1).data.toString(), /a pasta fotos tem os anexos das tarefas \(as fotos e os PDFs\)/);
     const raw = parseImport(zip, "resolvia.zip");
     assert.deepEqual(raw, snap, "the data as before");
     assert.deepEqual(raw.fotos_do_zip.map((f) => [f.name, f.data.equals(JPG)]), [[A, true]]);
@@ -110,6 +110,29 @@ describe("2.82.0: the photos of the tasks in the .zip", () => {
     const torto = makeZip([{ name: "resolvia.json", data: JSON.stringify(snap) }, { name: `fotos/${A}`, data: Buffer.from("isto não é foto") }, { name: "fotos/outra.jpg", data: JPG }]);
     assert.equal(parseImport(torto, "x.zip").fotos_do_zip, undefined);
     assert.equal(parseImport(Buffer.from(JSON.stringify(snap)), "x.json").fotos_do_zip, undefined, "a .json has no photos");
+  });
+});
+
+// 2.161.0 (Anexos): the PDFs and the PNGs ride along in the folder fotos; each one checked by its first bytes
+describe("2.161.0: the attachments (PDF, PNG) in the .zip", () => {
+  const PDF = Buffer.from("%PDF-1.4\n% documento inventado: Conta de luz do Banco Sol\n%%EOF\n");
+  const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(40)]);
+  const P = "0123456789abcdef.pdf";
+  const N = "fedcba9876543210.png";
+  it("the kind by the first bytes", () => {
+    assert.deepEqual([PDF, PNG, Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from("isto não é nada"), Buffer.from("ab"), "texto"].map(tipoDoArquivo), ["pdf", "png", "jpg", null, null, null]);
+  });
+  it("go and come back; a PDF named .png, or a text named .pdf, is left out; the names of the attachments go in the data", () => {
+    const store = new Store(tmpDir(), fakeLog());
+    store.setPhotos("todo.casa", "Pagar a luz", [P, N]);
+    store.setAnexoMeta(P, { nome: "conta-de-luz.pdf", em: 1_800_000_000_000 });
+    const snap = snapshot(store, [], "2.161.0");
+    assert.deepEqual(snap.anexos, { [P]: { nome: "conta-de-luz.pdf", em: 1_800_000_000_000 } });
+    const zip = backupZip(snap, "2.161.0", [{ name: P, data: PDF }, { name: N, data: PNG }]);
+    assert.deepEqual(readZip(zip).map((f) => f.name).filter((n) => n.startsWith("fotos/")), [`fotos/${P}`, `fotos/${N}`]);
+    assert.deepEqual(parseImport(zip, "r.zip").fotos_do_zip.map((f) => f.name), [P, N]);
+    const torto = makeZip([{ name: "resolvia.json", data: JSON.stringify(snap) }, { name: `fotos/${N}`, data: PDF }, { name: `fotos/${P}`, data: Buffer.from("não é PDF") }]);
+    assert.equal(parseImport(torto, "x.zip").fotos_do_zip, undefined);
   });
 });
 

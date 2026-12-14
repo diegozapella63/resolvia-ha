@@ -218,7 +218,8 @@ function cleanDues(raw) {
 }
 
 // 2.81.0: the photos of a task: the files kept in /data/fotos ("3f9c…a1.jpg"), up to MAX_PHOTOS for each task
-export const PHOTO_RE = /^[a-f0-9]{16}\.jpg$/;
+// 2.161.0 (Anexos): also a PNG or a PDF, on the same map ("3f9c…a1.pdf")
+export const PHOTO_RE = /^[a-f0-9]{16}\.(?:jpg|png|pdf)$/;
 export const MAX_PHOTOS = 6;
 export function photoList(v) {
   const out = [];
@@ -242,6 +243,32 @@ function cleanPhotos(raw) {
   return out;
 }
 
+/** 2.161.0: the name the person's file had ("boleto.pdf"), only for the screen: never in a path. No control characters. */
+export function anexoNome(v) {
+  return typeof v === "string"
+    ? v
+        .replace(/[\u0000-\u001f\u007f<>"\\/|?*:]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 120)
+    : "";
+}
+
+/** 2.161.0: {file: {nome, em}} of the attachments in use (the file names of photos, the ms it came in). */
+function cleanAnexos(raw, photos) {
+  const out = {};
+  if (!isObj(raw)) return out;
+  const used = new Set();
+  for (const map of Object.values(photos)) for (const list of Object.values(map)) for (const f of list) used.add(f);
+  for (const [f, v] of Object.entries(raw)) {
+    if (!PHOTO_RE.test(f) || !used.has(f) || !isObj(v)) continue;
+    const nome = anexoNome(v.nome);
+    const em = Number.isFinite(v.em) && v.em > 0 ? Math.round(v.em) : null;
+    if (nome || em) out[f] = { ...(nome ? { nome } : {}), ...(em ? { em } : {}) };
+  }
+  return out;
+}
+
 /** {todo.x: {task key: true | "who"}}: the tasks done by someone from outside (a professional, a store). */
 function cleanExternal(raw) {
   const out = {};
@@ -260,7 +287,7 @@ function cleanExternal(raw) {
 
 /** The file contents, checked. Strict (imports) also validates every preference. */
 export function normalize(raw, strict = false) {
-  const data = { version: 1, prefs: { lists: {}, app: {} }, rules: {}, points: {}, rooms: {}, equips: {}, ext: {}, photos: {}, dues: {} };
+  const data = { version: 1, prefs: { lists: {}, app: {} }, rules: {}, points: {}, rooms: {}, equips: {}, ext: {}, photos: {}, anexos: {}, dues: {} };
   if (!isObj(raw)) return data;
   if (isObj(raw.prefs)) {
     if (isObj(raw.prefs.lists)) {
@@ -309,6 +336,7 @@ export function normalize(raw, strict = false) {
   data.rooms = cleanLinks(raw.rooms); // {todo.x: {task key: room id | [room ids]}}
   data.ext = cleanExternal(raw.ext); // {todo.x: {task key: true | "who"}}: Serviço externo
   data.photos = cleanPhotos(raw.photos); // 2.81.0: {todo.x: {task key: ["file.jpg"]}}
+  data.anexos = cleanAnexos(raw.anexos, data.photos); // 2.161.0: {file: {nome, em}}
   data.equips = cleanLinks(raw.equips); // {todo.x: {task key: item id | [item ids] of the InventarIA}}
   data.dues = cleanDues(raw.dues); // {todo.x: {task key: deadline}}: the lists without dates (2.58.0)
   // the day each daily alert went out ({prazos: "YYYY-MM-DD"}), so it goes once a day even after a restart
@@ -425,7 +453,7 @@ export class Store {
       err.code = "no_copy";
       throw err;
     }
-    this.data = { ...this.data, rules: {}, points: {}, rooms: {}, equips: {}, ext: {}, dues: {}, photos: {} };
+    this.data = { ...this.data, rules: {}, points: {}, rooms: {}, equips: {}, ext: {}, dues: {}, photos: {}, anexos: {} };
     this.flush({ version: false });
     return out;
   }
@@ -544,9 +572,30 @@ export class Store {
     if (Object.keys(map).length) all[entityId] = map;
     else delete all[entityId];
     this.data.photos = all;
-    this.save();
     const used = this.photosInUse();
-    return before.filter((f) => !used.has(f));
+    const left = before.filter((f) => !used.has(f));
+    // 2.161.0: the name of an attachment that left goes with it
+    if (left.some((f) => this.anexos[f])) this.data.anexos = Object.fromEntries(Object.entries(this.anexos).filter(([f]) => !left.includes(f)));
+    this.save();
+    return left;
+  }
+
+  // ---- 2.161.0: Anexos: the name the file had and when it came (the file itself is in /data/fotos)
+  get anexos() {
+    return this.data.anexos || {};
+  }
+
+  /** {nome, em} of an attachment ({} when the app has nothing of it: a photo of before 2.161.0). */
+  anexoMeta(file) {
+    return this.anexos[file] || {};
+  }
+
+  /** Keeps the name and the time of a file that has just come (it may not be in a task yet: the form saves later). */
+  setAnexoMeta(file, { nome = "", em = Date.now() } = {}) {
+    if (!PHOTO_RE.test(String(file))) return;
+    const n = anexoNome(nome);
+    this.data.anexos = { ...this.anexos, [file]: { ...(n ? { nome: n } : {}), em } };
+    this.save();
   }
 
   get rooms() {

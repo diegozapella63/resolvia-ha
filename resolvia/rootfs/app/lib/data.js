@@ -42,6 +42,7 @@ export function snapshot(store, lists, version) {
     equips: store.data.equips || {},
     ext: store.data.ext || {},
     photos: store.data.photos || {}, // 2.81.0: which photos are of which task (the files stay in /data/fotos)
+    anexos: store.data.anexos || {}, // 2.161.0: the name each attachment had and when it came
     dues: store.data.dues || {},
     lists: lists.map((l) => ({
       entity_id: l.entity_id,
@@ -89,7 +90,16 @@ const safeName = (name) =>
     .slice(0, 60) || "Lista";
 
 // 2.82.0: the photos of the tasks go in the .zip (the folder fotos) and come back on Importar and Restaurar
-const PHOTO_FILE = /^fotos\/([a-f0-9]{16}\.jpg)$/;
+// 2.161.0 (Anexos): the PNGs and the PDFs too, in the same folder; each one checked by what it is (not by the name)
+const PHOTO_FILE = /^fotos\/([a-f0-9]{16}\.(jpg|png|pdf))$/;
+/** The kind of a file by its first bytes: "jpg", "png", "pdf" or null. */
+export function tipoDoArquivo(d) {
+  if (!Buffer.isBuffer(d) || d.length < 4) return null;
+  if (d[0] === 0xff && d[1] === 0xd8) return "jpg";
+  if (d[0] === 0x89 && d[1] === 0x50 && d[2] === 0x4e && d[3] === 0x47 && d[4] === 0x0d && d[5] === 0x0a && d[6] === 0x1a && d[7] === 0x0a) return "png";
+  if (d.subarray(0, 5).toString("latin1") === "%PDF-") return "pdf";
+  return null;
+}
 
 export function backupZip(snap, version, photos = []) {
   const files = [
@@ -110,7 +120,7 @@ export function backupZip(snap, version, photos = []) {
       `Backup do ResolvIA ${version} criado em ${dateTime(Date.now())}.\n` +
       "resolvia.json tem tudo: as listas com os itens (prazo, notas, concluídos), os nomes, cores e ícones\n" +
       "das listas e as tarefas que se repetem; resolvia.csv abre no Excel; a pasta listas tem um arquivo de texto por lista;\n" +
-      "a pasta fotos tem as fotos das tarefas.\n" +
+      "a pasta fotos tem os anexos das tarefas (as fotos e os PDFs).\n" +
       "Para restaurar: Mais > Configurações > Dados > Importar, e escolha este .zip. Os itens que faltarem voltam para as listas.\n",
   });
   return makeZip(files);
@@ -126,7 +136,7 @@ export function parseImport(buf, fileName = "") {
     const entry = entries.find((e) => path.basename(e.name) === "resolvia.json") || entries.find((e) => /\.json$/i.test(e.name));
     if (!entry) throw Object.assign(new Error("O .zip não tem o arquivo resolvia.json."), { code: "invalid_format" });
     text = entry.data.toString("utf8");
-    fotos = entries.map((e) => [PHOTO_FILE.exec(e.name), e.data]).filter(([m, d]) => m && d.length > 3 && d[0] === 0xff && d[1] === 0xd8).map(([m, d]) => ({ name: m[1], data: d }));
+    fotos = entries.map((e) => [PHOTO_FILE.exec(e.name), e.data]).filter(([m, d]) => m && tipoDoArquivo(d) === m[2]).map(([m, d]) => ({ name: m[1], data: d }));
   } else {
     text = buf.toString("utf8");
   }

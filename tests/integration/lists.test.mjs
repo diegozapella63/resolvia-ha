@@ -273,7 +273,7 @@ describe("repetitions", () => {
     assert.notEqual(a.file, b.file);
     const bad = await up(Buffer.from("isto não é uma foto, é um texto comprido o bastante para passar do tamanho mínimo que o servidor aceita de um arquivo"));
     assert.deepEqual([bad[0], bad[1].code], [422, "invalid_format"]);
-    assert.equal((await up(Buffer.alloc(5 * 1024 * 1024, 1)))[0], 413, "too big");
+    assert.equal((await up(Buffer.alloc(16 * 1024 * 1024, 1)))[0], 413, "too big (2.161.0: 15 MB)");
     let res = await fetch(`${stack.appUrl}/api/photo/${a.file}`);
     assert.deepEqual([res.status, res.headers.get("content-type"), Buffer.from(await res.arrayBuffer()).equals(jpg)], [200, "image/jpeg", true]);
     assert.equal((await fetch(`${stack.appUrl}/api/photo/${a.file}`, { method: "HEAD" })).status, 200);

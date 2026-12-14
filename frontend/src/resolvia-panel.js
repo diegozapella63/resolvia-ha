@@ -2350,6 +2350,8 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
       extOrig: this._externalRaw(list.id, item.summary),
       photos: this._photosOf(list.id, item.summary),
       photosOrig: this._photosOf(list.id, item.summary),
+      // 2.161.0: where the saved attachments are (Apagar takes one out of the task right away)
+      photosAt: { list: list.id, summary: item.summary },
     });
     this._loadPoints();
   }

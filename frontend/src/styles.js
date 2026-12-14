@@ -3802,6 +3802,128 @@ export const styles = css`
     width: 16px;
     height: 16px;
   }
+  /* 2.161.0: Anexos: cada anexo numa linha (a foto pequena ou o PDF, o nome, tipo · tamanho · data e o que fazer) */
+  .anexo-list {
+    display: grid;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .anexo {
+    display: grid;
+    grid-template-columns: 56px minmax(0, 1fr);
+    gap: 4px 12px;
+    align-items: center;
+    padding: 8px;
+    border: 1px solid var(--rv-line);
+    border-radius: 14px;
+    background: var(--rv-surface);
+  }
+  .anexo.busy {
+    grid-template-columns: auto 1fr;
+    color: var(--rv-muted);
+    min-height: 40px;
+  }
+  .anexo-thumb {
+    width: 56px;
+    height: 56px;
+    border-radius: 10px;
+    overflow: hidden;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    background: var(--rv-bg);
+    border: 1px solid var(--rv-line);
+    color: var(--rv-text-2);
+  }
+  .anexo-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .anexo-thumb.pdf .i {
+    width: 26px;
+    height: 26px;
+  }
+  .anexo-txt {
+    display: grid;
+    min-width: 0;
+    gap: 2px;
+  }
+  .anexo-nome {
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .anexo-meta,
+  .anexo-nb {
+    font-size: 13px;
+    color: var(--rv-muted);
+  }
+  .anexo-nb.erro {
+    color: var(--rv-late-ink);
+  }
+  .anexo-acts,
+  .anexo-confirma,
+  .anexo-sug {
+    grid-column: 1 / -1;
+  }
+  .anexo-acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 14px;
+  }
+  .anexo-acts .text-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 40px;
+    text-decoration: none;
+  }
+  .anexo-acts .text-btn .i {
+    width: 18px;
+    height: 18px;
+  }
+  .anexo-confirma,
+  .anexo-sug {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 10px;
+    border-radius: 10px;
+    background: var(--rv-bg);
+  }
+  .anexo-confirma > span {
+    flex: 1 1 100%;
+  }
+  .anexo-sug {
+    display: grid;
+  }
+  .anexo-sug-t {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 600;
+  }
+  .anexo-sug-t .i {
+    width: 18px;
+    height: 18px;
+  }
+  .anexo-sug-l {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .anexo-sug-l > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .anexo-sug > .text-btn {
+    justify-self: start;
+  }
   .photo-view {
     position: fixed;
     inset: 0;

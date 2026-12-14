@@ -189,6 +189,15 @@ Com **Usar equipamentos** ligado (InventarIA 1.15.0 ou mais novo), cada tarefa p
 
 **Fotos**: no Novo item, o bloco de cima (**Fotos e mensagens**) tem duas linhas: **Ler com a IA** (a IA lê a mensagem ou a foto e separa os itens) e **Anexar na tarefa**, com **Tirar foto** (a câmera do app, a mesma do Digitalizar com IA) e **Escolher fotos** (a galeria; no app do Home Assistant no Android, uma de cada vez), só para guardar a foto com a tarefa, até 6. No Editar item, as Fotos ficam logo abaixo do Item. A tela diminui cada foto antes de guardar. Na lista, a tarefa mostra quantas fotos tem; na janela, um toque na foto abre ela grande e o ✕ tira. As fotos ficam no Home Assistant (em `/data/fotos`, dentro do backup dele) e acompanham a tarefa ao renomear ou mover. Elas vão no .zip do Exportar e do Backup (a pasta fotos) e voltam no Importar e no Restaurar; não vão para a IA. Pelo CorrerIA (1.17.0), uma foto mandada no WhatsApp ou na Conversa dele com um pedido como "põe na tarefa do piso" também fica guardada na tarefa. Desde a 2.141.0, criar ou mudar uma tarefa pelo CorrerIA com fotos na mensagem («cadastra a tarefa trocar a lâmpada», com a foto) guarda as fotos na tarefa, até 6. O Colar mensagem abre por cima do Novo item; o Escolher fotos ou PDF e o Digitalizar com IA abrem a galeria e a câmera direto, e o que a IA leu aparece por cima do Novo item. O Voltar, o X e a seta voltam para ele. No Ler com IA, o Voltar do Colar mensagem e das fotos volta para as opções.
 
+**Anexos** (2.161.0): o campo Fotos virou **Anexos**: as fotos e os PDFs de uma tarefa (um boleto, uma guia, uma conta, um orçamento, um manual, uma nota fiscal, o último comprovante de uma tarefa que se repete), até 6 por tarefa e 15 MB cada. **Tirar foto** abre a câmera; **Escolher arquivo**, uma foto ou um PDF. A foto fica menor antes de ir; o PDF vai como está. O app confere o que o arquivo é pelo começo dele (PDF, JPG ou PNG), não pelo nome. Cada anexo mostra o nome que o arquivo tinha, o tipo, o tamanho e a data, com:
+
+- **Baixar**: o arquivo com o nome que tinha;
+- **Apagar**: pergunta antes; um anexo já salvo sai da tarefa na hora;
+- **Ler com a IA** (só com **Usar IA** ligado): a IA lê o anexo e sugere o **Item** e o **Prazo** (o vencimento de um boleto ou de uma guia, com **Controlar prazos** ligado); cada sugestão tem o seu **Usar**, e nada muda sem ele (e sem o Salvar). Com o prazo, os avisos de sempre lembram. A IA não devolve número de série, IMEI, telefone, CPF, cartão, conta de banco nem a linha digitável, e o app tira de novo o que vier assim;
+- **Mandar ao Gemini Notebook** (só com o CorrerIA ligado aqui e conectado ao Gemini Notebook lá, e com o anexo já salvo): uma cópia vai para `share/resolvia/notebook/entrada` e o CorrerIA manda; embaixo do nome aparece como foi (**Na fila do CorrerIA**, **Enviado ao Gemini Notebook em 13/12** ou o erro).
+
+Os anexos ficam no mesmo lugar das fotos (`/data/fotos`, com o nome que o arquivo tinha guardado à parte, nunca no caminho), vão no .zip do Exportar e do Backup (a pasta fotos) e voltam no Importar e no Restaurar. Um anexo que nenhuma tarefa usa sai na hora em que é tirado; o que sobrou de uma janela fechada sem salvar sai depois de 30 dias. As listas, os responsáveis, os pontos, os cartões do Agora e o histórico não têm anexos. O CorrerIA vê só os nomes (a ferramenta **anexos**), nunca o conteúdo; para ler um arquivo, a pessoa manda na conversa.
+
 **Nenhum, Casa ou Bens**: quando o InventarIA tem a área **Bens** (casa, terreno, carro: o que fica fora de casa) e **Usar bens** está ligado aqui (em **Integrações › InventarIA**; desligado de início, e preso, dizendo por quê, se o InventarIA não usa bens), o item pergunta primeiro onde (o Usar bens também liga sozinho, sem os cômodos e os equipamentos: aí o item tem só **Nenhum** ou **Bens**). **Nenhum** (onde um item novo começa) não mostra cômodo nem equipamento; **Casa** mostra os cômodos da casa e os equipamentos dela; **Bens** mostra os bens (**Bem**) e a tarefa fica na área Bens (sem cômodo para escolher). O Bens não aparece como um cômodo da lista, nem no **Todos**. A tarefa de um bem abre em Bens. O CronologIA (1.76.0 ou mais novo) faz o mesmo no **Adicionar › Tarefa**.
 
 No **InventarIA** (1.48.0 ou mais novo), a ficha de cada item mostra as tarefas abertas ligadas a ele e cria uma nova (**Nova tarefa**), já ligada ao item: as listas aparecem como aqui (os mesmos nomes e cores, sem as desmarcadas em Mais › Listas) e o prazo só é pedido com **Controlar prazos** ligado e numa lista que aceita data.
@@ -230,7 +239,7 @@ Pelo CorrerIA dá para:
 - ver quantas tarefas abertas **cada pessoa** tem (pelo De quem é das listas; as de todos contam como da casa), com as atrasadas e as de hoje;
 - ver o **Comece por aqui** do Agora (as tarefas que a IA escolheu, com o porquê) ou pedir para a IA escolher de novo;
 - ver e mudar as **opções** (controlar prazos, pontos, repetição, cômodos, equipamentos, bens, de quem é, serviços externos, notas, a exibição, os sensores e o aviso do que vence hoje, com o horário e quem recebe);
-- tirar fotos de uma tarefa, apagar todas as repetições e **fazer um backup** na pasta share;
+- tirar fotos de uma tarefa, ver os nomes dos **anexos** de uma tarefa (2.161.0; só os nomes, nunca o que está dentro), apagar todas as repetições e **fazer um backup** na pasta share;
 - criar uma **lista** nova (uma Lista de tarefas local no Home Assistant, com a cor) e **personalizar** uma lista (o nome no app, a cor, de quem é e se fica ativa).
 
 Ao concluir uma tarefa que vale pontos, eles vão para quem está falando (a pessoa do Home Assistant ligada ao placar do CronologIA) ou para quem a pessoa disser; sem saber quem foi, o CorrerIA pergunta. As manutenções e rotinas do CronologIA se concluem por aqui, mas se editam lá.
@@ -247,6 +256,7 @@ O cartão mostra quem usou por último (**Claude usou hoje às 09:41**). Desliga
 | `pontos` | **Usar recompensas** (Integrações › recompensas do CronologIA) |
 | `responsaveis` | **De quem é** (Opções › Exibição) |
 | `ia` | **Usar IA** (Integrações › IA) |
+| `anexos` | Os **Anexos** das tarefas (2.161.0; sem opção: sempre ligado) |
 
 As ferramentas seguem as mesmas opções: o que está desligado não aparece na lista nem nas descrições.
 

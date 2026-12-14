@@ -171,7 +171,7 @@ const PLACAR = { placar: { ativo: true, periodo: "quinzena", participantes: ["An
 describe("ferramentas: the list", () => {
   it("everything on: 8 tools, the reads first, apagar marked", () => {
     const t = toolList(ON);
-    assert.deepEqual(t.map((x) => x.nome), ["resumo", "tarefas", "repeticoes", "pontos", "criar_tarefa", "editar_tarefa", "concluir_tarefa", "apagar_tarefa", "anexar_foto", "ler_arquivo", "comece_por_aqui", "nova_lista", "editar_lista", "alterar_tarefas", "apagar_tarefas", "relatorio", "opcoes", "mudar_opcoes", "tirar_fotos", "apagar_repeticoes", "fazer_backup", "agora", "indicadores", "por_pessoa"]);
+    assert.deepEqual(t.map((x) => x.nome), ["resumo", "tarefas", "repeticoes", "pontos", "criar_tarefa", "editar_tarefa", "concluir_tarefa", "apagar_tarefa", "anexar_foto", "ler_arquivo", "comece_por_aqui", "nova_lista", "editar_lista", "alterar_tarefas", "apagar_tarefas", "relatorio", "opcoes", "mudar_opcoes", "tirar_fotos", "anexos", "apagar_repeticoes", "fazer_backup", "agora", "indicadores", "por_pessoa"]);
     for (const x of t) {
       assert.match(x.nome, /^[a-z0-9_]{1,40}$/);
       assert.ok(x.titulo && x.descricao);
@@ -179,7 +179,7 @@ describe("ferramentas: the list", () => {
       assert.equal(x.entrada.additionalProperties, false);
       assert.equal(typeof x.grava, "boolean");
       assert.equal(x.apaga, ["apagar_tarefa", "apagar_tarefas", "tirar_fotos", "apagar_repeticoes"].includes(x.nome));
-      assert.equal(x.grava, !["resumo", "tarefas", "repeticoes", "pontos", "ler_arquivo", "comece_por_aqui", "relatorio", "opcoes", "agora", "indicadores", "por_pessoa"].includes(x.nome));
+      assert.equal(x.grava, !["resumo", "tarefas", "repeticoes", "pontos", "ler_arquivo", "comece_por_aqui", "relatorio", "opcoes", "agora", "indicadores", "por_pessoa", "anexos"].includes(x.nome));
     }
     assert.deepEqual(Object.keys(t[4].entrada.properties), ["lista", "texto", "prazo", "horario", "notas", "repetir_dias", "repetir_semana", "repetir_dia_mes", "repetir_dias_uteis", "pontos", "comodos", "equipamentos", "externo"]);
     assert.deepEqual(t[4].entrada.required, ["lista", "texto"]);
@@ -189,12 +189,12 @@ describe("ferramentas: the list", () => {
   });
   it("only what is on: no points, no repetition, no rooms", () => {
     const t = toolList(OFF);
-    assert.deepEqual(t.map((x) => x.nome), ["resumo", "tarefas", "criar_tarefa", "editar_tarefa", "concluir_tarefa", "apagar_tarefa", "anexar_foto", "ler_arquivo", "comece_por_aqui", "nova_lista", "editar_lista", "alterar_tarefas", "apagar_tarefas", "relatorio", "opcoes", "mudar_opcoes", "tirar_fotos", "fazer_backup", "agora", "indicadores", "por_pessoa"]);
+    assert.deepEqual(t.map((x) => x.nome), ["resumo", "tarefas", "criar_tarefa", "editar_tarefa", "concluir_tarefa", "apagar_tarefa", "anexar_foto", "ler_arquivo", "comece_por_aqui", "nova_lista", "editar_lista", "alterar_tarefas", "apagar_tarefas", "relatorio", "opcoes", "mudar_opcoes", "tirar_fotos", "anexos", "fazer_backup", "agora", "indicadores", "por_pessoa"]);
     assert.deepEqual(Object.keys(t[2].entrada.properties), ["lista", "texto", "notas"]);
     assert.deepEqual(Object.keys(t[3].entrada.properties), ["id", "lista", "texto", "notas", "mover_para"]);
     assert.deepEqual(Object.keys(t[4].entrada.properties), ["id", "lista", "concluida"]);
     assert.deepEqual(Object.keys(t[1].entrada.properties), ["lista", "busca", "situacao", "na_lista_ha_dias", "limite"]);
-    assert.equal(setup({ on: OFF }).tools.lista().length, 21);
+    assert.equal(setup({ on: OFF }).tools.lista().length, 22);
     assert.deepEqual(Object.keys(t[10].entrada.properties), ["lista", "nome", "cor", "ativa"], "sem De quem é: sem de_quem");
     assert.ok("de_quem" in toolList({ ...OFF, owners: true })[10].entrada.properties);
   });
@@ -928,6 +928,25 @@ describe("2.101.0: what only the screen did", () => {
     await setup().fails("comece_por_aqui", { de_novo: true }, /não está disponível/);
     const vazia = setup({ lists: [{ id: "todo.x", name: "X", features: ALL, items: [] }], extras: { runSuggest: async () => ({}) } });
     assert.match(await vazia.run("comece_por_aqui", { de_novo: true }), /Nenhuma tarefa pendente/);
+  });
+  // 2.161.0 (Anexos; o dono: «Pode fazer conforme todas suas sugestões»): só os nomes, nunca o conteúdo
+  it("2.161.0: anexos: the name, the type, the size and the date of each one; without the app's info, the type of the file", async () => {
+    const info = { "aaaaaaaaaaaaaaaa.pdf": { nome: "conta-de-luz.pdf", tipo: "PDF", tam: 2.5 * 1024 * 1024, em: new Date(2026, 11, 13, 9).getTime() }, "bbbbbbbbbbbbbbbb.jpg": { nome: "", tipo: "JPG", tam: 300, em: 0 } };
+    const s = setup({ extras: { anexoInfo: (f) => info[f] || {} } });
+    s.store.setPhotos("todo.casa", "Passar pano", ["aaaaaaaaaaaaaaaa.pdf", "bbbbbbbbbbbbbbbb.jpg", "cccccccccccccccc.png"]);
+    assert.deepEqual(await s.run("anexos", { id: "todo.casa:u5" }), {
+      tarefa: "Passar pano",
+      lista: "Casa",
+      anexos: [
+        { numero: 1, nome: "conta-de-luz.pdf", tipo: "PDF", tamanho: "2,5 MB", em: "2026-12-13" },
+        { numero: 2, nome: "Foto 2", tipo: "JPG", tamanho: "1 KB", em: "" },
+        { numero: 3, nome: "Foto 3", tipo: "PNG", tamanho: "", em: "" },
+      ],
+    });
+    const sem = setup();
+    sem.store.setPhotos("todo.casa", "Passar pano", ["aaaaaaaaaaaaaaaa.pdf"]);
+    assert.deepEqual((await sem.run("anexos", { id: "Passar pano" })).anexos, [{ numero: 1, nome: "PDF 1", tipo: "PDF", tamanho: "", em: "" }]);
+    assert.deepEqual((await sem.run("anexos", { id: "todo.casa:u1" })).anexos, []);
   });
   it("tirar_fotos, apagar_repeticoes e fazer_backup", async () => {
     const setPhotos = [];

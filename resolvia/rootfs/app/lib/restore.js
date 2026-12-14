@@ -143,7 +143,8 @@ export class Restore {
       const t = to(id);
       if (!photos[t] || id === t) photos[t] = m;
     }
-    this.store.replaceAll({ prefs: { lists, app }, rules, points, rooms, equips, ext, dues, photos }, reason);
+    // 2.161.0: the name of each attachment (by file, the same in any house)
+    this.store.replaceAll({ prefs: { lists, app }, rules, points, rooms, equips, ext, dues, photos, anexos: isObj(raw.anexos) ? raw.anexos : {} }, reason);
 
     // Repeating tasks whose item isn't here (yet) bind again by name.
     for (const r of Object.values(this.store.rules)) {

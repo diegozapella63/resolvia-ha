@@ -29,7 +29,8 @@ import { Restore } from "./lib/restore.js";
 import { Placar, ChavesDadas } from "./lib/placar.js";
 import { Inventario } from "./lib/inventario.js";
 import { Voice, readRaw, MAX_VOICE_BYTES } from "./lib/voice.js";
-import { snapshot, toCSV, backupZip, parseImport, Backups, listVersions, readVersion, fileStamp } from "./lib/data.js";
+import { snapshot, toCSV, backupZip, parseImport, Backups, listVersions, readVersion, fileStamp, tipoDoArquivo } from "./lib/data.js";
+import { Notebook } from "./lib/notebook.js";
 import { DueAlert, ingressUrl } from "./lib/duealert.js";
 import { Correria, ROTA as ROTA_CORRERIA, lembrarTela, telaGuardada } from "./lib/correria.js";
 import { Ferramentas, INSTRUCOES } from "./lib/ferramentas.js";
@@ -62,8 +63,13 @@ if (!TOKEN) {
 
 const store = new Store(DATA_DIR, log);
 // 2.81.0: the photos of the tasks (taken or chosen in the item sheet), one JPEG each
+// 2.161.0 (Anexos; o dono: «Pode fazer conforme todas suas sugestões»): also a PNG or a PDF, up to 15 MB each, in the
+// same folder and on the same map (data.photos); the name the file had and when it came, in data.anexos
 const PHOTO_DIR = path.join(DATA_DIR, "fotos");
-const MAX_PHOTO = 4 * 1024 * 1024;
+const MAX_PHOTO = 15 * 1024 * 1024;
+const ANEXO_TIPO = { jpg: "image/jpeg", png: "image/png", pdf: "application/pdf" };
+// 2.161.0: Mandar ao Gemini Notebook (lib/notebook.js): a cópia do anexo na pasta de entrada do share, para o CorrerIA
+const notebook = new Notebook({ shareRoot: SHARE_DIR, appDir: path.join(SHARE_DIR, "resolvia"), dataDir: DATA_DIR, log });
 /** The files that no task has any more: out. Ao iniciar, só os parados há 30 dias (uma versão anterior restaurada pode
  * querer a foto de volta); os que a pessoa tirou da tarefa, na hora. */
 function sweepPhotos(files = null) {
@@ -74,6 +80,7 @@ function sweepPhotos(files = null) {
       const full = path.join(PHOTO_DIR, f);
       if (!files && Date.now() - fs.statSync(full).mtimeMs < 30 * 86400000) continue;
       fs.rmSync(full, { force: true });
+      notebook.esquecer([f]);
     }
   } catch (err) {
     log.warn(`Fotos: ${err.message}`);
@@ -342,7 +349,11 @@ const taskSensors = new TaskSensors({ rest: HA_REST, token: TOKEN, log, enabled:
 // the Gemini read and change the lists through the tools (lib/ferramentas.js), with the key of share/resolvia/correria.json
 const correriaOn = () => store.prefs.app.correria_on === true;
 /** O recursos do correria.json: cada recurso do app e se está ligado. */
-const recursosLigados = () => ({ prazos: store.prefs.app.due_off !== true, pontos: store.prefs.app.points_on === true, responsaveis: store.prefs.app.owners_on === true, ia: store.prefs.app.ai_off !== true });
+// 2.161.0: anexos (sem opção para desligar: sempre)
+const recursosLigados = () => ({ prazos: store.prefs.app.due_off !== true, pontos: store.prefs.app.points_on === true, responsaveis: store.prefs.app.owners_on === true, ia: store.prefs.app.ai_off !== true, anexos: true });
+// 2.161.0: o Mandar ao Gemini Notebook aparece só com o CorrerIA ligado aqui e conectado ao Gemini Notebook lá
+const nbOn = () => correriaOn() && notebook.conectado();
+const notebookTela = () => notebook.paraTela(store.photosInUse(), nbOn());
 // as lembranças da casa (do CorrerIA) vão para a IA daqui, só com a opção CorrerIA ligada
 // 1 memória só, da casa, de todos os apps da família: na pasta share do Home Assistant, fora da pasta de cada app
 const MEMORIA_ARQ = process.env.MEMORIA_IA_ARQ || path.join(SHARE_DIR, "familia", "memoria_ia.json");
@@ -513,6 +524,7 @@ const ferramentas = new Ferramentas({
     return file;
   },
   lists: toolLists,
+  anexoInfo: (f) => anexoInfo(f), // 2.161.0: the name, type, size and date of an attachment, for resolvia_anexos
   items: async (id) => (await appSend({ type: "todo/item/list", entity_id: id })).items,
   call: (service, data, entityId) => appSend({ type: "call_service", domain: "todo", service, service_data: data, target: { entity_id: [entityId] } }),
   store,
@@ -1130,8 +1142,50 @@ class Session {
       }
 
       // ---- 2.81.0: the photos of a task ({photos: {todo.x: {task key: ["file.jpg"]}}})
+      // 2.161.0: info, what the screen shows of each attachment; notebook, the Mandar ao Gemini Notebook
       case "resolvia/photos/get":
-        return this.result(id, { photos: store.photos });
+        return this.result(id, { photos: store.photos, info: anexosInfo(), notebook: notebookTela() });
+
+      // 2.161.0: Apagar of an attachment that is in no task yet (Novo item): the file goes now
+      case "resolvia/anexos/apagar": {
+        const file = String(msg.file || "");
+        if (!PHOTO_RE.test(file)) return this.error(id, "not_found", "Esse anexo não existe.");
+        if (!store.photosInUse().has(file)) sweepPhotos([file]);
+        return this.result(id, null);
+      }
+
+      // 2.161.0: Ler com a IA um anexo guardado: sugestões do nome e do prazo, que a pessoa confirma uma por uma
+      case "resolvia/anexos/ler": {
+        if (store.prefs.app.ai_off) return this.error(id, "ai_off", "A IA está desligada em Mais › Configurações › Integrações");
+        const file = String(msg.file || "");
+        let data;
+        try {
+          data = PHOTO_RE.test(file) ? fs.readFileSync(path.join(PHOTO_DIR, file)) : null;
+        } catch (e) {
+          data = null;
+        }
+        if (!data) return this.error(id, "not_found", "Esse anexo não existe mais.");
+        const out = await ai.lerAnexo({ mime: ANEXO_TIPO[path.extname(file).slice(1)], data });
+        if (store.prefs.app.due_off === true) delete out.sugestoes.prazo;
+        return this.result(id, out);
+      }
+
+      // 2.161.0: Mandar ao Gemini Notebook (só com o CorrerIA ligado e conectado ao Gemini Notebook lá)
+      case "resolvia/notebook/mandar": {
+        if (!nbOn()) return this.error(id, "notebook_off", "O Gemini Notebook não está conectado no CorrerIA.");
+        const file = String(msg.file || "");
+        if (!PHOTO_RE.test(file) || !store.photosInUse().has(file)) return this.error(id, "not_found", "Salve a tarefa com o anexo antes de mandar.");
+        let data;
+        try {
+          data = fs.readFileSync(path.join(PHOTO_DIR, file));
+        } catch (e) {
+          return this.error(id, "not_found", "Esse anexo não existe mais.");
+        }
+        const tarefa = String(msg.titulo || "").replace(/\s+/g, " ").trim().slice(0, 120);
+        const nome = store.anexoMeta(file).nome || `Anexo ${path.extname(file).slice(1).toUpperCase()}`;
+        notebook.mandar(file, data, tarefa ? `${tarefa} — ${nome}` : nome);
+        return this.result(id, { notebook: notebookTela() });
+      }
 
       case "resolvia/photos/set": {
         const summary = String(msg.summary || "");
@@ -1145,7 +1199,7 @@ class Session {
           files = photoList([...files, ...tem.filter((f) => !viu.has(f))]);
         }
         sweepPhotos(store.setPhotos(msg.entity_id, summary, files, previous));
-        return this.result(id, { photos: store.photos });
+        return this.result(id, { photos: store.photos, info: anexosInfo(), notebook: notebookTela() });
       }
 
       case "resolvia/points/get":
@@ -1474,28 +1528,70 @@ function handleChat(req, res) {
 }
 
 /** POST /api/voice (raw PCM, 16 kHz, 16-bit, mono) -> {text, engine}: Falar, through the speech-to-text of Home Assistant */
-/** 2.81.0: a photo of a task: POST api/photo (a JPEG, already made small by the screen) -> {file}; GET api/photo/<file>. */
+/**
+ * 2.81.0: a photo of a task: POST api/photo (a JPEG, already made small by the screen) -> {file}; GET api/photo/<file>.
+ * 2.161.0 (Anexos): a PNG or a PDF too (the PDF as it is), up to 15 MB, known by its first bytes (not by the name); the
+ * name it had comes in X-Nome (encodeURIComponent) and stays only in data.anexos, never in the path.
+ */
 async function handlePhotoUp(req, res) {
   try {
-    const jpg = await readRaw(req, MAX_PHOTO);
-    if (jpg.length < 100 || jpg[0] !== 0xff || jpg[1] !== 0xd8) return sendJson(res, 422, { error: "A foto não veio como JPEG.", code: "invalid_format" });
+    const data = await readRaw(req, MAX_PHOTO);
+    const tipo = data.length >= 100 ? tipoDoArquivo(data) : null;
+    if (!tipo) return sendJson(res, 422, { error: "O arquivo não é uma foto (JPG ou PNG) nem um PDF.", code: "invalid_format" });
     fs.mkdirSync(PHOTO_DIR, { recursive: true });
-    const file = `${crypto.randomBytes(8).toString("hex")}.jpg`;
-    fs.writeFileSync(path.join(PHOTO_DIR, file), jpg, { mode: 0o600 });
-    sendJson(res, 200, { file });
+    const file = `${crypto.randomBytes(8).toString("hex")}.${tipo}`;
+    fs.writeFileSync(path.join(PHOTO_DIR, file), data, { mode: 0o600 });
+    let nome = "";
+    try {
+      nome = decodeURIComponent(String(req.headers["x-nome"] || ""));
+    } catch (e) {
+      /* a name that does not decode: none */
+    }
+    store.setAnexoMeta(file, { nome, em: Date.now() });
+    sendJson(res, 200, { file, ...anexoInfo(file) });
   } catch (err) {
-    sendJson(res, err.code === "too_big" ? 413 : 400, { error: err.code === "too_big" ? "A foto é grande demais." : "Não consegui guardar a foto.", code: err.code || "failed" });
+    sendJson(res, err.code === "too_big" ? 413 : 400, { error: err.code === "too_big" ? "O arquivo é grande demais (até 15 MB)." : "Não consegui guardar o arquivo.", code: err.code || "failed" });
   }
 }
 
-function handlePhotoGet(file, req, res) {
+/** 2.161.0: what the screen shows of an attachment: {nome, tipo: "PDF"|"JPG"|"PNG", tam (bytes), em (ms)}. */
+function anexoInfo(file) {
+  const meta = store.anexoMeta(file);
+  let st = null;
+  try {
+    st = fs.statSync(path.join(PHOTO_DIR, file));
+  } catch (e) {
+    /* gone */
+  }
+  const ext = path.extname(file).slice(1);
+  return { nome: meta.nome || "", tipo: ext.toUpperCase(), tam: st ? st.size : 0, em: meta.em || (st ? Math.round(st.mtimeMs) : 0) };
+}
+
+/** The attachments in use, for the screen: {file: {nome, tipo, tam, em}}. */
+function anexosInfo() {
+  return Object.fromEntries([...store.photosInUse()].map((f) => [f, anexoInfo(f)]));
+}
+
+/** "boleto.pdf" in a Content-Disposition (the ASCII one for old browsers, the UTF-8 one for the others). */
+function disposicao(nome, file) {
+  const ext = path.extname(file);
+  const base = (nome || `anexo-${file.slice(0, 6)}`).replace(/\.[a-z0-9]{2,5}$/i, "");
+  const full = `${base}${ext}`;
+  const ascii = full.normalize("NFD").replace(/[^\x20-\x7e]/g, "").replace(/["\\]/g, "") || `anexo${ext}`;
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(full)}`;
+}
+
+function handlePhotoGet(file, req, res, baixar = false) {
   let data;
   try {
     data = fs.readFileSync(path.join(PHOTO_DIR, file));
   } catch (err) {
     return res.writeHead(404).end("Not found");
   }
-  res.writeHead(200, { "Content-Type": "image/jpeg", "Content-Length": data.length, "Cache-Control": "private, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" });
+  const head = { "Content-Type": ANEXO_TIPO[path.extname(file).slice(1)] || "application/octet-stream", "Content-Length": data.length, "Cache-Control": "private, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" };
+  // 2.161.0: Baixar: com o nome que o arquivo tinha
+  if (baixar) head["Content-Disposition"] = disposicao(store.anexoMeta(file).nome, file);
+  res.writeHead(200, head);
   res.end(req.method === "HEAD" ? undefined : data);
 }
 
@@ -1643,8 +1739,8 @@ const server = http.createServer((req, res) => {
   if (url.pathname === "/api/chat" && req.method === "POST") return handleChat(req, res);
   if (url.pathname === "/api/voice" && req.method === "POST") return handleVoice(req, res);
   if (url.pathname === "/api/photo" && req.method === "POST") return handlePhotoUp(req, res);
-  const foto = url.pathname.match(/^\/api\/photo\/([a-f0-9]{16}\.jpg)$/);
-  if (foto && (req.method === "GET" || req.method === "HEAD")) return handlePhotoGet(foto[1], req, res);
+  const foto = url.pathname.match(/^\/api\/photo\/([a-f0-9]{16}\.(?:jpg|png|pdf))$/);
+  if (foto && (req.method === "GET" || req.method === "HEAD")) return handlePhotoGet(foto[1], req, res, url.searchParams.get("baixar") === "1");
   const exp = url.pathname.match(/^\/api\/export\/(json|csv|zip)$/);
   if (exp && req.method === "GET") return safeAsync(handleData(exp[1], res));
   if (url.pathname === "/api/import" && req.method === "POST") return handleImport(req, res);

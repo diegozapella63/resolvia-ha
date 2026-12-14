@@ -30,7 +30,7 @@ A primeira instalação leva alguns minutos, porque o app é montado no próprio
 - **Listas** com um "caderno" (pendentes, para hoje, atrasados), o Buscar e as listas, as com mais pendências primeiro, **agrupadas por pessoa** (De quem é) ou **por dispositivo**: "Notas e Rotinas do Alexa To-do list" vira **To-do list** no grupo *Notas e Rotinas do Alexa*. As ocultas ficam no fim, recolhidas em **Inativas (n)**.
 - **Lista aberta**: concluir com **Desfazer**, arrastar para reordenar, **Procurar item**, **Agrupar por** prazo, cômodo ou quem faz, concluídos recolhidos e **Selecionar** para mover ou alterar vários de uma vez. O **Adicionar** já vem com a lista aberta escolhida.
 - **Links bonitos**: `Ver sobre: https://github.com/fulano/projeto` vira a etiqueta `fulano/projeto`.
-- **Editar item**: notas, prazo (**Outra data** abre um mês no visual do app) e horário (de meia em meia hora, sem AM/PM), repetição, onde (**Nenhum**, **Casa** ou **Bens**), cômodos, equipamentos, quem faz, pontos, **fotos** (tirar ou escolher, até 6) e mover para outra lista. Cada campo fecha num toque no título e, fechado, mostra o que foi escolhido.
+- **Editar item**: notas, prazo (**Outra data** abre um mês no visual do app) e horário (de meia em meia hora, sem AM/PM), repetição, onde (**Nenhum**, **Casa** ou **Bens**), cômodos, equipamentos, quem faz, pontos, **anexos** (fotos e PDFs, até 6, com Baixar, Apagar, Ler com a IA e Mandar ao Gemini Notebook) e mover para outra lista. Cada campo fecha num toque no título e, fechado, mostra o que foi escolhido.
 - **Tarefas que voltam sozinhas**, de três jeitos:
   - **Depois de concluir**: "Passar pano" a cada 3 dias volta 3 dias depois de feito.
   - **Dias da semana**: o lixo reciclável volta toda segunda.

@@ -42,6 +42,62 @@ const STRUCTURE = {
   },
 };
 
+// 2.161.0 (Anexos; o dono: «Pode fazer conforme todas suas sugestões»): Ler com a IA um anexo guardado na tarefa. A IA
+// sugere o nome da tarefa e o vencimento (de um boleto, de uma guia, de uma conta); a pessoa confirma cada um na tela.
+// Nunca um número de série, IMEI, telefone, CPF, cartão, conta de banco ou a linha digitável inteira: o pedido diz, e o
+// servidor tira de novo (sugestoesDoAnexo) o que vier assim.
+const ANEXO_STRUCTURE = {
+  titulo: { description: "Um nome curto para a tarefa, em português do Brasil (ex.: Pagar a conta de luz de dezembro). Vazio se não der para saber.", required: false, selector: { text: {} } },
+  vencimento: { description: "A data de vencimento ou o prazo que está no arquivo, no formato AAAA-MM-DD. Vazio se não houver.", required: false, selector: { text: {} } },
+};
+const ANEXO_INSTRUCOES = [
+  "Você recebe um anexo de uma tarefa da casa: uma conta, um boleto, uma guia de imposto, um orçamento, um manual, uma nota fiscal ou uma foto.",
+  "Sugira, só com o que está no arquivo:",
+  '- titulo: o nome curto da tarefa, começando com letra maiúscula e com um verbo quando for uma conta (ex.: "Pagar a conta de luz de dezembro", "Pagar o IPTU (parcela 3)", "Orçamento da pintura da sala");',
+  "- vencimento: a data de vencimento ou o prazo, no formato AAAA-MM-DD; vazio quando não houver.",
+  "Privacidade: nunca extraia nem devolva número de série, IMEI, telefone, CPF, CNPJ, número de cartão, de conta ou de agência bancária, nem a linha digitável ou o código de barras do boleto; uma referência curta (o mês, a parcela, o nome da empresa) basta.",
+  "Não invente: o que não estiver no arquivo fica vazio.",
+].join("\n");
+
+// a run of 8 digits or more (with dots, dashes, spaces or parentheses between them), or a code with 6 digits or more
+// among letters (a série "AB12345678"), and the label before it, if any
+const ROTULO = "(?:\\b(?:imei|cpf|cnpj|s[ée]rie|serial|sn|s\\/n|tel(?:efone)?|celular|cart[ãa]o|conta|ag[êe]ncia|linha\\s+digit[áa]vel|c[óo]digo\\s+de\\s+barras|n[º°o]\\.?)\\s*[:#º°.-]*\\s*)?";
+const NUMERO_LONGO = new RegExp(`${ROTULO}\\(?\\d[\\d\\s.()-]{6,}\\d`, "giu");
+const CODIGO = new RegExp(`${ROTULO}\\b[A-Za-z0-9-]*\\d[A-Za-z0-9-]*\\b`, "giu");
+const digitos = (m) => m.replace(/\D/g, "").length;
+/** The text without long numbers (série, IMEI, CPF, cartão, conta, telefone, linha digitável). */
+export function semNumeros(s) {
+  return String(s || "")
+    .replace(CODIGO, (m) => {
+      const tok = m.trim().split(/\s+/).pop();
+      return /[A-Za-z]/.test(tok) && digitos(tok) >= 6 ? " " : m;
+    })
+    .replace(NUMERO_LONGO, (m) => (digitos(m) >= 8 ? " " : m))
+    .replace(/\s+([,.;:)])/g, "$1")
+    .replace(/\(\s*\)/g, "")
+    .replace(/\s{2,}/g, " ")
+    .replace(/[\s,;:(–-]+$/, "")
+    .trim();
+}
+
+/** What the AI said of an attachment -> {titulo?, prazo?} (prazo "YYYY-MM-DD"); every other key is left behind. */
+export function sugestoesDoAnexo(raw) {
+  const out = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  const titulo = semNumeros(typeof raw.titulo === "string" ? raw.titulo : "").slice(0, 120);
+  if (titulo.length >= 2) out.titulo = titulo.charAt(0).toUpperCase() + titulo.slice(1);
+  const v = typeof raw.vencimento === "string" ? raw.vencimento.trim() : "";
+  let m;
+  let [y, mo, d] = [0, 0, 0];
+  if ((m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v))) [y, mo, d] = [+m[1], +m[2], +m[3]];
+  else if ((m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(v))) [d, mo, y] = [+m[1], +m[2], +m[3]];
+  if (y) {
+    const dt = new Date(Date.UTC(y, mo - 1, d));
+    if (y >= 2000 && y <= 2100 && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d) out.prazo = `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  }
+  return out;
+}
+
 /** With several lists to choose from: a second field, the list of each item (in the same order). */
 function structureFor(lists, listName, rooms = [], equips = []) {
   const out = { ...STRUCTURE };
@@ -537,6 +593,33 @@ export class AI {
         }
         this.usage.record({ kind: "conversa", entity: entity.id, input: prompt.length, output, images: files.length, seconds: (Date.now() - started) / 1000, result: resultOf(failure) });
       }
+    }
+  }
+
+  /** 2.161.0: Ler com a IA um anexo da tarefa ({mime, data: Buffer}) -> {sugestoes: {titulo?, prazo?}, provider}. */
+  async lerAnexo({ mime, data }) {
+    if (!MIMES[mime] || !Buffer.isBuffer(data)) throw coded("invalid_format", "Esse anexo não é uma foto nem um PDF.");
+    if (!this.ha.ready) throw coded("no_ai", "Sem conexão com o Home Assistant.");
+    const entity = await this.resolve(true);
+    if (!this.mediaWritable()) throw coded("no_media", "A pasta media do Home Assistant não está disponível para o app.");
+    const prompt = soMaterial(ANEXO_INSTRUCOES);
+    const started = Date.now();
+    let out = null;
+    let failure = null;
+    const att = writeAttachments(this.tmpDir(), TMP_REL, [{ mime, data: data.toString("base64") }]);
+    try {
+      const res = await this.ha.send(
+        { type: "call_service", domain: "ai_task", service: "generate_data", service_data: { task_name: "ResolvIA: ler anexo", instructions: soMaterial(prompt), structure: ANEXO_STRUCTURE, entity_id: entity.id, attachments: att.attachments }, return_response: true },
+        120000,
+      );
+      out = sugestoesDoAnexo(res && res.response ? res.response.data : null);
+      return { sugestoes: out, provider: entity.name };
+    } catch (err) {
+      failure = err;
+      throw err;
+    } finally {
+      att.done();
+      if (this.usage) this.usage.record({ kind: "fotos", entity: entity.id, input: prompt.length, output: out ? JSON.stringify(out).length : 0, images: 1, seconds: (Date.now() - started) / 1000, result: resultOf(failure) });
     }
   }
 

@@ -1,5 +1,13 @@
 # Mudanças
 
+## 2.161.0
+
+- O campo **Fotos** virou **Anexos**: cada tarefa guarda fotos e PDFs (um boleto, uma guia, um orçamento, um manual, uma nota fiscal, o último comprovante), até 6, de até 15 MB cada. **Escolher arquivo** aceita foto ou PDF; o PDF vai como está.
+- Cada anexo mostra o nome, o tipo, o tamanho e a data, com **Baixar** e **Apagar** (que pergunta antes).
+- **Ler com a IA** (com o Usar IA ligado) sugere o nome da tarefa e o prazo de um boleto ou de uma guia; você usa cada sugestão com um toque. A IA não traz número de série, IMEI, telefone, CPF, cartão, conta nem a linha digitável.
+- **Mandar ao Gemini Notebook**, quando o CorrerIA está conectado a ele, e embaixo do anexo aparece como foi o envio.
+- Os PDFs vão no backup e voltam com ele. O CorrerIA vê só os nomes dos anexos de uma tarefa.
+
 ## 2.160.0
 
 - Os feriados da BrasilAPI só são buscados com **Controlar prazos** ligado e alguma tarefa que repete em **Somente dias úteis**; sem isso, o app não pede nada à internet e conta os feriados sozinho.

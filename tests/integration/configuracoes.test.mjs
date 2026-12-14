@@ -65,11 +65,11 @@ describe("the recursos in correria.json (2.160.0)", () => {
   const recursos = () => JSON.parse(fs.readFileSync(file(), "utf8")).recursos;
   it("what is on, written again when a switch changes", async () => {
     await set({ correria_on: true });
-    assert.deepEqual(recursos(), { prazos: true, pontos: false, responsaveis: false, ia: true });
+    assert.deepEqual(recursos(), { prazos: true, pontos: false, responsaveis: false, ia: true, anexos: true });
     await set({ points_on: true, owners_on: true });
-    assert.deepEqual(recursos(), { prazos: true, pontos: true, responsaveis: true, ia: true });
+    assert.deepEqual(recursos(), { prazos: true, pontos: true, responsaveis: true, ia: true, anexos: true });
     await set({ due_off: true, ai_off: true });
-    assert.deepEqual(recursos(), { prazos: false, pontos: true, responsaveis: true, ia: false });
+    assert.deepEqual(recursos(), { prazos: false, pontos: true, responsaveis: true, ia: false, anexos: true });
     await set({ correria_on: null });
     assert.equal(fs.existsSync(file()), false, "off: no file");
   });

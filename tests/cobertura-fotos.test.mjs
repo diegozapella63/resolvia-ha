@@ -18,7 +18,7 @@ const painel = (answers = {}) => {
 };
 
 describe("fotos: os botões do campo", () => {
-  it("Tirar foto abre a câmera do app; sem ela, o seletor com a câmera; Escolher fotos, o seletor (no campo e na linha do Novo item)", () => {
+  it("Tirar foto abre a câmera do app; sem ela, o seletor com a câmera; Escolher arquivo, o seletor (no campo e na linha do Novo item)", () => {
     for (const inline of [false, true]) {
       const p = painel();
       const feito = [];
@@ -27,7 +27,7 @@ describe("fotos: os botões do campo", () => {
       p._taskPhotoInput = (cam) => feito.push(["seletor", !!cam]);
       const v = p._renderPhotosField({ photos: [] }, { inline });
       click(v, "Tirar foto");
-      click(v, "Escolher fotos");
+      click(v, "Escolher arquivo");
       p._camOk = () => false;
       click(v, "Tirar foto");
       assert.deepEqual(feito, [["camera", { fotos: true }], ["seletor", false], ["seletor", true]], inline ? "na linha" : "no campo");
@@ -39,14 +39,14 @@ describe("fotos: os botões do campo", () => {
     const v = p._renderPhotosField({ photos: [A], photosBusy: 5 });
     assert.equal((render(v).html.match(/aria-label="Enviando"/g) || []).length, 5);
     assert.match(render(v).html, /class="pick" disabled/, "cheio: os botões param");
-    assert.match(text(p._renderPhotosField({ photos: [A] }, { inline: true })), /^Anexar na tarefa \(1\) Tirar foto Escolher fotos/);
+    assert.match(text(p._renderPhotosField({ photos: [A] }, { inline: true })), /^Anexar na tarefa \(1\) Tirar foto Escolher arquivo/);
     assert.match(text(p._renderPhotosField({ photos: [] }, { inline: true })), /^Anexar na tarefa Tirar foto/);
   });
 
-  it("a tarefa com uma foto diz 1 foto", () => {
+  it("a tarefa com um anexo diz 1 anexo", () => {
     const p = painel();
     p._photos = { "todo.casa": { "regar as plantas": [A] } };
-    assert.match(render(p._renderPhotoTag("todo.casa", { summary: "Regar as plantas" })).html, /title="1 foto"/);
+    assert.match(render(p._renderPhotoTag("todo.casa", { summary: "Regar as plantas" })).html, /title="1 anexo"/);
   });
 });
 
@@ -70,7 +70,7 @@ describe("fotos: o servidor", () => {
     await p._loadPhotos();
     assert.deepEqual(p._photos, {});
     await p._setTaskPhotos("todo.casa", "Regar", [A]);
-    assert.deepEqual(p.toasts, ["Não consegui guardar as fotos"]);
+    assert.deepEqual(p.toasts, ["Não consegui guardar os anexos"]);
   });
 });
 
@@ -112,7 +112,7 @@ describe("fotos: escolher e mandar", () => {
       throw new Error("");
     };
     await p._addPhotoFiles([{ name: "foto" }]);
-    assert.deepEqual(p.toasts, ["Não consegui guardar a foto"]);
+    assert.deepEqual(p.toasts, ["Não consegui guardar o arquivo"]);
     assert.equal(p._form.photosBusy, 0, "terminou de enviar");
   });
 

@@ -45,16 +45,17 @@ describe("photos: reading them", () => {
 });
 
 describe("photos: the field of the item sheet", () => {
-  it("Tirar foto and Escolher fotos, the photos with Abrir and Tirar, and the count in the title", () => {
+  // 2.161.0 (Anexos): the field is Anexos; each one in a row with Baixar and Apagar (confirmed)
+  it("Tirar foto and Escolher arquivo, the attachments with Abrir, Baixar and Apagar, and the count in the title", () => {
     const p = panel();
     p._form = { photos: [A, B] };
     const f = p._renderPhotosField(p._form);
-    assert.match(text(f), /^Fotos \(2\) Tirar foto Escolher fotos/);
-    assert.deepEqual(labels(f).slice(0, 2), ["Tirar foto", "Escolher fotos"]);
+    assert.match(text(f), /^Anexos \(2\) Tirar foto Escolher arquivo Foto 1 JPG Baixar Ler com a IA Apagar Foto 2/);
+    assert.deepEqual(labels(f).slice(0, 2), ["Tirar foto", "Escolher arquivo"]);
     const arias = controls(f).map((c) => c.aria).filter(Boolean);
-    assert.deepEqual(arias, ["Abrir a foto 1", "Tirar a foto 1", "Abrir a foto 2", "Tirar a foto 2"]);
-    click(f, "Tirar a foto 1");
-    assert.deepEqual(p._form.photos, [B]);
+    assert.deepEqual(arias, ["Abrir a foto 1", "Apagar o anexo 1", "Abrir a foto 2", "Apagar o anexo 2"]);
+    click(f, "Apagar o anexo 1");
+    assert.deepEqual([p._form.photos, p._form.anexoApagar], [[A, B], A], "first the confirmation");
     click(p._renderPhotosField({ photos: [A] }), "Abrir a foto 1");
     assert.equal(p._photoView, A);
     assert.match(text(p._renderPhotoView()), /^$/);
@@ -62,15 +63,15 @@ describe("photos: the field of the item sheet", () => {
     assert.equal(p._photoView, null);
     assert.equal(text(p._renderPhotoView()), "");
     assert.equal(text(p._renderPhotosField({ mirrored: true })), "", "not on a task of the CronologIA");
-    assert.match(text(p._renderPhotosField({})), /^Fotos Tirar foto Escolher fotos$/);
+    assert.match(text(p._renderPhotosField({})), /^Anexos Tirar foto Escolher arquivo$/);
     const full = controls(p._renderPhotosField({ photos: Array.from({ length: MAX_PHOTOS }, (_, i) => `${String(i).repeat(16)}.jpg`) })).filter((c) => /disabled/.test(c.attrs));
     assert.equal(full.length, 2, "with six, no more");
     // 2.83.0: in Novo item, inside the block at the top: a row of its own, with its name and the count
     const inl = p._renderPhotosField({ photos: [A] }, { inline: true });
-    assert.match(text(inl), /^Anexar na tarefa \(1\) Tirar foto Escolher fotos$/);
-    assert.doesNotMatch(text(inl), /^Fotos/);
-    assert.deepEqual(controls(inl).map((c) => c.aria).filter(Boolean), ["Abrir a foto 1", "Tirar a foto 1"]);
-    assert.match(text(p._renderPhotosField({}, { inline: true })), /^Anexar na tarefa Tirar foto Escolher fotos$/);
+    assert.match(text(inl), /^Anexar na tarefa \(1\) Tirar foto Escolher arquivo Foto 1/);
+    assert.doesNotMatch(text(inl), /^Anexos/);
+    assert.deepEqual(controls(inl).map((c) => c.aria).filter(Boolean), ["Abrir a foto 1", "Apagar o anexo 1"]);
+    assert.match(text(p._renderPhotosField({}, { inline: true })), /^Anexar na tarefa Tirar foto Escolher arquivo$/);
     assert.equal(text(p._renderPhotosField({ mirrored: true }, { inline: true })), "");
   });
   it("saves when they changed or the task was renamed", async () => {
@@ -99,7 +100,7 @@ describe("photos: the field of the item sheet", () => {
     assert.deepEqual(p._form.photos, []);
     p._form = { photos: Array.from({ length: MAX_PHOTOS }, (_, i) => `${String(i).repeat(16)}.jpg`) };
     await p._addPhotos({ target: { files: [{ type: "image/jpeg" }], value: "" } });
-    assert.deepEqual(p.toasts, [`No máximo ${MAX_PHOTOS} fotos por tarefa`]);
+    assert.deepEqual(p.toasts, [`No máximo ${MAX_PHOTOS} anexos por tarefa`]);
     // outside a browser there is no URL.createObjectURL of a file: the error is said, and the form is left as it was
     p._form = { photos: [] };
     p.toasts.length = 0;
@@ -140,15 +141,19 @@ describe("photos: sending (the browser parts imitated)", () => {
       const p = panel();
       p.hass.resolvia.uploadPhoto = async (b) => (sent.push(b), A);
       p._form = { photos: [] };
-      await p._addPhotos({ target: { files: [{ type: "image/jpeg" }, { type: "application/pdf" }], value: "x" } });
-      assert.equal(sent.length, 1, "only the picture");
-      assert.deepEqual([p._form.photos, p._form.photosBusy], [[A], 0]);
+      // 2.161.0: the PDF goes too, as it is (not made small), with its name; a text file is left out
+      const pdf = { type: "application/pdf", name: "conta-de-luz.pdf", size: 2048 };
+      await p._addPhotos({ target: { files: [{ type: "image/jpeg" }, pdf, { type: "text/plain", name: "x.txt" }], value: "x" } });
+      assert.equal(sent.length, 2, "the picture and the PDF");
+      assert.equal(sent[1], pdf);
+      assert.deepEqual([p._form.photos, p._form.photosBusy], [[A, A], 0]);
+      assert.deepEqual([p._anexo(A).nome, p._anexo(A).tipo, p._anexo(A).tam], ["conta-de-luz.pdf", "PDF", 2048]);
       // more than fit: the first ones, and it says so
       p._form = { photos: Array.from({ length: MAX_PHOTOS - 1 }, (_, i) => `${String(i).repeat(16)}.jpg`) };
       p.hass.resolvia.uploadPhoto = async () => B;
       await p._addPhotos({ target: { files: [{ type: "image/jpeg" }, { type: "image/jpeg" }], value: "" } });
       assert.equal(p._form.photos.length, MAX_PHOTOS);
-      assert.deepEqual(p.toasts, [`No máximo ${MAX_PHOTOS} fotos por tarefa`]);
+      assert.deepEqual(p.toasts, [`No máximo ${MAX_PHOTOS} anexos por tarefa`]);
       // the preview (no server): the photo stays on the screen
       const q = panel();
       q.hass.resolvia = {};
@@ -178,7 +183,7 @@ describe("photos: sending (the browser parts imitated)", () => {
       r._addPhotoFiles = async (l) => got.push(l);
       r._isHaAndroid = () => false;
       r._taskPhotoInput();
-      assert.deepEqual([made[0].type, made[0].accept, made[0].multiple, made[0].inBody, made[0].clicked, made[0].attrs.capture], ["file", "image/*", true, true, true, undefined]);
+      assert.deepEqual([made[0].type, made[0].accept, made[0].multiple, made[0].inBody, made[0].clicked, made[0].attrs.capture], ["file", "image/*,application/pdf,.pdf", true, true, true, undefined]);
       made[0].files = [{ type: "image/jpeg" }];
       made[0].listeners.change();
       assert.deepEqual([made[0].removed, got.length], [true, 1]);

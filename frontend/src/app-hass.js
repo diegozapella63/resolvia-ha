@@ -248,8 +248,11 @@ export async function createAppHass(onChange) {
         return body;
       },
       // 2.81.0: the photos of a task: the file goes by POST (a JPEG already made small); the address to show one
-      async uploadPhoto(blob) {
-        const res = await fetch(new URL("api/photo", location.href), { method: "POST", headers: { "content-type": "image/jpeg" }, body: blob });
+      // 2.161.0 (Anexos): or a PDF, as it is; the name it had goes in X-Nome (only for the screen and for Baixar)
+      async uploadPhoto(blob, nome = "") {
+        const headers = { "content-type": (blob && blob.type) || "image/jpeg" };
+        if (nome) headers["x-nome"] = encodeURIComponent(String(nome).slice(0, 120));
+        const res = await fetch(new URL("api/photo", location.href), { method: "POST", headers, body: blob });
         const body = await res.json().catch(() => ({}));
         if (!res.ok || !body.file) throw new Error(body.error || `Erro ${res.status}`);
         return body.file;
