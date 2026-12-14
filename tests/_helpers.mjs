@@ -19,7 +19,7 @@ export function tmpDir(prefix = "resolvia-test-") {
 process.on("exit", () => {
   for (const d of made) {
     try {
-      fs.rmSync(d, { recursive: true, force: true });
+      fs.rmSync(d, { recursive: true, force: true, maxRetries: 5 });
     } catch (e) {
       /* best effort */
     }

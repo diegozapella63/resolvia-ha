@@ -8,6 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { pascoa, calculados, definir, daApiAgora, doAno, feriado, diaUtil, entre, proximos } from "../resolvia/rootfs/app/lib/feriados.js";
 import { FeriadosApi, daApi, anosPrecisa, TENTAR_HORAS } from "../resolvia/rootfs/app/lib/feriados-api.js";
+import { tmpDir } from "./_helpers.mjs";
 
 describe("feriados pela conta", () => {
   beforeEach(() => definir({}));
@@ -94,7 +95,7 @@ describe("a BrasilAPI (lib/feriados-api.js)", () => {
     modo = "ok";
     definir({});
   });
-  const pasta = () => fs.mkdtempSync(path.join(os.tmpdir(), "resolvia-fer-"));
+  const pasta = () => tmpDir("resolvia-fer-");
   const logs = () => {
     const l = { info: [], warn: [] };
     return { l, log: { info: (m) => l.info.push(m), warn: (m) => l.warn.push(m) } };

@@ -269,7 +269,8 @@ export class Stack {
   async stop() {
     for (const c of this.clients.splice(0)) c.close();
     await Promise.all([this.app && this.app.stop(), this.fake && this.fake.stop()]);
-    fs.rmSync(this.root, { recursive: true, force: true });
+    // no Windows, um arquivo que o servidor acabou de soltar pode ficar ocupado um instante: tenta de novo
+    fs.rmSync(this.root, { recursive: true, force: true, maxRetries: 10 });
   }
 }
 

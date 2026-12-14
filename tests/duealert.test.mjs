@@ -6,6 +6,7 @@ import { Store, normalize } from "../resolvia/rootfs/app/lib/store.js";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { tmpDir } from "./_helpers.mjs";
 
 const NOW = new Date(2026, 10, 6, 8, 30); // Fri 6/11/2026 08:30, local
 const F_DUE = 16;
@@ -89,7 +90,7 @@ describe("alertSettings", () => {
 });
 
 describe("store: the preferences of the alert", () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rv-alert-"));
+  const dir = tmpDir("rv-alert-");
   const store = new Store(dir, { warn() {}, error() {}, info() {} });
   it("a bad time and anything that isn't a phone are dropped", () => {
     store.setAppPrefs({ due_alert: true, due_alert_time: "7h", due_alert_to: ["mobile_app_pixel_8", "mobile_app_pixel_8", "notify.x", "persistent_notification"] });
@@ -247,7 +248,7 @@ describe("De quem é (2.42.0): the alert of a list with an owner goes only to th
   });
 
   it("store: the owners, and the ones of the CronologIA taken once (only where there is none here)", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rv-own-"));
+    const dir = tmpDir("rv-own-");
     const st = new Store(dir, { warn() {}, error() {}, info() {} });
     st.setListPrefs("todo.ana", { owner: "  Ana " });
     st.setListPrefs("todo.casa", { color: "azul" });

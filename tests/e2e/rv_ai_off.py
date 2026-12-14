@@ -36,6 +36,10 @@ async def wait_for(fn, label, tries=40):
         except Exception: pass
         await asyncio.sleep(0.25)
     check(False, label)
+# the text of the chosen option and the room for it in the closed box (without the padding and the arrow), in px
+CABE = """(s) => { const cs = getComputedStyle(s); const c = document.createElement("canvas").getContext("2d");
+  c.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+  return [Math.ceil(c.measureText(s.options[s.selectedIndex].textContent.trim()).width), s.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)]; }"""
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
@@ -109,9 +113,14 @@ async def main():
         async def diz_que_saiu():
             return "O Claude pelo CorrerIA não está mais disponível" in await pg.locator("#leitura-ia").inner_text()
         await wait_for(diz_que_saiu, "gone: the card says it")
-        check("Claude pelo CorrerIA (não encontrada)" in await nomes(conversar), "the choice stays, named")
+        check("Claude pelo CorrerIA" in await nomes(conversar), "the choice stays, named")
         check(stored()["prefs"]["app"].get("ai_entity") == "correria.claude", "never another AI in its place")
-        await pg.locator("#leitura-ia").screenshot(path=f"{SP}/rva_central_saiu.png")
+        # 2.163.1: no celular (390 px) o nome cabe na caixa fechada (antes, «Claude pelo CorrerIA (não encontrada)» era
+        # cortado); o porquê fica no alto do cartão
+        await pg.set_viewport_size({"width": 390, "height": 844}); await pg.wait_for_timeout(400)
+        cabe = await conversar.evaluate(CABE)
+        check(cabe[0] <= cabe[1], f"390 px: the name of the AI that left fits in the closed box ({cabe})")
+        await pg.locator("#leitura-ia").screenshot(path=f"{SP}/shots/rva-central-saiu.png")
         check(not errs, f"no page errors {errs}")
         await b.close()
 try:
