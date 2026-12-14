@@ -22,6 +22,8 @@ export const versionKey = (name) => {
 const isObj = (v) => v && typeof v === "object" && !Array.isArray(v);
 const str = (v, max) => (typeof v === "string" && v.trim() ? v.slice(0, max) : null);
 const num = (v) => (Number.isFinite(v) ? v : null);
+// the AI of each use: an AI task of Home Assistant or (2.163.0) the Claude or the Gemini of the CorrerIA
+const AI_RE = /^(ai_task\.[a-z0-9_]+|correria\.(claude|gemini))$/;
 
 // A deadline is only what the user sets. A list that doesn't let you set a due
 // date gets its dates from the integration (e.g. "unavailable since"): they are
@@ -315,8 +317,8 @@ export function normalize(raw, strict = false) {
             /* skip a broken field */
           }
         }
-        if (app.ai_entity && !/^ai_task\.[a-z0-9_]+$/.test(app.ai_entity)) delete app.ai_entity;
-        if (app.ai_photos && !/^ai_task\.[a-z0-9_]+$/.test(app.ai_photos)) delete app.ai_photos;
+        if (app.ai_entity && !AI_RE.test(app.ai_entity)) delete app.ai_entity;
+        if (app.ai_photos && !AI_RE.test(app.ai_photos)) delete app.ai_photos;
         if (app.voice_engine && !/^[a-z0-9_.]+$/.test(app.voice_engine)) delete app.voice_engine;
         checkAlert(app);
         data.prefs.app = Store.merge({}, app);
@@ -853,7 +855,8 @@ export class Store {
 
   setAppPrefs(changes) {
     const clean = Store.clean(changes, APP_FIELDS);
-    if ("ai_entity" in clean && clean.ai_entity !== null && !/^ai_task\.[a-z0-9_]+$/.test(clean.ai_entity)) clean.ai_entity = null;
+    if ("ai_entity" in clean && clean.ai_entity !== null && !AI_RE.test(clean.ai_entity)) clean.ai_entity = null;
+    if ("ai_photos" in clean && clean.ai_photos !== null && !AI_RE.test(clean.ai_photos)) clean.ai_photos = null;
     if ("voice_engine" in clean && clean.voice_engine !== null && !/^[a-z0-9_.]+$/.test(clean.voice_engine)) clean.voice_engine = null;
     checkAlert(clean);
     this.data.prefs.app = Store.merge(this.data.prefs.app, clean);

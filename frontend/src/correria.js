@@ -37,6 +37,8 @@ export const CorreriaMixin = (Base) =>
       this._haptic("light");
       await this._saveAppPrefs({ correria_on: on ? true : null });
       await this._loadCorreria();
+      // 2.163.0: the Claude and the Gemini of the CorrerIA come and go in the AI selects with this option
+      if (this._aiOn()) await this._refreshAi();
     }
 
     _renderCorreriaPanel() {

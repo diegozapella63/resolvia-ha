@@ -87,6 +87,31 @@ async def main():
         await fotos.select_option("")
         await wait_for(lambda: not stored()["prefs"]["app"].get("ai_photos"), "back to the same of conversing")
         check(extract() != (409, "ai_off"), "on: the server reads again")
+        # 2.163.0: com o CorrerIA ligado e a chave lá (share/correria/central.json), o Claude e o Gemini do CorrerIA na caixa
+        os.makedirs(f"{SHARE}/correria", exist_ok=True)
+        json.dump({"versao": 1, "url": "http://127.0.0.1:9", "ip_url": None, "gerar": {"rota": "/api/central/gerar"}, "ia": [{"id": "correria.claude", "nome": "Claude (pelo CorrerIA)", "modelo": "x"}, {"id": "correria.gemini", "nome": "Gemini (pelo CorrerIA)", "modelo": "y"}], "gravado_em": "2026-12-14T08:00:00-03:00"}, open(f"{SHARE}/correria/central.json", "w"))
+        conversar = pg.locator("#leitura-ia select[aria-label='IA para conversar']")
+        nomes = lambda s: s.evaluate("(s) => [...s.options].map((o) => o.textContent.trim())")
+        check(not any("CorrerIA" in o for o in await nomes(conversar)), "CorrerIA off: only the AIs of Home Assistant")
+        await pg.locator("input[aria-label='Usar com o CorrerIA']").check()
+        await wait_for(lambda: stored()["prefs"]["app"].get("correria_on") is True, "CorrerIA on")
+        async def tem_central():
+            o = await nomes(conversar)
+            return "Claude (pelo CorrerIA)" in o and "Gemini (pelo CorrerIA)" in o
+        await wait_for(tem_central, "the Claude and the Gemini of the CorrerIA in the select")
+        check("Gemini (pelo CorrerIA)" in await nomes(fotos), "and in the one for photos and PDFs")
+        await conversar.select_option("correria.claude")
+        await wait_for(lambda: stored()["prefs"]["app"].get("ai_entity") == "correria.claude", "Claude pelo CorrerIA saved")
+        await pg.locator("#leitura-ia").screenshot(path=f"{SP}/rva_central.png")
+        # a chave saiu do CorrerIA: o cartão diz, e a escolha fica (sem trocar de IA sozinho)
+        os.remove(f"{SHARE}/correria/central.json")
+        await pg.locator("#leitura-ia button", has_text="Verificar de novo").click()
+        async def diz_que_saiu():
+            return "O Claude pelo CorrerIA não está mais disponível" in await pg.locator("#leitura-ia").inner_text()
+        await wait_for(diz_que_saiu, "gone: the card says it")
+        check("Claude pelo CorrerIA (não encontrada)" in await nomes(conversar), "the choice stays, named")
+        check(stored()["prefs"]["app"].get("ai_entity") == "correria.claude", "never another AI in its place")
+        await pg.locator("#leitura-ia").screenshot(path=f"{SP}/rva_central_saiu.png")
         check(not errs, f"no page errors {errs}")
         await b.close()
 try:

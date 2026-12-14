@@ -27,7 +27,7 @@ import "./semcorte.js"; // 2.147.0: o texto dos botões nunca é cortado (o mesm
 import { baixarNoTopo, nomeDoDia } from "./relatorio.js"; // 2.124.0: o relatório numa tela do app (o <rel-corpo>)
 import { swipeStart, swipeEnd, slideIn } from "./swipe.js";
 import { styles } from "./styles.js";
-import { usagePanel, usageStyles } from "./usage-panel.js";
+import { usagePanel, usageStyles, aiLabel } from "./usage-panel.js";
 import { renderEquipPicker, equipPickerStyles } from "./equip-picker.js";
 import { themePicker, colorPicker, lookStyles, colorOfDay } from "./look.js";
 import { unsafeCSS } from "../vendor/lit-all.min.js";
@@ -4762,7 +4762,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
               <select class="select" aria-label="IA para conversar" @change=${(e) => this._chooseAi(e.target.value)}>
                 <option value="" ?selected=${!sel}>Padrão do Home Assistant</option>
                 ${ents.map((e) => html`<option value=${e.id} ?selected=${e.id === sel}>${e.name}${e.available ? "" : " (indisponível)"}</option>`)}
-                ${sel && !ents.some((e) => e.id === sel) ? html`<option value=${sel} selected>${sel} (não encontrada)</option>` : nothing}
+                ${sel && !ents.some((e) => e.id === sel) ? html`<option value=${sel} selected>${aiLabel(sel)} (não encontrada)</option>` : nothing}
               </select>
             </label>
             <label class="field" style="margin:14px 0 0">
@@ -4770,7 +4770,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
               <select class="select" aria-label="IA para ler fotos e PDFs" @change=${(e) => this._chooseAi(e.target.value, "ai_photos")}>
                 <option value="" ?selected=${!selPhotos}>Igual à de conversar</option>
                 ${ents.filter((e) => e.images || e.id === selPhotos).map((e) => html`<option value=${e.id} ?selected=${e.id === selPhotos}>${e.name}${e.available ? "" : " (indisponível)"}</option>`)}
-                ${selPhotos && !ents.some((e) => e.id === selPhotos) ? html`<option value=${selPhotos} selected>${selPhotos} (não encontrada)</option>` : nothing}
+                ${selPhotos && !ents.some((e) => e.id === selPhotos) ? html`<option value=${selPhotos} selected>${aiLabel(selPhotos)} (não encontrada)</option>` : nothing}
               </select>
             </label>`
         : nothing}

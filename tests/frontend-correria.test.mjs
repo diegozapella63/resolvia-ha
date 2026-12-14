@@ -45,12 +45,17 @@ describe("CorrerIA: the card", () => {
   it("the switch saves correria_on and reads the state again; off removes it", async () => {
     const hass = fakeHass({ "resolvia/correria/get": { on: true, ultimo: null } });
     const p = new Panel(hass);
+    let refreshed = 0;
+    p._refreshAi = async () => refreshed++; // 2.163.0: the Claude and the Gemini of the CorrerIA come and go in the AI selects
     await fire(p._renderCorreriaPanel(), "Usar com o CorrerIA", "change", { target: { checked: true } });
     assert.deepEqual(p.prefs, [{ correria_on: true }]);
+    assert.equal(refreshed, 1);
+    p._aiOn = () => false;
     assert.deepEqual(p._correria, { on: true, ultimo: null });
     assert.deepEqual(p.haptics, ["light"]);
     await fire(p._renderCorreriaPanel(), "Usar com o CorrerIA", "change", { target: { checked: false } });
     assert.deepEqual(p.prefs.at(-1), { correria_on: null });
+    assert.equal(refreshed, 1, "Usar IA off: nothing to read again");
   });
   it("an error leaves no state; without the server of the app (the preview of old), no card and no call", async () => {
     const p = new Panel(fakeHass({ "resolvia/correria/get": new Error("caiu") }));

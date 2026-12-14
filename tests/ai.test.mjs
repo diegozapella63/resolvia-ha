@@ -559,7 +559,7 @@ describe("AI.extract: photos", () => {
     });
     assert.deepEqual(out.items, ["Leite"]);
     assert.equal(seen.length, 3);
-    assert.match(seen[0].rel, /^resolvia\/ia-temp\/foto-[0-9a-f]{12}\.png$/);
+    assert.match(seen[0].rel, /^resolvia\/ia-temp\/arq-[0-9a-f]{12}\.png$/);
     assert.match(seen[1].rel, /\.webp$/);
     assert.match(seen[2].rel, /\.jpg$/);
     assert.deepEqual(seen.map((s) => s.type), ["image/png", "image/webp", "image/jpeg"]);

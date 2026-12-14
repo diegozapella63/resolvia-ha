@@ -374,6 +374,9 @@ const correria = new Correria({
   // recompensas, responsaveis = De quem é, ia = Usar IA
   extra: () => ({ tela: telaGuardada(TELA_ARQ) || undefined, novos: NOVOS, recursos: recursosLigados() }),
 });
+// 2.163.0 (o dono: «tem que ter como configurar os dois [Claude e Gemini] e em todos os apps… lá nas caixas de seleção das
+// IAs»): the Claude and the Gemini of the CorrerIA in the AI selects, with this option on (lib/correria.js)
+ai.correria = correria;
 /** The lists for the tools, in the order of the app, with the names and what each one takes. */
 /** 2.101.0: a list of shopping, as the screen sees it (the icon chosen, or the one the name gives: guessIcon of util.js). */
 function isShoppingList(id, look, prefs) {
