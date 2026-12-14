@@ -123,11 +123,12 @@ function fireBus(eventType, data) {
   for (const c of conns) for (const [sid, sub] of c.subs) if (sub.type === "bus" && sub.event_type === eventType) c.event(sid, { event_type: eventType, data, origin: "LOCAL", time_fired: new Date().toISOString() });
 }
 
-function changed(id) {
+/** A list changed: its items to who subscribes them, its state to who listens (ctx: who changed it, {user_id}). */
+function changed(id, ctx = null) {
   for (const c of conns) {
     for (const [sid, sub] of c.subs) {
       if (sub.type === "todo" && sub.entity_id === id) c.event(sid, { items: lists[id].items.map((i) => ({ ...i })) });
-      if (sub.type === "state") c.event(sid, { event_type: "state_changed", data: { entity_id: id, new_state: stateOf(id) } });
+      if (sub.type === "state") c.event(sid, { event_type: "state_changed", data: { entity_id: id, new_state: { ...stateOf(id), ...(ctx ? { context: { id: "ctx", parent_id: null, ...ctx } } : {}) } } });
     }
   }
 }
@@ -507,6 +508,21 @@ const server = http.createServer((req, res) => {
       entries.set(entry_id, ei);
       changed(ei);
       return send(200, { type: "create_entry", flow_id: cf[1], title: b.todo_list_name, result: { entry_id } });
+    });
+    return;
+  }
+  // POST /dev/item {entity_id, uid, status, user_id}: someone changed an item on Home Assistant's own screen (2.159.0:
+  // the state_changed carries who, new_state.context.user_id)
+  if (req.url === "/dev/item" && req.method === "POST") {
+    let body = "";
+    req.on("data", (c) => (body += c));
+    req.on("end", () => {
+      const b = JSON.parse(body || "{}");
+      const i = lists[b.entity_id].items.find((x) => x.uid === b.uid);
+      i.status = b.status;
+      changed(b.entity_id, b.user_id ? { user_id: b.user_id } : null);
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end("{}");
     });
     return;
   }

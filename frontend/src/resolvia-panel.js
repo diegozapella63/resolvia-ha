@@ -417,6 +417,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
     this._repLoad(); // 2.124.0: a parte do relatório, na tela do relatório
     this._janelaVer(); // 2.126.0: os avisos da janela de cadastro sozinha (pronto, fechou)
     const view = this._view();
+    if (view.name === "graficos" && this.hass) this._histLoad(); // 2.159.0: os gráficos de tendência (charts.js)
     // an address of Mais before 2.37 (/mais/dados): the new one in its place (/config/dados)
     if (view.old != null && changed.has("_path")) {
       this._go(view.old, true, history.state && history.state.rvUp ? { rvUp: true } : null);

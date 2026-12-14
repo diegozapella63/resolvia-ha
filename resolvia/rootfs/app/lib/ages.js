@@ -2,7 +2,8 @@
 // doesn't keep when an item was created, so the app notes the first time it
 // sees each pending item (/data/idades.json). Items already on the lists when
 // this started count from that day. A completed item leaves the file; if it
-// comes back (reopened, repeated), it counts again from then.
+// comes back (reopened, repeated), it counts again from then. 2.159.0: inicio, since when it notes (the Idade das
+// pendências says «desde» for the items it found already there); a file of before gets its oldest one.
 import fs from "node:fs";
 import path from "node:path";
 
@@ -14,6 +15,7 @@ export class Ages {
     this.file = path.join(dir, "idades.json");
     this.log = log;
     this.map = {}; // entity_id -> {uid: first seen (ms)}
+    this.inicio = 0; // since when (ms)
     this.timer = null;
     this.bad = false; // o idades.json que não abre ainda está no lugar, sem cópia ao lado
     let why = "";
@@ -26,11 +28,16 @@ export class Ages {
           for (const [uid, at] of Object.entries(uids)) if (Number.isFinite(at)) clean[uid] = at;
           this.map[id] = clean;
         }
+        this.inicio = Number.isFinite(raw.inicio) ? raw.inicio : 0;
       } else why = "não é o arquivo das idades";
     } catch (err) {
       if (err.code !== "ENOENT") why = err.message; // sem o arquivo: a primeira vez
     }
     // um arquivo que não abre (cortado, sem permissão) vai para o lado antes de a primeira gravação pôr outro no lugar
+    if (!this.inicio) {
+      const vistos = Object.values(this.map).flatMap((m) => Object.values(m));
+      this.inicio = vistos.length ? Math.min(...vistos) : 0; // gravado na próxima mudança; sem nada, o da primeira vez
+    }
     if (why) {
       this.bad = true;
       const kept = this._keepBad();
@@ -53,6 +60,7 @@ export class Ages {
 
   /** The current items of a list (from todo/item/subscribe). */
   track(id, items, now = Date.now()) {
+    if (!this.inicio) this.inicio = now;
     const before = this.map[id] || {};
     const next = {};
     let changed = false;
@@ -89,7 +97,7 @@ export class Ages {
     }
     try {
       const tmp = `${this.file}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify({ versao: 1, itens: this.map }));
+      fs.writeFileSync(tmp, JSON.stringify({ versao: 1, inicio: this.inicio, itens: this.map }));
       fs.renameSync(tmp, this.file);
     } catch (err) {
       this.log.warn(`Não consegui gravar ${this.file}: ${err.message}`);

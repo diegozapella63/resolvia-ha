@@ -4,7 +4,7 @@ import { describe, it, beforeEach, afterEach, mock } from "node:test";
 import assert from "node:assert/strict";
 import { html } from "../frontend/vendor/lit-all.min.js";
 import { text, click, labels, render, fakeHass, hostOf } from "./_lit.mjs";
-import { ChartsMixin, chartStyles, summarize, rank, foldTop, dueKey, DUE_PARTS, TOP, anelKpi } from "../frontend/src/charts.js";
+import { ChartsMixin, chartStyles, summarize, rank, foldTop, dueKey, DUE_PARTS, TOP, curto } from "../frontend/src/charts.js";
 import { RoomsMixin } from "../frontend/src/rooms.js";
 import { ExternalMixin } from "../frontend/src/external.js";
 import { colorById } from "../frontend/src/util.js";
@@ -111,7 +111,7 @@ describe("charts: counting", () => {
     assert.deepEqual(s.rooms.rows, []);
     assert.equal(s.rooms.none, 1);
     const e = summarize({ lists: [list("todo.casa", [item("a")])], equips: [{ id: "x", nome: "X" }], equipsOf: () => ["x"], now: NOW });
-    assert.deepEqual(e.equips.rows, [{ id: "x", name: "X", room: "", n: 1 }]);
+    assert.deepEqual(e.equips.rows, [{ id: "x", name: "X", room: "", n: 1, late: 0 }]);
   });
 
   it("by deadline: the lists with deadlines only; null with Controlar prazos off or nothing open in them", () => {
@@ -202,9 +202,10 @@ describe("charts: the screen", () => {
     assert.deepEqual(sections(p), ["Resumo", "Por lista", "Por cômodo", "Por equipamento", "Por prazo", "Quem faz"]);
     const t = text(p._renderCharts());
     assert.match(t, /^Gráficos 6 pendentes em 2 listas ‹ Mais/);
-    assert.match(t, /Por lista Casa 4 Compras 2 Por cômodo/, "Oculta is not there");
-    assert.match(t, /Por cômodo Cozinha 3 Sala 1 Sem cômodo: 3/, "the kitchen: the filter (two rooms), the fridge (from its item) and the sink");
-    assert.match(t, /Por equipamento Geladeira Cozinha 2 Ar-condicionado Sala 1 Sem equipamento: 4/);
+    // 2.159.0: beside each list, room and equipment, the late ones (in red)
+    assert.match(t, /Por lista Casa 1 atrasada 4 Compras 2 Por cômodo/, "Oculta is not there");
+    assert.match(t, /Por cômodo Cozinha 1 atrasada 3 Sala 1 atrasada 1 Sem cômodo: 3/, "the kitchen: the filter (two rooms), the fridge (from its item) and the sink");
+    assert.match(t, /Por equipamento Geladeira Cozinha · 1 atrasada 2 Ar-condicionado Sala · 1 atrasada 1 Sem equipamento: 4/);
     assert.match(t, /Por prazo Atrasados 1 25% Hoje 1 25% Próximos 7 dias 1 25% Sem prazo 1 25% Quem faz/, "only the list with deadlines");
     assert.match(t, /Quem faz Nós mesmos 4 67% Serviço externo Eletricista 2 33%$/);
     const h = render(p._renderCharts()).html;
@@ -220,7 +221,7 @@ describe("charts: the screen", () => {
     assert.match(text(p._renderCharts()), /Por equipamento Geladeira 2 Ar-condicionado 1 Sem equipamento: 4$/);
     const q = new Panel(LISTS(), { rooms: ROOMS_STATE({ equips_on: false }) });
     assert.deepEqual(sections(q), ["Resumo", "Por lista", "Por cômodo", "Por prazo"]);
-    assert.match(text(q._renderCharts()), /Por cômodo Cozinha 2 Sala 1 Sem cômodo: 4/, "without equipments: the rooms of the tasks only");
+    assert.match(text(q._renderCharts()), /Por cômodo Cozinha 1 atrasada 2 Sala 1 atrasada 1 Sem cômodo: 4/, "without equipments: the rooms of the tasks only");
     assert.deepEqual(sections(new Panel(LISTS(), { rooms: ROOMS_STATE({ itens: [], comodos: [] }) })), ["Resumo", "Por lista", "Por prazo"], "on, but nothing came from the InventarIA");
   });
 
@@ -244,20 +245,19 @@ describe("charts: the screen", () => {
   it("2.150.0: the Resumo on top, the whole width, with the numbers", () => {
     const p = new Panel(LISTS(), { rooms: ROOMS_STATE() });
     const t = text(p._renderCharts());
-    assert.match(t, /‹ Mais Resumo 6 Pendentes em 2 listas 14% Concluída 1 Atrasada Passaram do prazo 1 Para hoje Vencem hoje Por lista/);
+    // 2.159.0: as Concluídas dos últimos 7 dias, do histórico (antes de ele chegar, «–»)
+    assert.match(t, /‹ Mais Resumo 6 Pendentes em 2 listas – Concluídas em 7 dias 1 Atrasada Passaram do prazo 1 Para hoje Vencem hoje Por lista/);
     const h = render(p._renderCharts()).html;
     assert.match(h, /<div class="panel g-panel g-full" id="g-resumo">/);
     assert.match(h, /<div class="g-kpis" style="--k:4">/);
     assert.match(h, /<div class="g-kpi late">/, "late ones in red");
     // 2.151.0 (o dono: "faltou uns icones nesses cards de resumo, de todos os apps"; o anel em todo «X de Y")
     assert.equal((h.match(/<span class="g-kpi-ic">/g) || []).length, 4, "um ícone em cada cartão");
-    assert.match(h, /<div class="g-kpi  com-anel">[\s\S]*?aria-label="1 de 7"[\s\S]*?<b class="">1\/7<\/b>/, "as Concluídas com o anel");
-    assert.match(render(anelKpi(120, 133)).html, /<b class="longo">120\/133<\/b>/, "o número comprido, menor");
-    assert.match(render(anelKpi(3, 3)).html, /class="g-kpi-anel anel ok"/, "tudo feito, verde");
+    assert.doesNotMatch(h, /g-kpi-anel|com-anel/, "2.159.0: as Concluídas não são mais «X de Y» (as marcadas que ainda estavam na lista)");
     const q = new Panel(LISTS(), { due: false, ext: { "todo.casa": { "consertar a pia": true } } });
-    assert.match(text(q._renderCharts()), /Resumo 6 Pendentes em 2 listas 14% Concluída 2 Listas Na tela 1 Serviço externo Quem é de fora Por lista/, "without deadlines: the lists and who is from outside");
+    assert.match(text(q._renderCharts()), /Resumo 6 Pendentes em 2 listas – Concluídas em 7 dias 2 Listas Na tela 1 Serviço externo Quem é de fora Por lista/, "without deadlines: the lists and who is from outside");
     const r = new Panel([list("todo.casa", [item("a")])], { due: false });
-    assert.match(text(r._renderCharts()), /Resumo 1 Pendente em 1 lista 0% Concluídas 1 Lista Na tela Por lista/);
+    assert.match(text(r._renderCharts()), /Resumo 1 Pendente em 1 lista – Concluídas em 7 dias 1 Lista Na tela Por lista/);
     assert.match(render(r._renderCharts()).html, /--k:3/);
     assert.match(chartStyles, /\.g-grid > \.g-panel\.g-full \{ grid-column: 1 \/ -1; \}/);
     assert.match(chartStyles, /\.g-kpis \{ grid-template-columns: repeat\(var\(--k, 4\), minmax\(0, 1fr\)\); \}/);
@@ -344,5 +344,148 @@ describe("charts: the screen", () => {
     assert.match(chartStyles, /\.g-grid > \.g-panel\.fechada \{ align-self: start; \}/);
     assert.doesNotMatch(chartStyles, /column-count/);
     for (const k of ["week", "later", "none", "house", "rest"]) assert.doesNotMatch(chartStyles.match(new RegExp(`\\.k-${k} \\{[^}]*\\}`))[0], /accent/, `${k}: not the accent (the Cor do dia can be red)`);
+  });
+});
+
+// ------------------------------------------------------------------ 2.159.0: the charts of the history
+// (o dono: «gráficos que realmente importam, que tragam coisas boas ou ruins»)
+
+import { tendencias } from "../resolvia/rootfs/app/lib/tendencias.js";
+
+describe("charts: the history (2.159.0)", () => {
+  beforeEach(() => mock.timers.enable({ apis: ["Date"], now: NOW }));
+  afterEach(() => mock.timers.reset());
+  const DIA = 86400000;
+  const T = NOW.getTime();
+  const IDS = ["todo.casa", "todo.compras"];
+  const HIST = (n, over = {}) => {
+    const dias = {};
+    for (let k = n - 1; k >= 0; k--) dias[ymd(-k)] = { l: { "todo.casa": { p: 4, a: k < 7 ? 3 : 1, c: 2, f: 1 }, "todo.compras": { p: 2, a: 0 } }, q: {} };
+    const feitas = [
+      { em: T - DIA, l: "todo.casa", u: "1", q: "Ana" },
+      { em: T - 2 * DIA, l: "todo.casa", u: "2", q: "Beto" },
+      { em: T - 3 * DIA, l: "todo.casa", u: "3", q: "Ana" },
+      { em: T - 3 * DIA, l: "todo.casa", u: "4" },
+      { em: T - 5 * DIA, l: "todo.casa", u: "r", r: "rg1", n: "Regar as plantas", ok: true },
+      { em: T - 2 * DIA, l: "todo.casa", u: "r", r: "rg1", n: "Regar as plantas", ok: false },
+      { em: T - 2 * DIA, l: "todo.casa", u: "s", r: "rg2", n: "Tirar o lixo" },
+    ];
+    return { inicio: ymd(-(n - 1)), dias, feitas, ...over };
+  };
+  const IDADES = { "todo.casa": { a: T - DIA, b: T - 10 * DIA, c: T - 40 * DIA }, "todo.compras": { d: T - 2 * DIA } };
+  const hist = (n, over = {}, extra = {}) => tendencias({ hist: HIST(n, over), idades: IDADES, idadesInicio: T - 40 * DIA, ids: IDS, now: T, ...extra });
+  const panel = (h, opts) => {
+    const p = new Panel(LISTS(), opts);
+    p._hist = h;
+    return p;
+  };
+
+  it("loads from the server the lists on screen; again only after a minute or other lists; an error keeps what is there", async () => {
+    const h1 = hist(30);
+    let answer = h1;
+    const p = new Panel(LISTS());
+    p.hass = fakeHass({ "resolvia/historico/get": () => (answer instanceof Error ? Promise.reject(answer) : answer) });
+    p._histLoad(T);
+    p._histLoad(T);
+    assert.equal(p.hass.calls.length, 1, "one at a time");
+    await new Promise((r) => setImmediate(r));
+    assert.deepEqual(p.hass.calls[0], { type: "resolvia/historico/get", ids: ["todo.casa", "todo.compras"] });
+    assert.equal(p._hist, h1);
+    p._histLoad(T + 59000);
+    assert.equal(p.hass.calls.length, 1, "within the minute: what it has");
+    answer = new Error("caiu");
+    p._histLoad(T + 61000);
+    await new Promise((r) => setImmediate(r));
+    assert.equal(p.hass.calls.length, 2);
+    assert.equal(p._hist, h1, "an error: the charts stay");
+    p.lists = p.lists.slice(1);
+    answer = hist(3);
+    p._histLoad(T + 62000);
+    await new Promise((r) => setImmediate(r));
+    assert.deepEqual(p.hass.calls[2].ids, ["todo.compras"], "other lists: at once");
+    assert.equal(p._hist.historico, 3);
+  });
+
+  it("the trend first, then where the pending are; who did it and the repeated ones after Por prazo", () => {
+    const p = panel(hist(30), { rooms: ROOMS_STATE(), ext: { "todo.casa": { "chamar o eletricista": "Eletricista" } } });
+    assert.deepEqual(sections(p), ["Resumo", "Atrasadas ao longo do tempo", "Criadas × concluídas por semana", "Idade das pendências", "Por lista", "Por cômodo", "Por equipamento", "Por prazo", "Concluídas por pessoa", "Repetidas: em dia × atrasadas", "Quem faz"]);
+    const t = text(p._renderCharts());
+    assert.match(t, /Atrasadas ao longo do tempo Crescendo: 3 hoje, 1 há 7 dias 3 \d+\/\d+ Hoje Criadas × concluídas/);
+    assert.match(t, /Criadas × concluídas por semana A fila cresceu: \d+ a mais em 4 semanas( \d+\/\d+)+ Criadas \d+ Concluídas \d+ Criadas conta também as repetidas que voltaram\. Idade/);
+    assert.match(t, /Idade das pendências 2 paradas há mais de 30 dias|Idade das pendências 1 parada há mais de 30 dias/);
+    assert.match(t, /Até 7 dias 2 50% De 8 a 30 dias 1 25% Mais de 30 dias 1 25%/);
+    assert.match(t, /Concluídas por pessoa Nas últimas 4 semanas\. Ana 2 Beto 1 Sem saber quem: 4/);
+    assert.match(t, /Repetidas: em dia × atrasadas 1 atrasada e 1 em dia Regar as plantas 1 em dia · 1 atrasada 2 Tirar o lixo 1 sem prazo 1 Nos últimos 90 dias\./);
+    const h = render(p._renderCharts()).html;
+    assert.match(h, /<p class="g-sinal ruim">/);
+    assert.match(h, /<div class="g-linha ruim" role="img" aria-label="Atrasadas por dia: [^"]+">/);
+    assert.match(h, /<polyline class="g-traco" points="0\.0,[\d.]+ /);
+    assert.match(h, /<div class="g-cols" role="img" aria-label="Por semana: até /);
+    assert.match(h, /<i class="k-criadas" style="height:\d+%"><\/i><i class="k-feitas" style="height:\d+%"><\/i>/);
+    assert.match(h, /class="g-row\s+bare duo"/);
+    assert.match(h, /<span class="g-n ruim">2<\/span>/);
+    assert.match(h, /<i class="k-feitas" style="width:50%"><\/i><i class="k-late" style="width:50%"><\/i>/);
+    assert.match(h, /class="g-row\s+with-pct k-late"/, "more than 30 days in red");
+  });
+
+  it("the Resumo: the done of 7 days and the created beside; green when the queue moves; since when, at the start", () => {
+    const p = panel(hist(30));
+    assert.match(text(p._renderCharts()), /Resumo 6 Pendentes em 2 listas 7 Concluídas em 7 dias · 14 criadas 1 Atrasada/);
+    const bom = panel({ ...hist(30), feitas7: 9, criadas7: 9 });
+    assert.match(render(bom._renderCharts()).html, /<div class="g-kpi bom">/);
+    const novo = panel(hist(3));
+    assert.match(text(novo._renderCharts()), new RegExp(`Resumo 6 Pendentes em 2 listas 3 Concluídas desde ${curto(ymd(-2))} 1 Atrasada`));
+    const uma = panel({ ...hist(30), feitas7: 1 });
+    assert.match(text(uma._renderCharts()), /em 2 listas 1 Concluída em 7 dias/);
+  });
+
+  it("few days: «Ainda juntando dados», never an empty chart; without who or repeated, says when it comes", () => {
+    const p = panel(hist(3, { feitas: [] }));
+    const t = text(p._renderCharts());
+    assert.match(t, /Atrasadas ao longo do tempo Ainda juntando dados: o gráfico aparece com 1 semana de histórico\./);
+    assert.match(t, /Criadas × concluídas por semana Ainda juntando dados: o gráfico aparece com 2 semanas de histórico\./);
+    assert.match(t, /Concluídas por pessoa Ainda juntando dados: o gráfico aparece quando o app souber quem concluiu uma tarefa\./);
+    assert.match(t, /Repetidas: em dia × atrasadas Ainda juntando dados: o gráfico aparece quando uma tarefa que se repete for concluída\./);
+    assert.doesNotMatch(render(p._renderCharts()).html, /g-traco|g-cols/);
+    const off = panel(hist(30, {}, { repete: false }), { due: false });
+    assert.deepEqual(sections(off), ["Resumo", "Criadas × concluídas por semana", "Idade das pendências", "Por lista", "Concluídas por pessoa"], "no deadlines: no line; Repetir off: no repeated");
+    const semIdade = panel({ ...hist(30), idades: { ...hist(30).idades, faixas: hist(30).idades.faixas.map((f) => ({ ...f, n: 0 })), desde: null } });
+    assert.ok(!sections(semIdade).includes("Idade das pendências"));
+  });
+
+  it("Por lista: the late ones and how much it changed in 7 days", () => {
+    const h = hist(30);
+    h.listas = { "todo.casa": { d7: 2 }, "todo.compras": { d7: -1 } };
+    assert.match(text(panel(h)._renderCharts()), /Por lista Casa 1 atrasada · 2 a mais em 7 dias 4 Compras 1 a menos em 7 dias 2/);
+  });
+
+  it("nothing pending: Tudo resolvido, and the history still there", () => {
+    const p = new Panel([list("todo.casa", [done("a")])]);
+    p._hist = hist(30);
+    const t = text(p._renderCharts());
+    assert.match(t, /^Gráficos Nada pendente ‹ Mais Tudo resolvido Nenhum item pendente nas listas\. Atrasadas ao longo do tempo/);
+    assert.deepEqual(sections(p), ["Atrasadas ao longo do tempo", "Criadas × concluídas por semana", "Concluídas por pessoa", "Repetidas: em dia × atrasadas"]);
+  });
+
+  it("many people and repeated ones fold like the lists", () => {
+    const feitas = [];
+    for (let k = 0; k < 9; k++) {
+      feitas.push({ em: T - DIA, l: "todo.casa", u: `p${k}`, q: `Pessoa ${k}` });
+      feitas.push({ em: T - DIA, l: "todo.casa", u: `r${k}`, r: `rg${k}`, n: `Tarefa ${k}`, ok: true });
+    }
+    const p = panel(hist(30, { feitas }));
+    const t = text(p._renderCharts());
+    assert.match(t, /\+3 pessoas 3/);
+    assert.match(t, /\+3 tarefas 3/);
+  });
+
+  it("the styles: green and red of the signals, the line, the columns", () => {
+    assert.match(chartStyles, /\.g-sinal\.ruim/);
+    assert.match(chartStyles, /\.g-sinal\.bom/);
+    assert.match(chartStyles, /\.g-linha/);
+    assert.match(chartStyles, /\.g-cols/);
+    assert.match(chartStyles, /\.k-feitas/);
+    assert.match(chartStyles, /\.g-kpi\.bom/);
+    assert.equal(curto("2026-01-05"), "5/1");
   });
 });

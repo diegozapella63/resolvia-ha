@@ -1,0 +1,283 @@
+// 2.159.0 (o dono: «gráficos que realmente importam, que tragam coisas boas ou ruins»): o que os gráficos de tendência
+// leem. O Home Assistant não guarda quando um item foi concluído nem por quem, e as listas só dizem o agora; o app anota,
+// pelo mesmo todo/item/subscribe que já acompanha (nada de perguntar ao Home Assistant de tempos em tempos):
+// - historico_dias.json: o retrato de cada dia, por lista {p pendentes, a atrasadas, h para hoje, c criadas, f concluídas}
+//   e por pessoa {p, a (pelo De quem é), f (quem concluiu)}; 400 dias.
+// - historico_itens.json: o que o app já viu em cada lista (vistos: uid -> 1 concluída, 0 pendente ou o prazo da
+//   pendente) e cada conclusão (feitas: {em, l, u, q? quem, r? a repetição, n? o nome dela, ok? no prazo}); 400 dias.
+// A criada em de cada pendente fica no idades.json (lib/ages.js). Os dois arquivos com permissão 600, gravados de uma vez
+// (tmp e rename), 3 s depois da última mudança; um que não abre vai para o lado (.ilegivel-<data>) e começa outro.
+import fs from "node:fs";
+import path from "node:path";
+
+export const DIA = 86400000;
+export const GUARDA_DIAS = 400;
+const DESFEITA_MS = 30 * 60000; // concluída e reaberta antes disso: foi engano (o Desfazer), a conclusão sai
+const QUEM_MS = 2 * 60000; // quem fez, dito antes de a conclusão chegar, vale por 2 minutos
+const PESSOA_MS = 20000; // quem mexeu na lista (o contexto do Home Assistant) vale para a conclusão desses 20 s
+const TROCA_MS = 2 * DIA; // o Foi Beto e os pontos de depois acham a conclusão desses 2 dias
+const pad = (n) => String(n).padStart(2, "0");
+/** O dia local de um instante: "2026-12-13". */
+export const ymd = (ms) => {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+const stamp = (d = new Date()) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+const corta = (s, n) => String(s || "").trim().slice(0, n);
+const obj = (x) => x && typeof x === "object" && !Array.isArray(x);
+const num = (x) => (Number.isFinite(x) && x >= 0 ? Math.round(x) : 0);
+
+/** Atrasada ao concluir? Pelo dia: no dia do prazo ou antes, em dia. null sem prazo. */
+export function atrasou(due, emMs) {
+  const dia = /^\d{4}-\d{2}-\d{2}/.exec(String(due || ""));
+  return dia ? ymd(emMs) > dia[0] : null;
+}
+
+export class Historico {
+  constructor({ dir, log, now = () => Date.now() }) {
+    this.log = log;
+    this.now = now;
+    this.fDias = path.join(dir, "historico_dias.json");
+    this.fItens = path.join(dir, "historico_itens.json");
+    this.dias = {}; // "2026-12-13" -> {l: {todo.x: {p, a, h, c, f}}, q: {Ana: {p, a, f}}}
+    this.inicio = "";
+    this.vistos = {}; // todo.x -> {uid: 1 | 0 | "2026-12-10"}
+    this.feitas = [];
+    this.dicas = new Map(); // "todo.x|uid" -> {q, at}: quem fez, dito antes da conclusão
+    this.mexeu = new Map(); // todo.x -> {q, at}: quem mexeu na lista agora
+    this.sujo = { dias: false, itens: false };
+    this.timer = null;
+    const d = this._ler(this.fDias, (raw) => obj(raw) && obj(raw.dias));
+    if (d) {
+      for (const [dia, v] of Object.entries(d.dias)) if (/^\d{4}-\d{2}-\d{2}$/.test(dia) && obj(v)) this.dias[dia] = { l: obj(v.l) ? v.l : {}, q: obj(v.q) ? v.q : {} };
+      if (/^\d{4}-\d{2}-\d{2}$/.test(d.inicio || "")) this.inicio = d.inicio;
+    }
+    const i = this._ler(this.fItens, (raw) => obj(raw) && obj(raw.vistos) && Array.isArray(raw.feitas));
+    if (i) {
+      for (const [id, m] of Object.entries(i.vistos)) if (/^todo\.[a-z0-9_]+$/.test(id) && obj(m)) this.vistos[id] = m;
+      this.feitas = i.feitas.filter((e) => obj(e) && Number.isFinite(e.em) && typeof e.l === "string" && typeof e.u === "string");
+    }
+    if (!this.inicio) {
+      this.inicio = ymd(this.now());
+      this.sujo.dias = true;
+    }
+  }
+
+  /** Um arquivo do histórico: o conteúdo, null sem ele; o que não abre vai para o lado (nunca se grava por cima). */
+  _ler(file, valido) {
+    let why = "";
+    try {
+      const raw = JSON.parse(fs.readFileSync(file, "utf8"));
+      if (valido(raw)) return raw;
+      why = "não é o arquivo do histórico";
+    } catch (err) {
+      if (err.code === "ENOENT") return null;
+      why = err.message;
+    }
+    let nome = `${file}.ilegivel-${stamp()}`;
+    for (let n = 2; fs.existsSync(nome); n++) nome = `${file}.ilegivel-${stamp()}-${n}`;
+    try {
+      fs.renameSync(file, nome);
+      this.log.warn(`Não consegui ler ${file}: ${why}. Ele ficou guardado em ${path.basename(nome)}.`);
+    } catch (e) {
+      this.log.warn(`Não consegui ler ${file}: ${why}. Não deu para guardar uma cópia dele: o histórico começa de novo.`);
+    }
+    return null;
+  }
+
+  _dia(ms) {
+    const k = ymd(ms);
+    if (!this.dias[k]) this.dias[k] = { l: {}, q: {} };
+    return this.dias[k];
+  }
+
+  /** Soma n ao contador k (c, f) do dia de ms: na lista e, com quem, na pessoa. */
+  _conta(ms, lista, k, n, quem = "") {
+    const d = this._dia(ms);
+    const l = (d.l[lista] = d.l[lista] || {});
+    l[k] = Math.max(0, (l[k] || 0) + n);
+    if (quem && k === "f") this._pessoa(ms, quem, n);
+    this.sujo.dias = true;
+  }
+
+  /** As concluídas de uma pessoa no dia de ms. */
+  _pessoa(ms, quem, n) {
+    const d = this._dia(ms);
+    const p = (d.q[quem] = d.q[quem] || {});
+    p.f = Math.max(0, (p.f || 0) + n);
+    this.sujo.dias = true;
+  }
+
+  /**
+   * Os itens de agora de uma lista (o todo/item/subscribe, já com os prazos do app). prazos: as datas dela são prazo;
+   * regra(item): a repetição dele ({id, summary}) ou null. A primeira vez que o app vê uma lista, o que está nela já
+   * existia: nada conta. Uma lista que volta vazia é um soluço (como o dropDues): nada muda.
+   */
+  observar(lista, items, { prazos = true, regra = () => null } = {}) {
+    const now = this.now();
+    const antes = this.vistos[lista];
+    const agora = {};
+    for (const i of items || []) if (i && i.uid) agora[i.uid] = i.status === "completed" ? 1 : prazos && i.due ? String(i.due) : 0;
+    if (!antes) {
+      this.vistos[lista] = agora;
+      this.sujo.itens = true;
+      return this._gravar();
+    }
+    if (!Object.keys(agora).length && Object.keys(antes).length) return;
+    let mudou = Object.keys(antes).length !== Object.keys(agora).length;
+    for (const i of items) {
+      if (!i || !i.uid) continue;
+      const era = antes[i.uid];
+      const e = agora[i.uid];
+      if (era === e) continue;
+      mudou = true;
+      if (e === 1) {
+        if (era !== undefined) this._feita(lista, i, now, prazos ? i.due || (typeof era === "string" ? era : null) : null, regra(i));
+      } else if (era === undefined || era === 1) {
+        if (era === 1 && this._desfeita(lista, i.uid, now)) continue;
+        this._conta(now, lista, "c", 1);
+      }
+    }
+    if (!mudou) return;
+    this.vistos[lista] = agora;
+    this.sujo.itens = true;
+    this._gravar();
+  }
+
+  _feita(lista, i, now, due, r) {
+    const ev = { em: now, l: lista, u: String(i.uid) };
+    const dica = this.dicas.get(`${lista}|${ev.u}`);
+    const mexeu = this.mexeu.get(lista);
+    if (dica && now - dica.at < QUEM_MS) ev.q = dica.q;
+    else if (mexeu && now - mexeu.at < PESSOA_MS) ev.q = mexeu.q;
+    this.dicas.delete(`${lista}|${ev.u}`);
+    const ok = atrasou(due, now);
+    if (ok !== null) ev.ok = !ok;
+    if (r && r.id) {
+      ev.r = String(r.id);
+      ev.n = corta(r.summary || i.summary, 80);
+    }
+    this.feitas.push(ev);
+    this._conta(now, lista, "f", 1, ev.q || "");
+  }
+
+  /** Reaberta logo depois de concluída: a conclusão sai (com o que ela somou no dia). */
+  _desfeita(lista, uid, now) {
+    for (let k = this.feitas.length - 1; k >= 0; k--) {
+      const e = this.feitas[k];
+      if (e.l !== lista || e.u !== uid) continue;
+      if (now - e.em >= DESFEITA_MS) return false;
+      this.feitas.splice(k, 1);
+      this._conta(e.em, lista, "f", -1, e.q || "");
+      this.sujo.itens = true;
+      return true;
+    }
+    return false;
+  }
+
+  /** Quem fez (o placar, a ferramenta do CorrerIA, o Foi Beto): a conclusão de agora ou a que vem a seguir. */
+  quem(lista, uid, nome) {
+    const q = corta(nome, 40);
+    if (!q || !uid) return;
+    const now = this.now();
+    // só troca uma conclusão se o item ainda está concluído; pendente (a repetição voltou), vale para a próxima
+    const feito = (this.vistos[lista] || {})[String(uid)] === 1;
+    for (let k = feito ? this.feitas.length - 1 : -1; k >= 0; k--) {
+      const e = this.feitas[k];
+      if (now - e.em > TROCA_MS) break;
+      if (e.l !== lista || e.u !== String(uid)) continue;
+      if (e.q === q) return;
+      if (e.q) this._pessoa(e.em, e.q, -1);
+      e.q = q;
+      this._pessoa(e.em, q, 1);
+      this.sujo.itens = true;
+      return this._gravar();
+    }
+    this.dicas.set(`${lista}|${uid}`, { q, at: now });
+  }
+
+  /** Quem mexeu na lista agora (o usuário do Home Assistant da mudança): as conclusões sem quem desses 20 s são dele. */
+  mexeuNa(lista, nome) {
+    const q = corta(nome, 40);
+    if (!q) return;
+    const now = this.now();
+    this.mexeu.set(lista, { q, at: now });
+    let achou = false;
+    for (let k = this.feitas.length - 1; k >= 0; k--) {
+      const e = this.feitas[k];
+      if (now - e.em > PESSOA_MS) break;
+      if (e.l !== lista || e.q) continue;
+      e.q = q;
+      this._pessoa(e.em, q, 1);
+      achou = true;
+    }
+    if (!achou) return;
+    this.sujo.itens = true;
+    this._gravar();
+  }
+
+  /** O retrato de agora: listas {todo.x: {p, a, h}} (todas) e pessoas {Ana: {p, a}} (pelo De quem é); grava só o que muda. */
+  retrato(listas, pessoas = {}) {
+    const d = this._dia(this.now());
+    const era = JSON.stringify(d);
+    for (const [id, l] of Object.entries(d.l)) {
+      if (listas[id]) continue;
+      delete l.p;
+      delete l.a;
+      delete l.h;
+      if (!Object.keys(l).length) delete d.l[id];
+    }
+    for (const [id, v] of Object.entries(listas)) d.l[id] = { ...(d.l[id] || {}), p: num(v.p), a: num(v.a), h: num(v.h) };
+    for (const [q, p] of Object.entries(d.q)) {
+      if (pessoas[q]) continue;
+      delete p.p;
+      delete p.a;
+      if (!Object.keys(p).length) delete d.q[q];
+    }
+    for (const [q, v] of Object.entries(pessoas)) d.q[q] = { ...(d.q[q] || {}), p: num(v.p), a: num(v.a) };
+    if (JSON.stringify(d) === era) return;
+    this.sujo.dias = true;
+    this._gravar();
+  }
+
+  /** Para os gráficos: {inicio, dias, feitas}. */
+  ler() {
+    return { inicio: this.inicio, dias: this.dias, feitas: this.feitas };
+  }
+
+  _gravar() {
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.flush(), 3000);
+    if (this.timer.unref) this.timer.unref();
+  }
+
+  /** Os 400 dias e grava o que mudou. */
+  flush() {
+    clearTimeout(this.timer);
+    this.timer = null;
+    const corte = ymd(this.now() - GUARDA_DIAS * DIA);
+    for (const k of Object.keys(this.dias)) if (k < corte) {
+      delete this.dias[k];
+      this.sujo.dias = true;
+    }
+    const cms = this.now() - GUARDA_DIAS * DIA;
+    if (this.feitas.length && this.feitas[0].em < cms) {
+      this.feitas = this.feitas.filter((e) => e.em >= cms);
+      this.sujo.itens = true;
+    }
+    if (this.sujo.dias) this._escrever(this.fDias, { versao: 1, inicio: this.inicio, dias: this.dias }, "dias");
+    if (this.sujo.itens) this._escrever(this.fItens, { versao: 1, vistos: this.vistos, feitas: this.feitas }, "itens");
+  }
+
+  _escrever(file, data, k) {
+    try {
+      const tmp = `${file}.tmp`;
+      fs.writeFileSync(tmp, JSON.stringify(data), { mode: 0o600 });
+      fs.chmodSync(tmp, 0o600);
+      fs.renameSync(tmp, file);
+      this.sujo[k] = false;
+    } catch (err) {
+      this.log.warn(`Não consegui gravar ${file}: ${err.message}`);
+    }
+  }
+}

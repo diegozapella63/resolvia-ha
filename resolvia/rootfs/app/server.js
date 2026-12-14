@@ -14,7 +14,7 @@ import { acceptUpgrade } from "./lib/ws.js";
 import { HAClient } from "./lib/ha.js";
 import { Store, datesInfo, taskKey, PHOTO_RE, photoList } from "./lib/store.js";
 import { TaskSensors } from "./lib/sensors.js";
-import { pendencias, reportHtml, reportPdf, pdfName, listLooks } from "./lib/report.js";
+import { pendencias, reportHtml, reportPdf, pdfName, listLooks, dueText, graficos } from "./lib/report.js";
 import { Recurring } from "./lib/recurring.js";
 import { FeriadosApi } from "./lib/feriados-api.js";
 import { intervalo, rotulo } from "./lib/repete.js";
@@ -23,6 +23,8 @@ import * as memoriaIa from "./lib/memoria-ia.js";
 import { csp } from "./lib/seguranca.js";
 import { AiUsage } from "./lib/usage.js";
 import { Ages } from "./lib/ages.js";
+import { Historico } from "./lib/historico.js";
+import { tendencias, mensal, sinais, indicadores } from "./lib/tendencias.js";
 import { Restore } from "./lib/restore.js";
 import { Placar, ChavesDadas } from "./lib/placar.js";
 import { Inventario } from "./lib/inventario.js";
@@ -293,6 +295,7 @@ async function pointsDone(msg) {
   const { mirrored, ...out } = plan;
   await sendPoints({ acao: "somar", chave: plan.key, quem: plan.who, pontos: plan.points, titulo: String(msg.summary || "Tarefa").slice(0, 120) });
   chavesDadas.dar(tarefa, plan.key);
+  historico.quem(msg.entity_id, String(msg.uid), plan.who); // 2.159.0: o mesmo quem do Extrato, no Concluídas por pessoa
   log.info(`+${plan.points} para ${plan.who}: ${msg.summary}${mirrored ? " (CronologIA)" : ""}`);
   return out;
 }
@@ -527,6 +530,14 @@ const ferramentas = new Ferramentas({
   },
   backup: () => makeBackup(),
   ages: () => ages.all(), // 2.99.0: há quanto tempo cada pendente está na lista (na_lista_ha_dias)
+  // 2.159.0: os gráficos de tendência (indicadores), os sinais ruins (o agora e as rondas) e quem concluiu
+  indicadores: (a) => indicadoresAgora(a),
+  sinais: () => sinaisAgora(),
+  // quem pediu pelo CorrerIA: o nome dele no placar ou no Home Assistant (o mesmo da tela), senão o que o CorrerIA diz
+  quemFez: async (lista, uid, nome, pessoa = null) => {
+    const u = pessoa ? await userOf(pessoa).catch(() => null) : null;
+    historico.quem(lista, uid, (u && pessoaDoUsuario(u)) || nome);
+  },
   createList,
   userOf,
   pointsPlan,
@@ -561,6 +572,90 @@ function adoptOwners() {
 }
 // Sugestões: since when each pending item is on its list, and the last suggestion of the AI
 const ages = new Ages({ dir: DATA_DIR, log });
+// 2.159.0 (o dono: «gráficos que realmente importam, que tragam coisas boas ou ruins»): o retrato de cada dia e cada
+// conclusão (quando, quem, no prazo), em historico_dias.json e historico_itens.json, para os gráficos de tendência
+const historico = new Historico({ dir: DATA_DIR, log });
+/** As datas da lista são prazo (o Controlar prazos ligado e a lista não marcada como informação). */
+const prazoNa = (id) => {
+  const l = dueLists().get(id);
+  return !!l && store.prefs.app.due_off !== true && !datesInfo(l.prefs, l.features);
+};
+/** A repetição de um item ({id, summary}) ou null. */
+const regraDe = (id, i) => Object.values(store.rules || {}).find((r) => r.entity_id === id && (r.uid ? r.uid === i.uid : r.match === i.summary)) || null;
+// as pessoas do Home Assistant pelo usuário delas (person.* com user_id), para quem concluiu pela tela do Home Assistant
+const pessoasPorUsuario = new Map();
+function lembrarPessoa(st) {
+  const u = st && st.attributes && st.attributes.user_id;
+  if (u) pessoasPorUsuario.set(u, String(st.attributes.friendly_name || st.entity_id.slice(7)).slice(0, 40));
+}
+/** O nome de quem é um usuário do Home Assistant: o do placar (o do Extrato) ou o da pessoa. */
+function pessoaDoUsuario(u) {
+  const p = placar.read();
+  return (p && p.usuarios && p.usuarios[u]) || pessoasPorUsuario.get(u) || "";
+}
+let retratoPessoas = {};
+/** O retrato de agora no histórico: cada lista {p, a, h}; cada pessoa (o De quem é das listas que aparecem) {p, a}. */
+function retratoAgora() {
+  const now = Date.now();
+  const listas = {};
+  const pessoas = {};
+  for (const [id, l] of dueLists()) {
+    const items = recurring.items.get(id);
+    if (!items) continue;
+    const due = store.prefs.app.due_off !== true && !datesInfo(l.prefs, l.features);
+    const x = { p: 0, a: 0, h: 0 };
+    for (const i of items) {
+      if (!i || i.status === "completed" || !String(i.summary || "").trim()) continue;
+      x.p++;
+      const d = due && i.due ? dueText(i.due, now) : null;
+      if (d && d.late) x.a++;
+      else if (d && d.days === 0) x.h++;
+    }
+    listas[id] = x;
+    const dono = !l.prefs.hidden && ownerOf(l.prefs);
+    if (!dono) continue;
+    const g = (pessoas[dono] = pessoas[dono] || { p: 0, a: 0 });
+    g.p += x.p;
+    g.a += x.a;
+  }
+  retratoPessoas = pessoas;
+  historico.retrato(listas, pessoas);
+}
+let retratoTimer = null;
+/** Uma lista mudou: o retrato 20 s depois (várias mudanças juntas, um retrato só). */
+function retratoDepois() {
+  clearTimeout(retratoTimer);
+  retratoTimer = setTimeout(() => {
+    try {
+      retratoAgora();
+    } catch (err) {
+      log.warn(`Histórico: ${err.message}`);
+    }
+  }, 20000);
+  if (retratoTimer.unref) retratoTimer.unref();
+}
+/** As listas que aparecem (as marcadas), na ordem do app. */
+const listasQueAparecem = () => [...dueLists()].filter(([, l]) => !l.prefs.hidden).map(([id]) => id);
+/** Os gráficos de tendência de umas listas (as que aparecem, sem dizer). */
+function tendenciasDe(ids = listasQueAparecem()) {
+  const app = store.prefs.app;
+  const regras = Object.values(store.rules || {});
+  return tendencias({ hist: historico.ler(), idades: ages.all(), idadesInicio: ages.inicio, ids, now: Date.now(), repete: app.repeat_on === undefined ? regras.length > 0 : app.repeat_on === true });
+}
+/** Os sinais ruins de agora (Atrasadas crescendo, Paradas há mais de 30 dias): o agora do CorrerIA e as rondas. */
+function sinaisAgora() {
+  retratoAgora();
+  return sinais(tendenciasDe());
+}
+/** A ferramenta indicadores do CorrerIA: os números de agora, os meses e, com graficos, as séries de cada gráfico. */
+async function indicadoresAgora(a = {}) {
+  retratoAgora();
+  const ids = listasQueAparecem();
+  const t = tendenciasDe(ids);
+  const comGraficos = a.graficos === true || a.graficos === "true";
+  const fotos = comGraficos ? graficos(await montarRelatorio("")) : null;
+  return indicadores({ t, agora: t.hojeTem || { p: 0, a: 0, h: 0 }, due: store.prefs.app.due_off !== true, meses: mensal(historico.ler(), ids), retratoPessoas, fotos, comGraficos });
+}
 // the last pick of the AI (Sugestões › Comece por aqui), kept on disk so it survives a restart or an update
 const SUGGEST_FILE = path.join(DATA_DIR, "sugestao_ia.json");
 let lastSuggest = null;
@@ -622,6 +717,8 @@ function syncItemSubs() {
         if (up && appDueIds.has(id) && raw.length && store.dropDues(id, new Set(raw.filter((i) => i.status === "needs_action").map((i) => taskKey(i.summary))))) publishPresence();
         const items = itemsWithDue(id, raw);
         if (up) ages.track(id, items);
+        if (up) historico.observar(id, items, { prazos: prazoNa(id), regra: (i) => regraDe(id, i) });
+        retratoDepois();
         recurring.process(id, items);
         taskSensors.schedule();
       },
@@ -645,6 +742,7 @@ async function loadStates() {
   const states = await ha.send({ type: "get_states" });
   const seen = new Set();
   for (const st of states) {
+    if (/^person\./.test(st.entity_id || "")) lembrarPessoa(st);
     if (!isTodo(st.entity_id)) continue;
     seen.add(st.entity_id);
     if (rawStates.get(st.entity_id) !== st) setTodoState(st.entity_id, st);
@@ -655,9 +753,14 @@ async function loadStates() {
 
 ha.subscribe({ type: "subscribe_events", event_type: "state_changed" }, (ev) => {
   const id = ev && ev.data && ev.data.entity_id;
+  if (/^person\./.test(id || "")) return lembrarPessoa(ev.data.new_state);
   if (!isTodo(id)) return;
   setTodoState(id, ev.data.new_state);
   syncItemSubs();
+  // 2.159.0: quem mexeu na lista (o usuário do Home Assistant da mudança): a conclusão de agora é dessa pessoa
+  const ctx = ev.data.new_state && ev.data.new_state.context;
+  const quem = ctx && ctx.user_id ? pessoaDoUsuario(ctx.user_id) : "";
+  if (quem) historico.mexeuNa(id, quem);
 });
 
 // The CronologIA created a task with a room and/or an equipment (Novo › Tarefa): {entity_id, tarefa, comodo?, equipamento?}
@@ -884,6 +987,13 @@ class Session {
       case "resolvia/ai/usage":
         return this.result(id, usage.summary());
 
+      // 2.159.0: Mais › Gráficos, os de tendência (do histórico): {ids?: as listas da tela} -> tendencias()
+      case "resolvia/historico/get": {
+        retratoAgora();
+        const ids = Array.isArray(msg.ids) ? msg.ids.filter(isTodo).slice(0, 200) : listasQueAparecem();
+        return this.result(id, tendenciasDe(ids));
+      }
+
       // Sugestões (when Mais › Configurações › Opções › Controlar prazos is off)
       case "resolvia/suggest/get":
         return this.result(id, { ages: ages.all(), ai: lastSuggest, busy: !!suggestRun });
@@ -1049,6 +1159,8 @@ class Session {
         const who = placar.participant(String(msg.quem || ""));
         if (!who || !/^(resolvia|espelho)\|todo\.[a-z0-9_]+\|/.test(String(msg.key || ""))) return this.error(id, "invalid_format", "Essa pessoa não está no placar");
         await sendPoints({ acao: "trocar", chave: String(msg.key), quem: who });
+        const k = /^(?:resolvia|espelho)\|(todo\.[a-z0-9_]+)\|([^|]+)/.exec(String(msg.key));
+        historico.quem(k[1], k[2], who); // 2.159.0: o Foi Beto também no Concluídas por pessoa
         return this.result(id, { who });
       }
 
@@ -1139,6 +1251,12 @@ class Session {
         const ids = [].concat(target.entity_id || []);
         if (msg.domain !== "todo" || !SERVICES.has(msg.service) || !ids.length || !ids.every(isTodo)) {
           return this.error(id, "unauthorized", "ResolvIA only manages to-do lists");
+        }
+        // 2.159.0: quem concluiu pela tela do app (o usuário do Home Assistant que abriu o painel), para o Concluídas por pessoa
+        const sd = msg.service_data || {};
+        if (msg.service === "update_item" && sd.status === "completed" && sd.item && this.user.id) {
+          const quem = pessoaDoUsuario(this.user.id) || String(this.user.name || "").slice(0, 40);
+          for (const e of ids) historico.quem(e, String(sd.item), quem);
         }
         const result = await appSend({
           type,
@@ -1403,7 +1521,7 @@ async function lookOfLists() {
  * PDF; tema and cor: the ones of the app. Only what is on: deadlines, repeat, points, rooms, equipment, externo.
  * The lists with the names and the colors of the app (the charts).
  */
-async function handleReport(url, res, pdf = false) {
+async function montarRelatorio(pick) {
   const app = store.prefs.app;
   const looks = await lookOfLists();
   const lists = [...dueLists()]
@@ -1424,8 +1542,16 @@ async function handleReport(url, res, pdf = false) {
       photos: store.photosFor(listId, i.summary).length,
     };
   };
-  const rep = pendencias({ lists, items: recurring.items, pick: url.searchParams.get("lista") || "", now: Date.now(), extra });
+  const rep = pendencias({ lists, items: recurring.items, pick, now: Date.now(), extra });
   rep.soBens = bensOn() && !equipsOn(); // 2.104.0: Por bens no lugar de Por equipamento
+  // 2.159.0: os gráficos de tendência, os mesmos dos Gráficos, das listas do relatório
+  retratoAgora();
+  rep.tend = tendenciasDe(rep.pick ? [rep.pick] : lists.filter((l) => !l.hidden).map((l) => l.id));
+  return rep;
+}
+
+async function handleReport(url, res, pdf = false) {
+  const rep = await montarRelatorio(url.searchParams.get("lista") || "");
   // 2.149.0 (o dono: "no relatório do resolvia criar opção para mostrar itens, desmarcado por padrão"): itens=0 deixa de
   // fora a parte de cada lista; a tela manda sempre (o Mostrar itens começa desligado nela), e um link sem ele mostra tudo
   const itens = url.searchParams.get("itens") !== "0";
@@ -1469,7 +1595,8 @@ async function handleTools(req, res) {
       anexo: body.anexo && typeof body.anexo === "object" ? body.anexo : null,
       anexos: Array.isArray(body.anexos) ? body.anexos.filter((x) => x && typeof x === "object").slice(0, 6) : null,
     });
-    if (nome !== "agora") correria.used(cliente, nome); // 2.105.0: the Agora of the CorrerIA asks every minute: not a use
+    // 2.105.0: the Agora of the CorrerIA asks every minute: not a use; 2.159.0: nor the indicadores of its charts
+    if (nome !== "agora" && nome !== "indicadores") correria.used(cliente, nome);
     if (ferramentas.lista().some((t) => t.nome === nome && t.grava)) {
       log.info(`CorrerIA: ${cliente}${pessoa && pessoa.nome ? ` (${String(pessoa.nome).slice(0, 40)})` : ""} ${nome} → ${texto.split("\n")[0].slice(0, 160)}`);
       for (const w of dataWatchers) w.session.event(w.id, { ferramenta: nome }); // 2.148.14: the open screens read again
@@ -1662,6 +1789,14 @@ setInterval(adoptOwners, 60 * 1000);
 // (RESOLVIA_ALERT_MS, in development only: the tests check sooner)
 const ALERT_EVERY = (DEV && Number(process.env.RESOLVIA_ALERT_MS)) || 60 * 1000;
 setInterval(() => dueAlert.tick().catch((err) => log.warn(`Aviso de prazos: ${err.message}`)), ALERT_EVERY);
+// 2.159.0: o retrato do dia também sem mudança nas listas (à meia-noite as de ontem passam a atrasadas), de 15 em 15 min
+setInterval(() => {
+  try {
+    retratoAgora();
+  } catch (err) {
+    log.warn(`Histórico: ${err.message}`);
+  }
+}, 15 * 60 * 1000).unref();
 
 server.listen(PORT, () => log.info(`ResolvIA ${VERSION} ouvindo na porta ${PORT}${DEV ? " (modo dev)" : ""}`));
 ha.start();
@@ -1671,6 +1806,7 @@ const shutdown = () => {
   log.info("Encerrando…");
   store.flush();
   ages.flush();
+  historico.flush();
   recurring.stop();
   ha.stop();
   server.close();

@@ -171,7 +171,7 @@ const PLACAR = { placar: { ativo: true, periodo: "quinzena", participantes: ["An
 describe("ferramentas: the list", () => {
   it("everything on: 8 tools, the reads first, apagar marked", () => {
     const t = toolList(ON);
-    assert.deepEqual(t.map((x) => x.nome), ["resumo", "tarefas", "repeticoes", "pontos", "criar_tarefa", "editar_tarefa", "concluir_tarefa", "apagar_tarefa", "anexar_foto", "ler_arquivo", "comece_por_aqui", "nova_lista", "editar_lista", "alterar_tarefas", "apagar_tarefas", "relatorio", "opcoes", "mudar_opcoes", "tirar_fotos", "apagar_repeticoes", "fazer_backup", "agora", "por_pessoa"]);
+    assert.deepEqual(t.map((x) => x.nome), ["resumo", "tarefas", "repeticoes", "pontos", "criar_tarefa", "editar_tarefa", "concluir_tarefa", "apagar_tarefa", "anexar_foto", "ler_arquivo", "comece_por_aqui", "nova_lista", "editar_lista", "alterar_tarefas", "apagar_tarefas", "relatorio", "opcoes", "mudar_opcoes", "tirar_fotos", "apagar_repeticoes", "fazer_backup", "agora", "indicadores", "por_pessoa"]);
     for (const x of t) {
       assert.match(x.nome, /^[a-z0-9_]{1,40}$/);
       assert.ok(x.titulo && x.descricao);
@@ -179,7 +179,7 @@ describe("ferramentas: the list", () => {
       assert.equal(x.entrada.additionalProperties, false);
       assert.equal(typeof x.grava, "boolean");
       assert.equal(x.apaga, ["apagar_tarefa", "apagar_tarefas", "tirar_fotos", "apagar_repeticoes"].includes(x.nome));
-      assert.equal(x.grava, !["resumo", "tarefas", "repeticoes", "pontos", "ler_arquivo", "comece_por_aqui", "relatorio", "opcoes", "agora", "por_pessoa"].includes(x.nome));
+      assert.equal(x.grava, !["resumo", "tarefas", "repeticoes", "pontos", "ler_arquivo", "comece_por_aqui", "relatorio", "opcoes", "agora", "indicadores", "por_pessoa"].includes(x.nome));
     }
     assert.deepEqual(Object.keys(t[4].entrada.properties), ["lista", "texto", "prazo", "horario", "notas", "repetir_dias", "repetir_semana", "repetir_dia_mes", "repetir_dias_uteis", "pontos", "comodos", "equipamentos", "externo"]);
     assert.deepEqual(t[4].entrada.required, ["lista", "texto"]);
@@ -189,12 +189,12 @@ describe("ferramentas: the list", () => {
   });
   it("only what is on: no points, no repetition, no rooms", () => {
     const t = toolList(OFF);
-    assert.deepEqual(t.map((x) => x.nome), ["resumo", "tarefas", "criar_tarefa", "editar_tarefa", "concluir_tarefa", "apagar_tarefa", "anexar_foto", "ler_arquivo", "comece_por_aqui", "nova_lista", "editar_lista", "alterar_tarefas", "apagar_tarefas", "relatorio", "opcoes", "mudar_opcoes", "tirar_fotos", "fazer_backup", "agora", "por_pessoa"]);
+    assert.deepEqual(t.map((x) => x.nome), ["resumo", "tarefas", "criar_tarefa", "editar_tarefa", "concluir_tarefa", "apagar_tarefa", "anexar_foto", "ler_arquivo", "comece_por_aqui", "nova_lista", "editar_lista", "alterar_tarefas", "apagar_tarefas", "relatorio", "opcoes", "mudar_opcoes", "tirar_fotos", "fazer_backup", "agora", "indicadores", "por_pessoa"]);
     assert.deepEqual(Object.keys(t[2].entrada.properties), ["lista", "texto", "notas"]);
     assert.deepEqual(Object.keys(t[3].entrada.properties), ["id", "lista", "texto", "notas", "mover_para"]);
     assert.deepEqual(Object.keys(t[4].entrada.properties), ["id", "lista", "concluida"]);
     assert.deepEqual(Object.keys(t[1].entrada.properties), ["lista", "busca", "situacao", "na_lista_ha_dias", "limite"]);
-    assert.equal(setup({ on: OFF }).tools.lista().length, 20);
+    assert.equal(setup({ on: OFF }).tools.lista().length, 21);
     assert.deepEqual(Object.keys(t[10].entrada.properties), ["lista", "nome", "cor", "ativa"], "sem De quem é: sem de_quem");
     assert.ok("de_quem" in toolList({ ...OFF, owners: true })[10].entrada.properties);
   });
@@ -1074,5 +1074,68 @@ describe("2.158.0: repetir_dias_uteis e o prazo no feriado (o dono: «os prazos 
     const t = (await s.read("tarefas", {})).tarefas.find((x) => x.texto === "Levar o lixo");
     assert.equal(t.prazo_feriado, "Dia da consciência negra");
     assert.equal((await s.read("tarefas", {})).tarefas.find((x) => x.texto === "Consulta").prazo_feriado, undefined);
+  });
+});
+
+// 2.159.0 (o dono: «no CorrerIA a conversa precisa ter o contexto dos gráficos para me gerar análises quando eu pedir»)
+describe("2.159.0: indicadores, the signals and who did it", () => {
+  const SINAIS = [
+    { id: "atrasadas_crescendo", texto: "Atrasadas crescendo", detalhe: "5 agora, 2 há 7 dias" },
+    { id: "paradas_30d", texto: "Paradas há mais de 30 dias", detalhe: "3 tarefas" },
+  ];
+  it("indicadores: what the server builds, with the charts only when asked; a reading tool for análise", async () => {
+    const pedidos = [];
+    const s = setup({ extras: { indicadores: async (a) => (pedidos.push(a), { app: "resolvia", itens: [] }) } });
+    assert.deepEqual(await s.read("indicadores", {}), { app: "resolvia", itens: [] });
+    await s.read("indicadores", { graficos: true });
+    await s.read("indicadores", { graficos: "true" });
+    await s.read("indicadores", { graficos: "sim" });
+    assert.deepEqual(pedidos, [{ graficos: false }, { graficos: true }, { graficos: true }, { graficos: false }]);
+    const def = s.tools.lista().find((t) => t.nome === "indicadores");
+    assert.equal(def.grava, false);
+    assert.deepEqual(Object.keys(def.entrada.properties), ["graficos"]);
+    assert.match(def.descricao, /análise/);
+    assert.match(def.descricao, /como estamos/);
+    assert.match(def.descricao, /o que piorou/);
+    await setup().fails("indicadores", {}, /não estão disponíveis/);
+  });
+  it("the bad signals: on top of agora in red, in resumo and in tarefas (the rounds read them)", async () => {
+    const s = setup({ placar: PLACAR, extras: { sinais: () => SINAIS } });
+    const r = await s.read("agora");
+    assert.deepEqual(r.linhas.slice(0, 3), [
+      { texto: "Atrasadas crescendo", detalhe: "5 agora, 2 há 7 dias", tom: "atrasado", tipo: "aviso" },
+      { texto: "Paradas há mais de 30 dias", detalhe: "3 tarefas", tom: "atrasado", tipo: "aviso" },
+      { texto: "Pagar conta de luz", detalhe: "atrasada desde ontem · Casa", tom: "atrasado", tipo: "tarefa" },
+    ]);
+    assert.deepEqual((await s.read("resumo", {})).sinais, ["Atrasadas crescendo: 5 agora, 2 há 7 dias.", "Paradas há mais de 30 dias: 3 tarefas."]);
+    assert.deepEqual((await s.read("tarefas", {})).sinais, ["Atrasadas crescendo: 5 agora, 2 há 7 dias.", "Paradas há mais de 30 dias: 3 tarefas."]);
+    assert.equal((await s.read("tarefas", { lista: "Casa" })).sinais, undefined, "one list: not the house's signals");
+    const calmo = setup({ extras: { sinais: () => [] } });
+    assert.equal((await calmo.read("resumo", {})).sinais, undefined);
+    assert.equal((await calmo.read("tarefas", {})).sinais, undefined);
+  });
+  it("concluir_tarefa tells who did it: the one of the scoreboard, the quem said, or who asked", async () => {
+    const quem = [];
+    const quemFez = async (...a) => quem.push(a);
+    const s = setup({ placar: PLACAR, extras: { quemFez } });
+    s.store.setPoints("todo.casa", "Passar pano", 10);
+    await s.run("concluir_tarefa", { id: "Passar pano" }, { pessoa: { id: "person.ana", nome: "Ana" } });
+    await s.run("concluir_tarefa", { id: "Regar as plantas", quem: "Beto" });
+    await s.run("concluir_tarefa", { id: "Limpar a calha" }, { pessoa: { id: "person.carla", nome: "Carla" } });
+    await s.run("concluir_tarefa", { id: "Consulta", quem: "ninguém" });
+    await s.run("concluir_tarefa", { id: "todo.mercado:m1" });
+    await s.run("concluir_tarefa", { id: "Passar pano", concluida: false });
+    assert.deepEqual(quem, [
+      ["todo.casa", "u5", "Ana"],
+      ["todo.casa", "u3", "Beto"],
+      ["todo.casa", "u4", "Carla", { id: "person.carla", nome: "Carla" }],
+    ]);
+  });
+  it("relatorio: the late ones of each room and equipment", async () => {
+    const s = setup();
+    s.store.setRoom("todo.casa", "Pagar conta de luz", ["cozinha"]);
+    s.store.setRoom("todo.casa", "Passar pano", ["cozinha"]);
+    const r = await s.read("relatorio", {});
+    assert.deepEqual(r.por_comodo, [{ nome: "Cozinha", pendentes: 2, atrasadas: 1 }]);
   });
 });

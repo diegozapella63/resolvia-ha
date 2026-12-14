@@ -4,7 +4,10 @@
 // The page has Baixar PDF (2.45.1): the app Home Assistant on the phone doesn't print a page, a PDF it opens.
 // 2.47.0: the charts of Mais › Gráficos (by list, by deadline, by room, by equipment, who does it), on the page and in
 // the PDF, and at the end the mark of CorrerIA Code as in Mais › Sobre; the header without the name of the house.
+// 2.159.0: the charts of the history too (lib/tendencias.js, rep.tend): the late ones over time (a line), created × done
+// per week (columns), the age of the pending ones, who did them and the repeated ones on time × late.
 import { Pdf, wrap, textWidth } from "./pdf.js";
+import { curto } from "./tendencias.js";
 
 // The colors of the lists, the same as frontend/src/util.js (PALETTE and AUTO_COLORS): a list without a chosen
 // color takes the warm ones in turn, in the order of the app (by device, then by name).
@@ -146,20 +149,28 @@ const share = (n, of) => (n && of ? Math.max(1, Math.round((n / of) * 100)) : 0)
 export function graficos(rep) {
   const rows = rep.sections.flatMap((s) => s.rows);
   const total = rows.length;
-  if (!total) return { lists: null, due: null, rooms: null, equips: null, who: null };
-  const lists = rank(rep.sections.map((s) => ({ name: s.name, n: s.rows.length, color: s.color })));
+  const hist = tendencia(rep);
+  if (!total) return { lists: null, due: null, rooms: null, equips: null, who: null, ...hist };
+  const t = rep.tend || null;
+  const d7 = (id) => (t && t.listas[id] ? t.listas[id].d7 : 0);
+  // 2.159.0 (o dono: «Por lista só se mostrar uma tendência ou um problema»): as atrasadas e quanto mudou em 7 dias
+  const lists = rank(rep.sections.map((s) => ({ name: s.name, n: s.rows.length, color: s.color, late: s.late, sub: subLista(s.late, d7(s.id)) })));
   const parts = Object.fromEntries(DUE_PARTS.map(([k]) => [k, 0]));
   for (const r of rows) parts[r.part]++;
   const due = DUE_PARTS.map(([key, name]) => ({ key, name, n: parts[key] })).filter((p) => p.n);
   const places = (get) => {
     const m = new Map();
+    const late = new Map();
     let none = 0;
     for (const r of rows) {
       const xs = [...new Set(get(r))];
       if (!xs.length) none++;
-      for (const x of xs) m.set(x, (m.get(x) || 0) + 1);
+      for (const x of xs) {
+        m.set(x, (m.get(x) || 0) + 1);
+        if (r.part === "late") late.set(x, (late.get(x) || 0) + 1);
+      }
     }
-    return { rows: rank([...m].map(([name, n]) => ({ name, n }))), none };
+    return { rows: rank([...m].map(([name, n]) => ({ name, n, late: late.get(name) || 0, sub: subLista(late.get(name) || 0, 0) }))), none };
   };
   const chart = (title, rs, extra = {}) => ({ title, rows: rs, max: Math.max(0, ...rs.map((x) => x.n)), total: rs.reduce((n, x) => n + x.n, 0), pct: false, split: true, ...extra });
   const ext = rows.filter((r) => r.external);
@@ -188,6 +199,53 @@ export function graficos(rep) {
           { key: "ext", name: "Serviço externo", n: ext.length, sub: who.length ? who[0].name + (who.length > 1 ? ` +${who.length - 1}` : "") : "" },
         ].filter((p) => p.n), { pct: true })
       : null,
+    ...hist,
+  };
+}
+
+/** "2 atrasadas · 3 a mais em 7 dias" (o que vai ao lado do nome, em Por lista e nos lugares). */
+const subLista = (late, d7) => [late ? plural(late, "atrasada", "atrasadas") : "", d7 ? `${Math.abs(d7)} a ${d7 > 0 ? "mais" : "menos"} em 7 dias` : ""].filter(Boolean).join(" · ");
+
+/** As frases de quando ainda não há histórico bastante (o gráfico não aparece vazio nem reto). */
+export const AINDA = {
+  linha: "Ainda juntando dados: o gráfico aparece com 1 semana de histórico.",
+  semanas: "Ainda juntando dados: o gráfico aparece com 2 semanas de histórico.",
+  pessoas: "Ainda juntando dados: o gráfico aparece quando o app souber quem concluiu uma tarefa.",
+  repetidas: "Ainda juntando dados: o gráfico aparece quando uma tarefa que se repete for concluída.",
+};
+
+/**
+ * 2.159.0: os gráficos do histórico, os mesmos de Mais › Gráficos (rep.tend: tendencias() das listas do relatório):
+ * {atrasadas (com o Controlar prazos), semanas, idades (com pendentes), pessoas, repetidas (com a repetição)}. Cada um com
+ * kind (linha, colunas, duo; sem ele, as linhas de sempre), a frase do sinal e, sem histórico bastante, ainda.
+ */
+function tendencia(rep) {
+  const t = rep.tend;
+  if (!t) return { atrasadas: null, semanas: null, idades: null, pessoas: null, repetidas: null };
+  const { atrasadas: a, semanas: w, idades: d, pessoas: p, repetidas: r } = t;
+  const faixas = d.faixas.filter((f) => f.n).map((f) => ({ key: f.key, name: f.nome, n: f.n }));
+  return {
+    atrasadas: rep.dueOn ? { kind: "linha", title: "Atrasadas ao longo do tempo", sinal: a.sinal, frase: a.frase, serie: a.serie, ainda: a.pronto ? "" : AINDA.linha } : null,
+    semanas: { kind: "colunas", title: "Criadas × concluídas por semana", sinal: w.sinal, frase: w.frase, serie: w.serie, ainda: w.pronto ? "" : AINDA.semanas, foot: "Criadas conta também as repetidas que voltaram." },
+    idades: faixas.length
+      ? { title: "Idade das pendências", rows: faixas, max: Math.max(...faixas.map((f) => f.n)), total: d.total, pct: true, split: false, unit: ["faixa", "faixas"], sinal: d.sinal, frase: d.frase, foot: d.desde ? `Desde ${curto(d.desde.dia)}: ${d.desde.n} já estavam nas listas quando o app começou a contar.` : "" }
+      : null,
+    pessoas: p.linhas.length
+      ? { title: "Concluídas por pessoa", rows: p.linhas.map((x) => ({ name: x.nome, n: x.n })), max: p.linhas[0].n, total: 0, pct: false, split: false, unit: ["pessoa", "pessoas"], lead: "Nas últimas 4 semanas.", none: p.sem, noneLabel: "Sem saber quem" }
+      : { title: "Concluídas por pessoa", ainda: AINDA.pessoas },
+    repetidas: !r
+      ? null
+      : r.linhas.length
+        ? {
+            kind: "duo",
+            title: "Repetidas: em dia × atrasadas",
+            rows: r.linhas.map((x) => ({ name: x.nome, n: x.ok + x.late + x.sem, ok: x.ok, late: x.late, sub: [x.ok ? `${x.ok} em dia` : "", x.late ? plural(x.late, "atrasada", "atrasadas") : "", x.sem ? `${x.sem} sem prazo` : ""].filter(Boolean).join(" · ") })),
+            unit: ["tarefa", "tarefas"],
+            sinal: r.sinal,
+            frase: r.frase,
+            foot: "Nos últimos 90 dias.",
+          }
+        : { title: "Repetidas: em dia × atrasadas", ainda: AINDA.repetidas },
   };
 }
 
@@ -202,6 +260,11 @@ const IC = {
   "chevron-left": '<path d="m15 18-6-6 6-6"/>',
   download: '<path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/>',
   "triangle-alert": '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  activity: '<path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/>',
+  "chart-column": '<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
+  hourglass: '<path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22"/><path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/>',
+  repeat: '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
   "calendar-off": '<path d="M4.2 4.2A2 2 0 0 0 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 1.82-1.18"/><path d="M21 15.5V6a2 2 0 0 0-2-2H9.5"/><path d="M16 2v4"/><path d="M3 10h7"/><path d="M21 10h-5.5"/><path d="m2 2 20 20"/>',
 };
 const svg = (name) => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[name] || IC["list-todo"]}</svg>`;
@@ -211,10 +274,27 @@ export const mixWhite = (hex, k) => {
   return `#${[1, 3, 5].map((i) => Math.round(255 - (255 - parseInt(c.slice(i, i + 2), 16)) * k).toString(16).padStart(2, "0")).join("")}`;
 };
 /** The icon of each chart, as in Mais › Gráficos. */
-const CHART_IC = { "Por lista": "list-todo", "Por prazo": "calendar-clock", "Por cômodo": "door-open", "Por equipamento": "package", "Por bens": "car", "Quem faz": "hard-hat" };
+const CHART_IC = {
+  "Atrasadas ao longo do tempo": "activity",
+  "Criadas × concluídas por semana": "chart-column",
+  "Idade das pendências": "hourglass",
+  "Concluídas por pessoa": "users",
+  "Repetidas: em dia × atrasadas": "repeat",
+  "Por lista": "list-todo", "Por prazo": "calendar-clock", "Por cômodo": "door-open", "Por equipamento": "package", "Por bens": "car", "Quem faz": "hard-hat" };
 
-/** The charts in order. */
-const chartList = (g) => [g.lists, g.due, g.rooms, g.equips, g.who].filter(Boolean);
+/** The charts in order (2.159.0: the ones of the history first, as in Mais › Gráficos). */
+const chartList = (g) => [g.atrasadas, g.semanas, g.idades, g.lists, g.rooms, g.equips, g.due, g.pessoas, g.repetidas, g.who].filter(Boolean);
+/** "2026-12-13" -> the number of the day (the x of the line). */
+const diaNum = (dia) => Math.round(Date.UTC(+dia.slice(0, 4), +dia.slice(5, 7) - 1, +dia.slice(8, 10)) / DAY);
+/** The points of the line of the late ones in a box w × h (the most on top, a bit inside). */
+function pontosLinha(serie, w, h) {
+  const top = Math.max(1, ...serie.map((p) => p.n));
+  const d0 = diaNum(serie[0].dia);
+  const span = Math.max(1, diaNum(serie[serie.length - 1].dia) - d0);
+  return { top, pts: serie.map((p) => [((diaNum(p.dia) - d0) / span) * w, h - (p.n / top) * (h - 6) - 3]) };
+}
+/** The height of a column of created × done (0–100, at least 4 when there is something). */
+const altura = (n, top) => (n ? Math.max(4, Math.round((n / top) * 100)) : 0);
 
 /** The lightning of CorrerIA Code (Lucide zap), in a box of 24. */
 const ZAP = [[13, 2], [3, 14], [12, 14], [11, 22], [21, 10], [12, 10]];
@@ -242,21 +322,42 @@ export const BAIXAR =
   "setTimeout(function(){b.textContent='Baixar PDF'},4000);return false}catch(e){return true}";
 
 /** The colors of the parts of the charts (lists bring their own): late red, today amber, then greys going quiet. */
-const PART = { late: "var(--late)", today: "var(--today)", week: "var(--g1)", later: "var(--g2)", none: "var(--g3)", house: "var(--g2)", ext: "var(--ext)", rest: "var(--g2)" };
+const PART = { late: "var(--late)", today: "var(--today)", week: "var(--g1)", later: "var(--g2)", none: "var(--g3)", house: "var(--g2)", ext: "var(--ext)", rest: "var(--g2)", novas: "var(--g2)", meio: "var(--today)" };
 const partColor = (x) => x.color || PART[x.key] || "var(--a)";
 
 /** A chart of the page: the whole split in parts, then a row per part (name, number, bar; the share in Por prazo). */
 function chartHtml(c) {
+  const head = `<h3><span class="hic">${svg(CHART_IC[c.title])}</span>${esc(c.title)}</h3>`;
+  if (c.ainda) return `<section class="g">${head}<p class="ainda">${esc(c.ainda)}</p></section>`;
+  const sinal = c.frase ? `<p class="sinal ${c.sinal}">${esc(c.frase)}</p>` : "";
+  const foot = c.foot ? `<p class="gpe">${esc(c.foot)}</p>` : "";
+  if (c.kind === "linha") {
+    const { top, pts } = pontosLinha(c.serie, 300, 90);
+    const line = pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+    return `<section class="g">${head}${sinal}<div class="linha ${c.sinal}" role="img" aria-label="Atrasadas por dia: ${esc(c.serie.map((p) => `${curto(p.dia)} ${p.n}`).join(", "))}"><span class="max">${top}</span>` +
+      `<svg viewBox="0 0 300 90" preserveAspectRatio="none" aria-hidden="true"><polygon class="area" points="0,90 ${line} 300,90"/><polyline class="traco" points="${line}"/></svg></div>` +
+      `<div class="eixo"><span>${curto(c.serie[0].dia)}</span><span>Hoje</span></div>${foot}</section>`;
+  }
+  if (c.kind === "colunas") {
+    const top = Math.max(1, ...c.serie.map((x) => Math.max(x.criadas, x.feitas)));
+    const cols = c.serie.map((x) => `<div class="col"><div class="cb"><i style="height:${altura(x.criadas, top)}%;background:var(--g2)"></i><i style="height:${altura(x.feitas, top)}%;background:var(--ok)"></i></div><small>${curto(x.de)}</small></div>`).join("");
+    const soma = (k) => c.serie.reduce((n, x) => n + x[k], 0);
+    return `<section class="g">${head}${sinal}<div class="cols" role="img" aria-label="Por semana: ${esc(c.serie.map((x) => `até ${curto(x.ate)} ${x.criadas} criadas e ${x.feitas} concluídas`).join("; "))}">${cols}</div>` +
+      `<div class="leg"><span><i style="background:var(--g2)"></i>Criadas <b>${soma("criadas")}</b></span><span><i style="background:var(--ok)"></i>Concluídas <b>${soma("feitas")}</b></span></div>${foot}</section>`;
+  }
   const f = foldTop(c.rows);
   const split = [...f.shown, ...(f.more ? [{ key: "rest", name: `+${plural(f.more, c.unit[0], c.unit[1])}`, n: f.moreN }] : [])];
   const bar = c.split && split.length > 1 ? `<div class="split" role="img" aria-label="${esc(c.title)}: ${esc(split.map((x) => `${x.name} ${x.n}`).join(", "))}">${split.map((x) => `<i style="flex:${x.n} 1 0;background:${partColor(x)}"></i>`).join("")}</div>` : "";
+  // duo (as repetidas): a barra em dia (verde) e atrasada (vermelha)
+  const barra = (x) => (c.kind === "duo" ? `<span class="bar duo"><i style="width:${share(x.ok, x.n)}%;background:var(--ok)"></i><i style="width:${share(x.late, x.n)}%;background:var(--late)"></i></span>` : `<span class="bar"><i style="width:${share(x.n, c.max)}%;background:${partColor(x)}"></i></span>`);
   const rows = f.shown
-    .map((x) => `<div class="gl${c.pct ? " pct" : ""}"><span class="nm"><b>${esc(x.name)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ""}</span><span class="v">${x.n}</span>` +
-      `<span class="bar"><i style="width:${share(x.n, c.max)}%;background:${partColor(x)}"></i></span>${c.pct ? `<span class="p">${share(x.n, c.total)}%</span>` : ""}</div>`)
+    .map((x) => `<div class="gl${c.pct ? " pct" : ""}${x.late && c.kind !== "duo" ? " late" : ""}"><span class="nm"><b>${esc(x.name)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ""}</span><span class="v">${x.n}</span>` +
+      `${barra(x)}${c.pct ? `<span class="p">${share(x.n, c.total)}%</span>` : ""}</div>`)
     .join("");
   const more = f.more ? `<p class="gpe">+${plural(f.more, c.unit[0], c.unit[1])}: <b>${f.moreN}</b></p>` : "";
   const none = c.none ? `<p class="gpe">${esc(c.noneLabel)}: <b>${c.none}</b></p>` : "";
-  return `<section class="g"><h3><span class="hic">${svg(CHART_IC[c.title])}</span>${esc(c.title)}</h3>${bar}${rows}${more}${none}</section>`;
+  const lead = c.lead ? `<p class="gpe lead">${esc(c.lead)}</p>` : "";
+  return `<section class="g">${head}${sinal}${lead}${bar}${rows}${more}${none}${foot}</section>`;
 }
 
 /** The mark of CorrerIA Code (as in Mais › Sobre): the lightning in the tilted square, the name and what it does. */
@@ -316,6 +417,31 @@ h2 > span:first-child{display:inline-flex;align-items:center;gap:10px}
 .p{font-size:12px;line-height:1;color:var(--mut);text-align:right;font-variant-numeric:tabular-nums}
 .gpe{margin:6px 0 2px;font-size:13px;color:var(--mut)}
 .gpe b{color:var(--fg);font-weight:600}
+.gpe.lead{margin:0 0 4px}
+.gl.late small{color:var(--late)}
+.sinal{margin:0 0 10px;padding:7px 10px;border-radius:10px;font-size:13.5px;font-weight:600;line-height:1.35;background:var(--linha2);color:var(--mut)}
+.sinal.ruim{background:color-mix(in srgb,var(--late) 12%,transparent);color:var(--late)}
+.sinal.bom{background:color-mix(in srgb,var(--ok) 12%,transparent);color:var(--ok)}
+.ainda{margin:4px 0 8px;color:var(--mut);font-size:14px}
+.bar.duo{display:flex}
+.bar.duo i{border-radius:0}
+.linha{position:relative;height:110px;padding-top:16px;border-bottom:1px solid var(--linha);--c:var(--g1)}
+.linha.ruim{--c:var(--late)}
+.linha.bom{--c:var(--ok)}
+.linha svg{display:block;width:100%;height:100%;overflow:visible}
+.linha .traco{fill:none;stroke:var(--c);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.linha .area{fill:var(--c);opacity:.12}
+.linha .max{position:absolute;top:0;left:0;font-size:12px;line-height:16px;color:var(--mut)}
+.eixo{display:flex;justify-content:space-between;margin:6px 0 2px;font-size:12px;color:var(--mut)}
+.cols{display:flex;gap:6px;height:120px;border-bottom:1px solid var(--linha);margin-bottom:26px}
+.col{flex:1 1 0;min-width:0;display:flex;flex-direction:column}
+.cb{flex:1;display:flex;align-items:flex-end;justify-content:center;gap:2px}
+.cb i{display:block;flex:0 1 12px;min-width:4px;border-radius:4px 4px 0 0}
+.col small{margin:0 -3px -21px;padding-top:5px;font-size:11px;line-height:16px;color:var(--mut);text-align:center;white-space:nowrap}
+.leg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mut)}
+.leg span{display:inline-flex;align-items:center;gap:6px}
+.leg i{display:block;width:10px;height:10px;border-radius:3px}
+.leg b{color:var(--fg)}
 .marca{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:28px;padding-top:20px;border-top:1px solid var(--linha)}
 .raio{display:grid;place-items:center;width:34px;height:34px;flex:none;border-radius:11px;background:var(--a);transform:rotate(-8deg);box-shadow:0 8px 18px -10px var(--a)}
 .raio svg{width:19px;height:19px;fill:#1a1210}
@@ -360,8 +486,8 @@ export function reportHtml(rep, { tema = null, cor = "#ff8a65", parte = false, i
     const sub = [s.owner ? `de ${s.owner}` : "", plural(s.rows.length, "pendente", "pendentes"), s.late ? `${s.late} ${s.late === 1 ? "atrasada" : "atrasadas"}` : ""].filter(Boolean).join(" · ");
     return `<section><h2><span><span class="hic"${s.color ? ` style="--c:${esc(s.color)}"` : ""}>${svg("list-todo")}</span>${esc(s.name)}</span><small>${esc(sub)}</small></h2>${s.rows.length ? `<table><tbody>${rows}</tbody></table>` : `<p class="vazio">Nada pendente nesta lista.</p>`}</section>`;
   };
-  const claro = "--bg:var(--ha-bg-light,#fafafa);--card:var(--ha-card-light,#fff);--fg:#141a22;--mut:#5b6573;--linha:#e3e7ec;--linha2:#eef1f4;--borda:#d6dbe2;--late:#d92d20;--pts:#b7791f;--today:#f59e0b;--ext:#4f46e5;--g1:#7b8590;--g2:#aab3bd;--g3:#d5dbe2";
-  const escuro = "--bg:var(--ha-bg-dark,#111111);--card:var(--ha-card-dark,#1c1c1c);--fg:#e8edf3;--mut:#9aa6b4;--linha:#2a3340;--linha2:#1f2732;--borda:#334051;--late:#ff6b5e;--pts:#f5c451;--today:#ffb547;--ext:#a5b4fc;--g1:#9aa6b4;--g2:#66727f;--g3:#3a4552";
+  const claro = "--bg:var(--ha-bg-light,#fafafa);--card:var(--ha-card-light,#fff);--fg:#141a22;--mut:#5b6573;--linha:#e3e7ec;--linha2:#eef1f4;--borda:#d6dbe2;--late:#d92d20;--pts:#b7791f;--today:#f59e0b;--ext:#4f46e5;--g1:#7b8590;--g2:#aab3bd;--g3:#d5dbe2;--ok:#1a7f37";
+  const escuro = "--bg:var(--ha-bg-dark,#111111);--card:var(--ha-card-dark,#1c1c1c);--fg:#e8edf3;--mut:#9aa6b4;--linha:#2a3340;--linha2:#1f2732;--borda:#334051;--late:#ff6b5e;--pts:#f5c451;--today:#ffb547;--ext:#a5b4fc;--g1:#9aa6b4;--g2:#66727f;--g3:#3a4552;--ok:#4ac26b";
   const charts = chartList(graficos(rep));
   const conteudo = `<header class="cab">${ICON(accent)}<div><div class="app"><span class="wm">Resolv<b>IA</b></span> · listas de tarefas</div><h1>Relatório de pendências</h1><p>O que falta fazer ${esc(which)} · ${when}</p></div></header>
 ${rep.total ? `<div class="resumo">${tiles}</div>` : ""}
@@ -441,7 +567,10 @@ function tiltedSquare(cx, cy, s, r, deg) {
 export function reportPdf(rep, { cor = "#ff8a65", itens = true } = {}) {
   const A = /^#[0-9a-f]{6}$/i.test(cor || "") ? cor : "#ff8a65";
   const C = { fg: "#141a22", mut: "#5b6573", line: "#e3e7ec", line2: "#eef1f4", box: "#d6dbe2", late: "#d92d20", pts: "#b7791f", card: "#f6f7f9" };
-  const PARTS = { late: C.late, today: "#f59e0b", week: "#7b8590", later: "#aab3bd", none: "#d5dbe2", house: "#aab3bd", ext: "#4f46e5", rest: "#aab3bd" };
+  const OK = "#1a7f37";
+  const PARTS = { late: C.late, today: "#f59e0b", week: "#7b8590", later: "#aab3bd", none: "#d5dbe2", house: "#aab3bd", ext: "#4f46e5", rest: "#aab3bd", novas: "#aab3bd", meio: "#f59e0b" };
+  // the phrase of the signal: red what is bad, green what is good, grey the rest (as on the screen)
+  const SIN = { ruim: [C.late, mixWhite(C.late, 0.12)], bom: [OK, mixWhite(OK, 0.12)], neutro: [C.mut, C.line2] };
   const pdf = new Pdf({ title: "Relatório de pendências · ResolvIA", producer: "ResolvIA" });
   const M = 40;
   const W = pdf.W - 2 * M;
@@ -505,20 +634,91 @@ export function reportPdf(rep, { cor = "#ff8a65", itens = true } = {}) {
     y += 26;
   };
 
-  // the charts, two by two, each in a card: the split, then a row per part (name, number, bar; the share in Por prazo)
+  // the charts, two by two, each in a card: the split, then a row per part (name, number, bar; the share in Por prazo);
+  // 2.159.0: the phrase of the signal on top, the line, the columns and the bars on time × late, and the foot
   const ROW = 24;
-  const chartH = (c) => {
+  const fraseL = (c, iw) => (c.frase ? wrap(c.frase, iw - 16, 9.5, true) : []);
+  const footL = (c, iw) => (c.foot ? wrap(c.foot, iw, 9) : []);
+  const chartH = (c, w) => {
+    const iw = w - 24;
+    if (c.ainda) return 34 + wrap(c.ainda, iw, 10).length * 13 + 8;
+    const fl = fraseL(c, iw).length;
+    let h = 34 + (fl ? 16 + fl * 12 : 0) + footL(c, iw).length * 11 + 4;
+    if (c.kind === "linha") return h + 114;
+    if (c.kind === "colunas") return h + 132;
     const f = foldTop(c.rows);
-    return 34 + (c.split && f.shown.length + (f.more ? 1 : 0) > 1 ? 16 : 0) + f.shown.length * ROW + (f.more ? 15 : 0) + (c.none ? 15 : 0) + 4;
+    h += (c.lead ? 14 : 0) + (c.split && f.shown.length + (f.more ? 1 : 0) > 1 ? 16 : 0) + f.shown.length * ROW + (f.more ? 15 : 0) + (c.none ? 15 : 0);
+    return h;
+  };
+  const drawLinha = (c, ix, cy, iw) => {
+    const H = 80;
+    const y0 = cy + 14;
+    const cor = c.sinal === "ruim" ? C.late : c.sinal === "bom" ? OK : "#7b8590";
+    const { top, pts } = pontosLinha(c.serie, iw, H);
+    const at = pts.map(([px, py]) => [ix + px, y0 + py]);
+    pdf.text(ix, cy + 8, String(top), { size: 8, color: C.mut });
+    pdf.path([[ix, y0 + H], ...at, [ix + iw, y0 + H]], { fill: mixWhite(cor, 0.15), close: true });
+    pdf.path(at, { stroke: cor, width: 1.8, round: true });
+    pdf.line(ix, y0 + H, ix + iw, y0 + H, { color: C.line });
+    pdf.text(ix, y0 + H + 12, curto(c.serie[0].dia), { size: 8, color: C.mut });
+    pdf.text(ix + iw, y0 + H + 12, "Hoje", { size: 8, color: C.mut, align: "right" });
+    return y0 + H + 20;
+  };
+  const drawColunas = (c, ix, cy, iw) => {
+    const H = 96;
+    const gap = 6;
+    const n = c.serie.length;
+    const cw = (iw - gap * (n - 1)) / n;
+    const bw = Math.min(10, (cw - 2) / 2);
+    const top = Math.max(1, ...c.serie.map((x) => Math.max(x.criadas, x.feitas)));
+    c.serie.forEach((x, k) => {
+      const mx = ix + k * (cw + gap) + cw / 2;
+      const hc = (altura(x.criadas, top) / 100) * H;
+      const hf = (altura(x.feitas, top) / 100) * H;
+      if (hc) pdf.rect(mx - bw - 1, cy + H - hc, bw, hc, { fill: "#aab3bd", r: 1.5 });
+      if (hf) pdf.rect(mx + 1, cy + H - hf, bw, hf, { fill: OK, r: 1.5 });
+      pdf.text(mx, cy + H + 11, curto(x.de), { size: 7.5, color: C.mut, align: "center" });
+    });
+    pdf.line(ix, cy + H, ix + iw, cy + H, { color: C.line });
+    const ly = cy + H + 28;
+    let lx = ix;
+    for (const [nome, k, cor] of [["Criadas", "criadas", "#aab3bd"], ["Concluídas", "feitas", OK]]) {
+      const t = `${nome} ${c.serie.reduce((s, x) => s + x[k], 0)}`;
+      pdf.rect(lx, ly - 7, 8, 8, { fill: cor, r: 2 });
+      pdf.text(lx + 12, ly, t, { size: 9, color: C.fg });
+      lx += 12 + textWidth(t, 9) + 14;
+    }
+    return ly + 8;
   };
   const drawChart = (c, x, top, w, h) => {
-    const f = foldTop(c.rows);
     pdf.rect(x, top, w, h, { stroke: C.line, r: 8 });
     const ix = x + 12;
     const iw = w - 24;
     pdf.iconBox(ix, top + 7, 17, IC[CHART_IC[c.title] || "list-todo"], { color: A, fill: mixWhite(A, 0.16) });
     pdf.text(ix + 24, top + 20, c.title, { size: 12.5, bold: true, color: C.fg });
     let cy = top + 30;
+    if (c.ainda) {
+      wrap(c.ainda, iw, 10).forEach((l, k) => pdf.text(ix, cy + 12 + k * 13, l, { size: 10, color: C.mut }));
+      return;
+    }
+    const fl = fraseL(c, iw);
+    if (fl.length) {
+      const [cor, fundo] = SIN[c.sinal] || SIN.neutro;
+      pdf.rect(ix, cy, iw, 10 + fl.length * 12, { fill: fundo, r: 5 });
+      fl.forEach((l, k) => pdf.text(ix + 8, cy + 14 + k * 12, l, { size: 9.5, bold: true, color: cor }));
+      cy += 16 + fl.length * 12;
+    }
+    if (c.kind === "linha") cy = drawLinha(c, ix, cy, iw);
+    else if (c.kind === "colunas") cy = drawColunas(c, ix, cy, iw);
+    else cy = drawRows(c, ix, cy, iw);
+    footL(c, iw).forEach((l, k) => pdf.text(ix, cy + 9 + k * 11, l, { size: 9, color: C.mut }));
+  };
+  const drawRows = (c, ix, cy, iw) => {
+    const f = foldTop(c.rows);
+    if (c.lead) {
+      pdf.text(ix, cy + 9, c.lead, { size: 9, color: C.mut });
+      cy += 14;
+    }
     const split = [...f.shown, ...(f.more ? [{ key: "rest", n: f.moreN }] : [])];
     if (c.split && split.length > 1) {
       const sum = split.reduce((n, p) => n + p.n, 0);
@@ -536,10 +736,14 @@ export function reportPdf(rep, { cor = "#ff8a65", itens = true } = {}) {
       const pctW = c.pct ? 30 : 0;
       const label = wrap(p.name, iw - 40, 10)[0] || "";
       pdf.text(ix, cy + 10, label, { size: 10, color: C.fg });
-      if (p.sub) pdf.text(ix + textWidth(label, 10) + 6, cy + 10, p.sub, { size: 8.5, color: C.mut });
+      if (p.sub) pdf.text(ix + textWidth(label, 10) + 6, cy + 10, p.sub, { size: 8.5, color: p.late && c.kind !== "duo" ? C.late : C.mut });
       pdf.text(ix + iw, cy + 10, String(p.n), { size: 11, bold: true, color: C.fg, align: "right" });
       pdf.rect(ix, cy + 15, iw - pctW, 4, { fill: C.line2, r: 2 });
-      pdf.rect(ix, cy + 15, Math.max(2, ((iw - pctW) * share(p.n, c.max)) / 100), 4, { fill: p.color || PARTS[p.key] || A, r: 2 });
+      if (c.kind === "duo") {
+        const wo = ((iw - pctW) * share(p.ok, p.n)) / 100;
+        if (wo) pdf.rect(ix, cy + 15, wo, 4, { fill: OK, r: 2 });
+        if (p.late) pdf.rect(ix + wo, cy + 15, ((iw - pctW) * share(p.late, p.n)) / 100, 4, { fill: C.late, r: 2 });
+      } else pdf.rect(ix, cy + 15, Math.max(2, ((iw - pctW) * share(p.n, c.max)) / 100), 4, { fill: p.color || PARTS[p.key] || A, r: 2 });
       if (c.pct) pdf.text(ix + iw, cy + 19.5, `${share(p.n, c.total)}%`, { size: 7.5, color: C.mut, align: "right" });
       cy += ROW;
     }
@@ -547,14 +751,18 @@ export function reportPdf(rep, { cor = "#ff8a65", itens = true } = {}) {
       pdf.text(ix, cy + 9, `+${plural(f.more, c.unit[0], c.unit[1])}: ${f.moreN}`, { size: 9, color: C.mut });
       cy += 15;
     }
-    if (c.none) pdf.text(ix, cy + 9, `${c.noneLabel}: ${c.none}`, { size: 9, color: C.mut });
+    if (c.none) {
+      pdf.text(ix, cy + 9, `${c.noneLabel}: ${c.none}`, { size: 9, color: C.mut });
+      cy += 15;
+    }
+    return cy;
   };
   const charts = chartList(graficos(rep));
   for (let k = 0; k < charts.length; k += 2) {
     const pair = charts.slice(k, k + 2);
-    const h = Math.max(...pair.map(chartH));
-    if (y + h > BOTTOM) newPage();
     const cw = (W - 12) / 2;
+    const h = Math.max(...pair.map((c) => chartH(c, cw)));
+    if (y + h > BOTTOM) newPage();
     pair.forEach((c, i) => drawChart(c, M + i * (cw + 12), y, cw, h));
     y += h + 12;
   }

@@ -4,6 +4,8 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { pendencias, reportHtml, dueText, reportPdf, pdfName, graficos, listLooks, BAIXAR } from "../resolvia/rootfs/app/lib/report.js";
 import { Pdf, winAnsi, textWidth, wrap, rgb, glyphChar, isGlyph } from "../resolvia/rootfs/app/lib/pdf.js";
+import { tendencias, curto } from "../resolvia/rootfs/app/lib/tendencias.js";
+import { ymd, DIA } from "../resolvia/rootfs/app/lib/historico.js";
 
 const NOW = new Date(2026, 10, 7, 17, 0).getTime();
 const LISTS = [
@@ -200,7 +202,7 @@ describe("Gráficos no relatório (2.47.0)", () => {
   });
   it("one list: no Por lista; nothing pending: no charts", () => {
     assert.equal(graficos(pendencias({ lists: LISTS, items: ITEMS, now: NOW, pick: "todo.casa" })).lists, null);
-    assert.deepEqual(Object.values(graficos(pendencias({ lists: LISTS, items: new Map(), now: NOW }))), [null, null, null, null, null]);
+    assert.deepEqual(Object.values(graficos(pendencias({ lists: LISTS, items: new Map(), now: NOW }))), [null, null, null, null, null, null, null, null, null, null], "without the history (rep.tend) either");
   });
   it("by room and equipment (a task in two counts in both; the ones without), who does it", () => {
     const g = graficos(pendencias({ lists: LISTS, items: ITEMS, now: NOW, extra: EXTRA }));
@@ -259,6 +261,115 @@ describe("Gráficos no relatório (2.47.0)", () => {
 
 // 2.81.0: the PDF writer is the same file of the MemorIA, which draws a small picture in the place of a character (its
 // emojis): here nothing uses it, but the file is tested the same
+// 2.159.0 (o dono: «gráficos que realmente importam, que tragam coisas boas ou ruins»): the charts of the history, the
+// same as in Mais › Gráficos, on the page and in the PDF
+describe("Gráficos do histórico no relatório (2.159.0)", () => {
+  const dia = (n) => ymd(NOW + n * DIA);
+  const IDS = ["todo.casa", "todo.mercado"];
+  const HIST = (n) => {
+    const dias = {};
+    for (let k = n - 1; k >= 0; k--) dias[dia(-k)] = { l: { "todo.casa": { p: 4, a: k < 7 ? 3 : 1, c: 2, f: 1 }, "todo.mercado": { p: 1, a: 0 } }, q: {} };
+    const feitas = [
+      { em: NOW - DIA, l: "todo.casa", u: "1", q: "Ana" },
+      { em: NOW - 2 * DIA, l: "todo.casa", u: "2", q: "Beto" },
+      { em: NOW - 3 * DIA, l: "todo.casa", u: "3", q: "Ana" },
+      { em: NOW - 3 * DIA, l: "todo.casa", u: "4" },
+      { em: NOW - 5 * DIA, l: "todo.casa", u: "r", r: "rg1", n: "Regar as plantas", ok: true },
+      { em: NOW - 2 * DIA, l: "todo.casa", u: "r", r: "rg1", n: "Regar as plantas", ok: false },
+      { em: NOW - 2 * DIA, l: "todo.casa", u: "s", r: "rg2", n: "Tirar o lixo" },
+    ];
+    return { inicio: dia(-(n - 1)), dias, feitas };
+  };
+  const IDADES = { "todo.casa": { a: NOW - DIA, b: NOW - 10 * DIA, c: NOW - 40 * DIA, e: NOW - 40 * DIA }, "todo.mercado": { m: NOW - 2 * DIA } };
+  const rep = (n, extra = {}) => {
+    const r = pendencias({ lists: LISTS, items: ITEMS, now: NOW });
+    r.tend = tendencias({ hist: HIST(n), idades: IDADES, idadesInicio: NOW - 40 * DIA, ids: IDS, now: NOW, ...extra });
+    return r;
+  };
+
+  it("the history first; each with its signal; Por lista with the late ones and the change in 7 days", () => {
+    const g = graficos(rep(30));
+    assert.deepEqual([g.atrasadas.kind, g.atrasadas.sinal, g.atrasadas.frase, g.atrasadas.ainda], ["linha", "ruim", "Crescendo: 3 hoje, 1 há 7 dias", ""]);
+    assert.deepEqual([g.semanas.kind, g.semanas.serie.length, g.semanas.sinal], ["colunas", 5, "ruim"]);
+    assert.deepEqual(g.idades.rows.map((x) => [x.key, x.n]), [["novas", 2], ["meio", 1], ["late", 2]]);
+    assert.equal(g.idades.foot, `Desde ${curto(dia(-40))}: 2 já estavam nas listas quando o app começou a contar.`);
+    assert.deepEqual(g.pessoas.rows, [{ name: "Ana", n: 2 }, { name: "Beto", n: 1 }]);
+    assert.deepEqual([g.pessoas.none, g.pessoas.lead], [4, "Nas últimas 4 semanas."]);
+    assert.deepEqual(g.repetidas.rows.map((x) => [x.name, x.ok, x.late, x.sub]), [["Regar as plantas", 1, 1, "1 em dia · 1 atrasada"], ["Tirar o lixo", 0, 0, "1 sem prazo"]]);
+    assert.deepEqual(g.lists.rows.map((x) => [x.name, x.late, x.sub]), [["Casa", 1, "1 atrasada"], ["Mercado", 0, ""]], "Mercado: its dates are no deadlines");
+    const off = pendencias({ lists: LISTS.map((l) => ({ ...l, due: false })), items: ITEMS, now: NOW });
+    off.tend = rep(30).tend;
+    assert.equal(graficos(off).atrasadas, null, "Controlar prazos off: no line of the late ones");
+    const sem = pendencias({ lists: LISTS, items: new Map(), now: NOW });
+    sem.tend = tendencias({ hist: HIST(30), ids: IDS, now: NOW, repete: false });
+    const gs = graficos(sem);
+    assert.deepEqual([gs.lists, gs.idades, gs.repetidas, !!gs.semanas, !!gs.pessoas], [null, null, null, true, true], "nothing pending: the history still shows");
+  });
+
+  it("the change in 7 days beside each list", () => {
+    const r = rep(30);
+    r.tend.listas = { "todo.casa": { d7: 3 }, "todo.mercado": { d7: -2 } };
+    assert.deepEqual(graficos(r).lists.rows.map((x) => x.sub), ["1 atrasada · 3 a mais em 7 dias", "2 a menos em 7 dias"]);
+  });
+
+  it("few days: «Ainda juntando dados», never an empty or flat chart", () => {
+    const g = graficos(rep(3, { hist: { inicio: dia(-2), dias: {}, feitas: [] } }));
+    assert.equal(g.atrasadas.ainda, "Ainda juntando dados: o gráfico aparece com 1 semana de histórico.");
+    assert.equal(g.semanas.ainda, "Ainda juntando dados: o gráfico aparece com 2 semanas de histórico.");
+    assert.equal(g.pessoas.ainda, "Ainda juntando dados: o gráfico aparece quando o app souber quem concluiu uma tarefa.");
+    assert.equal(g.repetidas.ainda, "Ainda juntando dados: o gráfico aparece quando uma tarefa que se repete for concluída.");
+    const h = reportHtml(rep(3, { hist: { inicio: dia(-2), dias: {}, feitas: [] } }), { itens: false });
+    assert.match(h, /<h3><span class="hic"><svg[^>]*>.*?<\/svg><\/span>Atrasadas ao longo do tempo<\/h3><p class="ainda">Ainda juntando dados: o gráfico aparece com 1 semana de histórico\.<\/p>/);
+    assert.doesNotMatch(h, /<polyline/);
+    const pdf = reportPdf(rep(3, { hist: { inicio: dia(-2), dias: {}, feitas: [] } }), { itens: false }).toString("latin1");
+    assert.ok(pdf.includes("(Ainda juntando dados: o gr\\341fico aparece com 1) Tj"), "the phrase, on two lines");
+  });
+
+  it("the page: the line, the columns with their legend, the two bars, the order of Mais › Gráficos", () => {
+    const h = reportHtml(rep(30), { itens: false });
+    const titulos = [...h.matchAll(/<\/span>([^<]+)<\/h3>/g)].map((m) => m[1]);
+    assert.deepEqual(titulos, ["Atrasadas ao longo do tempo", "Criadas × concluídas por semana", "Idade das pendências", "Por lista", "Por prazo", "Concluídas por pessoa", "Repetidas: em dia × atrasadas"]);
+    assert.match(h, /<p class="sinal ruim">Crescendo: 3 hoje, 1 há 7 dias<\/p><div class="linha ruim" role="img" aria-label="Atrasadas por dia: [^"]+"><span class="max">3<\/span><svg viewBox="0 0 300 90"/);
+    assert.match(h, /<polyline class="traco" points="0\.0,[\d.]+ /);
+    assert.match(h, /<div class="eixo"><span>\d+\/\d+<\/span><span>Hoje<\/span><\/div>/);
+    assert.match(h, /<div class="cols" role="img" aria-label="Por semana: até \d+\/\d+ 4 criadas e 2 concluídas; até \d+\/\d+ 14 criadas e 7 concluídas;/);
+    assert.match(h, /<div class="leg"><span><i style="background:var\(--g2\)"><\/i>Criadas <b>\d+<\/b><\/span><span><i style="background:var\(--ok\)"><\/i>Concluídas <b>\d+<\/b><\/span><\/div><p class="gpe">Criadas conta também as repetidas que voltaram\.<\/p>/);
+    assert.match(h, /<span class="bar duo"><i style="width:50%;background:var\(--ok\)"><\/i><i style="width:50%;background:var\(--late\)"><\/i><\/span>/);
+    assert.match(h, /<p class="gpe lead">Nas últimas 4 semanas\.<\/p>/);
+    assert.match(h, /<p class="gpe">Sem saber quem: <b>4<\/b><\/p>/);
+    assert.match(h, /<b>Mais de 30 dias<\/b><\/span><span class="v">2<\/span><span class="bar"><i style="width:100%;background:var\(--late\)">/, "the old ones in red");
+    assert.match(h, /<div class="gl late"><span class="nm"><b>Casa<\/b><small>1 atrasada<\/small>/);
+    assert.match(h, /--ok:#1a7f37/);
+    assert.match(h, /\.sinal\.ruim\{/);
+  });
+
+  it("the PDF: the same charts, the signal in words, the line and the columns drawn", () => {
+    const s = reportPdf(rep(30), { itens: false }).toString("latin1");
+    const has = (t) => assert.ok(s.includes(t), t);
+    has("(Atrasadas ao longo do tempo) Tj");
+    has("(Crescendo: 3 hoje, 1 h\\341 7 dias) Tj");
+    has("(Criadas \\327 conclu\\355das por semana) Tj");
+    has("(Criadas conta tamb\\351m as repetidas que voltaram.) Tj");
+    has("(Idade das pend\\352ncias) Tj");
+    has("(Conclu\\355das por pessoa) Tj");
+    has("(Nas \\372ltimas 4 semanas.) Tj");
+    has("(Repetidas: em dia \\327 atrasadas) Tj");
+    has("(Regar as plantas) Tj");
+    has("(1 em dia \\267 1 atrasada) Tj");
+    has("(Hoje) Tj");
+    has("(Nos \\372ltimos 90 dias.) Tj");
+    const one = reportPdf((() => {
+      const r = rep(30);
+      r.tend.atrasadas.serie = r.tend.atrasadas.serie.slice(-1);
+      r.tend.semanas.serie = [{ de: dia(-6), ate: dia(0), criadas: 0, feitas: 0 }];
+      return r;
+    })(), { itens: false }).toString("latin1");
+    assert.ok(one.includes("(Atrasadas ao longo do tempo) Tj"), "one point and an empty week: still drawn, no division by zero");
+    assert.ok(!/NaN|Infinity/.test(one));
+    assert.ok(!/NaN|Infinity/.test(s));
+  });
+});
+
 describe("the PDF writer: pictures in the text", () => {
   it("a character with a picture is drawn as the picture, one em wide; without one it is left out", () => {
   const S = 48;

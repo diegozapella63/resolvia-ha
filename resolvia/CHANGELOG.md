@@ -1,5 +1,19 @@
 # Mudanças
 
+## 2.159.0
+
+- **Gráficos** que mostram se as coisas melhoram ou pioram, com uma frase em verde ou vermelho no alto de cada um:
+  - **Atrasadas ao longo do tempo**: uma linha com as atrasadas de cada dia (vermelha quando cresce, verde quando cai).
+  - **Criadas × concluídas por semana**: duas colunas por semana e se a fila diminuiu ou cresceu nas últimas 4 semanas.
+  - **Idade das pendências**: até 7 dias, de 8 a 30 e mais de 30 dias (em vermelho).
+  - **Concluídas por pessoa**, nas últimas 4 semanas: quem concluiu pela tela do app, pela do Home Assistant, pelos pontos, pelo **Foi Beto** ou pelo CorrerIA.
+  - **Repetidas: em dia × atrasadas**, para cada tarefa que se repete, nos últimos 90 dias.
+- O app passa a guardar o histórico a partir de agora: um retrato de cada dia e cada conclusão (quando, quem e se foi no prazo). Enquanto há poucos dias, o gráfico diz «Ainda juntando dados» em vez de aparecer vazio.
+- No **Resumo**, **Concluídas** agora são as dos últimos 7 dias, com as criadas ao lado (em verde quando a fila anda); saiu o anel, que contava só as marcadas que ainda estavam nas listas.
+- **Por lista**, **Por cômodo** e **Por equipamento** mostram as atrasadas de cada um, em vermelho, e quanto cada lista mudou em 7 dias.
+- O **Relatório de pendências** traz os mesmos gráficos, na tela e no PDF.
+- No CorrerIA, a ferramenta **indicadores** (os números de agora, por pessoa e por mês e, se pedir, as séries de cada gráfico, para a conversa fazer uma análise) e dois avisos no **Hoje** e nas rondas: **Atrasadas crescendo** e **Paradas há mais de 30 dias**.
+
 ## 2.158.0
 
 - **Somente dias úteis** na repetição: embaixo de **Repetir**, a chave faz a tarefa voltar só em dia útil. A volta que cairia num fim de semana ou num feriado nacional vai para o dia útil seguinte (com **Todo dia**, ela volta todo dia útil).

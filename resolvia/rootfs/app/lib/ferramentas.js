@@ -353,6 +353,17 @@ export function toolList(on) {
       entrada: obj({}),
       grava: false,
     },
+    // 2.159.0 (o dono: «gráficos que realmente importam»; «no CorrerIA a conversa precisa ter o contexto dos gráficos para
+    // me gerar análises quando eu pedir uma análise»): os números com o sinal e, com graficos, as séries de Mais › Gráficos
+    {
+      nome: "indicadores",
+      titulo: "Indicadores e gráficos",
+      descricao:
+        `A fonte para análise, "como estamos" e "o que piorou": os números de agora com o sinal (bom, ruim, neutro)${on.due ? ": atrasadas (e há 7 dias), vencem hoje" : ":"} pendentes, paradas há mais de 30 dias, criadas e concluídas na semana (e na anterior), as concluídas de cada pessoa na semana e os meses do histórico (mensal). ` +
+        "Com graficos: true, também a série curta de cada gráfico de Mais › Gráficos (as atrasadas ao longo do tempo, criadas × concluídas por semana, a idade das pendências, quem concluiu, as repetidas em dia × atrasadas e onde estão as pendências), para escrever a análise.",
+      entrada: obj({ graficos: { type: "boolean", description: "true: inclui as séries de cada gráfico (para uma análise)." } }),
+      grava: false,
+    },
     // 2.122.0 (o dono, aos quadros novos do CorrerIA: "Todos"): as tarefas abertas de cada pessoa, em números
     {
       nome: "por_pessoa",
@@ -465,6 +476,7 @@ export class Ferramentas {
       apagar_tarefas: () => this.apagarVarias(a),
       agora: () => this.agora(on),
       por_pessoa: () => this.porPessoa(on),
+      indicadores: () => this.indicadores(a),
     }[String(nome || "")];
     if (!run) throw new FerramentaDesconhecida(nome);
     return run();
@@ -1006,7 +1018,8 @@ export class Ferramentas {
    */
   async agora(on) {
     const now = this.now();
-    const itens = [];
+    // 2.159.0: os sinais ruins do histórico (Atrasadas crescendo, Paradas há mais de 30 dias) no alto, em vermelho
+    const itens = (this.c.sinais ? this.c.sinais() : []).map((s) => ({ o: -1, at: 0, l: { texto: s.texto, detalhe: s.detalhe, tom: "atrasado", tipo: "aviso" } }));
     for (const l of (await this.lists()).filter((x) => !x.hidden && !x.unavailable)) {
       const pending = (await this.items(l)).filter((i) => i.status !== "completed" && String(i.summary).trim() && !this.c.placar.mirrored(l.id, i.uid));
       if (!on.due || !l.due) {
@@ -1100,6 +1113,8 @@ export class Ferramentas {
       out.placar = p && p.ativo ? { participantes: p.participantes, voce: await this.whoIs(pessoa) } : "desligado ou sem CronologIA: as tarefas não dão pontos agora";
     }
     if (on.rooms) out.comodos = this.c.inventario.state.comodos.map((c) => c.nome);
+    const s = this.sinaisTexto();
+    if (s.length) out.sinais = s;
     return json(out);
   }
 
@@ -1120,15 +1135,26 @@ export class Ferramentas {
     });
     const rep = pendencias({ lists: shown, items, pick: pick ? pick.id : "", now: this.now().getTime(), extra });
     const g = graficos(rep);
-    const rows = (c) => (c ? c.rows.map((r) => ({ nome: r.name, pendentes: r.n, ...(r.sub ? { quem: r.sub } : {}) })) : undefined);
+    const rows = (c, quem = false) => (c ? c.rows.map((r) => ({ nome: r.name, pendentes: r.n, ...(quem && r.sub ? { quem: r.sub } : {}), ...(r.late ? { atrasadas: r.late } : {}) })) : undefined);
     const out = { pendentes: rep.total };
     if (on.due) Object.assign(out, { atrasadas: rep.late, para_hoje: rep.today, sem_prazo: rep.undated });
     out.por_lista = rep.sections.map((s) => ({ lista: s.name, pendentes: s.rows.length, ...(on.due ? { atrasadas: s.late } : {}) }));
     if (on.due && g.due) out.por_prazo = rows(g.due);
     if (g.rooms) out.por_comodo = rows(g.rooms);
     if (g.equips) out.por_equipamento = rows(g.equips);
-    if (g.who) out.quem_faz = rows(g.who);
+    if (g.who) out.quem_faz = rows(g.who, true);
     return json(out);
+  }
+
+  /** 2.159.0: os sinais ruins de agora, em frases (o resumo e as tarefas: as rondas do CorrerIA leem). */
+  sinaisTexto() {
+    return (this.c.sinais ? this.c.sinais() : []).map((s) => `${s.texto}: ${s.detalhe}.`);
+  }
+
+  /** 2.159.0: a ferramenta indicadores (lib/tendencias.js › indicadores, montada pelo servidor). */
+  async indicadores(a) {
+    if (!this.c.indicadores) throw err("Os indicadores não estão disponíveis agora.");
+    return json(await this.c.indicadores({ graficos: a.graficos === true || a.graficos === "true" }));
   }
 
   async tarefas(a, on) {
@@ -1176,7 +1202,9 @@ export class Ferramentas {
     }
     // the pending ones first (late first, then by deadline; the ones without a deadline in the order of their list)
     found.sort((x, y) => Number(x.done) - Number(y.done) || x.at - y.at);
-    return json({ encontradas: found.length, mostrando: Math.min(limite, found.length), tarefas: found.slice(0, limite).map((x) => x.v) });
+    // 2.159.0: os sinais ruins da casa (as rondas do CorrerIA leem as tarefas), sem lista escolhida
+    const s = a.lista ? [] : this.sinaisTexto();
+    return json({ encontradas: found.length, mostrando: Math.min(limite, found.length), ...(s.length ? { sinais: s } : {}), tarefas: found.slice(0, limite).map((x) => x.v) });
   }
 
   async repeticoes(on, a = {}) {
@@ -1370,6 +1398,13 @@ export class Ferramentas {
     }
     await this.c.call("update_item", { item: keyOf(item), status: done ? "completed" : "needs_action" }, list.id);
     const tail = [];
+    if (done && this.c.quemFez) {
+      // 2.159.0: quem concluiu, para o Concluídas por pessoa: o do placar, o quem dito ou quem pediu
+      const dito = line(a.quem, 40);
+      const nome = plan.who || (dito && !NOBODY.has(fold(dito)) ? dito : "");
+      if (nome) await this.c.quemFez(list.id, String(item.uid), nome);
+      else if (pessoa && line(pessoa.nome, 40)) await this.c.quemFez(list.id, String(item.uid), line(pessoa.nome, 40), pessoa);
+    }
     if (done) {
       if (plan.who) {
         const r = await this.c.pointsDone({ ...msg, done: true, quem: plan.who });

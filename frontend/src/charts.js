@@ -5,6 +5,8 @@
 // and the Uso da IA: no chart library. summarize() counts (pure, tested); ChartsMixin draws it into
 // <resolvia-panel>. A tap on a list opens it; on a room, an equipment or Serviço externo, Buscar with
 // the word; on a deadline, Prazos.
+// 2.159.0: and the ones of the history the server keeps (lib/historico.js, lib/tendencias.js): the late ones over time,
+// created × done per week, the age of the pending ones, who did them and the repeated ones on time × late.
 import { html, svg, nothing, unsafeSVG } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
 import { plural, colorVars, dueInfo, fold } from "./util.js";
@@ -25,6 +27,10 @@ export const DUE_PARTS = [
 ];
 
 const isDone = (i) => i.status === "completed";
+/** "2026-12-13" -> the number of the day (the x of the line). */
+const dayNum = (dia) => Math.round(Date.UTC(+dia.slice(0, 4), +dia.slice(5, 7) - 1, +dia.slice(8, 10)) / 86400000);
+/** "2026-12-13" -> "13/12". */
+export const curto = (dia) => `${Number(dia.slice(8, 10))}/${Number(dia.slice(5, 7))}`;
 
 /** Most first; ties keep the order given (Mais › Listas, the InventarIA); the ones at zero go out. */
 export function rank(rows) {
@@ -67,6 +73,8 @@ export function summarize({ lists = [], due = true, rooms = null, equips = null,
   const equipById = new Map((equips || []).map((e) => [e.id, e]));
   const perRoom = new Map();
   const perEquip = new Map();
+  const lateRoom = new Map();
+  const lateEquip = new Map();
   const who = new Map();
   const parts = Object.fromEntries(DUE_PARTS.map((p) => [p.key, 0]));
   const add = (m, k) => m.set(k, (m.get(k) || 0) + 1);
@@ -84,16 +92,26 @@ export function summarize({ lists = [], due = true, rooms = null, equips = null,
     done += (l.items || []).length - open.length;
     const withDue = due && !l.noDue;
     if (withDue && open.length) dated = true;
+    let late = 0;
     for (const i of open) {
+      // 2.159.0: the late ones of each list, room and equipment (the problem beside the count)
+      const atrasada = withDue && dueKey(i.due, now) === "late";
+      if (atrasada) late++;
       const es = equips ? [...new Set(equipsOf(l.id, i.summary))].filter((id) => equipById.has(id)) : [];
       if (equips) {
-        if (es.length) es.forEach((id) => add(perEquip, id));
-        else noEquip++;
+        for (const id of es) {
+          add(perEquip, id);
+          if (atrasada) add(lateEquip, id);
+        }
+        if (!es.length) noEquip++;
       }
       if (rooms) {
         const rs = new Set([...roomsOf(l.id, i.summary), ...es.map((id) => equipById.get(id).comodo)].filter((id) => roomIds.has(id)));
-        if (rs.size) rs.forEach((id) => add(perRoom, id));
-        else noRoom++;
+        for (const id of rs) {
+          add(perRoom, id);
+          if (atrasada) add(lateRoom, id);
+        }
+        if (!rs.size) noRoom++;
       }
       const e = extOf(l.id, i.summary);
       if (!e) house++;
@@ -107,14 +125,14 @@ export function summarize({ lists = [], due = true, rooms = null, equips = null,
       }
       if (withDue) parts[dueKey(i.due, now)]++;
     }
-    return { id: l.id, name: l.name, color: l.color, icon: l.icon, n };
+    return { id: l.id, name: l.name, color: l.color, icon: l.icon, n, late };
   });
   return {
     pending,
     done,
     lists: rank(perList),
-    rooms: rooms ? { rows: rank(rooms.map((r) => ({ id: r.id, name: r.nome, n: perRoom.get(r.id) || 0 }))), none: noRoom } : null,
-    equips: equips ? { rows: rank(equips.map((e) => ({ id: e.id, name: e.nome, room: e.room || "", n: perEquip.get(e.id) || 0 }))), none: noEquip } : null,
+    rooms: rooms ? { rows: rank(rooms.map((r) => ({ id: r.id, name: r.nome, n: perRoom.get(r.id) || 0, late: lateRoom.get(r.id) || 0 }))), none: noRoom } : null,
+    equips: equips ? { rows: rank(equips.map((e) => ({ id: e.id, name: e.nome, room: e.room || "", n: perEquip.get(e.id) || 0, late: lateEquip.get(e.id) || 0 }))), none: noEquip } : null,
     due: dated ? DUE_PARTS.map((p) => ({ ...p, n: parts[p.key] })).filter((p) => p.n) : null,
     ext: ext ? { house, ext, who: rank([...who.values()]) } : null,
   };
@@ -177,17 +195,22 @@ export const ChartsMixin = (Base) =>
      * Resumo no alto, na largura toda, com os números (os .g-kpis da CronologIA e do MemorIA): as pendentes, as concluídas e,
      * com o Controlar prazos, as atrasadas e as de hoje; sem ele, as listas e, havendo, o Serviço externo.
      */
-    _gResumo(s) {
-      const tot = s.pending + s.done;
+    _gResumo(s, h = this._hist) {
       const parte = (k) => ((s.due || []).find((p) => p.key === k) || { n: 0 }).n;
       const listas = this._visible().length;
-      // 2.151.0 (o dono: "faltou uns icones nesses cards de resumo, de todos os apps"; e o anel dos Remédios de hoje da
-      // CronologIA em todo cartão que conta quantos de quantos, o PADROES.md «Quantos de quantos»): as Concluídas com o anel
+      // 2.151.0 (o dono: "faltou uns icones nesses cards de resumo, de todos os apps")
+      // 2.159.0: as Concluídas eram as marcadas que ainda estavam nas listas (um % que não dizia nada): agora, as dos
+      // últimos 7 dias, do histórico, com as criadas ao lado (verde quando a fila anda)
+      const feitas = h ? h.feitas7 : null;
       const kpis = [
         { ic: "list-todo", n: s.pending, t: s.pending === 1 ? "Pendente" : "Pendentes", sub: `em ${plural(s.lists.length, "lista", "listas")}` },
-        tot
-          ? { ic: "circle-check", n: `${Math.round((s.done / tot) * 100)}%`, t: s.done === 1 ? "Concluída" : "Concluídas", sub: "", de: [s.done, tot] }
-          : { ic: "circle-check", n: 0, t: "Concluídas", sub: "Nenhuma ainda" },
+        {
+          ic: "circle-check",
+          n: h ? feitas : "–",
+          t: feitas === 1 ? "Concluída" : "Concluídas",
+          sub: !h ? "em 7 dias" : h.historico < 7 ? `desde ${curto(h.inicio)}` : `em 7 dias · ${plural(h.criadas7, "criada", "criadas")}`,
+          cls: h && feitas && feitas >= h.criadas7 ? "bom" : "",
+        },
         ...(this._dueOn()
           ? [
               { ic: "triangle-alert", n: parte("late"), t: parte("late") === 1 ? "Atrasada" : "Atrasadas", sub: "Passaram do prazo", cls: parte("late") ? "late" : "" },
@@ -202,7 +225,7 @@ export const ChartsMixin = (Base) =>
         <div class="mais-head"><span class="mais-ic" aria-hidden="true">${icon("chart-column")}</span><h2>Resumo</h2></div>
         <div class="g-kpis" style="--k:${kpis.length}">
           ${kpis.map(
-            (k) => html`<div class="g-kpi ${k.cls || ""}${k.de ? " com-anel" : ""}"><span class="g-kpi-ic">${icon(k.ic)}</span><b>${k.n}</b><span class="g-kpi-t">${k.t}</span>${k.de ? anelKpi(k.de[0], k.de[1]) : nothing}${k.sub ? html`<small>${k.sub}</small>` : nothing}</div>`,
+            (k) => html`<div class="g-kpi ${k.cls || ""}"><span class="g-kpi-ic">${icon(k.ic)}</span><b>${k.n}</b><span class="g-kpi-t">${k.t}</span>${k.sub ? html`<small>${k.sub}</small>` : nothing}</div>`,
           )}
         </div>
       </div>`;
@@ -236,16 +259,24 @@ export const ChartsMixin = (Base) =>
       </button>`;
     }
 
-    _gLists(rows) {
+    /**
+     * Por lista: as pendentes de cada lista e, ao lado, o que importa: as atrasadas e quanto mudou em 7 dias (2.159.0, do
+     * histórico; o dono: «Por lista só se mostrar uma tendência ou um problema»).
+     */
+    _gLists(rows, h = this._hist) {
       const f = foldTop(rows, this._chartsOpen("lists"));
       const tone = (l) => colorVars(l.color, this._dark);
+      const sub = (l) => {
+        const d7 = h && h.listas && h.listas[l.id] ? h.listas[l.id].d7 : 0;
+        return [l.late ? plural(l.late, "atrasada", "atrasadas") : "", d7 ? `${Math.abs(d7)} a ${d7 > 0 ? "mais" : "menos"} em 7 dias` : ""].filter(Boolean).join(" · ");
+      };
       const split = [...f.shown.map((l) => ({ name: l.name, n: l.n, style: tone(l) })), ...(f.more ? [{ name: `+${plural(f.more, "lista", "listas")}`, n: f.moreN, cls: "k-rest" }] : [])];
       return this._gPanel(
         "listas",
         "list-checks",
         "Por lista",
         html`${this._gSplit("Pendentes por lista", split)}
-          ${f.shown.map((l) => this._gRow({ name: l.name, n: l.n, max: rows[0].n, tile: l.icon, style: tone(l), go: () => this._go(`/lista/${l.id}`), label: `${l.name}: ${plural(l.n, "pendente", "pendentes")}` }))}
+          ${f.shown.map((l) => this._gRow({ name: l.name, sub: sub(l), n: l.n, max: rows[0].n, tile: l.icon, style: tone(l), cls: l.late ? "tem-late" : "", go: () => this._go(`/lista/${l.id}`), label: `${l.name}: ${plural(l.n, "pendente", "pendentes")}` }))}
           ${this._gMore("lists", rows, f, ["lista", "listas"])}`,
       );
     }
@@ -259,7 +290,7 @@ export const ChartsMixin = (Base) =>
         key,
         ic,
         title,
-        html`${f.shown.map((r) => this._gRow({ name: r.name, sub: r.room || "", n: r.n, max: data.rows[0].n, go: () => this._chartsSearch(r.name, key), label: `${r.name}: ${plural(r.n, "pendente", "pendentes")}` }))}
+        html`${f.shown.map((r) => this._gRow({ name: r.name, sub: [r.room || "", r.late ? plural(r.late, "atrasada", "atrasadas") : ""].filter(Boolean).join(" · "), n: r.n, max: data.rows[0].n, cls: r.late ? "tem-late" : "", go: () => this._chartsSearch(r.name, key), label: `${r.name}: ${plural(r.n, "pendente", "pendentes")}` }))}
           ${this._gMore(key, data.rows, f, unit)}
           ${data.none ? html`<p class="g-foot">${none}: <b>${data.none}</b></p>` : nothing}`,
       );
@@ -298,15 +329,166 @@ export const ChartsMixin = (Base) =>
       );
     }
 
+    // ---------------------------------------------------------------- 2.159.0: os de tendência, do histórico do servidor
+
+    /**
+     * 2.159.0 (o dono: «gráficos que realmente importam, que tragam coisas boas ou ruins»): os gráficos de tendência vêm
+     * do servidor (resolvia/historico/get, das listas da tela), de novo a cada minuto com a tela aberta; enquanto isso, o
+     * que já está na tela fica (o PADROES.md, «Trocar o filtro não pisca»).
+     */
+    _histLoad(now = Date.now()) {
+      const ids = this._visible().map((l) => l.id);
+      const key = ids.join(",");
+      if (this._histBusy || (this._hist && this._histIds === key && now - this._histAt < 60000)) return;
+      this._histBusy = true;
+      this.hass
+        .callWS({ type: "resolvia/historico/get", ids })
+        .then((h) => {
+          this._hist = h;
+        })
+        .catch(() => {})
+        .finally(() => {
+          this._histBusy = false;
+          this._histAt = Date.now();
+          this._histIds = key;
+          this.requestUpdate();
+        });
+    }
+
+    /** Ainda sem o bastante: a frase de juntando dados, nunca um gráfico vazio ou reto. */
+    _gAinda(texto) {
+      return html`<p class="panel-lead g-empty g-ainda">${icon("hourglass")}<span>${texto}</span></p>`;
+    }
+
+    /** A frase do sinal, no alto do gráfico: verde o que está bom, vermelho o que está ruim. */
+    _gSinal(sinal, texto) {
+      return html`<p class="g-sinal ${sinal}">${icon(sinal === "ruim" ? "triangle-alert" : sinal === "bom" ? "circle-check" : "activity")}<span>${texto}</span></p>`;
+    }
+
+    /** Atrasadas ao longo do tempo: uma linha, do retrato de cada dia; vermelha quando cresce. */
+    _gAtrasadasTempo(h) {
+      const a = h.atrasadas;
+      if (!a.pronto) return this._gPanel("atrasadas-tempo", "activity", "Atrasadas ao longo do tempo", this._gAinda(`Ainda juntando dados: o gráfico aparece com 1 semana de histórico.`));
+      const s = a.serie;
+      const W = 300;
+      const H = 90;
+      const top = Math.max(1, ...s.map((p) => p.n));
+      const dia0 = dayNum(s[0].dia);
+      const span = Math.max(1, dayNum(s[s.length - 1].dia) - dia0);
+      const pts = s.map((p) => [((dayNum(p.dia) - dia0) / span) * W, H - (p.n / top) * (H - 6) - 3]);
+      const line = pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+      return this._gPanel(
+        "atrasadas-tempo",
+        "activity",
+        "Atrasadas ao longo do tempo",
+        html`${this._gSinal(a.sinal, a.frase)}
+          <div class="g-linha ${a.sinal}" role="img" aria-label="Atrasadas por dia: ${s.map((p) => `${curto(p.dia)} ${p.n}`).join(", ")}">
+            <span class="g-max">${top}</span>
+            <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
+              ${svg`<polygon class="g-area" points="0,${H} ${line} ${W},${H}"></polygon><polyline class="g-traco" points=${line}></polyline>`}
+            </svg>
+          </div>
+          <div class="g-eixo"><span>${curto(s[0].dia)}</span><span>Hoje</span></div>`,
+      );
+    }
+
+    /** Criadas × concluídas, de 7 em 7 dias: duas colunas por semana; o saldo das últimas 4 diz se a fila diminui. */
+    _gSemanas(h) {
+      const w = h.semanas;
+      if (!w.pronto) return this._gPanel("semanas", "chart-column", "Criadas × concluídas por semana", this._gAinda(`Ainda juntando dados: o gráfico aparece com 2 semanas de histórico.`));
+      const top = Math.max(1, ...w.serie.map((x) => Math.max(x.criadas, x.feitas)));
+      const alt = (n) => (n ? Math.max(4, Math.round((n / top) * 100)) : 0);
+      const c = w.serie.reduce((n, x) => n + x.criadas, 0);
+      const f = w.serie.reduce((n, x) => n + x.feitas, 0);
+      return this._gPanel(
+        "semanas",
+        "chart-column",
+        "Criadas × concluídas por semana",
+        html`${this._gSinal(w.sinal, w.frase)}
+          <div class="g-cols" role="img" aria-label="Por semana: ${w.serie.map((x) => `até ${curto(x.ate)} ${x.criadas} criadas e ${x.feitas} concluídas`).join("; ")}">
+            ${w.serie.map(
+              (x) => html`<div class="g-col">
+                <div class="g-col-bars"><i class="k-criadas" style="height:${alt(x.criadas)}%"></i><i class="k-feitas" style="height:${alt(x.feitas)}%"></i></div>
+                <small>${curto(x.de)}</small>
+              </div>`,
+            )}
+          </div>
+          <div class="g-leg"><span><i class="k-criadas"></i>Criadas <b>${c}</b></span><span><i class="k-feitas"></i>Concluídas <b>${f}</b></span></div>
+          <p class="g-foot">Criadas conta também as repetidas que voltaram.</p>`,
+      );
+    }
+
+    /** Idade das pendências: há quanto tempo cada uma está na lista; Mais de 30 dias em vermelho. */
+    _gIdades(h) {
+      const d = h.idades;
+      const parts = d.faixas.filter((f) => f.n);
+      if (!parts.length) return nothing;
+      const max = Math.max(...parts.map((f) => f.n));
+      return this._gPanel(
+        "idades",
+        "hourglass",
+        "Idade das pendências",
+        html`${this._gSinal(d.sinal, d.frase)}
+          ${parts.map((f) => this._gRow({ name: f.nome, n: f.n, max, pct: share(f.n, d.total), cls: `k-${f.key}` }))}
+          ${d.desde ? html`<p class="g-foot">Desde ${curto(d.desde.dia)}: <b>${d.desde.n}</b> já estavam nas listas quando o app começou a contar.</p>` : nothing}`,
+      );
+    }
+
+    /** Concluídas por pessoa, nas últimas 4 semanas: quem concluiu (pela tela, pelos pontos, pelo CorrerIA). */
+    _gPessoas(h) {
+      const p = h.pessoas;
+      const rows = p.linhas.map((x) => ({ name: x.nome, n: x.n }));
+      if (!rows.length) return this._gPanel("pessoas", "users", "Concluídas por pessoa", this._gAinda("Ainda juntando dados: o gráfico aparece quando o app souber quem concluiu uma tarefa."));
+      const f = foldTop(rows, this._chartsOpen("pessoas"));
+      return this._gPanel(
+        "pessoas",
+        "users",
+        "Concluídas por pessoa",
+        html`<p class="g-lead">Nas últimas 4 semanas.</p>
+          ${f.shown.map((x) => this._gRow({ name: x.name, n: x.n, max: rows[0].n }))}
+          ${this._gMore("pessoas", rows, f, ["pessoa", "pessoas"])}
+          ${p.sem ? html`<p class="g-foot">Sem saber quem: <b>${p.sem}</b></p>` : nothing}`,
+      );
+    }
+
+    /** Repetidas: em dia × atrasadas, por tarefa que se repete (90 dias); as que mais atrasam primeiro. */
+    _gRepetidas(h) {
+      const r = h.repetidas;
+      if (!r.linhas.length) return this._gPanel("repetidas", "repeat", "Repetidas: em dia × atrasadas", this._gAinda("Ainda juntando dados: o gráfico aparece quando uma tarefa que se repete for concluída."));
+      const rows = r.linhas.map((x) => ({ ...x, n: x.ok + x.late + x.sem }));
+      const f = foldTop(rows, this._chartsOpen("repetidas"));
+      return this._gPanel(
+        "repetidas",
+        "repeat",
+        "Repetidas: em dia × atrasadas",
+        html`${this._gSinal(r.sinal, r.frase)}
+          ${f.shown.map(
+            (x) => html`<div class="g-row bare duo">
+              <span class="g-name"><b>${x.nome}</b><small>${[x.ok ? `${x.ok} em dia` : "", x.late ? `${x.late} ${x.late === 1 ? "atrasada" : "atrasadas"}` : "", x.sem ? `${x.sem} sem prazo` : ""].filter(Boolean).join(" · ")}</small></span>
+              <span class="g-n ${x.late ? "ruim" : ""}">${x.n}</span>
+              <span class="g-bar"><i class="k-feitas" style="width:${share(x.ok, x.n)}%"></i><i class="k-late" style="width:${share(x.late, x.n)}%"></i></span>
+            </div>`,
+          )}
+          ${this._gMore("repetidas", rows, f, ["tarefa", "tarefas"])}
+          <p class="g-foot">Nos últimos 90 dias.</p>`,
+      );
+    }
+
     /** Mais › Gráficos. */
     _renderCharts() {
       const s = this._chartsData();
+      const h = this._hist;
       const status = { text: s.pending ? `${plural(s.pending, "pendente", "pendentes")} em ${plural(s.lists.length, "lista", "listas")}` : "Nada pendente" };
+      // 2.159.0: os de tendência primeiro (o que piorou ou melhorou), depois onde estão as pendências
+      const tendencia = h
+        ? html`${this._dueOn() ? this._gAtrasadasTempo(h) : nothing}${this._gSemanas(h)}${s.pending ? this._gIdades(h) : nothing}`
+        : nothing;
+      const quem = h ? html`${this._gPessoas(h)}${h.repetidas ? this._gRepetidas(h) : nothing}` : nothing;
       return html`<section class="page">
         ${this._renderPageHead("Gráficos", status, "lateral")}
         ${s.pending
           ? html`${this._dobrarTudo(".g-grid > .panel > .mais-head")}<div class="g-grid">
-              ${this._gResumo(s)}
+              ${this._gResumo(s)} ${tendencia}
               ${this._gLists(s.lists)}
               ${s.rooms ? this._gPlaces("rooms", "door-open", "Por cômodo", s.rooms, ["Sem cômodo", "Nenhuma pendência com cômodo.", ["cômodo", "cômodos"]]) : nothing}
               ${s.equips
@@ -314,60 +496,35 @@ export const ChartsMixin = (Base) =>
                   ? this._gPlaces("equips", "car", "Por bens", s.equips, ["Sem bem", "Nenhuma pendência com bem.", ["bem", "bens"]])
                   : this._gPlaces("equips", "package", "Por equipamento", s.equips, ["Sem equipamento", "Nenhuma pendência com equipamento.", ["equipamento", "equipamentos"]])
                 : nothing}
-              ${s.due ? this._gDue(s.due) : nothing}
+              ${s.due ? this._gDue(s.due) : nothing} ${quem}
               ${s.ext ? this._gWho(s.ext) : nothing}
             </div>`
           : html`<div class="panel">
-              <div class="empty">
-                <div class="em-icon">${icon("chart-bar")}</div>
-                <h3>Tudo resolvido</h3>
-                <p>Nenhum item pendente nas listas.</p>
+                <div class="empty">
+                  <div class="em-icon">${icon("chart-bar")}</div>
+                  <h3>Tudo resolvido</h3>
+                  <p>Nenhum item pendente nas listas.</p>
+                </div>
               </div>
-            </div>`}
+              ${h ? html`<div class="g-grid">${tendencia} ${quem}</div>` : nothing}`}
       </section>`;
     }
   };
-
-/**
- * 2.151.0: o anel dos Remédios de hoje da CronologIA (o PADROES.md, «Quantos de quantos»): 44 px, «feitos/total» no meio,
- * a volta na cor do app e verde com tudo feito.
- */
-export const anelKpi = (feitos, total) => {
-  const r = 15;
-  const c = 2 * Math.PI * r;
-  const v = total ? Math.max(0, Math.min(1, feitos / total)) : 1;
-  const rot = `${feitos}/${total}`;
-  return html`<span class="g-kpi-anel anel ${feitos >= total ? "ok" : ""}" role="img" aria-label="${feitos} de ${total}"
-    ><svg viewBox="0 0 36 36" aria-hidden="true"
-      ><circle class="a-bg" cx="18" cy="18" r=${r}></circle>${v > 0 ? svg`<circle class="a-fg" cx="18" cy="18" r=${r} stroke-dasharray=${`${(v * c).toFixed(2)} ${c.toFixed(2)}`}></circle>` : nothing}</svg
-    ><b class=${rot.length > 5 ? "longo" : ""}>${rot}</b></span
-  >`;
-};
 
 export const chartStyles = `
   .g-panel { padding-bottom: 12px; }
   .g-panel.fechada { padding-bottom: 6px; }
   /* 2.150.0: o Resumo, os números do alto (os .g-kpis da CronologIA e do MemorIA), 18 px até a borda de baixo */
   .g-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0 0 6px; }
-  /* 2.151.0: o ícone e o nome em cima, o número embaixo e, num que conta, o anel à direita do número */
+  /* 2.151.0: o ícone e o nome em cima, o número embaixo */
   .g-kpi { display: grid; grid-template-columns: 30px minmax(0, 1fr); align-items: center; align-content: start; column-gap: 10px; row-gap: 6px;
     padding: 12px 14px; border-radius: 14px; background: var(--rv-surface-2); border: 1px solid var(--rv-line); min-width: 0; }
-  .g-kpi.com-anel { grid-template-columns: 30px minmax(0, 1fr) auto; }
   .g-kpi-ic { grid-column: 1; grid-row: 1; width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: var(--rv-accent-soft); color: var(--rv-accent-ink); }
   .g-kpi-ic .i { width: 18px; height: 18px; }
   .g-kpi > .g-kpi-t { grid-column: 2 / -1; grid-row: 1; min-width: 0; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .g-kpi > b { grid-column: 1 / 3; grid-row: 2; min-width: 0; font-family: var(--rv-display); font-size: 26px; font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; }
   .g-kpi > small { grid-column: 1 / -1; grid-row: 3; margin-top: -4px; font-size: 12.5px; color: var(--rv-muted); }
   .g-kpi.late > b { color: var(--rv-late); }
-  .g-kpi > .g-kpi-anel { grid-column: 3; grid-row: 2; }
-  .anel { position: relative; width: 44px; height: 44px; flex: none; display: inline-grid; place-items: center; }
-  .anel svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
-  .anel circle { fill: none; stroke-width: 3.6; }
-  .anel .a-bg { stroke: var(--rv-line); }
-  .anel .a-fg { stroke: var(--rv-accent); stroke-linecap: round; }
-  .anel.ok .a-fg { stroke: var(--rv-ok, #2f9e44); }
-  .anel b { position: relative; font-family: var(--rv-display); font-size: 13px; font-weight: 700; color: var(--rv-text); font-variant-numeric: tabular-nums; }
-  .anel b.longo { font-size: 10px; letter-spacing: -0.2px; }
   @media (min-width: 640px) {
     .g-kpis { grid-template-columns: repeat(var(--k, 4), minmax(0, 1fr)); }
   }
@@ -414,6 +571,46 @@ export const chartStyles = `
   .k-none { --c: var(--g-none); --ci: var(--rv-muted); }
   .k-house { --c: var(--g-later); }
   .k-ext { --c: var(--rv-ext); --cs: var(--rv-ext-soft); --ci: var(--rv-ext); }
+  /* 2.159.0: os de tendência. Verde o que está bom, vermelho o que está ruim, cinza o resto (nunca a cor do app) */
+  :host { --g-ok: #1a7f37; --g-ok-soft: rgba(26, 127, 55, 0.12); }
+  :host([dark]) { --g-ok: #4ac26b; --g-ok-soft: rgba(74, 194, 107, 0.16); }
+  .k-feitas { --c: var(--g-ok); }
+  .k-criadas { --c: var(--g-later); }
+  .k-novas { --c: var(--g-later); }
+  .k-meio { --c: var(--g-today); }
+  .g-kpi.bom > b { color: var(--g-ok); }
+  .g-row.tem-late .g-name small { color: var(--rv-late); }
+  .g-sinal { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 12px; padding: 8px 12px; border-radius: 12px; font-size: 14px; font-weight: 600; line-height: 20px;
+    background: var(--rv-surface-2); color: var(--rv-text-2); }
+  .g-sinal .i { width: 18px; height: 18px; flex: none; margin-top: 1px; }
+  .g-sinal.ruim { background: var(--rv-late-soft); color: var(--rv-late); }
+  .g-sinal.bom { background: var(--g-ok-soft); color: var(--g-ok); }
+  .g-ainda { display: flex; align-items: flex-start; gap: 8px; color: var(--rv-muted); }
+  .g-ainda .i { width: 18px; height: 18px; flex: none; margin-top: 2px; }
+  .g-lead { margin: 0 0 8px; font-size: 13.5px; color: var(--rv-muted); }
+  .g-linha { position: relative; height: 120px; padding: 18px 0 0; border-bottom: 1px solid var(--rv-line); --c: var(--g-week); }
+  .g-linha.ruim { --c: var(--rv-late); }
+  .g-linha.bom { --c: var(--g-ok); }
+  .g-linha svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  .g-traco { fill: none; stroke: var(--c); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+  .g-area { fill: var(--c); opacity: 0.12; stroke: none; }
+  .g-max { position: absolute; top: 0; left: 0; font-size: 12px; line-height: 16px; color: var(--rv-muted); font-variant-numeric: tabular-nums; }
+  .g-eixo { display: flex; justify-content: space-between; margin: 6px 0 4px; font-size: 12.5px; color: var(--rv-muted); }
+  .g-cols { display: flex; align-items: stretch; gap: 6px; height: 130px; border-bottom: 1px solid var(--rv-line); }
+  .g-col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+  .g-col-bars { flex: 1; display: flex; align-items: flex-end; justify-content: center; gap: 2px; }
+  .g-col-bars i { display: block; flex: 0 1 12px; min-width: 4px; border-radius: 4px 4px 0 0; background: var(--c); }
+  .g-col small { margin: 0 -3px -22px; padding-top: 6px; font-size: 11.5px; line-height: 16px; color: var(--rv-muted); text-align: center; white-space: nowrap; }
+  .g-cols + .g-leg { margin-top: 28px; }
+  .g-leg { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 6px; font-size: 13.5px; color: var(--rv-text-2); }
+  .g-leg span { display: inline-flex; align-items: center; gap: 6px; }
+  .g-leg i { display: block; width: 10px; height: 10px; border-radius: 3px; background: var(--c); }
+  .g-leg b { color: var(--rv-text); font-variant-numeric: tabular-nums; }
+  .g-row.duo .g-bar { display: flex; }
+  .g-row.duo .g-bar i { border-radius: 0; }
+  .g-row.duo .g-bar i:first-child { border-radius: 4px 0 0 4px; }
+  .g-row.duo .g-bar i:last-child { border-radius: 0 4px 4px 0; }
+  .g-n.ruim { color: var(--rv-late); }
   @media (min-width: 1000px) {
     /* 2.121.0 (o dono: "igual fizemos no correria, deixar as bordas ficarem do mesmo tamanho e aumentar se precisar uma borda
        de um card para equalizar com o tamanho do outro"): duas colunas, na ordem, os dois de uma linha com a altura do maior;

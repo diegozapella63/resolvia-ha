@@ -59,7 +59,7 @@ describe("Ages: since when each pending item is on its list", () => {
     assert.equal(flush.mock.callCount(), 0);
     t.mock.timers.tick(1);
     assert.equal(flush.mock.callCount(), 1);
-    assert.deepEqual(disk(), { versao: 1, itens: { "todo.casa": { u1: T0 } } });
+    assert.deepEqual(disk(), { versao: 1, inicio: T0, itens: { "todo.casa": { u1: T0 } } });
     a.track("todo.casa", [pending("u1")], T0 + DAY);
     t.mock.timers.tick(5000);
     assert.equal(flush.mock.callCount(), 1, "the same items: nothing to save");
@@ -89,7 +89,7 @@ describe("Ages: since when each pending item is on its list", () => {
     assert.match(log.of("warn")[0], /^Não consegui ler .*idades\.json: .*Ele ficou guardado em idades\.json\.ilegivel-\d{8}-\d{6}\.$/);
     a.track("todo.casa", [pending("u1")], T0);
     a.flush();
-    assert.deepEqual(disk(), { versao: 1, itens: { "todo.casa": { u1: T0 } } });
+    assert.deepEqual(disk(), { versao: 1, inicio: T0, itens: { "todo.casa": { u1: T0 } } });
     // another bad one in the same second: -2
     fs.writeFileSync(path.join(dir, "idades.json"), "[]");
     const b = new Ages({ dir, log: fakeLog() });
@@ -115,7 +115,7 @@ describe("Ages: since when each pending item is on its list", () => {
       fs.renameSync = move;
     }
     x.a.flush();
-    assert.deepEqual(x.disk(), { versao: 1, itens: { "todo.casa": { u1: T0 } } });
+    assert.deepEqual(x.disk(), { versao: 1, inicio: T0, itens: { "todo.casa": { u1: T0 } } });
   });
 
   it("warns when it cannot write", (t) => {

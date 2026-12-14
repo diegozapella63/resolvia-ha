@@ -8,10 +8,13 @@
 # app (/relatorio), with the top of every screen (‹ Mais) and the side bar on the computer; the report is the part the
 # server makes (relatorio?parte=1) in the <rel-corpo>; the list and Baixar PDF on top; Voltar returns to where it was.
 # The page of the server stays (the frame check below).
+# 2.159.0: the charts of the history first, the same as in Mais › Gráficos (an invented history, historico_lib.py): the
+# line of the late ones, created × done per week, the age, who did them and the repeated ones; in the PDF too.
 import os as _os
 RESOLVIA = _os.environ.get("E2E_RESOLVIA", "")
 import asyncio, os, subprocess, time, shutil, re
 from playwright.async_api import async_playwright
+from historico_lib import semear
 SP = _os.environ["E2E_TMP"]; REPO = RESOLVIA
 HA_PORT = _os.environ.get("E2E_HA_PORT", "8123")
 APP_PORT = _os.environ.get("E2E_APP_PORT", "8099")
@@ -19,6 +22,7 @@ URL = f"http://127.0.0.1:{APP_PORT}/"
 LISTAS = URL + "?aba=listas"  # 2.48.0: the app opens on Sugestões; these checks start on Listas
 DATA, SHARE = f"{SP}/rvrp-data", f"{SP}/rvrp-share"
 for d in (DATA, SHARE): shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
+semear(DATA)
 os.makedirs(f"{SP}/shots", exist_ok=True)
 n_ok, failed = 0, []
 def check(c, label):
@@ -89,10 +93,17 @@ async def main():
             check(d.suggested_filename.startswith("pendencias-") and d.suggested_filename.endswith(".pdf") and head.startswith(b"%PDF-"), f"{scheme}: the PDF downloads ({d.suggested_filename}, {head})")
             # 2.47: the charts of Mais › Gráficos and, at the end, the mark of CorrerIA Code (as in Mais › Sobre)
             titles = [t.strip() for t in await pg.locator("rel-corpo .graficos .g h3").all_inner_texts()]
-            check(titles[:2] == ["Por lista", "Por prazo"], f"{scheme}: the charts by list and by deadline ({titles})")
-            bars = await pg.locator("rel-corpo .graficos .g:first-child .gl .bar i").evaluate_all("(l) => l.map(i => getComputedStyle(i).backgroundColor)")
+            check(titles == ["Atrasadas ao longo do tempo", "Criadas × concluídas por semana", "Idade das pendências", "Por lista", "Por prazo", "Concluídas por pessoa", "Quem faz"][:len(titles)] and len(titles) >= 6, f"{scheme}: the trend first, then by list and by deadline, as in Gráficos ({titles})")
+            sinal = pg.locator("rel-corpo .graficos .sinal").first
+            check((await sinal.inner_text()).strip() == "Diminuindo: 1 hoje, 2 há 7 dias" and "bom" in await sinal.get_attribute("class"), f"{scheme}: the late ones going down, in green ({await sinal.inner_text()!r})")
+            check(await pg.locator("rel-corpo .graficos .linha polyline").count() == 1 and await pg.locator("rel-corpo .graficos .cols .col").count() >= 5, f"{scheme}: the line and the columns")
+            quem = [t.strip() for t in await pg.locator("rel-corpo .graficos .g", has_text="Concluídas por pessoa").locator(".nm b").all_inner_texts()]
+            check(quem == ["Ana", "Beto", "Carla"], f"{scheme}: who did them ({quem})")
+            await pg.locator("rel-corpo .graficos .g").first.screenshot(path=f"{SP}/shots/rvrp-atrasadas-{scheme}.png")
+            lista = pg.locator("rel-corpo .graficos .g", has_text="Por lista")
+            bars = await lista.locator(".gl .bar i").evaluate_all("(l) => l.map(i => getComputedStyle(i).backgroundColor)")
             check(len(bars) >= 2 and len(set(bars)) == len(bars), f"{scheme}: each list in its color ({bars})")
-            names = [t.strip() for t in await pg.locator("rel-corpo .graficos .g:first-child .gl .nm b").all_inner_texts()]
+            names = [t.strip() for t in await lista.locator(".gl .nm b").all_inner_texts()]
             check("Shopping list" in names and not any(n.startswith("Notas e Rotinas") for n in names), f"{scheme}: the names of the app ({names})")
             box = await pg.locator("rel-corpo .graficos").bounding_box()
             check(box["width"] <= 360, f"{scheme}: the charts one under the other on the phone ({box['width']:.0f} px)")
