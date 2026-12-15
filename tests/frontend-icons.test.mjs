@@ -1,5 +1,5 @@
 // 2.66.0: an icon in everything (the family rule): the label of each field of a window, the title of each window
-// (also the confirmations, by what the button does) and the button that confirms; Últimas chamadas with its icon
+// (also the confirmations, by what the button does) and the button that confirms; Últimos pedidos with its icon
 // and how many. Read from the source, like the pickers of the CronologIA: a new field without an icon fails here.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
@@ -35,11 +35,11 @@ describe("ícones em tudo", () => {
     assert.match(s, /<h3 class="display">\$\{icon\(ic, "sh-ic"\)\}\$\{f\.title\}<\/h3>/);
     assert.match(s, /\$\{icon\(ic\)\}\$\{f\.label\}<\/button>/);
   });
-  it("Últimas chamadas: the icon, how many, the arrow", () => {
+  it("Últimos pedidos: the arrow and the clock before it, how many (like the CorrerIA)", () => {
     const u = { hoje: { chamadas: 1 }, semana: { chamadas: 1 }, mes: { chamadas: 1 }, dias: [], ultimas: [{ tipo: "fotos", ia: "", segundos: 1, tokens: 10, quando: new Date().toISOString() }] };
     const html = render(usagePanel({ u, head: "" })).html;
-    assert.match(html, /<summary><svg class="uso-ic"[^>]*>.*?<\/svg><span>Últimas chamadas \(1\)<\/span><svg class="uso-chev"/s);
-    assert.match(render(usagePanel({ u: { ...u, ultimas: [] }, head: "" })).html, /<span>Últimas chamadas<\/span>/, "none: no count");
+    assert.match(html, /<summary><svg class="ic-s"[^>]*><path d="m9 18 6-6-6-6" \/><\/svg><svg class="ic-s"[^>]*>.*?<\/svg>Últimos pedidos \(1\)<\/summary>/s);
+    assert.match(render(usagePanel({ u: { ...u, ultimas: [] }, head: "" })).html, /<\/svg>Últimos pedidos<\/summary>/, "none: no count");
   });
 });
 

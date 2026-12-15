@@ -24,7 +24,7 @@ import { csp } from "./lib/seguranca.js";
 import { AiUsage } from "./lib/usage.js";
 import { Ages } from "./lib/ages.js";
 import { Historico } from "./lib/historico.js";
-import { tendencias, mensal, sinais, indicadores } from "./lib/tendencias.js";
+import { tendencias, mensal, sinais, indicadores, paradasDe } from "./lib/tendencias.js";
 import { Restore } from "./lib/restore.js";
 import { Placar, ChavesDadas } from "./lib/placar.js";
 import { Inventario } from "./lib/inventario.js";
@@ -680,7 +680,14 @@ function tendenciasDe(ids = listasQueAparecem()) {
 /** Os sinais ruins de agora (Atrasadas crescendo, Paradas há mais de 30 dias): o agora do CorrerIA e as rondas. */
 function sinaisAgora() {
   retratoAgora();
-  return sinais(tendenciasDe(), { due: store.prefs.app.due_off !== true });
+  const ids = listasQueAparecem();
+  // 2.163.2 (o dono: "detalhar aqui as paradas a mais de 30 dias"): os nomes das pendentes, para o detalhe das Paradas
+  const nomes = {};
+  for (const id of ids) {
+    nomes[id] = {};
+    for (const i of recurring.items.get(id) || []) if (i && i.uid && i.status !== "completed" && String(i.summary || "").trim()) nomes[id][i.uid] = String(i.summary).trim();
+  }
+  return sinais(tendenciasDe(ids), { due: store.prefs.app.due_off !== true, paradas: paradasDe({ idades: ages.all(), ids, nomes, now: Date.now() }) });
 }
 /** A ferramenta indicadores do CorrerIA: os números de agora, os meses e, com graficos, as séries de cada gráfico. */
 async function indicadoresAgora(a = {}) {

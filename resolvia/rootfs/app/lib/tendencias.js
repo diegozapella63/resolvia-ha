@@ -247,13 +247,37 @@ export function mensal(hist, ids, now = Date.now()) {
     .map((m) => ({ mes: m.mes, ...(m.ret ? { atrasados: m.ret.a, pendentes: m.ret.p } : {}), criadas_semana: por(m.c, m.dias), concluidas_semana: por(m.f, m.dias) }));
 }
 
-/** Os sinais ruins de agora, para o Agora do CorrerIA e as rondas: [{id, texto, detalhe}]. */
-export function sinais(t, { due = true } = {}) {
+/**
+ * 2.163.2: os nomes das paradas há mais de 30 dias (das listas ids), da mais velha para a mais nova: idades {todo.x: {uid:
+ * ms}} e nomes {todo.x: {uid: o nome da tarefa pendente}}; sem o nome (a tarefa saiu ou foi concluída), fica de fora.
+ */
+export function paradasDe({ idades = {}, ids = [], nomes = {}, now = Date.now() }) {
+  const out = [];
+  for (const id of ids) {
+    for (const [uid, visto] of Object.entries(idades[id] || {})) {
+      const nome = String(((nomes[id] || {})[uid]) || "").trim();
+      if (nome && Number.isFinite(visto) && Math.floor((now - visto) / DIA) > FAIXAS[1].ate) out.push([visto, nome]);
+    }
+  }
+  return out.sort((a, b) => a[0] - b[0] || a[1].localeCompare(b[1], "pt-BR")).map(([, nome]) => nome);
+}
+
+/**
+ * Os sinais ruins de agora, para o Agora do CorrerIA e as rondas: [{id, texto, detalhe}]. paradas: os nomes delas (o
+ * paradasDe): 2.163.2 (o dono: "detalhar aqui as paradas a mais de 30 dias"), o detalhe diz até 3, a mais velha primeiro,
+ * inteiras, e «e mais N», como o InventarIA e a CronologIA; sem os nomes, «N tarefas».
+ */
+export function sinais(t, { due = true, paradas = [] } = {}) {
   const out = [];
   // 2.160.0: sem o Controlar prazos, nada de atrasadas
   if (due && t.atrasadas.antes !== null && t.atrasadas.agora > t.atrasadas.antes)
     out.push({ id: "atrasadas_crescendo", texto: "Atrasadas crescendo", detalhe: `${t.atrasadas.agora} agora, ${t.atrasadas.antes} há 7 dias` });
-  if (t.idades.paradas) out.push({ id: "paradas_30d", texto: "Paradas há mais de 30 dias", detalhe: umDois(t.idades.paradas, "tarefa", "tarefas") });
+  const n = t.idades.paradas;
+  if (n) {
+    const ver = paradas.slice(0, 3);
+    const detalhe = ver.length ? `${ver.join(", ")}${n > ver.length ? ` e mais ${n - ver.length}` : ""}` : umDois(n, "tarefa", "tarefas");
+    out.push({ id: "paradas_30d", texto: "Paradas há mais de 30 dias", detalhe });
+  }
   return out;
 }
 

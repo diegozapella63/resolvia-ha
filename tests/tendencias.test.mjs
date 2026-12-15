@@ -2,7 +2,7 @@
 // indicadores tool of the CorrerIA.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { tendencias, mensal, sinais, indicadores, graficosCompactos, curto, FAIXAS, MIN_LINHA, MIN_SEMANAS } from "../resolvia/rootfs/app/lib/tendencias.js";
+import { tendencias, mensal, sinais, indicadores, graficosCompactos, curto, FAIXAS, MIN_LINHA, MIN_SEMANAS, paradasDe } from "../resolvia/rootfs/app/lib/tendencias.js";
 import { ymd, DIA } from "../resolvia/rootfs/app/lib/historico.js";
 import { local } from "./_helpers.mjs";
 
@@ -181,6 +181,27 @@ describe("tendencias: the signals and the indicadores tool", () => {
     assert.deepEqual(sinais(t, { due: false }).map((s) => s.id), ["paradas_30d"], "2.160.0: Controlar prazos off: no late ones");
     const duas = tendencias({ hist: null, idades: { "todo.casa": { a: NOW - 40 * DIA, b: NOW - 50 * DIA } }, ids: IDS, now: NOW });
     assert.equal(sinais(duas)[0].detalhe, "2 tarefas");
+  });
+
+  it("2.163.2: Paradas há mais de 30 dias diz quais (a mais velha primeiro, até 3, inteiras, e «e mais N»)", () => {
+    // o dono, com o Hoje nos apps do CorrerIA: "detalhar aqui as paradas a mais de 30 dias"
+    const idades = { "todo.casa": { f: NOW - 45 * DIA, p: NOW - 90 * DIA, c: NOW - 31 * DIA, l: NOW - 60 * DIA, n: NOW - 5 * DIA, s: NOW - 70 * DIA }, "todo.outra": { x: NOW - 200 * DIA } };
+    const nomes = {
+      "todo.casa": { f: "Trocar o filtro", p: "Pintar o portão", c: "Consertar a torneira do banheiro de cima, a que pinga de noite", l: "Limpar a calha", n: "Nova" },
+      "todo.outra": { x: "De outra lista" },
+    };
+    const paradas = paradasDe({ idades, ids: IDS, nomes, now: NOW });
+    assert.deepEqual(paradas, ["Pintar o portão", "Limpar a calha", "Trocar o filtro", "Consertar a torneira do banheiro de cima, a que pinga de noite"], "a mais velha primeiro; sem nome (s), a nova e a de outra lista ficam de fora");
+    const t5 = tendencias({ hist: null, idades, ids: IDS, now: NOW });
+    const s = sinais(t5, { paradas });
+    assert.deepEqual(s, [{ id: "paradas_30d", texto: "Paradas há mais de 30 dias", detalhe: "Pintar o portão, Limpar a calha, Trocar o filtro e mais 2" }], "5 paradas: 3 nomes e mais 2 (a sem nome conta)");
+    assert.doesNotMatch(s[0].detalhe, /…/);
+    const t1 = tendencias({ hist: null, idades: { "todo.casa": { c: idades["todo.casa"].c } }, ids: IDS, now: NOW });
+    assert.equal(sinais(t1, { paradas: paradasDe({ idades: { "todo.casa": { c: idades["todo.casa"].c } }, ids: IDS, nomes, now: NOW }) })[0].detalhe, "Consertar a torneira do banheiro de cima, a que pinga de noite", "uma só: o nome inteiro, sem «…»");
+    assert.equal(sinais(t5)[0].detalhe, "5 tarefas", "sem os nomes: quantas");
+    assert.deepEqual(paradasDe({ idades: { "todo.casa": { a: NaN, b: NOW - 40 * DIA } }, ids: IDS, nomes: { "todo.casa": { a: "A", b: "  " } }, now: NOW }), [], "sem data ou sem nome: fora");
+    assert.deepEqual(paradasDe({ ids: IDS }), []);
+    assert.deepEqual(paradasDe({ idades: { "todo.casa": { a: NOW - 40 * DIA, b: NOW - 40 * DIA } }, ids: IDS, nomes: { "todo.casa": { a: "Beto", b: "Ana" } }, now: NOW }), ["Ana", "Beto"], "a mesma idade: pelo nome");
   });
 
   it("the items with the signal, the months, the people (who did and who owns); graficos only when asked", () => {

@@ -1691,7 +1691,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
       u: this._usage,
       day: this._usageDay,
       onDay: (d) => ((this._usageDay = d), this.requestUpdate()),
-      head: this._secHead("chart-column", "Uso da IA", "As chamadas do app para a IA. Os tokens são estimados."),
+      head: this._secHead("chart-column", "Uso da IA", "Os pedidos do app à IA. Os tokens são estimados."),
       app: "ResolvIA",
       using: [ai.using && ai.using.id, ai.photos && ai.photos.id], // a de conversar e a de ler fotos: o consumo de cada uma
       names: Object.fromEntries((ai.entities || []).map((e) => [e.id, e.name])),
@@ -4719,7 +4719,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
               ["sensor.resolvia_atrasados", "tarefas atrasadas, com cada uma nos atributos"],
               ["sensor.resolvia_vence_hoje", "o que vence hoje, com o horário"],
               ["binary_sensor.resolvia_compras", "ligado com algo para comprar, com os itens"],
-              ...(this._aiOn() ? [["sensor.resolvia_ia_hoje", "chamadas de IA hoje, com erros, cota e tokens estimados"]] : []),
+              ...(this._aiOn() ? [["sensor.resolvia_ia_hoje", "pedidos à IA hoje, com erros, limite e tokens estimados"]] : []),
             ].map(([id, what]) => html`<div class="sensor-row"><code>${id}</code><span>${what}</span></div>`)}
           </div></div>`
         : nothing}
@@ -4809,6 +4809,14 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
     </div>`;
   }
 
+  /** O Falar (e o Transcrevendo… depois dele): a janela pequena, até 440 px no computador, também quando é um passo da
+   * janela larga de adicionar (o dono: "a tela do falar pode ficar bem menor, para todos os apps"); nos outros passos, a
+   * largura de sempre. */
+  _passoFalar() {
+    const f = this._form || {};
+    return this._sheet === "import" && (f.step === "voice" || (f.step === "loading" && f.prevStep === "voice"));
+  }
+
   _renderSheet() {
     if (!this._sheet) return nothing;
     let body = nothing;
@@ -4826,9 +4834,10 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
     else if (this._sheet === "lista") body = this._renderNovaLista();
     else if (this._sheet === "crono") body = this._renderCrono(); // 2.153.0: o Editar da CronologIA
     const cr = this._sheet === "crono" ? `sheet-cr ${this._cq && this._cq.pronto ? "pronto" : ""}` : "";
+    const falar = this._passoFalar();
     return html`
       <div class="scrim ${this._sheet === "chat" ? "chat-scrim" : ""}" @click=${() => this._fechar()}></div>
-      <div class="sheet ${JANELAS_LARGAS.has(this._sheet) ? "larga" : ""} ${this._sheet === "chat" ? "sheet-chat" : ""} ${cr}" tabindex="-1" role="dialog" aria-modal="true" style=${this._sheetStyle() + this._cronoAltura()} @keydown=${(e) => e.key === "Escape" && this._fechar()}>
+      <div class="sheet ${JANELAS_LARGAS.has(this._sheet) && !falar ? "larga" : ""} ${falar ? "falar" : ""} ${this._sheet === "chat" ? "sheet-chat" : ""} ${cr}" tabindex="-1" role="dialog" aria-modal="true" style=${this._sheetStyle() + this._cronoAltura()} @keydown=${(e) => e.key === "Escape" && this._fechar()}>
         <div class="grab"></div>
         ${body}
       </div>

@@ -100,6 +100,12 @@ async def main():
                 if tem:
                     await pg.keyboard.press("F3"); await pg.wait_for_timeout(600)
                     check(await a.locator(".sheet-chat").count() > 0, f"{w}: the F3 opens the Conversa")
+                    # o dono: "quando aperto f3 de novo ele não fecha a conversa": o F3 de novo fecha (como o X dela)
+                    await pg.keyboard.press("F3"); await pg.wait_for_timeout(600)
+                    check(await a.locator(".sheet-chat").count() == 0, f"{w}: the F3 again closes the Conversa")
+                    await pg.keyboard.press("F3"); await pg.wait_for_timeout(600)
+                    check(await a.locator(".sheet-chat").count() > 0, f"{w}: and the F3 opens it again")
+                    await pg.keyboard.press("F3"); await pg.wait_for_timeout(600)
                 else:
                     print("(no Conversar here: the AI is off in this house)")
             check(not errs, f"{w}: no page errors {errs[:2]}")
