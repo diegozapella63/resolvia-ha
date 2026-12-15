@@ -82,7 +82,7 @@ export const DataMixin = (Base) =>
       if (!file) return;
       this._openSheet("confirm", {
         title: "Importar arquivo?",
-        text: `Os ajustes do app (nomes, cores e ícones das listas e as tarefas que se repetem) passam a ser os de “${clip(file.name, 40)}”, e os itens pendentes que faltarem voltam para as listas, sem duplicar. Antes, o app guarda uma cópia do que existe hoje em Versões anteriores.`,
+        text: `Os nomes, as cores e os ícones das listas e as repetições passam a ser os de “${clip(file.name, 40)}”. Os itens pendentes que faltarem voltam, sem duplicar. Antes, o app guarda uma cópia de hoje em Versões anteriores.`,
         label: "Importar",
         run: async () => {
           this._closeSheet();
@@ -102,7 +102,7 @@ export const DataMixin = (Base) =>
     _confirmRestoreBackup(b) {
       this._openSheet("confirm", {
         title: "Restaurar este backup?",
-        text: `Os ajustes do app voltam a ser os do backup de ${this._dateTime(b.date)}, e os itens pendentes que faltarem voltam para as listas, sem duplicar. Antes, o app guarda uma cópia do que existe hoje.`,
+        text: `Os ajustes do app voltam a ser os do backup de ${this._dateTime(b.date)}. Os itens pendentes que faltarem voltam, sem duplicar. Antes, o app guarda uma cópia de hoje.`,
         label: "Restaurar",
         run: async () => {
           this._closeSheet();
@@ -154,8 +154,8 @@ export const DataMixin = (Base) =>
       this._openSheet("confirm", {
         title: "Restaurar esta versão?",
         text: v.items != null
-          ? `Os ajustes do app e as tarefas que se repetem voltam a ser os de ${this._dateTime(v.when)}, e os itens pendentes que faltarem voltam para as listas, sem duplicar. Antes, o app guarda uma cópia do que existe hoje.`
-          : `Os ajustes do app e as tarefas que se repetem voltam a ser os de ${this._dateTime(v.when)}. Os itens das listas não mudam. Antes, o app guarda uma cópia do que existe hoje.`,
+          ? `Os ajustes do app e as repetições voltam a ser os de ${this._dateTime(v.when)}. Os itens pendentes que faltarem voltam, sem duplicar. Antes, o app guarda uma cópia de hoje.`
+          : `Os ajustes do app e as repetições voltam a ser os de ${this._dateTime(v.when)}. Os itens das listas não mudam. Antes, o app guarda uma cópia de hoje.`,
         label: "Restaurar",
         run: async () => {
           this._closeSheet();
@@ -259,14 +259,14 @@ export const DataMixin = (Base) =>
           <div class="btn-row sec-actions"><button class="btn outline sm" @click=${() => this._pickDataImport()}>${icon("upload")}Escolher arquivo</button></div>
         </div>
         <div class="panel">
-          ${this._secHead("archive-restore", "Versões anteriores", "Uma cópia dos ajustes e das repetições a cada 10 minutos de uso e antes de importar, restaurar ou começar do zero. Ficam as 3 automáticas e as 3 de antes mais recentes.")}
+          ${this._secHead("archive-restore", "Versões anteriores", "O app guarda uma cópia sozinho enquanto você usa e antes de importar, restaurar ou começar do zero.")}
           <div class="btn-row sec-actions"><button class="btn outline sm" @click=${() => this._openVersions()}>${icon("archive-restore")}Ver versões</button></div>
         </div>
         <div class="panel">
-          ${this._secHead("database", "Onde ficam os dados", html`Os itens ficam nas listas do Home Assistant; os ajustes, em <code>/data/resolvia.json</code>, no backup do Home Assistant.`)}
+          ${this._secHead("database", "Onde ficam os dados", "Os backups do Home Assistant guardam os itens e os ajustes.")}
         </div>
         <div class="panel" id="zerar">
-          ${this._secHead("trash", "Começar do zero", "Apaga tudo, menos as configurações: os itens das listas ligadas aqui, as repetições, os pontos, os cômodos, os equipamentos e quem faz. Uma cópia fica em Versões anteriores, e restaurar traz os itens de volta.")}
+          ${this._secHead("trash", "Começar do zero", "Apaga os itens das listas ligadas aqui, as repetições, os pontos, os cômodos, os equipamentos e quem faz. As configurações ficam. Antes, o app guarda uma cópia em Versões anteriores.")}
           <div class="btn-row sec-actions"><button class="btn danger sm" @click=${() => this._confirmErase()}>${icon("trash")}Apagar tudo</button></div>
         </div>
         <input id="rv-data-import" class="sr" type="file" accept=".zip,.json,application/zip,application/json" tabindex="-1" aria-hidden="true" @change=${(e) => this._onDataImport(e)} />

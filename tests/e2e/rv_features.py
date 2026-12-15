@@ -150,8 +150,7 @@ async def main():
         on = [t.strip() for t in await pg.locator(".sheet .pick.list.on").all_inner_texts()]
         check(len(on) == 1 and "Shopping list" in on[0], f"Alexa: the list of the item marked ({on})")
         await pg.locator(".sheet .pick", has_text="Amanhã").click(); await pg.wait_for_timeout(150)
-        hint = await pg.locator(".sheet .app-due").inner_text() if await pg.locator(".sheet .app-due").count() else ""
-        check(hint.strip() == "Guardado no ResolvIA: a lista não aceita data.", f"Alexa: the date stays in the ResolvIA ({hint})")
+        check(await pg.locator(".sheet .app-due").count() == 0, "Alexa: no hint with a date either (T12 da revisão dos textos: o prazo vale do mesmo jeito)")
         check(await pg.locator(".sheet .field", has=pg.locator(".flabel", has_text="Quem faz")).count() == 1, "Alexa: 2.84.0: Quem faz on every list")
         await pg.screenshot(path=f"{SP}/shots/rvf-alexa-prazo.png")
         await pg.locator(".sheet textarea").first.fill("Leite desnatado")

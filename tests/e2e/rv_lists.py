@@ -155,7 +155,7 @@ async def main():
         # 2.103.0: the other card keeps the link; 2.149.0 (o dono: "dai aqui tirar o nova lista"): with lists, no Nova lista
         # at the end (the + of the middle and the Adicionar at the top make it here)
         rows = [t.split("\n")[0] for t in await pg.locator("main .page .panel").nth(1).locator(".row .label").all_inner_texts()]
-        check(rows == ["Abrir listas padrão do HA"], f"the standard screen ({rows})")
+        check(rows == ["Abrir as Tarefas do Home Assistant"], f"the standard screen ({rows})")
         check(await pg.locator("main .page .panel.lists-panel .nova-fim").count() == 0, "with lists, no Nova lista at the end (2.149.0)")
         # the + of the middle, on Mais › Listas, makes a list: the window Nova lista of the app (the name and the color)
         fab = pg.locator("nav .tab.fab")
@@ -168,9 +168,9 @@ async def main():
         # 2.112.0 (o dono: "O botão nova lista deve sair da parte de Minhas listas e ir para listas"): só em Mais › Listas
         check(await pg.locator(".nova-fim .btn", has_text="Nova lista").count() == 0, "Minhas listas without the Nova lista (2.112.0)")
         await mais_listas()
-        await pg.locator(".row", has_text="Abrir listas padrão do HA").click()
+        await pg.locator(".row", has_text="Abrir as Tarefas do Home Assistant").click()
         await pg.wait_for_url("**/todo", timeout=5000)
-        check(pg.url.endswith("/todo"), "Abrir listas padrão do HA: /todo")
+        check(pg.url.endswith("/todo"), "Abrir as Tarefas do Home Assistant: /todo")
         # inside Home Assistant (an iframe of the same origin): the page around it changes, not the app
         await pg.goto(URL + "?parent"); await pg.wait_for_timeout(300)
         await pg.evaluate(f"""() => {{ document.body.innerHTML = '<iframe src="{URL}" style="border:0;width:412px;height:892px"></iframe>'; window.__moves = []; window.addEventListener('location-changed', () => window.__moves.push(location.pathname + location.search)); }}""")
@@ -178,7 +178,7 @@ async def main():
         fr = pg.frames[1]
         await fr.locator(".tab", has_text="Mais").click(); await pg.wait_for_timeout(400)
         await fr.locator(".more-row", has_text="Listas").click(); await pg.wait_for_timeout(400)
-        await fr.locator(".row", has_text="Abrir listas padrão do HA").click(); await pg.wait_for_timeout(400)
+        await fr.locator(".row", has_text="Abrir as Tarefas do Home Assistant").click(); await pg.wait_for_timeout(400)
         moves = await pg.evaluate("() => window.__moves")
         check(moves == ["/todo"] and pg.url.endswith("/todo") and len(pg.frames) == 2, f"inside Home Assistant: its own navigation, the app stays ({moves})")
         await pg.goto(LISTAS); await pg.wait_for_timeout(1200)
@@ -187,8 +187,8 @@ async def main():
         await tab("Mais")
         await pg.locator(".more-row", has_text="Configurações").click(); await pg.wait_for_timeout(400)
         await pg.get_by_role("tab", name="Opções", exact=True).click(); await pg.wait_for_timeout(300)
-        await pg.locator("input[aria-label='Agrupar por dispositivo']").uncheck(); await pg.wait_for_timeout(500)
-        check(await wait_until(lambda: stored()["prefs"]["app"].get("group_by_device") is False), "Agrupar por dispositivo off: saved")
+        await pg.locator("input[aria-label='Agrupar por aparelho']").uncheck(); await pg.wait_for_timeout(500)
+        check(await wait_until(lambda: stored()["prefs"]["app"].get("group_by_device") is False), "Agrupar por aparelho off: saved")
         await home()
         heads = await pg.locator(".grp-head:not(.desk-only) h2").all_text_contents()
         meta = await pg.locator(".list-card", has_text="Shopping list").locator(".lc-meta").inner_text()
@@ -197,9 +197,9 @@ async def main():
         await tab("Mais")
         await pg.locator(".more-row", has_text="Configurações").click(); await pg.wait_for_timeout(400)
         await pg.get_by_role("tab", name="Opções", exact=True).click(); await pg.wait_for_timeout(300)
-        await pg.locator("input[aria-label='Agrupar por dispositivo']").check(); await pg.wait_for_timeout(300)
-        await pg.locator("input[aria-label='Concluídos abertos']").check(); await pg.wait_for_timeout(500)
-        check(await wait_until(lambda: stored()["prefs"]["app"].get("show_done") is True), "Concluídos abertos: saved")
+        await pg.locator("input[aria-label='Agrupar por aparelho']").check(); await pg.wait_for_timeout(300)
+        await pg.locator("input[aria-label='Mostrar os concluídos']").check(); await pg.wait_for_timeout(500)
+        check(await wait_until(lambda: stored()["prefs"]["app"].get("show_done") is True), "Mostrar os concluídos: saved")
         await home()
         heads = await pg.locator(".grp-head:not(.desk-only) h2").all_text_contents()
         check(len(heads) == 3, f"grouped again ({heads})")

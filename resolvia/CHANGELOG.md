@@ -1,5 +1,14 @@
 # Mudanças
 
+## 2.163.3
+
+- **Textos mais curtos** nas Configurações: **Falar**, **Memória da IA**, **Uso da IA**, **Sensores no Home Assistant**, **CorrerIA**, **Versões anteriores**, **Começar do zero** e **Onde ficam os dados** dizem só o que serve, e uma vez só.
+- **Uso da IA**: «1 recusado pelo limite», «2 recusados pelo limite», como no CorrerIA. A nota do Gemini ficou mais curta, e a que não dizia onde ver o consumo saiu.
+- **Opções › Exibição**: **Agrupar por aparelho** (era Agrupar por dispositivo) e **Mostrar os concluídos** (era Concluídos abertos), cada uma com a frase do que faz.
+- **Mais › Listas**: **Abrir as Tarefas do Home Assistant** (era Abrir listas padrão do HA).
+- O prazo numa lista que não aceita data, como as da Alexa, não mostra mais o aviso «Guardado no ResolvIA»: ele vale do mesmo jeito.
+- Frases mais claras na lista que não aceita prazo, no **Adicionar** sem IA, nas confirmações de **Importar** e **Restaurar** e no **Controlar prazos** («aparece no Agora»).
+
 ## 2.163.2
 
 - **Uso da IA**: os **Últimos pedidos** ficam no fim do cartão, depois das notas, com a seta e o relógio antes do nome, como no CorrerIA (a seta gira ao abrir).

@@ -56,7 +56,7 @@ async def main():
         panel = a.locator("#falar")
         check(await panel.count() == 1, "Integrações: Falar")
         txt = await panel.inner_text(); print(txt)
-        check("Pronto para ouvir" in txt and "Home Assistant Cloud" in txt and "assistente de voz" in txt, "automatic: the voice assistant's (Home Assistant Cloud)")
+        check("Pronto para ouvir" in txt and "Home Assistant Cloud" in txt and "Quem transforma a sua fala em texto, na Conversa." in txt, "automatic: the voice assistant's (Home Assistant Cloud)")
         sel = panel.locator("select[aria-label='Fala para texto']")
         opts = await sel.locator("option").all_inner_texts(); print("OPTIONS:", opts)
         check(opts[0] == "Automático: Home Assistant Cloud" and "faster-whisper" in opts and "Home Assistant Cloud" in opts, f"the engines of Home Assistant ({opts})")

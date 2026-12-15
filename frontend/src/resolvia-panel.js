@@ -1691,7 +1691,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
       u: this._usage,
       day: this._usageDay,
       onDay: (d) => ((this._usageDay = d), this.requestUpdate()),
-      head: this._secHead("chart-column", "Uso da IA", "Os pedidos do app à IA. Os tokens são estimados."),
+      head: this._secHead("chart-column", "Uso da IA", "Quantas vezes o app usou a IA, dia a dia."),
       app: "ResolvIA",
       using: [ai.using && ai.using.id, ai.photos && ai.photos.id], // a de conversar e a de ler fotos: o consumo de cada uma
       names: Object.fromEntries((ai.entities || []).map((e) => [e.id, e.name])),
@@ -1792,7 +1792,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
       this.requestUpdate();
     };
     return html`<div class="panel" id="falar">
-      ${this._secHead("mic", "Falar", "Quem transforma a fala em texto. Não muda o assistente de voz do Home Assistant.")}
+      ${this._secHead("mic", "Falar", "Quem transforma a sua fala em texto, na Conversa.")}
       <div class="ai-state ${tone}"><span class="dot"></span><div><b>${title}</b>${detail ? html`<span>${detail}</span>` : nothing}</div></div>
       ${opts.length || sel
         ? html`<label class="field" style="margin:14px 0 0">
@@ -3022,7 +3022,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
 
   /** Listas (the tab): every list, with what is pending in each. */
   /** 2.115.0 (o dono: "no resolvia TER OPÇÃO DE AGRUPAR por de quem é, igual os outros apps"; o modelo é o dos Blocos do
-   *  MemorIA): Minhas listas › Agrupar por De quem é (com o De quem é ligado), Dispositivo (com o Agrupar por dispositivo
+   *  MemorIA): Minhas listas › Agrupar por De quem é (com o De quem é ligado), Dispositivo (com o Agrupar por aparelho
    *  das Opções) e, por último, Nenhum. */
   _listasAgruparOps() {
     return [
@@ -4433,7 +4433,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
           ? html`<div class="panel">
               <button class="row" @click=${() => this._openInHA("/todo")}>
                 <span class="tile" style=${colorVars(colorById("grafite"), this._dark)}>${icon("external-link")}</span>
-                <span class="grow"><div class="label">Abrir listas padrão do HA</div><div class="hint">A tela original de tarefas</div></span>
+                <span class="grow"><div class="label">Abrir as Tarefas do Home Assistant</div></span>
                 ${icon("chevron-right")}
               </button>
             </div>`
@@ -4521,7 +4521,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
           ${this._secHead("calendar-clock", "Prazos")}
           <div class="row">
             <div class="grow"><div class="label">${icon("calendar-clock", "lbl-ic")}Controlar prazos</div><div class="hint" style="white-space:normal">${dueOn
-              ? "O que vence fica vermelho e aparece em Agora."
+              ? "O que vence fica vermelho e aparece no Agora."
               : "Datas só como informação."}</div></div>
             ${sw(dueOn, "Controlar prazos", (e) => this._saveAppPrefs({ due_off: e.target.checked ? null : true }))}
           </div>
@@ -4530,12 +4530,12 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
         <div class="panel">
           ${this._secHead("layout-list", "Exibição")}
           <div class="row">
-            <div class="grow"><div class="label">${icon("layers", "lbl-ic")}Agrupar por dispositivo</div><div class="hint">Ex.: as listas da Alexa juntas</div></div>
-            ${sw(this._app("group_by_device", true), "Agrupar por dispositivo", (e) => this._saveAppPrefs({ group_by_device: e.target.checked }))}
+            <div class="grow"><div class="label">${icon("layers", "lbl-ic")}Agrupar por aparelho</div><div class="hint">As listas de cada aparelho juntas, como as da Alexa.</div></div>
+            ${sw(this._app("group_by_device", true), "Agrupar por aparelho", (e) => this._saveAppPrefs({ group_by_device: e.target.checked }))}
           </div>
           <div class="row">
-            <div class="grow"><div class="label">${icon("list-checks", "lbl-ic")}Concluídos abertos</div><div class="hint">Mostra os concluídos sem precisar tocar</div></div>
-            ${sw(this._app("show_done", false), "Concluídos abertos", (e) => this._saveAppPrefs({ show_done: e.target.checked }))}
+            <div class="grow"><div class="label">${icon("list-checks", "lbl-ic")}Mostrar os concluídos</div><div class="hint">Os itens feitos ficam à vista no fim da lista.</div></div>
+            ${sw(this._app("show_done", false), "Mostrar os concluídos", (e) => this._saveAppPrefs({ show_done: e.target.checked }))}
           </div>
           <div class="row">
             <div class="grow"><div class="label">${icon("notebook-pen", "lbl-ic")}Notas</div><div class="hint" style="white-space:normal">Um campo de notas em cada item.</div></div>
@@ -4708,9 +4708,9 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
     if (!this.hass.resolvia) return nothing;
     const on = this._app("sensors_on", false) === true;
     return html`<div class="panel" id="sensores">
-      ${this._secHead("activity", "Sensores no Home Assistant", "Para usar em painéis e automações do Home Assistant.")}
+      ${this._secHead("activity", "Sensores no Home Assistant")}
       <div class="row switch-row">
-        <div class="grow"><div class="label">${icon("activity", "lbl-ic")}Criar sensores</div><div class="hint" style="white-space:normal">O que está atrasado, o que vence hoje e as compras viram sensores no Home Assistant.</div></div>
+        <div class="grow"><div class="label">${icon("activity", "lbl-ic")}Criar sensores</div><div class="hint" style="white-space:normal">O que está atrasado, o que vence hoje e as compras aparecem no Home Assistant, para usar em painéis e automações.</div></div>
         <label class="switch"><input type="checkbox" switch role="switch" .checked=${on} @change=${(e) => this._saveAppPrefs({ sensors_on: e.target.checked ? true : null })} aria-label="Criar sensores" /><span class="track"></span></label>
       </div>
       ${on
@@ -5019,7 +5019,6 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
               ${f.date ? html`<button class="pick ghost" @click=${() => this._setForm({ date: null, time: null, cal: null })}>${icon("x")}<span>Sem prazo</span></button>` : nothing}
             </div>
             ${f.cal ? this._renderCal(f.date, (d) => this._setForm({ date: d, cal: null })) : nothing}
-            ${target.appDue && f.date ? html`<p class="field-hint app-due">${icon("info")}<span>Guardado no ResolvIA: a lista não aceita data.</span></p>` : nothing}
           </div>`
         : nothing}
       ${canDate && canTime && f.date
@@ -5131,7 +5130,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
         </div>
         ${junto ? anexar : nothing}
       </div>
-      ${ai.ready ? nothing : html`<div class="ai-box">${icon("scan-text")}<span>Sem IA configurada, a mensagem é separada por linhas e vírgulas. Para ler fotos, configure a IA do Home Assistant em Mais › Configurações › Integrações.</span></div>`}`;
+      ${ai.ready ? nothing : html`<div class="ai-box">${icon("scan-text")}<span>Cada linha ou vírgula vira um item. Para ler fotos, ligue a IA em Mais › Configurações › Integrações.</span></div>`}`;
   }
 
   _renderImportSheet() {
@@ -5354,12 +5353,12 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
         ? html`<div class="row">
             <div class="grow">
               <div class="label">${icon("calendar-clock", "lbl-ic")}Controlar prazos</div>
-              <div class="hint" style="white-space:normal">O que vence fica vermelho e aparece em Agora.</div>
+              <div class="hint" style="white-space:normal">O que vence fica vermelho e aparece no Agora.</div>
             </div>
             <label class="switch"><input type="checkbox" switch role="switch" .checked=${f.deadlines} @change=${(e) => this._setForm({ deadlines: e.target.checked })} aria-label="Controlar prazos" /><span class="track"></span></label>
           </div>`
         : l.hasDates
-          ? html`<p class="sheet-note with-icon">${icon("info")}<span>Esta lista não aceita prazo: as datas vêm da integração, só como informação.</span></p>`
+          ? html`<p class="sheet-note with-icon">${icon("info")}<span>Esta lista não aceita prazo. A data que aparece veio de fora e é só para você ver.</span></p>`
           : nothing}
         </div>
       </div>

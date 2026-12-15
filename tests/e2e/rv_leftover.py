@@ -70,7 +70,7 @@ async def main():
         await pg.wait_for_timeout(500)
         heads = await pg.locator(".mais-head h2").all_inner_texts()
         check(heads == ["Prazos", "Exibição", "Quem faz", "Repetição"], f"Opções has Prazos, Exibição, Quem faz and Repetição ({heads})")
-        await pg.locator("input[aria-label='Concluídos abertos']").check(); await pg.wait_for_timeout(500)
+        await pg.locator("input[aria-label='Mostrar os concluídos']").check(); await pg.wait_for_timeout(500)
         check(stored()["prefs"]["app"].get("show_done") is True, "the switches there still work")
         await pg.get_by_role("tab", name="Aparência", exact=True).click(); await pg.wait_for_timeout(400)
         check(await pg.locator(".mais-head h2").all_inner_texts() == ["Tema", "Cor do app"], "Aparência: Tema and Cor do app only")

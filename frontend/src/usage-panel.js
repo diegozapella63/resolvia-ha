@@ -7,7 +7,7 @@ import { html, nothing } from "../vendor/lit-all.min.js";
 const WD = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 const KIND = { mensagem: "Mensagens", fotos: "Fotos", sugestao: "Sugestões", conversa: "Conversa" };
 // o dono: "«chamada» vira «pedido» e «cota» vira «limite»" (só o texto; os nomes no código ficam)
-const RESULT = { erro: "erro", cota: "recusada pelo limite", formato: "resposta fora do formato" };
+const RESULT = { erro: "erro", cota: "recusado pelo limite", formato: "resposta fora do formato" };
 const pad = (n) => String(n).padStart(2, "0");
 const ymdOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const dayOf = (s) => {
@@ -38,7 +38,7 @@ const when = (iso, now) => {
 // Claude Console (Usage; the credit balance in Settings > Billing).
 const link = (href, text) => html`<a href=${href} target="_blank" rel="noopener">${text}</a>`;
 const PROVIDERS = [
-  [/google|gemini/, () => html`Gemini: consumo e limite no ${link("https://aistudio.google.com/", "Google AI Studio")}, em Dashboard › Usage (o site é em inglês); o saldo dos créditos, em Billing.`],
+  [/google|gemini/, () => html`Gemini: o consumo e o limite ficam no ${link("https://aistudio.google.com/", "Google AI Studio")}, em Dashboard › Usage; o saldo, em Billing.`],
   [/openai|chatgpt|gpt/, () => html`OpenAI: consumo e custo em ${link("https://platform.openai.com/usage", "platform.openai.com/usage")}.`],
   [/anthropic|claude/, () => html`Claude: consumo e custo no ${link("https://platform.claude.com/usage", "Claude Console")}; o saldo dos créditos, em ${link("https://platform.claude.com/settings/billing", "Billing")}.`],
 ];
@@ -47,7 +47,7 @@ function provider(ids, names = {}) {
   const found = PROVIDERS.filter(([re]) => re.test(j)).map(([, note]) => html`<p class="uso-note">${note()}</p>`);
   // the key is the CorrerIA's: the use and the limit of each app are there
   if (ids.some((id) => CENTRAL[id])) found.push(html`<p class="uso-note">Claude e Gemini pelo CorrerIA: o consumo e o custo ficam no Uso da IA do CorrerIA; o limite de cada app, em Chaves para os apps.</p>`);
-  return found.length ? found : html`<p class="uso-note">O consumo exato fica no painel do provedor da IA.</p>`;
+  return found.length ? found : nothing; // T5 da revisão dos textos: sem a nota que não diz onde
 }
 
 /**
@@ -61,7 +61,7 @@ export function usagePanel({ u, day, onDay, head, app, using = "", names = {} })
   const now = new Date();
   const today = ymdOf(now);
   const sub = (t) =>
-    t.cota ? html`<span class="s alert">${t.cota} ${t.cota > 1 ? "vezes" : "vez"} recusada pelo limite</span>` : t.erros ? html`<span class="s alert">${t.erros} com erro</span>` : html`<span class="s">≈ ${kTokens(t.tokens)} tokens</span>`;
+    t.cota ? html`<span class="s alert">${t.cota} ${t.cota > 1 ? "recusados" : "recusado"} pelo limite</span>` : t.erros ? html`<span class="s alert">${t.erros} com erro</span>` : html`<span class="s">≈ ${kTokens(t.tokens)} tokens</span>`;
   const tile = (k, t) => html`<div class="uso-tile"><span class="k">${k}</span><span class="v">${t.chamadas || 0}</span>${sub(t)}</div>`;
   const days = u.dias || [];
   const max = Math.max(1, ...days.map((d) => d.chamadas || 0));
@@ -84,7 +84,7 @@ export function usagePanel({ u, day, onDay, head, app, using = "", names = {} })
       })}
     </div>
     <div class="uso-days" aria-hidden="true">${days.map((d) => html`<span>${label(d)}</span>`)}</div>
-    <p class="uso-cap" aria-live="polite">${sel.dia === today ? "Hoje" : `${WD[dayOf(sel.dia).getDay()]}, ${pad(dayOf(sel.dia).getDate())}/${pad(dayOf(sel.dia).getMonth() + 1)}`}: <b>${calls(sel.chamadas)}</b>${sel.erros ? `, ${sel.erros} com erro` : ""}${sel.cota ? `, ${sel.cota} ${sel.cota > 1 ? "vezes" : "vez"} recusada pelo limite` : ""}.</p>
+    <p class="uso-cap" aria-live="polite">${sel.dia === today ? "Hoje" : `${WD[dayOf(sel.dia).getDay()]}, ${pad(dayOf(sel.dia).getDate())}/${pad(dayOf(sel.dia).getMonth() + 1)}`}: <b>${calls(sel.chamadas)}</b>${sel.erros ? `, ${sel.erros} com erro` : ""}${sel.cota ? `, ${sel.cota} ${sel.cota > 1 ? "recusados" : "recusado"} pelo limite` : ""}.</p>
     ${Object.keys(tipos).length
       ? html`<ul class="uso-kinds">${Object.keys(tipos)
           .sort((a, b) => tipos[b] - tipos[a])

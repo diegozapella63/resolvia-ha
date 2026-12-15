@@ -50,7 +50,7 @@ describe("usage panel", () => {
   });
   it("today, 7 days and the month: tokens, errors or the quota", () => {
     const t = text(usagePanel({ u: U(), head: "", app: "ResolvIA" }));
-    assert.match(t, /^Hoje 8 ≈ 950 tokens 7 dias 15 1 com erro Este mês 40 2 vezes recusada pelo limite/);
+    assert.match(t, /^Hoje 8 ≈ 950 tokens 7 dias 15 1 com erro Este mês 40 2 recusados pelo limite/);
   });
   it("a bar per day, today chosen; tapping another says that day", () => {
     let picked = null;
@@ -65,7 +65,7 @@ describe("usage panel", () => {
     click(v, "qua: 4 pedidos");
     assert.equal(picked, "2026-10-28");
     assert.match(text(usagePanel({ u: U(), day: "2026-10-28", head: "" })), /qua, 28\/10: 4 pedidos, 1 com erro\./);
-    assert.match(text(usagePanel({ u: U(), day: "2026-10-29", head: "" })), /qui, 29\/10: 2 pedidos, 2 vezes recusada pelo limite\./);
+    assert.match(text(usagePanel({ u: U(), day: "2026-10-29", head: "" })), /qui, 29\/10: 2 pedidos, 2 recusados pelo limite\./);
   });
   it("the kinds, most used first (unknown kinds by their key)", () => {
     assert.match(text(usagePanel({ u: U(), head: "" })), /Mensagens 10 Fotos 3 outra 2/);
@@ -74,7 +74,7 @@ describe("usage panel", () => {
   it("the last calls: kind, AI (friendly name or from the id), result, seconds, tokens, images, when", () => {
     const t = text(usagePanel({ u: U(), head: "", names: { "ai_task.google_ai_task": "Google AI Task" } }));
     assert.match(t, /Fotos Google AI Task 3,3 s · ≈ 1,5 mil tokens · 2 imagens · hoje 14:05/);
-    assert.match(t, /Mensagens meu ollama recusada pelo limite 0,4 s · ≈ 0 tokens · 30\/10 09:07/);
+    assert.match(t, /Mensagens meu ollama recusado pelo limite 0,4 s · ≈ 0 tokens · 30\/10 09:07/);
     assert.match(t, /Sugestões padrão do Home Assistant resposta fora do formato 1 s · ≈ 800 tokens · 1 imagem ·/);
     assert.match(text(usagePanel({ u: U({ ultimas: [] }), head: "" })), /Nenhum pedido ainda\./);
   });
@@ -82,11 +82,11 @@ describe("usage panel", () => {
     const panel = (using, ias = {}, names = {}) => usagePanel({ u: U({ semana: { chamadas: 0, ias }, mes: { chamadas: 0 } }), head: "", using, names });
     // the notes come before the Últimos pedidos, the last thing in the card
     const note = (...a) => text(panel(...a)).split("Últimos pedidos")[0];
-    assert.match(note("ai_task.google_generative_ai"), /Gemini: consumo e limite no Google AI Studio, em Dashboard › Usage \(o site é em inglês\); o saldo dos créditos, em Billing\./);
+    assert.match(note("ai_task.google_generative_ai"), /Gemini: o consumo e o limite ficam no Google AI Studio, em Dashboard › Usage; o saldo, em Billing\./);
     assert.doesNotMatch(note("ai_task.google_generative_ai"), /Cloud Console/, "the Gemini API is in AI Studio, not in the Cloud Console");
     assert.match(note("", { "ai_task.openai_ai_task": 1 }), /OpenAI: consumo e custo em platform\.openai\.com\/usage\./);
     assert.match(note("ai_task.claude"), /Claude: consumo e custo no Claude Console; o saldo dos créditos, em Billing\./);
-    assert.match(note("ai_task.ollama"), /O consumo exato fica no painel do provedor da IA\./);
+    assert.doesNotMatch(render(panel("ai_task.ollama")).html, /class="uso-note"/, "T5: no note that does not say where");
     // one to chat and another to read photos: both, each with its link
     const dois = render(panel(["ai_task.google_conversa", "ai_task.claude_leitura"])).html;
     assert.equal((dois.match(/class="uso-note"/g) || []).length, 2);
@@ -109,8 +109,8 @@ describe("usage panel", () => {
     const v = usagePanel({ u: U(), day: "2026-10-29", head: "" });
     const t = text(v);
     assert.doesNotMatch(t, /chamada|\bcota\b/i, "nenhuma «chamada» nem «cota» na tela");
-    assert.match(t, /Este mês 40 2 vezes recusada pelo limite/);
-    assert.match(t, /qui, 29\/10: 2 pedidos, 2 vezes recusada pelo limite\./);
+    assert.match(t, /Este mês 40 2 recusados pelo limite/);
+    assert.match(t, /qui, 29\/10: 2 pedidos, 2 recusados pelo limite\./);
     assert.match(t, /Últimos pedidos \(\d+\)/);
     assert.match(render(v).html, /aria-label="Pedidos à IA nos últimos 7 dias"/);
     assert.match(text(usagePanel({ u: U({ ultimas: [] }), head: "" })), /Nenhum pedido ainda\./);
@@ -431,11 +431,11 @@ describe("data panel: Mais › Configurações › Dados", () => {
     const t = text(P()._renderDataPanel());
     const at = ["Exportar", "Backup na pasta share", "Importar", "Versões anteriores", "Onde ficam os dados", "Começar do zero"].map((h) => t.indexOf(h));
     assert.ok(at.every((x, i) => x >= 0 && (i === 0 || x > at[i - 1])), `in order (${at})`);
-    assert.match(t, /Começar do zero Apaga tudo, menos as configurações: os itens das listas ligadas aqui, as repetições, os pontos, os cômodos, os equipamentos e quem faz\. Uma cópia fica em Versões anteriores, e restaurar traz os itens de volta\. Apagar tudo$/);
+    assert.match(t, /Começar do zero Apaga os itens das listas ligadas aqui, as repetições, os pontos, os cômodos, os equipamentos e quem faz\. As configurações ficam\. Antes, o app guarda uma cópia em Versões anteriores\. Apagar tudo$/);
     // 2.79.0: the common sentences like the other apps
     assert.match(t, /Backup na pasta share Cópia completa em share\/resolvia\. Os backups do Home Assistant também incluem o ResolvIA\./);
-    assert.match(t, /antes de importar, restaurar ou começar do zero\. Ficam as 3 automáticas e as 3 de antes mais recentes\./);
-    assert.match(t, /em \/data\/resolvia\.json, no backup do Home Assistant\./);
+    assert.match(t, /Versões anteriores O app guarda uma cópia sozinho enquanto você usa e antes de importar, restaurar ou começar do zero\. Ver versões/);
+    assert.match(t, /Onde ficam os dados Os backups do Home Assistant guardam os itens e os ajustes\. Começar do zero/);
   });
   it("Começar do zero asks first, then erases and reloads; an error says it", async () => {
     let erased = 0;
@@ -464,7 +464,7 @@ describe("data panel: Mais › Configurações › Dados", () => {
     await p._openVersions();
     assert.match(text(p._renderVersions()), /3 itens · 1 lista personalizada · 0 repetições · antes de começar do zero/);
     click(p._renderVersions(), /Restaurar/);
-    assert.match(p._form.text, /os itens pendentes que faltarem voltam para as listas/, "2.107.0: the copy brings the items back");
+    assert.match(p._form.text, /Os itens pendentes que faltarem voltam, sem duplicar\./, "2.107.0: the copy brings the items back");
   });
   it("the list of versions arriving after the sheet closed is dropped", async () => {
     let done;
