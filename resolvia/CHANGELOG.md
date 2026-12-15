@@ -1,5 +1,13 @@
 # Mudanças
 
+## 2.164.0
+
+- **Sensores no Home Assistant**: um sensor novo, **ResolvIA: paradas**, com as tarefas que estão na lista há mais de 30 dias, da mais velha para a mais nova.
+- Com **De quem é** ligado, o sensor de atrasados diz de quem é cada tarefa e quantas atrasadas cada pessoa tem. Dá para mandar o aviso só para o celular de quem tem atraso.
+- Os sensores que contam tarefas guardam o histórico longo no Home Assistant, com o gráfico de estatística.
+- Depois que o Home Assistant reinicia, os sensores voltam em até 5 minutos. Antes, demoravam até 15.
+- A Documentação lista todos os sensores, com um exemplo de automação (o dono: «pode seguir em todas sim»).
+
 ## 2.163.4
 
 - **Minhas listas** agora se chama **Catálogo**, na barra lateral, na barra de baixo e no título da tela (o dono: «renomear minhas listas para Catálogo no resolvia»). Os endereços antigos continuam abrindo a mesma tela.

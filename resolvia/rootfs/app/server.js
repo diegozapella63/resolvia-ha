@@ -343,7 +343,7 @@ const dueLists = () => {
 // it goes to each person of Home Assistant, on the phones tied to them there
 const dueAlert = new DueAlert({ ha, store, lists: dueLists, items: recurring.items, log });
 // Sensores no Home Assistant (2.64.0): atrasados, vence hoje e compras, with the same switch of sensor.resolvia_ia_hoje
-const taskSensors = new TaskSensors({ rest: HA_REST, token: TOKEN, log, enabled: () => store.prefs.app.sensors_on === true, lists: dueLists, items: recurring.items, dueOn: () => store.prefs.app.due_off !== true });
+const taskSensors = new TaskSensors({ rest: HA_REST, token: TOKEN, log, enabled: () => store.prefs.app.sensors_on === true, lists: dueLists, items: recurring.items, dueOn: () => store.prefs.app.due_off !== true, ownersOn: () => store.prefs.app.owners_on === true, idades: () => ages.all() });
 
 // Mais › Configurações › Integrações › CorrerIA (off by default; it does not need Usar IA): the WhatsApp, the Claude and
 // the Gemini read and change the lists through the tools (lib/ferramentas.js), with the key of share/resolvia/correria.json
@@ -448,7 +448,7 @@ function applyApp(raw) {
     (store.prefs.app.sensors_on === true ? taskSensors.publish() : taskSensors.remove()).catch(() => {});
   }
   // Controlar prazos or a list hidden/shown: the sensors follow
-  if ("due_off" in p) taskSensors.schedule();
+  if ("due_off" in p || "owners_on" in p) taskSensors.schedule();
   if ("repeat_on" in p) {
     // back on: completed items with a rule start counting now; off: nothing comes back
     for (const [eid, items] of recurring.items) recurring.process(eid, items);
@@ -1914,6 +1914,9 @@ setInterval(publishPresence, 15 * 60 * 1000);
 setTimeout(buscarFeriados, (DEV && Number(process.env.RESOLVIA_FERIADOS_MS)) || 20 * 1000);
 setInterval(buscarFeriados, 6 * 3600 * 1000);
 setInterval(() => taskSensors.publish().catch(() => {}), 15 * 60 * 1000); // the day turns: today's tasks become late
+// 2.164.0 (SE-VA2): o Home Assistant que reiniciou esquece os sensores; a cada 5 minutos, um sumido manda todos de novo,
+// também o do Uso da IA
+setInterval(() => taskSensors.check().then((voltou) => voltou && usage.enabled() && usage.publish()).catch(() => {}), (DEV && Number(process.env.RESOLVIA_SENSORES_MS)) || 5 * 60 * 1000);
 // CorrerIA: the file is written again at the start and every 15 minutes while on (the address may change); off, a file
 // left from before goes away
 correria.publish();

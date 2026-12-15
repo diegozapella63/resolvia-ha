@@ -104,15 +104,35 @@ Você revisa os itens (dá para corrigir, desmarcar ou incluir linhas). Embaixo 
 
 **Uso da IA** (logo abaixo, em Mais › Configurações › Integrações): cada mensagem, foto, sugestão ou conversa é um pedido à IA do Home Assistant. Como o Home Assistant não informa tokens nem custo, o ResolvIA conta os pedidos e estima os tokens pelo tamanho do texto (uns 4 caracteres por token). Mostra hoje, os últimos 7 dias e o mês, um gráfico por dia (toque numa barra para ver o dia), os tipos de pedido e os últimos pedidos, com o link para o consumo exato de cada IA em uso (a de conversar e a de ler fotos): o Gemini no Google AI Studio, o Claude no Claude Console (o saldo dos créditos, em Billing) e a OpenAI no painel dela. Os números ficam em `/data/uso_ia.json` (120 dias).
 
-**Sensores no Home Assistant** (no fim de Integrações, desligado por padrão): ligado, o app cria o `sensor.resolvia_ia_hoje`, com os pedidos de hoje, os erros, o limite e os tokens estimados, para um painel ou uma automação. Desligado, o app apaga o sensor. Com a IA desligada (Usar IA), o sensor de IA não é criado.
+**Sensores no Home Assistant** (no fim de Integrações, desligado por padrão): ligado, o app cria estes sensores, para painéis e automações. Desligado, o app apaga todos.
 
-Com os sensores ligados, também (2.64.0):
+- `sensor.resolvia_atrasados`: quantas tarefas estão atrasadas, com cada uma (a tarefa, a lista e o prazo) nos atributos. Com **De quem é** ligado, cada tarefa diz de quem é a lista (`quem`; vazio numa lista de todos), e `por_pessoa` diz quantas atrasadas cada pessoa tem, como `{"Ana": 2, "Beto": 1}` (2.164.0);
+- `sensor.resolvia_vence_hoje`: quantas vencem hoje, com o horário de cada uma (e o `quem`, com De quem é ligado);
+- `sensor.resolvia_paradas`: quantas tarefas estão na lista há mais de 30 dias, as mesmas paradas dos Gráficos, com a tarefa, a lista e desde quando (`desde`), da mais velha para a mais nova (2.164.0);
+- `binary_sensor.resolvia_compras`: ligado quando uma lista de compras (a de ícone de carrinho, ou com compra, mercado ou feira no nome) tem algo para comprar, com os itens nos atributos;
+- `sensor.resolvia_ia_hoje`: os pedidos à IA de hoje, com os erros, o limite e os tokens estimados. Com a IA desligada (Usar IA), esse sensor não é criado.
 
-- `sensor.resolvia_atrasados`: quantas tarefas estão atrasadas, com cada uma (a tarefa, a lista e o prazo) nos atributos;
-- `sensor.resolvia_vence_hoje`: quantas vencem hoje, com o horário de cada uma;
-- `binary_sensor.resolvia_compras`: ligado quando uma lista de compras (a de ícone de carrinho, ou com compra, mercado ou feira no nome) tem algo para comprar, com os itens nos atributos.
+Os três que contam tarefas têm `state_class: measurement`: o Home Assistant guarda o histórico longo e desenha o gráfico de estatística (2.164.0). Quando o Home Assistant reinicia, ele esquece os sensores; o app confere a cada 5 minutos e, se um sumiu, manda todos de novo (2.164.0).
 
-Valem as listas que aparecem (as ocultas e as de datas só como informação ficam de fora); com **Controlar prazos** desligado, os dois sensores de prazo saem do Home Assistant (2.160.0); fica o de compras. Exemplos de automação: ao chegar em casa, se `sensor.resolvia_atrasados` for maior que 0, a Alexa avisa quantos são; ao entrar na zona do mercado, com `binary_sensor.resolvia_compras` ligado, o celular recebe os itens (`{{ state_attr('binary_sensor.resolvia_compras', 'itens') | map(attribute='item') | join(', ') }}`).
+Valem as listas que aparecem (as ocultas e as de datas só como informação ficam de fora); com **Controlar prazos** desligado, os dois sensores de prazo saem do Home Assistant (2.160.0); ficam o de paradas e o de compras. Exemplos de automação: ao chegar em casa, se `sensor.resolvia_atrasados` for maior que 0, a Alexa avisa quantos são; ao entrar na zona do mercado, com `binary_sensor.resolvia_compras` ligado, o celular recebe os itens (`{{ state_attr('binary_sensor.resolvia_compras', 'itens') | map(attribute='item') | join(', ') }}`).
+
+Um exemplo com o `por_pessoa`: quando Beto chega em casa com tarefas atrasadas nas listas dele, só o celular dele recebe o aviso.
+
+```yaml
+automation:
+  - alias: "Beto chegou com tarefas atrasadas"
+    triggers:
+      - trigger: state
+        entity_id: person.beto
+        to: home
+    conditions:
+      - condition: template
+        value_template: "{{ (state_attr('sensor.resolvia_atrasados', 'por_pessoa') or {}).get('Beto', 0) > 0 }}"
+    actions:
+      - action: notify.mobile_app_celular_do_beto
+        data:
+          message: "{{ state_attr('sensor.resolvia_atrasados', 'por_pessoa')['Beto'] }} tarefas atrasadas nas suas listas do ResolvIA."
+```
 
 O ResolvIA não tem IA própria e não guarda chave de API. Ele usa a ação `ai_task.generate_data` do Home Assistant, então funciona com a integração de IA que você configurar lá, e dá para trocar quando quiser:
 

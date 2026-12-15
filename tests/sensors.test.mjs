@@ -54,6 +54,38 @@ describe("sensors: what they say", () => {
     const none = sensorStates(new Map([["todo.mercado", L("Mercado")]]), new Map([["todo.mercado", [item("Ovos", null, "completed")]]]), { now: NOW })["binary_sensor.resolvia_compras"];
     assert.deepEqual([none.state, none.attributes.icon], ["off", "mdi:cart-outline"]);
   });
+  // 2.164.0 (sensores.md, o dono: «pode seguir em todas sim»): SE-VA1, o histórico longo do Home Assistant nas contagens
+  it("2.164.0: the counts with state_class measurement; the binary sensor without it", () => {
+    const s = sensorStates(LISTS, ITEMS, { now: NOW, idades: {} });
+    for (const id of ["sensor.resolvia_atrasados", "sensor.resolvia_vence_hoje", "sensor.resolvia_paradas"]) assert.equal(s[id].attributes.state_class, "measurement", id);
+    assert.equal(s["binary_sensor.resolvia_compras"].attributes.state_class, undefined);
+    assert.equal(sensorStates(LISTS, ITEMS, { now: NOW })["sensor.resolvia_paradas"], undefined, "without the ages: no sensor of paradas");
+  });
+  // SE-RE1: com o De quem é, de quem é cada tarefa e quantas atrasadas cada um tem (as das listas de todos, sem dono)
+  it("2.164.0: De quem é on: quem in each task and por_pessoa in the late ones; off: neither", () => {
+    const donos = new Map([...LISTS].map(([id, l]) => [id, id === "todo.casa" ? { ...l, prefs: { owner: " Ana " } } : l]));
+    const s = sensorStates(donos, ITEMS, { now: NOW, ownersOn: true });
+    assert.deepEqual(s["sensor.resolvia_atrasados"].attributes.tarefas, [{ tarefa: "Pagar a luz", lista: "Casa", prazo: "2026-11-04", quem: "Ana" }, { tarefa: "Pão", lista: "Mercado", prazo: "2026-11-05", quem: null }]);
+    assert.deepEqual(s["sensor.resolvia_atrasados"].attributes.por_pessoa, { Ana: 1 });
+    assert.deepEqual(s["sensor.resolvia_vence_hoje"].attributes.tarefas.map((t) => t.quem), ["Ana", "Ana"]);
+    const off = sensorStates(donos, ITEMS, { now: NOW });
+    assert.equal(off["sensor.resolvia_atrasados"].attributes.por_pessoa, undefined);
+    assert.ok(off["sensor.resolvia_atrasados"].attributes.tarefas.every((t) => !("quem" in t)));
+  });
+  // SE-RE2: as paradas há mais de 30 dias (as dos Gráficos), da mais velha; as escondidas e as feitas ficam de fora
+  it("2.164.0: paradas: pending for more than 30 days, the oldest first, also with Controlar prazos off", () => {
+    const dias = (n) => NOW.getTime() - n * 86400000;
+    const idades = { "todo.casa": { "Pagar a luz": dias(31), Varrer: dias(45), "Sem prazo": dias(30), Feito: dias(90) }, "todo.mercado": { Leite: dias(200) }, "todo.escondida": { Escondido: dias(99) } };
+    const p = sensorStates(LISTS, ITEMS, { now: NOW, idades })["sensor.resolvia_paradas"];
+    assert.equal(p.state, 3);
+    assert.deepEqual(p.attributes.itens, [
+      { tarefa: "Leite", lista: "Mercado", desde: "2026-04-20" },
+      { tarefa: "Varrer", lista: "Casa", desde: "2026-09-22" },
+      { tarefa: "Pagar a luz", lista: "Casa", desde: "2026-10-06" },
+    ]);
+    assert.deepEqual([p.attributes.unit_of_measurement, p.attributes.friendly_name], ["tarefas", "ResolvIA: paradas"]);
+    assert.deepEqual(Object.keys(sensorStates(LISTS, ITEMS, { now: NOW, idades, dueOn: false })), ["sensor.resolvia_paradas", "binary_sensor.resolvia_compras"]);
+  });
   // 2.160.0 (o dono, na revisão das configurações: «Sim, todos»): desligado, o sensor sai, não fica em 0
   it("Controlar prazos off: no sensor of deadlines (the shopping stays)", () => {
     const s = sensorStates(LISTS, ITEMS, { now: NOW, dueOn: false });
@@ -70,10 +102,10 @@ describe("sensors: publishing", () => {
   };
   const make = (over = {}) => {
     const warns = [];
-    const s = new TaskSensors({ rest: "http://ha/api", token: "t", log: { warn: (m) => warns.push(m) }, enabled: () => true, lists: () => LISTS, items: ITEMS, dueOn: () => true, ...over });
+    const s = new TaskSensors({ rest: "http://ha/api", token: "t", log: { warn: (m) => warns.push(m) }, enabled: () => true, lists: () => LISTS, items: ITEMS, dueOn: () => true, idades: () => ({}), ...over });
     return { s, warns };
   };
-  it("sends the three, then only what changed; off: nothing; remove: the three go", async () => {
+  it("sends the four, then only what changed; off: nothing; remove: the four go", async () => {
     const calls = [];
     const orig = globalThis.fetch;
     globalThis.fetch = fakeFetch(calls);
@@ -82,13 +114,13 @@ describe("sensors: publishing", () => {
       await s.publish(NOW);
       assert.deepEqual(calls.map((c) => c.slice(0, 2)), SENSOR_IDS.map((id) => ["POST", id]));
       await s.publish(NOW);
-      assert.equal(calls.length, 3, "nothing changed: nothing sent");
+      assert.equal(calls.length, 4, "nothing changed: nothing sent");
       ITEMS.get("todo.casa").push(item("Nova", "2026-11-06"));
       await s.publish(NOW);
-      assert.deepEqual(calls.slice(3).map((c) => [c[1], c[2]]), [["sensor.resolvia_vence_hoje", 3]]);
+      assert.deepEqual(calls.slice(4).map((c) => [c[1], c[2]]), [["sensor.resolvia_vence_hoje", 3]]);
       ITEMS.get("todo.casa").pop();
       await s.remove();
-      assert.deepEqual(calls.slice(-3).map((c) => c.slice(0, 2)), SENSOR_IDS.map((id) => ["DELETE", id]));
+      assert.deepEqual(calls.slice(-4).map((c) => c.slice(0, 2)), SENSOR_IDS.map((id) => ["DELETE", id]));
       const off = make({ enabled: () => false }).s;
       const n = calls.length;
       await off.publish(NOW);
@@ -108,12 +140,12 @@ describe("sensors: publishing", () => {
       await s.publish(NOW);
       due = false;
       await s.publish(NOW);
-      assert.deepEqual(calls.slice(3).map((c) => c.slice(0, 2)), [["DELETE", "sensor.resolvia_atrasados"], ["DELETE", "sensor.resolvia_vence_hoje"]]);
+      assert.deepEqual(calls.slice(4).map((c) => c.slice(0, 2)), [["DELETE", "sensor.resolvia_atrasados"], ["DELETE", "sensor.resolvia_vence_hoje"]]);
       await s.publish(NOW);
-      assert.equal(calls.length, 5, "deleted: not again");
+      assert.equal(calls.length, 6, "deleted: not again");
       due = true;
       await s.publish(NOW);
-      assert.deepEqual(calls.slice(5).map((c) => c.slice(0, 2)), [["POST", "sensor.resolvia_atrasados"], ["POST", "sensor.resolvia_vence_hoje"]]);
+      assert.deepEqual(calls.slice(6).map((c) => c.slice(0, 2)), [["POST", "sensor.resolvia_atrasados"], ["POST", "sensor.resolvia_vence_hoje"]]);
     } finally {
       globalThis.fetch = orig;
     }
@@ -140,7 +172,38 @@ describe("sensors: publishing", () => {
       await s.publish(NOW);
       await s.publish(NOW);
       assert.equal(warns.length, 1);
-      assert.equal(calls.length, 6, "nothing was kept as sent");
+      assert.equal(calls.length, 8, "nothing was kept as sent");
+    } finally {
+      globalThis.fetch = orig;
+    }
+  });
+  // 2.164.0 (sensores.md, SE-VA2): o Home Assistant reiniciou e esqueceu os sensores: um GET com 404 manda todos de novo
+  it("2.164.0: check: a sensor gone (404) sends them all again; there (200), offline or nothing sent yet: nothing", async () => {
+    const calls = [];
+    let status = 200;
+    let offline = false;
+    const orig = globalThis.fetch;
+    globalThis.fetch = async (url, opts) => {
+      calls.push([opts.method || "GET", url.split("/states/")[1]]);
+      if (offline) throw new Error("offline");
+      return opts.method ? { ok: true, status: 200 } : { ok: status === 200, status };
+    };
+    try {
+      const { s } = make();
+      assert.equal(await s.check(), false, "nothing sent yet: nothing to check");
+      assert.equal(calls.length, 0);
+      await s.publish(NOW);
+      calls.length = 0;
+      assert.equal(await s.check(), false);
+      assert.deepEqual(calls, [["GET", "binary_sensor.resolvia_compras"]], "the first one sent, in order");
+      offline = true;
+      assert.equal(await s.check(), false, "offline: the next round sees");
+      offline = false;
+      status = 404;
+      calls.length = 0;
+      assert.equal(await s.check(), true);
+      assert.deepEqual(calls, [["GET", "binary_sensor.resolvia_compras"], ...SENSOR_IDS.map((id) => ["POST", id])], "all of them again, at once");
+      assert.equal(await make({ enabled: () => false }).s.check(), false, "Sensores off: nothing");
     } finally {
       globalThis.fetch = orig;
     }

@@ -26,7 +26,7 @@ fake = subprocess.Popen(["node", f"{REPO}/dev/fake-ha.mjs"], env=dict(os.environ
 time.sleep(0.6)
 req("POST", "sensor.resolvia_ia_hoje", {"state": "2", "attributes": {}})
 check(has("sensor.resolvia_ia_hoje"), "an old sensor is there before the app starts")
-app = subprocess.Popen(["node", f"{REPO}/resolvia/rootfs/app/server.js"], env=dict(os.environ, TZ="America/Sao_Paulo", RESOLVIA_DEV="1", HA_WS_URL="ws://127.0.0.1:8123/api/websocket", HA_REST_URL="http://127.0.0.1:8123/api", HA_TOKEN="test", DATA_DIR=DATA, SHARE_DIR=SHARE, PORT="8099"), stdout=open(f"{SP}/rvs_app.log", "w"), stderr=subprocess.STDOUT)
+app = subprocess.Popen(["node", f"{REPO}/resolvia/rootfs/app/server.js"], env=dict(os.environ, TZ="America/Sao_Paulo", RESOLVIA_DEV="1", RESOLVIA_SENSORES_MS="1500", HA_WS_URL="ws://127.0.0.1:8123/api/websocket", HA_REST_URL="http://127.0.0.1:8123/api", HA_TOKEN="test", DATA_DIR=DATA, SHARE_DIR=SHARE, PORT="8099"), stdout=open(f"{SP}/rvs_app.log", "w"), stderr=subprocess.STDOUT)
 time.sleep(1.2)
 async def wait_for(fn, label, tries=40):
     for _ in range(tries):
@@ -62,14 +62,25 @@ async def main():
         await wait_for(lambda: json.load(open(f"{DATA}/resolvia.json"))["prefs"]["app"].get("sensors_on") is True, "on: saved")
         await wait_for(lambda: has("sensor.resolvia_ia_hoje"), "on: the sensor is created")
         # 2.64.0: atrasados, vence hoje and compras too, with the tasks of the lists
-        for e in ("sensor.resolvia_atrasados", "sensor.resolvia_vence_hoje", "binary_sensor.resolvia_compras"):
+        for e in ("sensor.resolvia_atrasados", "sensor.resolvia_vence_hoje", "sensor.resolvia_paradas", "binary_sensor.resolvia_compras"):
             await wait_for(lambda e=e: has(e), f"on: {e}")
+        # 2.164.0 (sensores.md, o dono: «pode seguir em todas sim»): o histórico longo (SE-VA1) e as paradas (SE-RE2)
+        par = req("GET", "sensor.resolvia_paradas")
+        check(isinstance(par, dict) and par["attributes"]["unit_of_measurement"] == "tarefas" and isinstance(par["attributes"]["itens"], list)
+              and all(req("GET", e)["attributes"].get("state_class") == "measurement" for e in ("sensor.resolvia_atrasados", "sensor.resolvia_vence_hoje", "sensor.resolvia_paradas")),
+              f"2.164.0: paradas, and the counts with state_class measurement ({par.get('state') if isinstance(par, dict) else par})")
+        # SE-VA2: o Home Assistant reiniciou e esqueceu os sensores; o app confere (aqui a cada 1,5 s) e manda todos de novo
+        for e in ("sensor.resolvia_atrasados", "sensor.resolvia_vence_hoje", "sensor.resolvia_paradas", "binary_sensor.resolvia_compras", "sensor.resolvia_ia_hoje"):
+            req("DELETE", e)
+        check(not has("binary_sensor.resolvia_compras"), "Home Assistant restarted: the sensors are gone")
+        for e in ("sensor.resolvia_atrasados", "sensor.resolvia_vence_hoje", "sensor.resolvia_paradas", "binary_sensor.resolvia_compras", "sensor.resolvia_ia_hoje"):
+            await wait_for(lambda e=e: has(e), f"2.164.0: after the restart, {e} comes back by itself")
         late = req("GET", "sensor.resolvia_atrasados")
         check(isinstance(late, dict) and int(late["state"]) >= 1 and late["attributes"]["tarefas"] and late["attributes"]["unit_of_measurement"] == "tarefas", f"atrasados: the late tasks of the house ({late.get('state') if isinstance(late, dict) else late})")
         shop = req("GET", "binary_sensor.resolvia_compras")
         check(isinstance(shop, dict) and shop["state"] in ("on", "off") and "itens" in shop["attributes"], f"compras: on or off, with the items ({shop.get('state') if isinstance(shop, dict) else shop})")
         rows = [t.split("\n")[0] for t in await panel.locator(".sensor-row code").all_inner_texts()]
-        check(rows == ["sensor.resolvia_atrasados", "sensor.resolvia_vence_hoje", "binary_sensor.resolvia_compras", "sensor.resolvia_ia_hoje"], f"and listed ({rows})")
+        check(rows == ["sensor.resolvia_atrasados", "sensor.resolvia_vence_hoje", "sensor.resolvia_paradas", "binary_sensor.resolvia_compras", "sensor.resolvia_ia_hoje"], f"and listed ({rows})")
         # 2.66.1: in the box under the switch, a line between them and none above the first
         tops = await panel.locator(".sub-box.sensor-list > .sensor-row").evaluate_all("(rs) => rs.map((r) => parseFloat(getComputedStyle(r).borderTopWidth))")
         check(tops and tops[0] == 0 and all(t > 0 for t in tops[1:]), f"the line between the sensors, none above the first ({tops})")
@@ -79,12 +90,12 @@ async def main():
         await wait_for(lambda: not has("sensor.resolvia_ia_hoje"), "Usar IA off: the AI sensor is removed")
         check(has("sensor.resolvia_atrasados"), "the other sensors stay")
         rows = [t.split("\n")[0] for t in await panel.locator(".sensor-row code").all_inner_texts()]
-        check("sensor.resolvia_ia_hoje" not in rows and len(rows) == 3, f"and out of the list ({rows})")
+        check("sensor.resolvia_ia_hoje" not in rows and len(rows) == 4, f"and out of the list ({rows})")
         await ia.check()
         await wait_for(lambda: has("sensor.resolvia_ia_hoje"), "Usar IA on again: it comes back")
         await sw.uncheck()
         await wait_for(lambda: not has("sensor.resolvia_ia_hoje"), "off: the sensor is removed")
-        for e in ("sensor.resolvia_atrasados", "sensor.resolvia_vence_hoje", "binary_sensor.resolvia_compras"):
+        for e in ("sensor.resolvia_atrasados", "sensor.resolvia_vence_hoje", "sensor.resolvia_paradas", "binary_sensor.resolvia_compras"):
             await wait_for(lambda e=e: not has(e), f"off: {e} removed")
         extract(); await asyncio.sleep(1.5)
         check(not has("sensor.resolvia_ia_hoje"), "and AI calls do not bring it back")

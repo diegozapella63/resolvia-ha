@@ -4732,14 +4732,15 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
     return html`<div class="panel" id="sensores">
       ${this._secHead("activity", "Sensores no Home Assistant")}
       <div class="row switch-row">
-        <div class="grow"><div class="label">${icon("activity", "lbl-ic")}Criar sensores</div><div class="hint" style="white-space:normal">O que está atrasado, o que vence hoje e as compras aparecem no Home Assistant, para usar em painéis e automações.</div></div>
+        <div class="grow"><div class="label">${icon("activity", "lbl-ic")}Criar sensores</div><div class="hint" style="white-space:normal">O que está atrasado, o que vence hoje, as paradas e as compras aparecem no Home Assistant, para usar em painéis e automações.</div></div>
         <label class="switch"><input type="checkbox" switch role="switch" .checked=${on} @change=${(e) => this._saveAppPrefs({ sensors_on: e.target.checked ? true : null })} aria-label="Criar sensores" /><span class="track"></span></label>
       </div>
       ${on
         ? html`<div class="sub-op"><div class="sub-box sensor-list">
             ${[
-              ["sensor.resolvia_atrasados", "tarefas atrasadas, com cada uma nos atributos"],
+              ["sensor.resolvia_atrasados", `tarefas atrasadas, com cada uma nos atributos${this._app("owners_on", false) === true ? " e quantas de cada pessoa" : ""}`],
               ["sensor.resolvia_vence_hoje", "o que vence hoje, com o horário"],
+              ["sensor.resolvia_paradas", "tarefas paradas há mais de 30 dias, da mais velha"],
               ["binary_sensor.resolvia_compras", "ligado com algo para comprar, com os itens"],
               ...(this._aiOn() ? [["sensor.resolvia_ia_hoje", "pedidos à IA hoje, com erros, limite e tokens estimados"]] : []),
             ].map(([id, what]) => html`<div class="sensor-row"><code>${id}</code><span>${what}</span></div>`)}
