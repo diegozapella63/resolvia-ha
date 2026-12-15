@@ -181,8 +181,8 @@ export class DueAlert {
   async test(userId, now = new Date()) {
     const all = await this.recipients();
     const me = userId ? all.find((r) => r.user_id === userId) : null;
-    if (!me) throw coded("not_a_person", "Você não é uma pessoa da casa no Home Assistant");
-    if (!me.phones.length) throw coded("no_phone", "Sem celular ligado a você no Home Assistant");
+    if (!me) throw coded("not_a_person", "Sua conta não está ligada a uma pessoa no Home Assistant");
+    if (!me.phones.length) throw coded("no_phone", "Nenhum celular ligado a você no Home Assistant");
     const due = dueToday(this.lists(), this.items, now, me.name);
     const text = due.today.length ? dueText(due) : { title: "📅 Prazos", message: "Nada vence hoje. Quando vencer, o aviso vem assim." };
     const sent = await this.send(me.phones, text, "resolvia-prazos-teste");

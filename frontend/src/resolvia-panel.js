@@ -89,7 +89,7 @@ const icon = (name, cls = "") =>
   html`<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${unsafeSVG(ICONS[name] || ICONS["list-checks"])}</svg>`;
 
 // 2.65.0 (padrão da família): o título de cada tela com o ícone (o da aba de baixo ou o da linha do Mais), como as seções
-const PAGE_IC = { Agora: "clock", Tarefas: "square-check-big", "Minhas listas": "list-todo", Mais: "ellipsis", Listas: "list-checks", "Gráficos": "chart-bar", "Configurações": "sliders-horizontal", Sobre: "info", "Relatório": "clipboard-list" };
+const PAGE_IC = { Agora: "clock", Tarefas: "square-check-big", Catálogo: "list-todo", Mais: "ellipsis", Listas: "list-checks", "Gráficos": "chart-bar", "Configurações": "sliders-horizontal", Sobre: "info", "Relatório": "clipboard-list" };
 const store = {
   get(key, fallback) {
     try {
@@ -1810,7 +1810,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
             <b>Como configurar</b>
             <ol class="steps">
               <li>Com o <a class="site" href="https://www.nabucasa.com/" target="_blank" rel="noopener noreferrer">Home Assistant Cloud</a>, a fala para texto já vem pronta.</li>
-              <li>Sem ele, instale um motor de fala: o app Whisper (local, de graça) com a integração Wyoming, ou a fala para texto de uma IA como Google Gemini ou OpenAI.</li>
+              <li>Sem ele, instale o app Whisper, que é de graça e roda em casa, e aceite a integração que o Home Assistant oferecer.</li>
               <li>Volte aqui, toque em Verificar de novo e escolha o motor na lista.</li>
             </ol>
           </div>`
@@ -2876,6 +2876,18 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
     return this._openAdd(view.name === "list" ? view.id : null);
   }
 
+  /** O que o _addHere cria na tela (o title do Adicionar do alto e do + da barra). */
+  _addNome(view) {
+    return view.name === "listas" && this._canNewList() ? "Nova lista" : "Novo item";
+  }
+
+  /** 2.163.4 (o dono: «na verdade em todos os apps o botão de adicionar lá do topo não pode ficar sendo renomeado, deve
+   *  sempre se chamar Adicionar»): na tela, sempre Adicionar; o nome do botão (o aria-label) começa por ele, como o
+   *  botaoAdicionar do CorrerIA: «Adicionar: novo item», «Adicionar: nova lista». */
+  _addRotulo(view) {
+    return `Adicionar: ${this._addNome(view).toLowerCase()}`;
+  }
+
   _renderNav(view) {
     const lateCount = this._dueOn() ? this._visible().reduce((n, l) => n + l.late + l.today, 0) : 0;
     const cur = view.name === "list" ? "lists" : IN_MORE.includes(view.name) ? "more" : view.name;
@@ -2889,10 +2901,10 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
       <nav>
         <div class="tabs">
           ${tab("home", "", "Agora", "clock", lateCount)} ${tab("search", "/buscar", "Tarefas", "square-check-big")}
-          <button class="tab fab" @click=${() => this._addHere(view)} aria-label=${view.name === "listas" && this._canNewList() ? "Nova lista" : "Adicionar item"}>
+          <button class="tab fab" @click=${() => this._addHere(view)} aria-label=${this._addRotulo(view)} title=${this._addNome(view)}>
             <span class="pill">${icon("plus")}</span>
           </button>
-          ${tab("lists", "/minhas-listas", "Listas", "list-checks")} ${tab("more", "/mais", "Mais", "ellipsis")}
+          ${/* 2.163.4 (o dono: «renomear minhas listas para Catálogo no resolvia»): o nome na tela; o caminho fica */ ""}${tab("lists", "/minhas-listas", "Catálogo", "list-checks")} ${tab("more", "/mais", "Mais", "ellipsis")}
         </div>
       </nav>
     `;
@@ -2916,7 +2928,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
       ${this._marca("side-brand")}
       <div class="side-nav">
         ${item("home", "", "Agora", "clock", lateCount)} ${item("search", "/buscar", "Tarefas", "square-check-big", 0, "/")}
-        ${item("lists", "/minhas-listas", "Minhas listas", "list-checks")}
+        ${item("lists", "/minhas-listas", "Catálogo", "list-checks")}
         ${'' /* 2.109.0 (o dono: "no caso do resolvia, mostrar os gráficos e o relatório"): na barra lateral também */}
         ${item("graficos", "/graficos", "Gráficos", "chart-bar")}
         ${item("relatorio", "/relatorio", "Relatório", "clipboard-list")}
@@ -2952,7 +2964,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
          sugerir por padrão a lista de compras… vale para todos os apps"): dentro de uma lista, nela, como o + da barra.
          2.149.0 (o dono: "lá em cima chamar só de adicionar"; "quando estou focado aqui, o adicionar lá de cima deve
          adicionar categoria"): o mesmo _addHere do + (em Mais › Listas, uma lista nova) */}
-      <button class="btn nova sm" @click=${() => this._addHere(this._view())}>${icon("plus")}Adicionar</button>
+      <button class="btn nova sm" aria-label=${this._addRotulo(this._view())} title=${this._addNome(this._view())} @click=${() => this._addHere(this._view())}>${icon("plus")}Adicionar</button>
     </div>`;
   }
 
@@ -3074,7 +3086,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
 
     return html`
       <section class="page">
-        ${this._renderPageHead("Minhas listas", null)}
+        ${this._renderPageHead("Catálogo", null)}
 
         ${/* 2.125.0: o resumo (Atrasados, Para hoje, Próximo prazo, Mais cheia) foi para o Agora, ao lado do caderno */ ""}
         ${this._L.length ? this._buscaCampo("minhas", "Procurar nas listas", !lists.length, "Nenhuma lista com esse nome.", this._dobrarTudo(".panel.grp > .grp-head", false)) : nothing}
@@ -3134,6 +3146,15 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
     </form>`;
   }
 
+  /** What the list card says, in words (the red and the yellow tags are only a number): «Casa: 33 pendentes, 2 atrasados, 3 vencem hoje». */
+  _listCardLabel(l, showGroup) {
+    if (l.unavailable || !l.items) return `${l.name}: ${l.unavailable ? "indisponível" : "carregando"}`;
+    const parts = [showGroup && l.group ? l.group : "", l.pending ? plural(l.pending, "pendente", "pendentes") : "tudo resolvido", l.done ? `${l.done} ${l.done === 1 ? "feito" : "feitos"}` : ""];
+    if (l.late) parts.push(`${l.late} ${l.late === 1 ? "atrasado" : "atrasados"}`);
+    if (l.today) parts.push(`${l.today} ${l.today === 1 ? "vence" : "vencem"} hoje`);
+    return `${l.name}: ${parts.filter(Boolean).join(", ")}`;
+  }
+
   _renderListCard(l, showGroup) {
     const total = l.pending + l.done;
     const pct = total ? Math.round((l.done / total) * 100) : 0;
@@ -3143,10 +3164,12 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
     else {
       meta.push(html`<span>${l.pending ? plural(l.pending, "pendente", "pendentes") : "Tudo resolvido"}${l.done ? ` · ${l.done} ${l.done === 1 ? "feito" : "feitos"}` : ""}</span>`);
       if (l.late) meta.push(html`<span class="tag late">${icon("circle-alert")}${l.late}</span>`);
-      else if (l.today) meta.push(html`<span class="tag today">${icon("clock")}${l.today} hoje</span>`);
+      // 2.163.4 (o dono: «ele mostra o 2 ali de vencido, coloca também em amarelo o que vence hoje a quantidade»): o de hoje
+      // também quando há atrasados, ao lado do vermelho
+      if (l.today) meta.push(html`<span class="tag today">${icon("clock")}${l.today} hoje</span>`);
     }
     return html`
-      <button class="list-card ${l.unavailable ? "off" : ""}" style=${colorVars(l.color, this._dark)} @click=${() => this._go(`/lista/${l.id}`)}>
+      <button class="list-card ${l.unavailable ? "off" : ""}" style=${colorVars(l.color, this._dark)} aria-label=${this._listCardLabel(l, showGroup)} @click=${() => this._go(`/lista/${l.id}`)}>
         ${l.icon ? html`<span class="tile">${icon(l.icon)}</span>` : nothing}
         <span class="lc-main">
           <span class="lc-title">${l.name}</span>
@@ -4520,9 +4543,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
         <div class="panel">
           ${this._secHead("calendar-clock", "Prazos")}
           <div class="row">
-            <div class="grow"><div class="label">${icon("calendar-clock", "lbl-ic")}Controlar prazos</div><div class="hint" style="white-space:normal">${dueOn
-              ? "O que vence fica vermelho e aparece no Agora."
-              : "Datas só como informação."}</div></div>
+            <div class="grow"><div class="label">${icon("calendar-clock", "lbl-ic")}Controlar prazos</div><div class="hint" style="white-space:normal">O que vence fica vermelho e aparece no Agora.</div></div>
             ${sw(dueOn, "Controlar prazos", (e) => this._saveAppPrefs({ due_off: e.target.checked ? null : true }))}
           </div>
           ${dueOn ? this._renderDueAlert(sw) : nothing}
@@ -4610,9 +4631,9 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
     const chosen = this._alertChosen();
     const isOn = (p) => !chosen || chosen.includes(p.id);
     const without = (people || []).filter((p) => isOn(p) && !p.phone).map((p) => p.name);
-    const why = !people ? "" : !me ? "Você não é uma pessoa da casa no Home Assistant." : !me.phone ? "Sem celular ligado a você no Home Assistant." : "";
+    const why = !people ? "" : !me ? "Sua conta não está ligada a uma pessoa no Home Assistant." : !me.phone ? "Nenhum celular ligado a você no Home Assistant." : "";
     return html`<div class="row">
-        <div class="grow"><div class="label">${icon("bell", "lbl-ic")}Avisar o que vence hoje</div><div class="hint" style="white-space:normal">Cada pessoa recebe no celular o que vence hoje, das listas dela e das de todos.</div></div>
+        <div class="grow"><div class="label">${icon("bell", "lbl-ic")}Avisar o que vence hoje</div><div class="hint" style="white-space:normal">Cada pessoa recebe no celular os itens das listas dela e das listas de todos.</div></div>
         ${sw(on, "Avisar o que vence hoje", (e) => this._saveAppPrefs({ due_alert: e.target.checked ? true : null }))}
       </div>
       ${on
@@ -4638,7 +4659,8 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
                       : nothing}`
                   : html`<p class="field-hint">${icon("info")}<span>Nenhuma pessoa da casa no Home Assistant.</span></p>`}
             </div>
-            <button class="btn outline remind-test" ?disabled=${!me || !me.phone} title=${why} @click=${() => this._testDueAlert()}>${icon("send")}Testar no meu celular</button>
+            <button class="btn outline remind-test" ?disabled=${!me || !me.phone} @click=${() => this._testDueAlert()}>${icon("send")}Testar no meu celular</button>
+            ${/* o porquê na tela, embaixo do botão: no celular o title não aparece (a skill textos, regra 6) */ ""}${why ? html`<p class="field-hint test-why">${icon("info")}<span>${why}</span></p>` : nothing}
           </div></div>`
         : nothing}`;
   }
@@ -4730,7 +4752,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
     if (!this.hass.resolvia) return nothing;
     const on = this._aiOn();
     const sw = html`<div class="row switch-row">
-        <div class="grow"><div class="label">${icon("sparkles", "lbl-ic")}Usar IA</div><div class="hint" style="white-space:normal">A IA do Home Assistant lê fotos e mensagens, escolhe o Comece por aqui e conversa com você.</div></div>
+        <div class="grow"><div class="label">${icon("sparkles", "lbl-ic")}Usar IA</div><div class="hint" style="white-space:normal">A IA lê fotos e mensagens, escolhe o Comece por aqui e conversa com você.</div></div>
         <label class="switch"><input type="checkbox" switch role="switch" .checked=${on} @change=${(e) => this._saveAppPrefs({ ai_off: e.target.checked ? null : true })} aria-label="Usar IA" /><span class="track"></span></label>
       </div>`;
     if (!on) {
@@ -4747,7 +4769,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
     const title = this._aiChecking ? "Verificando…" : ai.ready && ai.images ? "Pronta para ler fotos" : ai.ready ? "Só lê mensagens" : "Não configurada";
     let detail = "";
     if (ai.ready && ai.using) {
-      detail = `Usando ${ai.using.name}${sel ? "" : " (a IA padrão do Home Assistant)"}.`;
+      detail = `Usando ${ai.using.name}${sel ? "" : ", a IA padrão do Home Assistant"}.`;
       if (ai.photos) detail += ` Para fotos, ${ai.photos.name}.`;
     }
     if (ai.reason) detail = `${detail} ${ai.reason}`.trim();
@@ -5008,32 +5030,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
       </label>
       ${f.mode === "add" && this._canImport() ? nothing : this._renderPhotosField(f)}
       ${this._renderWhere(f)}
-      ${canDate
-        ? html`<div class="field" data-vazio="Sem prazo">
-            <span class="flabel">${icon("calendar", "lbl-ic")}Prazo</span>
-            <div class="chip-row grid">
-              ${quick.map((q) => html`<button class="pick ${f.date === q.date ? "on" : ""}" @click=${() => this._setForm({ date: f.date === q.date ? null : q.date, cal: null })}>${icon(quickIc(q.label))}<span>${q.label}</span></button>`)}
-              <button class="pick ${f.date && !isQuick ? "on" : ""}" aria-expanded=${f.cal ? "true" : "false"} @click=${() => this._toggleCal()}>
-                ${icon("calendar")}<span>${f.date && !isQuick ? shortDate(f.date) : "Outra data"}</span>
-              </button>
-              ${f.date ? html`<button class="pick ghost" @click=${() => this._setForm({ date: null, time: null, cal: null })}>${icon("x")}<span>Sem prazo</span></button>` : nothing}
-            </div>
-            ${f.cal ? this._renderCal(f.date, (d) => this._setForm({ date: d, cal: null })) : nothing}
-          </div>`
-        : nothing}
-      ${canDate && canTime && f.date
-        ? html`<div class="field">
-            <span class="flabel">${icon("clock", "lbl-ic")}Horário</span>
-            <div class="chip-row grid">
-              <button class="pick ${!f.time ? "on" : ""}" @click=${() => this._setForm({ time: null })}>${icon("sun")}<span>Dia todo</span></button>
-              <button class="pick ${f.time === DEFAULT_TIME ? "on" : ""}" @click=${() => this._setForm({ time: DEFAULT_TIME })}>${icon("clock")}<span>${DEFAULT_TIME}</span></button>
-              <button class="pick time-other ${f.time && f.time !== DEFAULT_TIME ? "on" : ""}" @click=${() => this._pickTime("#rv-time")}>
-                ${icon("clock-fading")}<span>${f.time && f.time !== DEFAULT_TIME ? f.time : "Outro horário"}</span>
-              </button>
-            </div>
-            ${this._timeBox("rv-time", f.time)}
-          </div>`
-        : nothing}
+      ${/* 2.163.4 (o dono: "repetir coloca acima do prazo"): o Repetir antes do Prazo; o Horário, que só aparece com um prazo, logo depois do Prazo */ ""}
       ${this._rulesOk && this._repeatOn() && !f.mirrored && (has(feat, F.UPDATE) || has(feat, F.CREATE))
         ? html`<div class="field">
             <span class="flabel">${icon("repeat", "lbl-ic")}Repetir</span>
@@ -5079,6 +5076,32 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
                   <label class="switch"><input type="checkbox" switch role="switch" .checked=${!!f.ruteis} @change=${(e) => this._setRepUteis(e.target.checked, feat)} aria-label="Somente dias úteis" /><span class="track"></span></label>
                 </div>`
               : nothing}
+          </div>`
+        : nothing}
+      ${canDate
+        ? html`<div class="field" data-vazio="Sem prazo">
+            <span class="flabel">${icon("calendar", "lbl-ic")}Prazo</span>
+            <div class="chip-row grid">
+              ${quick.map((q) => html`<button class="pick ${f.date === q.date ? "on" : ""}" @click=${() => this._setForm({ date: f.date === q.date ? null : q.date, cal: null })}>${icon(quickIc(q.label))}<span>${q.label}</span></button>`)}
+              <button class="pick ${f.date && !isQuick ? "on" : ""}" aria-expanded=${f.cal ? "true" : "false"} @click=${() => this._toggleCal()}>
+                ${icon("calendar")}<span>${f.date && !isQuick ? shortDate(f.date) : "Outra data"}</span>
+              </button>
+              ${f.date ? html`<button class="pick ghost" @click=${() => this._setForm({ date: null, time: null, cal: null })}>${icon("x")}<span>Sem prazo</span></button>` : nothing}
+            </div>
+            ${f.cal ? this._renderCal(f.date, (d) => this._setForm({ date: d, cal: null })) : nothing}
+          </div>`
+        : nothing}
+      ${canDate && canTime && f.date
+        ? html`<div class="field">
+            <span class="flabel">${icon("clock", "lbl-ic")}Horário</span>
+            <div class="chip-row grid">
+              <button class="pick ${!f.time ? "on" : ""}" @click=${() => this._setForm({ time: null })}>${icon("sun")}<span>Dia todo</span></button>
+              <button class="pick ${f.time === DEFAULT_TIME ? "on" : ""}" @click=${() => this._setForm({ time: DEFAULT_TIME })}>${icon("clock")}<span>${DEFAULT_TIME}</span></button>
+              <button class="pick time-other ${f.time && f.time !== DEFAULT_TIME ? "on" : ""}" @click=${() => this._pickTime("#rv-time")}>
+                ${icon("clock-fading")}<span>${f.time && f.time !== DEFAULT_TIME ? f.time : "Outro horário"}</span>
+              </button>
+            </div>
+            ${this._timeBox("rv-time", f.time)}
           </div>`
         : nothing}
       ${this._renderRoomField(f, false)}

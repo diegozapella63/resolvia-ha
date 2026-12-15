@@ -39,7 +39,7 @@ export const DataMixin = (Base) =>
       this.requestUpdate();
       try {
         const out = await this._data().createBackup();
-        this._showToast(`Backup salvo em ${out.folder}/${out.name}`);
+        this._showToast("Backup criado");
         this._haptic("success");
         await this._loadBackups();
       } catch (err) {
@@ -243,11 +243,11 @@ export const DataMixin = (Base) =>
           <ul class="opts">
             ${exp("csv", "Planilha (CSV)", "Abre no Excel e no Google Planilhas, com um item por linha.", "Baixar CSV")}
             ${exp("json", "Dados completos (JSON)", "Todos os campos, para backup ou para outro sistema.", "Baixar JSON")}
-            ${exp("zip", "Tudo (ZIP)", "Todas as listas com os itens (prazo, notas e concluídos), a planilha e os ajustes do app num arquivo só.", "Baixar ZIP")}
+            ${exp("zip", "Tudo (ZIP)", "As listas com todos os itens, até os concluídos, a planilha e os ajustes do app num arquivo só.", "Baixar ZIP")}
           </ul>
         </div>
         <div class="panel">
-          ${this._secHead("archive", "Backup na pasta share", html`Cópia completa em <code>share/resolvia</code>. Os backups do Home Assistant também incluem o ResolvIA.`)}
+          ${this._secHead("archive", "Backup na pasta share", "Uma cópia completa do app, para restaurar quando precisar.")}
           <div class="btn-row sec-actions two">
             <button class="btn primary sm" ?disabled=${this._dataBusy === "backup" || (b && b.available === false)} @click=${() => this._createBackup()}>${icon("archive")}${this._dataBusy === "backup" ? "Criando…" : "Criar backup"}</button>
             <button class="btn outline sm" @click=${() => this._openBackups()}>${icon("archive-restore")}Ver backups</button>

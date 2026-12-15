@@ -55,9 +55,20 @@ describe("2.149.0: Mais › Listas, o Adicionar do alto cria a lista", () => {
   it("o botão do alto diz só Adicionar e chama o _addHere; o Nova lista no fim só sem nenhuma lista", () => {
     const i = src.indexOf("  _renderTopActs() {");
     const top = src.slice(i, src.indexOf("\n  }\n", i));
-    assert.match(top, /<button class="btn nova sm" @click=\$\{\(\) => this\._addHere\(this\._view\(\)\)\}>\$\{icon\("plus"\)\}Adicionar<\/button>/);
+    assert.match(top, /<button class="btn nova sm" aria-label=\$\{this\._addRotulo\(this\._view\(\)\)\} title=\$\{this\._addNome\(this\._view\(\)\)\} @click=\$\{\(\) => this\._addHere\(this\._view\(\)\)\}>\$\{icon\("plus"\)\}Adicionar<\/button>/);
     assert.doesNotMatch(top, /Adicionar item|Nova lista/);
     assert.match(src, /\$\{this\._L\.length \? nothing : this\._renderNewList\(\)\}/);
-    assert.match(src, /aria-label=\$\{view\.name === "listas" && this\._canNewList\(\) \? "Nova lista" : "Adicionar item"\}/);
+    assert.match(src, /<button class="tab fab" @click=\$\{\(\) => this\._addHere\(view\)\} aria-label=\$\{this\._addRotulo\(view\)\} title=\$\{this\._addNome\(view\)\}>/);
+  });
+
+  it("2.163.4 (o dono: «… deve sempre se chamar Adicionar»): o nome do botão começa por Adicionar e o title diz o que ele cria", () => {
+    const addNome = metodo("_addNome(view)");
+    const addRotulo = metodo("_addRotulo(view)");
+    const t = (admin) => { const o = { _canNewList: () => admin }; o._addNome = (v) => addNome.call(o, v); return o; };
+    assert.equal(addNome.call(t(true), { name: "listas" }), "Nova lista");
+    assert.equal(addRotulo.call(t(true), { name: "listas" }), "Adicionar: nova lista");
+    assert.equal(addRotulo.call(t(false), { name: "listas" }), "Adicionar: novo item");
+    assert.equal(addRotulo.call(t(true), { name: "list", id: "todo.compras" }), "Adicionar: novo item");
+    assert.equal(addNome.call(t(true), { name: "home" }), "Novo item");
   });
 });

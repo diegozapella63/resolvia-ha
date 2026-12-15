@@ -3924,6 +3924,32 @@ export const styles = css`
   .anexo-sug > .text-btn {
     justify-self: start;
   }
+  /* 2.163.4 (o dono, primeiro no InventarIA: «em telas grandes, deixa os botoes ali na mesma linha do nome do arquivo
+     alinhados na direita»; e, com o print de uma linha estreita numa tela grande: «em telas grandes aqui deixar os botões
+     em 2 linhas»): pela largura da lista, não da tela (a mesma linha fica na ficha, na janela e no celular). De 720 px:
+     uma linha só, a foto, o nome (com o tipo embaixo) e os botões na direita; de 480 a 719: os botões embaixo, dois por
+     linha e da mesma largura (um que não cabe na metade vai sozinho; o último, sozinho, fica na metade); abaixo de 480,
+     como era */
+  .anexo-list {
+    container: anexos / inline-size;
+  }
+  @container anexos (min-width: 480px) and (max-width: 719.98px) {
+    .anexo > .anexo-acts:has(> :nth-child(2)) > * {
+      flex: 0 0 calc(50% - 7.5px);
+      min-width: max-content;
+      white-space: nowrap;
+    }
+  }
+  @container anexos (min-width: 720px) {
+    .anexo {
+      grid-template-columns: 56px minmax(0, 1fr) auto;
+    }
+    .anexo > .anexo-acts {
+      grid-column: 3;
+      flex-wrap: nowrap;
+      white-space: nowrap;
+    }
+  }
   .photo-view {
     position: fixed;
     inset: 0;

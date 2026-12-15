@@ -71,8 +71,8 @@ async def main():
         # what is done meanwhile waits for the connection
         await pg.locator(".items .item", has_text="Passar pano").locator(".check").click(); await pg.wait_for_timeout(300)
         check(await pg.locator(".items .item", has_text="Passar pano").locator(".check.on").count() == 1, "completing still works on the screen")
-        await pg.locator(".tab", has_text="Listas").click(); await pg.wait_for_timeout(300)
-        check(await pg.locator(".page-title").inner_text() == "Minhas listas" and "Reconectando ao Home Assistant" in await status(), "the home says 'Reconectando…' instead of 'ao vivo'")
+        await pg.locator(".tab", has_text="Catálogo").click(); await pg.wait_for_timeout(300)
+        check(await pg.locator(".page-title").inner_text() == "Catálogo" and "Reconectando ao Home Assistant" in await status(), "the home says 'Reconectando…' instead of 'ao vivo'")
         check(await pg.locator(".brand-head .status .dot.off").count() == 1, "with the dot off")
         await pg.screenshot(path=f"{SP}/shots/rvc-offline-home.png")
         procs["app"] = start_app()

@@ -50,8 +50,8 @@ async def main():
         async def tab(name):
             await pg.locator("nav .tab", has_text=name).click(); await pg.wait_for_timeout(400)
         async def home():
-            await tab("Listas")
-            if await pg.locator(".detail-head").count(): await tab("Listas")
+            await tab("Catálogo")  # 2.163.4: a aba Listas virou Catálogo
+            if await pg.locator(".detail-head").count(): await tab("Catálogo")
         async def mais_listas():  # ResolvIA 2.37: Mais is a menu; Listas is its first row
             await tab("Mais")
             await pg.locator(".more-row", has_text="Listas").click(); await pg.wait_for_timeout(300)
@@ -136,8 +136,8 @@ async def main():
         await pg.screenshot(path=f"{SP}/shots/rvl-removida.png")
         await pg.locator(".page .btn", has_text="Voltar para o início").click(); await pg.wait_for_timeout(500)
         check(await pg.locator(".page-title").inner_text() == "Agora", "Voltar para o início: the start (Sugestões, 2.48.0)")
-        await pg.locator("nav .tab", has_text="Listas").click(); await pg.wait_for_timeout(500)
-        check(await pg.locator(".page-title").inner_text() == "Minhas listas" and "Viagem" not in await cards(), "and Listas without it")
+        await pg.locator("nav .tab", has_text="Catálogo").click(); await pg.wait_for_timeout(500)
+        check(await pg.locator(".page-title").inner_text() == "Catálogo" and "Viagem" not in await cards(), "and Listas without it")
 
         # ---- an older integration without item subscriptions: the items are read on each change
         fake_ha("POST", "/dev/list", {"entity_id": "todo.antiga", "name": "Lista antiga", "features": 7, "items": ["Item velho"], "no_subscribe": True})
@@ -159,7 +159,7 @@ async def main():
         check(await pg.locator("main .page .panel.lists-panel .nova-fim").count() == 0, "with lists, no Nova lista at the end (2.149.0)")
         # the + of the middle, on Mais › Listas, makes a list: the window Nova lista of the app (the name and the color)
         fab = pg.locator("nav .tab.fab")
-        check(await fab.get_attribute("aria-label") == "Nova lista", "the + of the middle says Nova lista there")
+        check(await fab.get_attribute("aria-label") == "Adicionar: nova lista" and await fab.get_attribute("title") == "Nova lista", "the + of the middle says Adicionar: nova lista there (2.163.4)")
         await fab.click(); await pg.wait_for_timeout(500)
         sheet = pg.locator(".sheet")
         check("Nova lista" in await sheet.locator("h3").first.inner_text() and await sheet.locator("[data-obrigatorio='name']").count() == 1, "the + opens the window Nova lista of the app (2.149.0)")

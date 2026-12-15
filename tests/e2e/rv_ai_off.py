@@ -62,7 +62,7 @@ async def main():
         await pg.locator("input[aria-label='Usar IA']").uncheck()
         await wait_for(lambda: stored()["prefs"]["app"].get("ai_off") is True, "Usar IA off saved")
         txt = await pg.locator("#leitura-ia").inner_text()
-        check("A IA do Home Assistant lê fotos e mensagens" in txt and "Desligado" not in txt and await pg.locator("#leitura-ia select").count() == 0, "off: AI panel shows only the switch")
+        check("A IA lê fotos e mensagens" in txt and "Home Assistant lê" not in txt and "Desligado" not in txt and await pg.locator("#leitura-ia select").count() == 0, "off: AI panel shows only the switch")
         await pg.screenshot(path=f"{SP}/shots/rva-off.png")
         check(extract() == (409, "ai_off"), "off: the server refuses to read with AI")
         await pg.locator(".tab.fab").click(); await pg.wait_for_timeout(500)
@@ -70,10 +70,10 @@ async def main():
         await pg.locator(".sheet .icon-btn[aria-label='Fechar']").click(); await pg.wait_for_timeout(300)
         for _ in range(3):
             if await pg.locator(".list-card", has_text="Casa").count(): break
-            await pg.locator(".tab", has_text="Listas").click(); await pg.wait_for_timeout(400)
+            await pg.locator(".tab", has_text="Catálogo").click(); await pg.wait_for_timeout(400)
         await pg.locator(".list-card", has_text="Casa").click(); await pg.wait_for_timeout(500)
         check(await pg.locator(".mic-top:not(.chat-top):visible").count() == 0, "off: no Falar in the list")
-        await pg.locator(".tab", has_text="Listas").click(); await pg.wait_for_timeout(500)
+        await pg.locator(".tab", has_text="Catálogo").click(); await pg.wait_for_timeout(500)
         check(await pg.locator(".mic-top:not(.chat-top):visible").count() == 0, "off: no Falar at the top")
         await pg.locator(".tab", has_text="Mais").click(); await pg.wait_for_timeout(300)
         await pg.locator(".more-row", has_text="Configurações").click(); await pg.wait_for_timeout(400)

@@ -1,5 +1,16 @@
 # Mudanças
 
+## 2.163.4
+
+- **Minhas listas** agora se chama **Catálogo**, na barra lateral, na barra de baixo e no título da tela (o dono: «renomear minhas listas para Catálogo no resolvia»). Os endereços antigos continuam abrindo a mesma tela.
+- No **Novo item** e no **Editar item**, o **Repetir** fica acima do **Prazo** (o dono: «repetir coloca acima do prazo»); o **Horário** continua logo depois do Prazo.
+- **Uso da IA** mais organizado, como no CorrerIA (o dono: «organizar isso aqui, olha a zona»; depois: «gostei, pode seguir assim no uso da ia para todos os apps»): os quadros, as barras e o dia; depois **Em 7 dias**, com os tipos; o **Custo do Claude e do Gemini pelo CorrerIA**, em três quadros, quando há custo; as notas de onde ver o consumo; e os **Últimos pedidos** no fim. Cada parte com o seu título e o seu espaço.
+- Em **Listas**, o cartão de uma lista mostra, ao lado do número vermelho dos atrasados, o **amarelo** com o que vence hoje (o dono: «ele mostra o 2 ali de vencido, coloca também em amarelo o que vence hoje a quantidade»).
+- Textos revistos com as regras novas: o **Testar no meu celular** desligado diz o porquê embaixo do botão; o **Falar** explica o Whisper sem nome técnico; o **Backup na pasta share** e o aviso do **Criar backup** sem o caminho da pasta; o **Avisar o que vence hoje**, o **Usar IA** e o **Tudo (ZIP)** com frases mais curtas; o **Controlar prazos** desligado diz o que ele liga, não «Datas só como informação»; «o CronologIA» em todo lugar.
+
+- **Anexos** numa janela larga (720 px ou mais): cada arquivo numa linha só, com a foto, o nome e o tipo na esquerda e os botões **Baixar**, **Ler com a IA**, **Mandar ao Gemini Notebook** e **Apagar** na direita (o dono: «em telas grandes, deixa os botoes ali na mesma linha do nome do arquivo alinhados na direita»). De 480 a 719 px, os botões ficam embaixo, dois por linha e do mesmo tamanho (o dono: «em telas grandes aqui deixar os botões em 2 linhas»). No celular, como antes.
+- O botão **Adicionar** do alto se chama sempre **Adicionar**, em todas as telas. O leitor de tela diz o que ele cria em cada uma, como «Adicionar: nova lista» (o dono: «na verdade em todos os apps o botão de adicionar lá do topo não pode ficar sendo renomeado, deve sempre se chamar Adicionar»).
+
 ## 2.163.3
 
 - **Textos mais curtos** nas Configurações: **Falar**, **Memória da IA**, **Uso da IA**, **Sensores no Home Assistant**, **CorrerIA**, **Versões anteriores**, **Começar do zero** e **Onde ficam os dados** dizem só o que serve, e uma vez só.

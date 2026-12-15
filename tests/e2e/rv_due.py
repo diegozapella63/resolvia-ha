@@ -57,7 +57,7 @@ async def main():
 
         await pg.goto(URL); await pg.wait_for_timeout(1200)
         tabs = [t.strip() for t in await pg.locator("nav .tab").all_inner_texts()]
-        check([t.split("\n")[0] for t in tabs] == ["Agora", "Tarefas", "", "Listas", "Mais"], f"the tabs: Sugestões first, Buscar by it (2.50.0) ({tabs})")
+        check([t.split("\n")[0] for t in tabs] == ["Agora", "Tarefas", "", "Catálogo", "Mais"], f"the tabs: Sugestões first, Buscar by it (2.50.0) ({tabs})")
         check(await pg.locator(".page-title").inner_text() == "Agora" and "on" in await pg.locator("nav .tab").first.get_attribute("class"), "the app opens on Sugestões")
         await add("Levar o carro na revisão", day(1))
         await add("Renovar o seguro", day(3))
@@ -76,6 +76,13 @@ async def main():
         check(await late.locator(".it-text").inner_text() == "Pagar conta de luz" and await late.locator(".tag.late").count() == 1 and await late.locator(".tag.list").inner_text() == "Casa", "Atrasados: the item, in red, with its list")
         check("Luz do Banheiro" not in " ".join(await pg.locator(".page .panel.due-group").all_inner_texts()), "the dates of the Problem List are not deadlines")
         await pg.screenshot(path=f"{SP}/shots/rvp2-groups.png", full_page=True)
+        # 2.163.4 (o dono: «ele mostra o 2 ali de vencido, coloca também em amarelo o que vence hoje a quantidade»)
+        await pg.goto(LISTAS); await pg.wait_for_timeout(1300)
+        casa = pg.locator(".list-card", has_text="Casa")
+        tags = [await casa.locator(".tag.late").all_inner_texts(), await casa.locator(".tag.today").all_inner_texts(), await casa.get_attribute("aria-label")]
+        check([[t.strip() for t in x] for x in tags[:2]] == [["1"], ["1 hoje"]] and "1 atrasado, 1 vence hoje" in tags[2], f"Listas: the red and, beside it, the yellow of today ({tags})")
+        await casa.screenshot(path=f"{SP}/shots/rvp2-card-hoje.png")
+        await prazos()
 
         # complete from Prazos
         await late.locator(".check").click(); await pg.wait_for_timeout(300)

@@ -83,8 +83,8 @@ describe("2.153.0: o Editar da CronologIA", () => {
       assert.equal(a._renderCrono(), nothing, "antes de abrir, nada");
       assert.equal(a._abrirCrono(LISTA, ITEM), true);
       assert.equal(a._sheet, "crono");
-      assert.match(render(a._renderCrono()).html, /<iframe title="Editar na CronologIA" src="\/api\/hassio_ingress\/CrOnO_123\/\?editar=calendar\.casa%7Cev-9&janela=1"/);
-      assert.match(text(a._renderCrono()), /Abrindo a CronologIA/);
+      assert.match(render(a._renderCrono()).html, /<iframe title="Editar no CronologIA" src="\/api\/hassio_ingress\/CrOnO_123\/\?editar=calendar\.casa%7Cev-9&janela=1"/);
+      assert.match(text(a._renderCrono()), /Abrindo o CronologIA/);
       assert.equal(a._cronoAltura(), "", "sem a medida, a altura de sempre");
       // antes do pronto, o X fecha direto
       await a._cronoFechar();
@@ -105,13 +105,13 @@ describe("2.153.0: o Editar da CronologIA", () => {
       assert.deepEqual(posts, [[{ novo: "fechar" }, "http://casa"]], "o X daqui pede o fechar à janela de lá");
       manda({ novo: "salvo", nome: "Trocar o filtro da geladeira" });
       assert.equal(a._sheet, null);
-      assert.equal(a.toasts.at(-1), "Salvo na CronologIA: Trocar o filtro da geladeira");
+      assert.equal(a.toasts.at(-1), "Salvo no CronologIA: Trocar o filtro da geladeira");
       assert.equal(ouvintes.size, 0, "e para de ouvir");
       await a._cronoFim(a._cq, "de novo");
       assert.equal(a.toasts.length, 1, "o fim uma vez só");
       a._abrirCrono(LISTA, ITEM);
       manda({ novo: "salvo" });
-      assert.equal(a.toasts.at(-1), "Salvo na CronologIA: Trocar o filtro", "sem o nome, o da tarefa");
+      assert.equal(a.toasts.at(-1), "Salvo no CronologIA: Trocar o filtro", "sem o nome, o da tarefa");
       a._abrirCrono(LISTA, ITEM);
       manda({ novo: "pronto" });
       manda({ novo: "fechou" });
@@ -145,7 +145,7 @@ describe("2.153.0: o Editar da CronologIA", () => {
       a._abrirCrono(LISTA, ITEM);
       mock.timers.tick(10000);
       await new Promise((r) => setImmediate(r));
-      assert.equal(a.toasts.at(-1), "A CronologIA não abriu.");
+      assert.equal(a.toasts.at(-1), "O CronologIA não abriu.");
       assert.deepEqual(a.edits, [["Trocar o filtro", true]]);
       const b = new App();
       b._abrirCrono(LISTA, ITEM);
@@ -246,7 +246,7 @@ describe("2.153.0: o Editar da CronologIA, os cantos", () => {
       medir(a._cq);
       a.renderRoot = { querySelector: () => quadro };
       [...ouvintes].forEach((f) => f({ data: { novo: "salvo", nome: "" }, source: quadro.contentWindow, origin: "http://casa" }));
-      assert.equal(a.toasts.at(-1), "Salvo na CronologIA: Trocar o filtro");
+      assert.equal(a.toasts.at(-1), "Salvo no CronologIA: Trocar o filtro");
       mock.timers.tick(500);
       assert.equal(medidas, 3, "fechada, para de medir");
       // a mensagem que chega com a janela já fechada (o quadro sumiu)

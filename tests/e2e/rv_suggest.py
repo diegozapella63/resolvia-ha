@@ -62,7 +62,7 @@ async def main():
         await sw.uncheck(); await pg.wait_for_timeout(600)
         check(stored()["prefs"]["app"].get("due_off") is True, "off is saved (due_off)")
         hint = await pg.locator(".panel", has_text="Controlar prazos").inner_text()
-        check("Datas só como informação." in hint and "vira" not in hint, f"the hint: dates only as information ({hint[:120]!r})")
+        check("O que vence fica vermelho e aparece no Agora." in hint and "Datas só como informação" not in hint, f"2.163.4: off, the hint still says what it turns on ({hint[:120]!r})")
         await pg.screenshot(path=f"{SP}/shots/rvs-opcoes.png")
         t = " ".join(await nav())
         check("Agora" in t and "Prazos" not in t, f"off: the same tabs ({t})")
@@ -75,7 +75,7 @@ async def main():
         check("atrasado" not in await pg.locator(".now-hero").inner_text(), "Agora: nothing late on the notebook page")
         for _ in range(3):
             if await pg.locator(".list-card", has_text="Casa").count(): break
-            await pg.locator("nav .tab", has_text="Listas").click(); await pg.wait_for_timeout(500)
+            await pg.locator("nav .tab", has_text="Catálogo").click(); await pg.wait_for_timeout(500)
         check(await pg.locator(".list-card .tag.late").count() == 0, "Listas: nothing late")
         await pg.locator(".list-card", has_text="Casa").click(); await pg.wait_for_timeout(500)
         check(await pg.locator(".item .tag.late").count() == 0 and await pg.locator(".item .tag", has_text="Ontem").count() == 0, "2.104.0: Controlar prazos off, the date does not show")

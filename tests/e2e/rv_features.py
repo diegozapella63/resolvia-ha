@@ -47,9 +47,9 @@ async def main():
         async def item(eid, summary):
             return next((i for i in await items(eid) if i["summary"] == summary), None)
         async def home():
-            await pg.locator(".tab", has_text="Listas").click(); await pg.wait_for_timeout(400)
+            await pg.locator(".tab", has_text="Catálogo").click(); await pg.wait_for_timeout(400)
             if await pg.locator(".detail-head").count():
-                await pg.locator(".tab", has_text="Listas").click(); await pg.wait_for_timeout(400)
+                await pg.locator(".tab", has_text="Catálogo").click(); await pg.wait_for_timeout(400)
         async def open_list(name):
             await home()
             await pg.locator(".list-card", has=pg.locator(".lc-title", has_text=name)).click(); await pg.wait_for_timeout(500)

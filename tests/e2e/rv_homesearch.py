@@ -68,7 +68,7 @@ async def main():
         check(await pg.evaluate(FOCUSED) == "buscar", "the cursor is in the box")
         check("Passar pano" in await a.locator(".page").inner_text(), "and it finds the item")
         # the sidebar: Buscar puts the cursor in the box (computer)
-        await a.locator(".side-link", has_text="Listas").click(); await pg.wait_for_timeout(500)
+        await a.locator(".side-link", has_text="Catálogo").click(); await pg.wait_for_timeout(500)
         await a.locator(".side-link", has_text="Tarefas").click(); await pg.wait_for_timeout(500)
         check(await pg.evaluate(FOCUSED) == "buscar", "Buscar from the sidebar: the cursor already in the box")
         check(await a.locator(".side-link", has_text="Tarefas").locator("kbd").inner_text() == "/", "the sidebar shows the / key")

@@ -136,7 +136,7 @@ async def main():
         check(d.suggested_filename.startswith("resolvia-") and d.suggested_filename.endswith(".csv"), "CSV download from the button")
         await panel.locator(".btn", has_text="Criar backup").click()
         await pg.wait_for_timeout(900)
-        check("share/resolvia/resolvia-" in await pg.locator(".toast span").inner_text(), "backup toast names the folder")
+        check(await pg.locator(".toast span").inner_text() == "Backup criado", "backup toast: Backup criado, without the path")
         # 2.107.0: the backups in the window of Ver backups
         check(await panel.locator(".data-item").count() == 0, "no backup list in the card")
         await panel.locator(".btn", has_text="Ver backups").click(); await pg.wait_for_timeout(700)

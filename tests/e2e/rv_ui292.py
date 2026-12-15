@@ -40,7 +40,7 @@ async def open_casa(pg):
         if await pg.locator(".list-card", has_text="Casa").count():
             await pg.locator(".list-card", has_text="Casa").click(); await pg.wait_for_timeout(600)
             return
-        await pg.locator(".tab", has_text="Listas").click(); await pg.wait_for_timeout(400)
+        await pg.locator(".tab", has_text="Catálogo").click(); await pg.wait_for_timeout(400)
 
 async def main():
     async with async_playwright() as p:

@@ -63,7 +63,7 @@ async def main():
         check(await chat.locator(".chat-msg.me", has_text="O que está atrasado?").count() == 1, "the question shows as the person's")
         # the Back of the phone closes the Conversa (a rule of every app), and the screen stays
         await pg.go_back(); await pg.wait_for_timeout(400)
-        check(await chat.count() == 0 and await a.locator(".page-title", has_text="Minhas listas").count() == 1, "Back closes the Conversa, on the same screen")
+        check(await chat.count() == 0 and await a.locator(".page-title", has_text="Catálogo").count() == 1, "Back closes the Conversa, on the same screen")
         # in a list: the screen goes along, the conversation is kept
         await a.evaluate("(el) => el._go('/lista/todo.casa')"); await pg.wait_for_timeout(700)
         await a.locator(".head-row .chat-top").first.click(); await pg.wait_for_timeout(400)

@@ -62,3 +62,13 @@ describe("Somente dias úteis na janela do item", () => {
     assert.equal(dueInfo("2026-12-24", new Date(2026, 11, 13)).holiday, "");
   });
 });
+
+describe("2.163.4 (o dono: \"repetir coloca acima do prazo\"): a ordem na janela do item", () => {
+  it("Repetir, depois Prazo, depois Horário, no Novo item e no Editar item (a mesma janela)", () => {
+    const m = /\n  _renderItemSheet\(\) \{([\s\S]*?)\n  \}\n/.exec(src);
+    assert.ok(m, "_renderItemSheet");
+    const em = (nome) => m[1].indexOf(`"lbl-ic")}${nome}</span>`);
+    const [rep, prazo, hora, comodo] = ["Repetir", "Prazo", "Horário"].map(em).concat(m[1].indexOf("this._renderRoomField(f, false)"));
+    assert.ok(rep > 0 && prazo > rep && hora > prazo && comodo > hora, `Repetir ${rep}, Prazo ${prazo}, Horário ${hora}, Cômodo ${comodo}`);
+  });
+});

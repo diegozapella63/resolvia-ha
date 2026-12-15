@@ -6,7 +6,7 @@ Um App do Home Assistant que mostra suas **listas de tarefas nativas** (`todo.*`
 
 <p align="center">
   <img src="docs/agora.png" width="19%" alt="Agora: o que está atrasado, o que vence hoje e por onde começar">
-  <img src="docs/inicio.png" width="19%" alt="Minhas listas: o caderno, o Buscar e as listas">
+  <img src="docs/inicio.png" width="19%" alt="Catálogo: o caderno, o Buscar e as listas">
   <img src="docs/lista.png" width="19%" alt="Lista aberta com cômodos, equipamentos, prazos, repetição e pontos">
   <img src="docs/item.png" width="19%" alt="Editar item: repetição, cômodo, equipamento e quem faz">
   <img src="docs/importar.png" width="19%" alt="Itens lidos pela IA, cada um com a sua lista, cômodo e equipamento">

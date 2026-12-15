@@ -154,8 +154,8 @@ async def main():
         await tab("Agora")
         check(await view() == "home" and await depth() == 0, "Sugestões in the bar on a screen of Mais: the start, the menu goes too")
         await tab("Mais"); await rows.nth(3).click(); await pg.wait_for_timeout(450)
-        await tab("Listas")
-        check(await view() == "lists" and await depth() == 1, "Listas in the bar on a screen of Mais: in the place of Mais")
+        await tab("Catálogo")  # 2.163.4: a aba Listas virou Catálogo
+        check(await view() == "lists" and await depth() == 1, "Catálogo in the bar on a screen of Mais: in the place of Mais")
         await tab("Mais"); await rows.nth(3).click(); await pg.wait_for_timeout(450)
         await tab("Tarefas")
         check(await view() == "search" and await depth() == 1, "Buscar in the bar on a screen of Mais: in the place of Mais")

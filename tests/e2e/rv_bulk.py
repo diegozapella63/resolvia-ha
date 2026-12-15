@@ -179,7 +179,7 @@ async def main():
         await a.locator(".res-head .text-btn", has_text="Selecionar").click(); await pg.wait_for_timeout(200)
         await a.locator(".item.selecting", has_text="Queijo").click(); await pg.wait_for_timeout(150)
         check(await a.locator(".item.selecting.picked").count() == 1 and await a.locator(".sel-bar").count() == 1, "selecting again, one picked")
-        await a.locator("nav .tab", has_text="Listas").click(); await pg.wait_for_timeout(500)
+        await a.locator("nav .tab", has_text="Catálogo").click(); await pg.wait_for_timeout(500)
         check(await a.locator(".sel-bar").count() == 0, "another tab: no Alterar bar")
         await a.locator("nav .tab", has_text="Tarefas").click(); await pg.wait_for_timeout(500)
         check(await a.locator(".item.selecting").count() == 0 and await a.locator(".sel-bar").count() == 0 and await a.locator(".res-head .text-btn", has_text="Selecionar").count() == 1

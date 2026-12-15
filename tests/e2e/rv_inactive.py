@@ -99,7 +99,7 @@ async def main():
         # 2.148.0: em Minhas listas, as inativas não aparecem mais (ficam apenas em Mais › Listas)
         await pg.set_viewport_size({"width": 390, "height": 844}); await pg.wait_for_timeout(400)
         await a.evaluate("(el) => { const l = el._L.find((x) => x.name === 'Casa'); return el._saveListPrefs(l.id, { hidden: true }); }"); await pg.wait_for_timeout(600)
-        await a.locator(".tab", has_text="Listas").click(); await pg.wait_for_timeout(600)
+        await a.locator(".tab", has_text="Catálogo").click(); await pg.wait_for_timeout(600)
         cards = await a.locator(".groups .list-card .lc-title").all_inner_texts()
         check(cards and "Casa" not in cards, f"Listas: Casa not among the active ones ({cards})")
         check(await a.locator(".inact-grp").count() == 0, "Listas: sem seção Inativas em Minhas listas")

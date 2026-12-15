@@ -201,9 +201,9 @@ describe("DueAlert", () => {
     assert.deepEqual(await da.test("u-beto", at(20, 0)), { sent: 2, today: 1 });
     assert.deepEqual(notes().map((n) => n.service), ["mobile_app_galaxy", "mobile_app_tablet"]);
     assert.equal(notes().at(-1).service_data.data.tag, "resolvia-prazos-teste");
-    await assert.rejects(da.test(null), /não é uma pessoa da casa/);
-    await assert.rejects(da.test("u-visita"), /não é uma pessoa da casa/);
-    await assert.rejects(da.test("u-cida"), /Sem celular ligado a você/);
+    await assert.rejects(da.test(null), /não está ligada a uma pessoa/);
+    await assert.rejects(da.test("u-visita"), /não está ligada a uma pessoa/);
+    await assert.rejects(da.test("u-cida"), /Nenhum celular ligado a você/);
     const broken = house({}, { fail: "mobile_app_pixel_8" });
     await assert.rejects(broken.da.test("u-ana"), /não entregou/);
     const none = house({}, { items: new Map() });

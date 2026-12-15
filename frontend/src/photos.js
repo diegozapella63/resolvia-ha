@@ -282,7 +282,7 @@ export const PhotosMixin = (Base) =>
           ? html`<a class="anexo-thumb pdf" href=${url} target="_blank" rel="noopener" aria-label="Abrir ${nome}">${icon("file-text")}</a>`
           : html`<button class="anexo-thumb photo-open" @click=${() => (this._photoView = file)} aria-label="Abrir a foto ${i + 1}"><img src=${url} alt="Foto ${i + 1}" width="56" height="56" loading="lazy" decoding="async" /></button>`}
         <div class="anexo-txt">
-          <span class="anexo-nome">${nome}</span>
+          <span class="anexo-nome" title=${nome}>${nome}</span>
           <span class="anexo-meta">${meta}</span>
           ${st ? html`<span class="anexo-nb ${st.estado === "erro" ? "erro" : ""}">${st.texto}</span>` : nothing}
         </div>

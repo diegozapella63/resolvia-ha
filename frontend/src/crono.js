@@ -48,7 +48,7 @@ export const CronoMixin = (Base) =>
         if (q.pronto || q.fim) return;
         // fechada antes (o Voltar), não abre outra
         if (this._sheet !== "crono" || this._cq !== q) return void this._cronoFim(q, null);
-        this._showToast("A CronologIA não abriu.");
+        this._showToast("O CronologIA não abriu.");
         this._cronoFim(q, null).then(() => this._openEdit(list, item, true));
       }, 10000);
       this._openSheet("crono", null);
@@ -63,7 +63,7 @@ export const CronoMixin = (Base) =>
       clearInterval(q.mede);
       if (this._cqOuvir) window.removeEventListener("message", this._cqOuvir);
       this._cqOuvir = null;
-      if (salvo) this._showToast(`Salvo na CronologIA: ${clip(salvo, 40)}`);
+      if (salvo) this._showToast(`Salvo no CronologIA: ${clip(salvo, 40)}`);
       return Promise.resolve(this._sheet === "crono" ? this._closeSheet() : undefined);
     }
 
@@ -113,7 +113,7 @@ export const CronoMixin = (Base) =>
     _renderCrono() {
       const q = this._cq;
       if (!q) return nothing;
-      return html`<div class="cr-espera" aria-hidden="true">${icon("hourglass")}<span>Abrindo a CronologIA…</span></div><iframe title="Editar na CronologIA" src=${q.url}></iframe>`;
+      return html`<div class="cr-espera" aria-hidden="true">${icon("hourglass")}<span>Abrindo o CronologIA…</span></div><iframe title="Editar no CronologIA" src=${q.url}></iframe>`;
     }
   };
 

@@ -48,7 +48,7 @@ describe("Avisar o que vence hoje", () => {
     assert.equal(n.title, "ResolvIA · 📅 Vence hoje");
     assert.match(n.message, /^• Trocar filtro do ar\nE 1 atrasado\.$/);
     assert.equal(n.data.tag, "resolvia-prazos-teste");
-    await assert.rejects(visita.call("resolvia/due_alert/test"), /não é uma pessoa da casa/);
+    await assert.rejects(visita.call("resolvia/due_alert/test"), /não está ligada a uma pessoa/);
   });
 
   it("on, at the time: once, to each person on their phone (not to a phone chosen in the CronologIA)", async () => {

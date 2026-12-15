@@ -77,7 +77,7 @@ async def main():
         check(await view() == "search", f"again: Buscar ({await view()})")
         for _ in range(2): await swipe(pg, H, "main .page", 110, 420, 300, 420)
         check(await view() == "home", "back to Sugestões, and it stays there")
-        await pg.locator("nav .tab", has_text="Listas").click(); await pg.wait_for_timeout(500)
+        await pg.locator("nav .tab", has_text="Catálogo").click(); await pg.wait_for_timeout(500)
         # inside a list: to the right goes back to the lists; to the left nothing
         await pg.locator(".list-card", has_text="Casa").click(); await pg.wait_for_timeout(700)
         check(await view() == "list", "a list")

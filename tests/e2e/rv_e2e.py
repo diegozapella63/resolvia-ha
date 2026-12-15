@@ -69,15 +69,22 @@ async def main():
         await pg.locator(".list-card", has_text="Casa").click(); await pg.wait_for_timeout(500)
         await pg.locator(".items .item .it-body", has_text="Passar pano").click(); await pg.wait_for_timeout(300)
         check(await pg.locator(".sheet .flabel", has_text="Repetir").count() == 1, "the item has the Repetir field")
+        # 2.163.4 (o dono: "repetir coloca acima do prazo"): o Repetir logo antes do Prazo
+        fl = [t.strip() for t in await pg.locator(".sheet .flabel").all_inner_texts()]
+        check("Repetir" in fl and "Prazo" in fl and fl.index("Repetir") == fl.index("Prazo") - 1, f"Repetir right above Prazo ({fl})")
         await pg.locator(".sheet .pick", has_text="Depois de concluir").click(); await pg.locator(".sheet .pick", has_text="Todo dia").click(); await pg.wait_for_timeout(150)
         check(await pg.locator(".sheet .pick.on", has_text="Todo dia").count() == 1 and await pg.locator(".sheet .field-hint").count() == 0, "Todo dia chosen, without the obvious hint (2.155.2)")
         await pg.screenshot(path=f"{SP}/shots/rve-repeat-sheet.png")
         await pg.locator(".sheet .btn.primary").click(); await pg.wait_for_timeout(600)
         row = pg.locator(".items .item", has_text="Passar pano")
         check(await row.locator(".tag").all_inner_texts() == ["todo dia"], "the row shows the rule")
-        rules = list(stored()["rules"].values())
+        # 2.163.4: o servidor grava o arquivo um pouco depois (numa máquina ocupada, mais de 600 ms): espera até 3 s
         uid0 = (await casa())["Passar pano na casa"]["uid"]
-        check(len(rules) == 1 and rules[0]["days"] == 1 and rules[0]["uid"] == uid0, "rule saved, bound to the item")
+        for _ in range(30):
+            rules = list(stored()["rules"].values())
+            if len(rules) == 1 and rules[0].get("uid") == uid0: break
+            await pg.wait_for_timeout(100)
+        check(len(rules) == 1 and rules[0]["days"] == 1 and rules[0]["uid"] == uid0, f"rule saved, bound to the item ({rules}, {uid0})")
 
         # complete it: the toast says when it comes back
         await row.locator(".check").click()

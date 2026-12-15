@@ -33,10 +33,37 @@ time.sleep(1.2)
 def stored(): return json.load(open(f"{DATA}/resolvia.json"))
 def arquivos(): return sorted(os.listdir(f"{DATA}/fotos")) if os.path.isdir(f"{DATA}/fotos") else []
 TAREFA = "Pagar conta de luz"
+# 2.163.4 (o dono: «em telas grandes, deixa os botoes ali na mesma linha do nome do arquivo alinhados na direita»; e
+# «em telas grandes aqui deixar os botões em 2 linhas»): a linha do anexo pela largura da lista. De 720 px, numa linha só,
+# os botões na direita; de 480 a 719 (a janela em 600 px, a lista com uns 560), os botões embaixo, dois por linha e da
+# mesma largura; abaixo de 480, embaixo, como era. As capturas vão também para o E2E_PRINTS (o _revisao/prints).
+PRINTS = os.environ.get("E2E_PRINTS", "")
+GEO = """(l) => { const r = (el) => { const b = el.getBoundingClientRect(); return {x: b.left, y: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height}; };
+  const acts = l.querySelector(':scope > .anexo-acts'); const cs = getComputedStyle(l);
+  return { lista: l.parentElement.getBoundingClientRect().width, txt: r(l.querySelector(':scope > .anexo-txt')), acts: r(acts), bts: [...acts.children].map(r),
+    dentro: l.getBoundingClientRect().right - parseFloat(cs.paddingRight) - parseFloat(cs.borderRightWidth),
+    quebra: [...acts.children].some((e) => e.offsetHeight > 48) }; }"""
+async def linha_anexo(linha, tag, faixa):
+    g = await linha.evaluate(GEO)
+    bts, L = g["bts"], g["lista"]
+    tops = sorted({round(b["y"]) for b in bts})
+    t = f"{tag}: a lista com {L:.0f} px"
+    check({"uma": L >= 720, "duas": 480 <= L < 720, "estreita": L < 480}[faixa], f"{t}: na faixa {faixa}")
+    if L >= 720:
+        check(len(tops) == 1 and g["acts"]["y"] < g["txt"]["b"] and g["acts"]["b"] > g["txt"]["y"] and abs(g["acts"]["r"] - g["dentro"]) <= 2,
+              f"{t}: os botões na linha do nome, alinhados na direita ({tops}, {g['acts']['r']:.0f}/{g['dentro']:.0f})")
+    elif L >= 480:
+        ws = [b["w"] for b in bts]
+        col2 = [b["x"] for i, b in enumerate(bts) if i % 2 == 1]
+        check(len(tops) == (len(bts) + 1) // 2 and g["acts"]["y"] >= g["txt"]["b"] - 1 and max(ws) - min(ws) <= 2 and max(col2) - min(col2) <= 2
+              and abs(ws[0] - (g["acts"]["w"] - 14) / 2) <= 2 and not g["quebra"], f"{t}: embaixo, dois por linha, da mesma largura ({tops}, {[round(x) for x in ws]})")
+    else:
+        check(g["acts"]["y"] >= g["txt"]["b"] - 1, f"{t}: os botões embaixo, como era ({g['acts']['y']:.0f}/{g['txt']['b']:.0f})")
+    return L
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
-        for w, h, scheme in ((390, 844, "dark"), (1280, 860, "light")):
+        for w, h, scheme in ((390, 844, "dark"), (1280, 860, "light"), (600, 900, "light")):
             tag = f"{w}px"
             pg = await b.new_page(viewport={"width": w, "height": h}, device_scale_factor=2 if w < 500 else 1, color_scheme=scheme, accept_downloads=True)
             pg.set_default_timeout(8000)
@@ -112,6 +139,9 @@ async def main():
             await campo.scroll_into_view_if_needed()
             await pg.screenshot(path=f"{SP}/shots/rva-editar-{tag}.png")
             await linha.screenshot(path=f"{SP}/shots/rva-linha-{tag}.png")
+            L = await linha_anexo(linha, tag, {390: "estreita", 1280: "uma", 600: "duas"}[w])
+            nome_print = f"resolvia-anexos-{560 if w == 600 else w}"
+            if PRINTS: await campo.screenshot(path=f"{PRINTS}/{nome_print}.png")
             estado({"conectado": False})
             await a.evaluate("(el) => el._loadPhotos()"); await pg.wait_for_timeout(300)
             check(await linha.locator(".anexo-acts button", has_text="Mandar ao Gemini Notebook").count() == 0, f"{tag}: desconectado, o Mandar some")
@@ -119,6 +149,11 @@ async def main():
             await linha.locator(".anexo-acts .perigo").click(); await pg.wait_for_timeout(200)
             conf = (await linha.locator(".anexo-confirma").inner_text()).replace("\n", " ")
             check(conf.startswith("Apagar conta-de-luz.pdf? Ele sai da tarefa agora."), f"{tag}: a pergunta ({conf})")
+            cf = await linha.locator(".anexo-confirma").evaluate("""(c) => { const s = c.querySelector('span'); const b = c.getBoundingClientRect();
+              return { uma: s.offsetHeight <= parseFloat(getComputedStyle(s).fontSize) * 1.8, dentro: [...c.querySelectorAll('button')].every((x) => x.getBoundingClientRect().right <= b.right + 1) }; }""")
+            check(cf["dentro"] and (cf["uma"] or L < 480), f"{tag}: a pergunta do Apagar inteira, {'numa linha, ' if L >= 480 else ''}com os botões dentro ({cf})")
+            await linha_anexo(linha, f"{tag}, com a pergunta do Apagar", {390: "estreita", 1280: "uma", 600: "duas"}[w])
+            if PRINTS: await campo.screenshot(path=f"{PRINTS}/{nome_print}-apagar.png")
             await pg.screenshot(path=f"{SP}/shots/rva-apagar-{tag}.png")
             await linha.locator(".anexo-confirma button", has_text="Cancelar").click(); await pg.wait_for_timeout(200)
             check(await sheet.locator(".anexo-confirma").count() == 0 and arquivos() == fs, f"{tag}: Cancelar deixa")

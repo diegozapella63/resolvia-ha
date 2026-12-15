@@ -31,7 +31,7 @@ async def main():
         a = pg.locator("resolvia-panel"); side = a.locator("aside.side")
         check(await side.is_visible() and not await a.locator("nav .tabs").is_visible(), "1200 px: sidebar, no bottom tabs")
         links = [t.strip() for t in await side.locator(".side-link > span:not(.side-badge)").all_inner_texts()]
-        check(links == ["Agora", "Tarefas", "Minhas listas", "Gráficos", "Relatório", "Mais"], f"the sections, Sugestões first and Buscar by it (2.50.0); Gráficos and Relatório (2.109.0); Minhas listas (2.112.0) ({links})")
+        check(links == ["Agora", "Tarefas", "Catálogo", "Gráficos", "Relatório", "Mais"], f"the sections, Sugestões first and Buscar by it (2.50.0); Gráficos and Relatório (2.109.0); Minhas listas (2.112.0) ({links})")
         badge = side.locator(".side-link", has_text="Agora").locator(".side-badge")
         check(await badge.count() == 1 and int(await badge.inner_text()) > 0, "Sugestões with the badge of late and today")
         names = [t.strip() for t in await side.locator(".side-list .sl-name").all_inner_texts()]
@@ -59,7 +59,7 @@ async def main():
         check("Comprar lâmpada" in await a.locator(".page").first.inner_text(), "the item goes to the list")
         # Adicionar item at the top right (like the InventarIA): a window in the middle
         check(await side.locator(".side-add").count() == 0, "no Adicionar on the sidebar: it is at the top right")
-        await side.locator(".side-link", has_text="Listas").click(); await pg.wait_for_timeout(600)
+        await side.locator(".side-link", has_text="Catálogo").click(); await pg.wait_for_timeout(600)
         # 2.112.0: o Adicionar é o laranja (.btn.nova); 2.149.0 (o dono: "lá em cima chamar só de adicionar")
         await a.locator(".top-acts .btn.nova").click(); await pg.wait_for_timeout(600)
         check("Novo item" in await a.locator(".sheet h3").first.inner_text(), "in Minhas listas, Adicionar opens the Novo item")
@@ -89,7 +89,16 @@ async def main():
         await a.locator(".top-acts .btn.nova").click(); await pg.wait_for_timeout(600)
         check("Nova lista" in await a.locator(".sheet h3").first.inner_text(), "Mais › Listas: Adicionar opens the Nova lista")
         await a.locator(".sheet .icon-btn[aria-label='Fechar']").first.click(); await pg.wait_for_timeout(400)
-        await side.locator(".side-link", has_text="Minhas listas").click(); await pg.wait_for_timeout(600)
+        # 2.163.4 (o dono: «na verdade em todos os apps o botão de adicionar lá do topo não pode ficar sendo renomeado, deve
+        # sempre se chamar Adicionar»): em toda tela com o botão do alto, o texto é só Adicionar; o nome começa por ele
+        nomes = {}
+        for path in ("/", "/buscar", "/minhas-listas", "/lista/todo.casa", "/listas", "/mais", "/graficos", "/relatorio", "/config", "/config/opcoes", "/sobre"):
+            await a.evaluate(f"(el) => el._go({path!r})"); await pg.wait_for_timeout(450)
+            bt = a.locator(".top-acts .btn.nova")
+            if await bt.count(): nomes[path] = [(await bt.inner_text()).strip(), await bt.get_attribute("aria-label")]
+        check(len(nomes) >= 8 and all(n[0] == "Adicionar" and n[1].startswith("Adicionar: ") for n in nomes.values()) and nomes.get("/listas", [0, 0])[1] == "Adicionar: nova lista",
+              f"1280 px: o botão do alto sempre Adicionar, em toda tela ({nomes})")
+        await side.locator(".side-link", has_text="Catálogo").click(); await pg.wait_for_timeout(600)
         await pg.screenshot(path=f"{SP}/shots/rvdk-home.png")
         # 2.125.0: Agora, like the Início of the InventarIA: the notebook page and, beside it, the summary in one column (a
         # fact a row), in the middle of the page's height

@@ -54,10 +54,10 @@ async def main():
             sw = row.locator("input[role=switch]")
             if k == 0:
                 check(await row.count() == 1 and not await sw.is_checked(), f"{tag}: Avisar o que vence hoje, off by default")
-                check("Cada pessoa recebe no celular o que vence hoje" in await row.inner_text(), f"{tag}: what it does")
+                check("Cada pessoa recebe no celular os itens das listas dela e das listas de todos." in await row.inner_text(), f"{tag}: what it does")
                 await sw.evaluate("(x) => x.click()"); await pg.wait_for_timeout(900)
                 check(app_prefs().get("due_alert") is True, f"{tag}: saved")
-                check("Cada pessoa recebe no celular o que vence hoje, das listas dela e das de todos." in await row.inner_text(), f"{tag}: the same line when on")
+                check("Cada pessoa recebe no celular os itens das listas dela e das listas de todos." in await row.inner_text(), f"{tag}: the same line when on")
             check(await sw.is_checked(), f"{tag}: on")
             check(await prazos.locator(".pick.phone").count() == 0, f"{tag}: no phones to pick")
             who = [" ".join(t.split()) for t in await prazos.locator(".due-who .dw").all_inner_texts()]

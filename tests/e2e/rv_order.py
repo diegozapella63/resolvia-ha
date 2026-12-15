@@ -47,7 +47,7 @@ async def main():
         await pg.locator(".list-card", has_text="To-do list").click(); await pg.wait_for_timeout(600)
         for t in ("Item A", "Item B", "Item C"):
             await pg.locator("resolvia-panel").evaluate("(el, t) => el._call('add_item', { item: t }, el._view().id)", t); await pg.wait_for_timeout(500)
-        await pg.locator(".tab", has_text="Listas").click(); await pg.wait_for_timeout(800)
+        await pg.locator(".tab", has_text="Catálogo").click(); await pg.wait_for_timeout(800)
         names = [t.strip() for t in await pg.locator(".list-card .lc-title").all_inner_texts()]
         pend = [int(t) if t.strip().isdigit() else 0 for t in await pg.locator(".list-card .lc-num").all_inner_texts()]
         print(list(zip(names, pend)))
@@ -62,7 +62,7 @@ async def main():
         await pg.locator(".tab", has_text="Mais").click(); await pg.wait_for_timeout(400)
         await pg.locator(".more-row", has_text="Listas").click(); await pg.wait_for_timeout(400)
         await pg.locator("input[aria-label='Mostrar Problem List']").click(); await pg.wait_for_timeout(800)
-        await pg.locator(".tab", has_text="Listas").click(); await pg.wait_for_timeout(600)
+        await pg.locator(".tab", has_text="Catálogo").click(); await pg.wait_for_timeout(600)
         total_after = await pg.evaluate("() => document.querySelector('resolvia-panel')._visible().length")
         check(total_before != total_after, f"the lists of Buscar: without the hidden list ({total_before} -> {total_after})")
         await pg.locator(".tab", has_text="Tarefas").click(); await pg.wait_for_timeout(500)
