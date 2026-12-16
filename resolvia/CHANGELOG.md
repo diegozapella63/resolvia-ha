@@ -1,5 +1,9 @@
 # Mudanças
 
+## 2.165.4
+
+- **Uso da IA**: embaixo do custo do Claude e do Gemini pelo CorrerIA, a nota diz de que mês são os preços usados na conta: «O CorrerIA estima o custo com os preços de novembro de 2026.»
+
 ## 2.165.3
 
 - **Agora › Ordem dos cartões**: cada cartão tem a chave **Mostrar**. Desligada, o cartão sai do Agora e fica na lista, apagado. Vale só para você, como a ordem.
