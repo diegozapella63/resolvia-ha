@@ -1,5 +1,9 @@
 # Mudanças
 
+## 2.165.8
+
+- **Caixas de seleção**: a mesma dos outros apps da família, que mostra a foto de cada opção quando ela tem uma.
+
 ## 2.165.7
 
 - **Ordem dos cartões**: o **Voltar à ordem de sempre** virou uma linha na cor do app, no centro, como no CronologIA e no MemorIA.
