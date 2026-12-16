@@ -1,5 +1,10 @@
 # Mudanças
 
+## 2.165.3
+
+- **Agora › Ordem dos cartões**: cada cartão tem a chave **Mostrar**. Desligada, o cartão sai do Agora e fica na lista, apagado. Vale só para você, como a ordem.
+- **Voltar à ordem de sempre** fica sempre no fim da **Ordem dos cartões**, no Agora e nos Gráficos. Na ordem de sempre, ele fica apagado.
+
 ## 2.165.2
 
 - A ordem dos **Gráficos** saiu de Configurações › Opções: agora fica no botão **Ordem dos cartões**, no fim dos Gráficos, como no fim do Agora. Nele, arraste um cartão pela alça para mudar a ordem e desligue o **Mostrar** para escondê-lo. A ordem que você já tinha escolhido continua.

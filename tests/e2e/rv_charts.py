@@ -317,7 +317,7 @@ async def main():
         check(names[:2] == ["Por lista", "Resumo"], f"dragged by the grip: Por lista on top ({names[:3]})")
         await box.locator("input[aria-label='Mostrar Idade das pendências']").uncheck(); await pg.wait_for_timeout(900)
         check(await box.locator(".nc-row.off[data-card=idades]").count() == 1, "the hidden one dimmed")
-        check(await box.locator(".now-reset").count() == 1, "an order of its own: Voltar à ordem de sempre")
+        check(await box.locator(".now-reset:enabled").count() == 1, "an order of its own: Voltar à ordem de sempre can be pressed")
         await pg.screenshot(path=f"{SP}/shots/rvg-ordem-390.png")
         # the same button as the one at the end of Agora
         await a.locator(".sheet .icon-btn[aria-label='Fechar']").click(); await pg.wait_for_timeout(500)

@@ -82,6 +82,11 @@ async def main():
         rows = [" ".join(t.split()) for t in await sheet.locator(".nc-row").all_inner_texts()]
         check(rows[0] == "Atrasados" and rows[2] == "Comece por aqui" and len(rows) in (6, 7) and not any(r.startswith("Compras") for r in rows), f"every card in the sheet, no Compras (2.106.0) ({rows})")
         check("Sem nada agora" in " ".join(rows), "the ones with nothing now say so")
+        # 2.165.3 (o dono: «também deve ter o botão voltar ao original, o mesmo do resolvia»): always there; disabled in the order of always
+        check(await sheet.locator(".now-reset:disabled").count() == 1, "Voltar à ordem de sempre there, disabled in the order of always")
+        # 2.165.3 (o dono: «No resolvia também opção de inativar um card»): the switch Mostrar on each card
+        check(await sheet.locator(".nc-row input[aria-label^='Mostrar ']").count() == len(rows) and await sheet.locator(".nc-row input[aria-label^='Mostrar ']:checked").count() == len(rows),
+              "each card with the switch Mostrar, on")
         # 2.117.0: arrastar e soltar pela alça, no lugar do Subir e do Descer
         check(await sheet.locator(".nc-row .grip").count() == len(rows) and await sheet.get_by_role("button", name="Subir Atrasados").count() == 0, "each card with the grip to drag, no Subir and Descer (2.117.0)")
         await pg.screenshot(path=f"{SP}/shots/rvag-ordem-390.png")
@@ -92,7 +97,7 @@ async def main():
         await sheet.locator(".nc-row").first.and_(sheet.locator("[data-card=start]")).wait_for()
         rows = [" ".join(t.split()).split(" Sem")[0] for t in await sheet.locator(".nc-row").all_inner_texts()]
         check(rows[:3] == ["Comece por aqui", "Atrasados", "Hoje"], f"Comece por aqui went to the top ({rows[:3]})")
-        check(await sheet.locator(".now-reset").count() == 1, "Voltar à ordem de sempre appears")
+        check(await sheet.locator(".now-reset:enabled").count() == 1, "Voltar à ordem de sempre can be pressed")
         prefs = (await ws({"type": "resolvia/prefs/get"}))["app"].get("now_order") or {}
         check(len(prefs) == 1 and list(prefs.values())[0][:2] == ["start", "late"], f"kept in the app, for this person ({prefs})")
         # the Back of the phone closes the sheet
@@ -104,9 +109,22 @@ async def main():
         check((await pg.evaluate(CARDS))[0] == "start", "the order stays after a reload")
         await a.locator(".now-order").click(); await pg.wait_for_timeout(300)
         await a.locator(".sheet .now-reset").click(); await pg.wait_for_timeout(400)
-        check(await a.locator(".sheet .now-reset").count() == 0 and "now_order" not in (await ws({"type": "resolvia/prefs/get"}))["app"], "Voltar à ordem de sempre: the order of always")
+        check(await a.locator(".sheet .now-reset:disabled").count() == 1 and "now_order" not in (await ws({"type": "resolvia/prefs/get"}))["app"], "Voltar à ordem de sempre: the order of always, the button disabled")
+        # 2.165.3: Mostrar off: the card leaves Agora, muted in the sheet, kept for this person; Voltar à ordem de sempre keeps it hidden
+        await a.locator(".sheet input[aria-label='Mostrar Atrasados']").uncheck(); await pg.wait_for_timeout(500)
+        check(await a.locator(".sheet .nc-row.off[data-card=late]").count() == 1, "the hidden card muted in the sheet")
+        hid = (await ws({"type": "resolvia/prefs/get"}))["app"].get("now_hidden") or {}
+        check(len(hid) == 1 and list(hid.values())[0] == ["late"], f"kept in the app, for this person ({hid})")
+        await pg.screenshot(path=f"{SP}/shots/rvag-ordem-mostrar-390.png")
         await a.locator(".sheet .icon-btn[aria-label=Fechar]").click(); await pg.wait_for_timeout(400)
-        check((await pg.evaluate(CARDS))[0] == "late", "Agora back in the order of always")
+        check("late" not in await pg.evaluate(CARDS), f"Atrasados off: not in Agora ({await pg.evaluate(CARDS)})")
+        await pg.reload(); await pg.wait_for_timeout(1300)
+        check("late" not in await pg.evaluate(CARDS), "still off after a reload")
+        await a.locator(".now-order").click(); await pg.wait_for_timeout(300)
+        await a.locator(".sheet input[aria-label='Mostrar Atrasados']").check(); await pg.wait_for_timeout(500)
+        check("now_hidden" not in (await ws({"type": "resolvia/prefs/get"}))["app"], "on again: nothing hidden")
+        await a.locator(".sheet .icon-btn[aria-label=Fechar]").click(); await pg.wait_for_timeout(400)
+        check((await pg.evaluate(CARDS))[0] == "late", "Agora back in the order of always, with Atrasados")
 
         # Verificar de novo at the width of the card on the phone (2.65: of the box under Usar IA, where it is)
         await a.evaluate("(el) => el._go('/config')"); await pg.wait_for_timeout(900)

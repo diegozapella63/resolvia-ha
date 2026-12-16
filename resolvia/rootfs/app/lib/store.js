@@ -91,6 +91,8 @@ const APP_FIELDS = {
   correria_on: ["boolean"],
   // Agora › Ordem dos cartões (2.60.0): {user of Home Assistant (or "" without one): [card ids]}, each person their own
   now_order: ["order", 50],
+  // 2.165.3: Agora › Ordem dos cartões › Mostrar desligado: {user (or ""): [card ids]}, the cards each person hid
+  now_hidden: ["order", 50],
 };
 
 /** Avisar o que vence hoje: a time "HH:MM" and phones notify.mobile_app_*; anything else is dropped. */

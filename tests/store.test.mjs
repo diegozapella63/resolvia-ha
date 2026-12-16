@@ -529,6 +529,11 @@ describe("Store: list and app prefs", () => {
     assert.deepEqual(store.prefs.app, {}, "nothing left: unset");
     store.setAppPrefs({ now_order: { "u-ana": ["late"] } });
     store.setAppPrefs({ now_order: null });
+    // 2.165.3: the hidden cards of Agora, the same way
+    store.setAppPrefs({ now_hidden: { "u-ana": ["late", "late", "week"], "u-beto": [], "u-caio": ["Bad Id"] } });
+    assert.deepEqual(store.prefs.app.now_hidden, { "u-ana": ["late", "week"] });
+    assert.throws(() => store.setAppPrefs({ now_hidden: ["late"] }), /now_hidden must be an object/);
+    store.setAppPrefs({ now_hidden: null });
     assert.deepEqual(store.prefs.app, {});
   });
 

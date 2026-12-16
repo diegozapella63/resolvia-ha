@@ -592,6 +592,11 @@ export const styles = css`
     width: 100%;
     margin-top: 12px;
   }
+  /* 2.165.3: na ordem de sempre, o Voltar à ordem de sempre fica apagado e sem toque */
+  .now-reset:disabled {
+    opacity: 0.45;
+    pointer-events: none;
+  }
   .mais-ic .i {
     width: 21px;
     height: 21px;

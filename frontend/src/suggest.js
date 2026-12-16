@@ -275,6 +275,20 @@ export const SuggestMixin = (Base) =>
       else delete all[this._nowKey()];
       this._saveAppPrefs({ now_order: Object.keys(all).length ? all : null });
     }
+    // 2.165.3 (o dono: «No resolvia também opção de inativar um card»): os cartões que a pessoa escondeu (app.now_hidden,
+    // como o now_order: {usuário ou "": [ids]}). Saem do Agora e ficam na Ordem dos cartões com a chave Mostrar desligada.
+    _nowHidden() {
+      const ids = (this._app("now_hidden", null) || {})[this._nowKey()];
+      return new Set(Array.isArray(ids) ? ids.filter((id) => NOW_CARDS.includes(id)) : []);
+    }
+    _showNowCard(id, on) {
+      const h = [...this._nowHidden()].filter((x) => x !== id);
+      if (!on) h.push(id);
+      const all = { ...(this._app("now_hidden", null) || {}) };
+      if (h.length) all[this._nowKey()] = h;
+      else delete all[this._nowKey()];
+      this._saveAppPrefs({ now_hidden: Object.keys(all).length ? all : null });
+    }
     /** Swaps the card with the one next to it in the list on the screen (`to`: its id; a number, how many places). */
     _moveNowCard(id, to) {
       const ids = this._nowOrder();
@@ -343,8 +357,9 @@ export const SuggestMixin = (Base) =>
     /**
      * A janela da Ordem dos cartões, a mesma no Agora (2.60.0) e nos Gráficos (2.165.2; o dono: «Tem que ficar na aba no
      * botão lá debaixo»; «Igual o que falei do resolvia»): o título, a frase, uma linha por cartão com o ícone, o nome e a
-     * alça (o _cardDragStart) e, nos Gráficos, a chave Mostrar; embaixo, com uma ordem própria, o Voltar à ordem de sempre.
-     * rows: [{ id, ic, name, sub, late, off }]; drop(id, to); reset: a função ou null; show(id, on): só com a chave.
+     * alça (o _cardDragStart) e a chave Mostrar (nos Gráficos; no Agora desde a 2.165.3); embaixo, o Voltar à ordem de sempre
+     * (2.165.3: sempre; desativado na ordem de sempre).
+     * rows: [{ id, ic, name, sub, late, off }]; drop(id, to); reset: a função ou null (desativado); show(id, on): só com a chave.
      */
     _renderOrderSheet({ note, rows, drop, reset = null, show = null }) {
       return html`
@@ -363,7 +378,8 @@ export const SuggestMixin = (Base) =>
                 : nothing}
             </li>`)}
         </ol>
-        ${reset ? html`<button class="btn outline now-reset" @click=${reset}>${icon("rotate-ccw")}Voltar à ordem de sempre</button>` : nothing}
+        ${/* 2.165.3 (o dono: «também deve ter o botão voltar ao original»): sempre no fim; na ordem de sempre, desativado */ ""}
+        <button class="btn outline now-reset" ?disabled=${!reset} @click=${() => reset && reset()}>${icon("rotate-ccw")}Voltar à ordem de sempre</button>
       `;
     }
     _renderCardsSheet() {
@@ -374,11 +390,17 @@ export const SuggestMixin = (Base) =>
       // repetition) off, its cards are not in the list; the order of each stays saved for when it is on again
       const off = (id) => (dueOff && (id === "coming" || DUE_GROUPS.some((g) => g.id === id))) || (id === "coming" && this._repeatOn && !this._repeatOn());
       const custom = ids.join() !== NOW_CARDS.join();
+      // 2.165.3: a chave Mostrar; o escondido fica apagado, sem o «Sem nada agora» (que é só dos ligados e vazios). O Voltar
+      // à ordem de sempre volta só a ordem: o escondido segue escondido até a chave o trazer
+      const hidden = this._nowHidden();
       return this._renderOrderSheet({
-        note: "A ordem do Agora, só para você.",
-        rows: ids.filter((id) => !off(id)).map((id) => ({ id, ic: CARD_INFO[id][0], name: CARD_INFO[id][1], sub: shown[id] ? "" : "Sem nada agora", late: id === "late" })),
+        note: "A ordem do Agora e quais cartões aparecem, só para você.",
+        rows: ids
+          .filter((id) => !off(id))
+          .map((id) => ({ id, ic: CARD_INFO[id][0], name: CARD_INFO[id][1], sub: hidden.has(id) || shown[id] ? "" : "Sem nada agora", late: id === "late", off: hidden.has(id) })),
         drop: (id, to) => this._dropNowCard(id, to),
         reset: custom ? () => this._saveNowOrder(null) : null,
+        show: (id, on) => this._showNowCard(id, on),
       });
     }
 
@@ -397,9 +419,10 @@ export const SuggestMixin = (Base) =>
       const done = lists.reduce((n, l) => n + l.done, 0);
       const facts = [];
       const fact = (ic, tone, label, value, right, go) => facts.push({ ic, tone, label, value, right, go });
+      const hidden = this._nowHidden(); // 2.165.3: o cartão escondido não está no Agora: o Atrasados e o Para hoje não levam a ele
       if (this._dueOn()) {
-        fact("circle-alert", late.length ? "late" : "", "Atrasados", late.length ? late[0].i.summary : "Nada atrasado", late.length ? String(late.length) : "", late.length ? () => this._toCard("late") : null);
-        fact("clock", today.length ? "today" : "", "Para hoje", today.length ? today[0].i.summary : "Nada para hoje", today.length ? String(today.length) : "", today.length ? () => this._toCard("today") : null);
+        fact("circle-alert", late.length ? "late" : "", "Atrasados", late.length ? late[0].i.summary : "Nada atrasado", late.length ? String(late.length) : "", late.length && !hidden.has("late") ? () => this._toCard("late") : null);
+        fact("clock", today.length ? "today" : "", "Para hoje", today.length ? today[0].i.summary : "Nada para hoje", today.length ? String(today.length) : "", today.length && !hidden.has("today") ? () => this._toCard("today") : null);
         fact("calendar-clock", "", "Próximo prazo", next ? next.i.summary : "Sem prazos marcados", next ? next.d.text : "", next ? () => this._go(`/lista/${next.l.id}`) : null);
       }
       fact("list-checks", "", "Mais cheia", full ? full.name : "Tudo resolvido", full ? plural(full.pending, "pendente", "pendentes") : "", full ? () => this._go(`/lista/${full.id}`) : null);
@@ -448,6 +471,7 @@ export const SuggestMixin = (Base) =>
       };
       // for Ordem dos cartões: which have something now
       this._nowShown = Object.fromEntries(NOW_CARDS.map((id) => [id, !!parts[id] && parts[id] !== nothing]));
+      const hidden = this._nowHidden(); // 2.165.3: os que a pessoa escondeu na Ordem dos cartões
       return html`
         <section class="page">
           ${this._renderPageHead("Agora", listed ? null : { text: "Nada pendente" })}
@@ -458,7 +482,9 @@ export const SuggestMixin = (Base) =>
           ${listed ? html`<div class="home-top">${this._renderHero()}<div class="home-side">${any ? html`<div class="busca-linha agora-linha">${this._renderHomeSearch()}${this._dobrarTudo(".home-resumo > .mais-head, .now-cards .panel > .mais-head", false, 1)}</div>` : this._renderHomeSearch()}${this._renderHomeFacts(this._visible())}</div></div>` : nothing}
           ${any
             ? html`${/* 2.120.0 (o dono, com o print do Agora com o Comece por aqui: "opção de abrir e fechar tudo aqui também"):
-                 já com um cartão */ ""}${listed ? nothing : this._dobrarTudo(".now-cards .panel > .mais-head", true, 1)}<div class="now-cards">${this._nowOrder().map((id) => parts[id] || nothing)}</div>
+                 já com um cartão */ ""}${listed ? nothing : this._dobrarTudo(".now-cards .panel > .mais-head", true, 1)}<div class="now-cards">${this._nowOrder()
+                  .filter((id) => !hidden.has(id))
+                  .map((id) => parts[id] || nothing)}</div>
                 <button class="add-line now-order" @click=${() => this._openSheet("cards")}>${icon("sliders-horizontal")}Ordem dos cartões</button>`
             : listed
             ? nothing

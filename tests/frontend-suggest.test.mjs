@@ -356,7 +356,9 @@ describe("suggest: the page", () => {
     assert.equal(p._sheet, "cards");
     let sheet = p._renderCardsSheet();
     let t = text(sheet);
-    assert.match(t, /^Ordem dos cartões A ordem do Agora, só para você\. Atrasados Hoje Sem nada agora Comece por aqui Amanhã Sem nada agora Próximos 7 dias Mais adiante Sem nada agora Voltam sozinhas$/);
+    assert.match(t, /^Ordem dos cartões A ordem do Agora e quais cartões aparecem, só para você\. Atrasados Hoje Sem nada agora Comece por aqui Amanhã Sem nada agora Próximos 7 dias Mais adiante Sem nada agora Voltam sozinhas Voltar à ordem de sempre$/);
+    // 2.165.3 (o dono: «também deve ter o botão voltar ao original, o mesmo do resolvia»): sempre; na ordem de sempre, desativado
+    assert.match(render(sheet).html, /<button class="btn outline now-reset" disabled/);
     // 2.117.0 (o dono: "essa opção de subir e descer é muito ruim… arrastar e soltar"): a alça em cada card, sem Subir e Descer
     assert.ok(controls(sheet).some((c) => c.aria === "Arrastar Atrasados"));
     assert.ok(!controls(sheet).some((c) => /^(Subir|Descer) /.test(c.aria || "")));
@@ -372,7 +374,56 @@ describe("suggest: the page", () => {
     sheet = p._renderCardsSheet();
     click(sheet, /Voltar à ordem de sempre/);
     assert.deepEqual(p.prefs.at(-1), { now_order: null });
-    assert.doesNotMatch(text(p._renderCardsSheet()), /Voltar à ordem de sempre/);
+    assert.match(render(p._renderCardsSheet()).html, /<button class="btn outline now-reset" disabled/);
+  });
+  it("2.165.3 (o dono: «No resolvia também opção de inativar um card»): the switch Mostrar; a card off leaves Agora, for that person only", () => {
+    const p = dated();
+    const ana = { id: "u-ana", name: "Ana" };
+    p.hass.user = ana;
+    p._repeatOn = () => true;
+    p._renderSuggest();
+    let sheet = p._renderCardsSheet();
+    let h = render(sheet).html;
+    // one switch a card, all on
+    assert.equal((h.match(/aria-label="Mostrar /g) || []).length, 7);
+    assert.match(h, /checked="true"[^>]*aria-label="Mostrar Atrasados"/);
+    fire(sheet, "Mostrar Atrasados", "change", { target: { checked: false } });
+    assert.deepEqual(p.prefs.at(-1), { now_hidden: { "u-ana": ["late"] } });
+    // Agora without it; the Atrasados of the Resumo does not lead to it (no card to go to)
+    let t = text(p._renderSuggest());
+    assert.match(t, /Mais cheia casa 4 pendentes Comece por aqui 2 .* Próximos 7 dias 1 Voltam sozinhas 1 Ordem dos cartões$/);
+    assert.doesNotMatch(t.split("Mais cheia")[1], /Atrasados/);
+    assert.match(controls(p._renderHomeFacts(p._visible()))[0].attrs, /role="group"/);
+    // in the sheet: muted and off; an empty one hidden: muted, without «Sem nada agora» (only the ones on and empty say it)
+    sheet = p._renderCardsSheet();
+    h = render(sheet).html;
+    assert.match(h, /class="row nc-row off" data-card="late"/);
+    assert.match(h, /checked="false"[^>]*aria-label="Mostrar Atrasados"/);
+    fire(sheet, "Mostrar Hoje", "change", { target: { checked: false } });
+    assert.deepEqual(p.prefs.at(-1), { now_hidden: { "u-ana": ["late", "today"] } });
+    assert.match(text(p._renderCardsSheet()), /só para você\. Atrasados Hoje Comece por aqui Amanhã Sem nada agora/);
+    // another person: nothing hidden
+    p.hass.user = { id: "u-beto", name: "Beto" };
+    assert.equal(p._nowHidden().size, 0);
+    assert.match(text(p._renderSuggest()), /Mais cheia casa 4 pendentes Atrasados 1 Comece por aqui/);
+    p.hass.user = ana;
+    // Voltar à ordem de sempre: only the order; the hidden stay hidden
+    p._dropNowCard("start", "late");
+    click(p._renderCardsSheet(), /Voltar à ordem de sempre/);
+    assert.deepEqual(p.prefs.at(-1), { now_order: null });
+    assert.deepEqual([...p._nowHidden()], ["late", "today"]);
+    // the switch brings them back; none hidden: the setting goes away (an unknown id saved is ignored)
+    fire(p._renderCardsSheet(), "Mostrar Atrasados", "change", { target: { checked: true } });
+    fire(p._renderCardsSheet(), "Mostrar Hoje", "change", { target: { checked: true } });
+    assert.deepEqual(p.prefs.at(-1), { now_hidden: null });
+    assert.match(text(p._renderSuggest()), /Mais cheia casa 4 pendentes Atrasados 1 Comece por aqui/);
+    p._app_.now_hidden = { "u-ana": ["shopping", "week"], "u-beto": ["late"] };
+    assert.deepEqual([...p._nowHidden()], ["week"]);
+    fire(p._renderCardsSheet(), "Mostrar Próximos 7 dias", "change", { target: { checked: true } });
+    assert.deepEqual(p.prefs.at(-1), { now_hidden: { "u-beto": ["late"] } }, "the others keep theirs");
+    // Controlar prazos off: its cards are not in the list, as before
+    p._app_.due_off = true;
+    assert.deepEqual(labels(p._renderCardsSheet(), "change"), ["Mostrar Comece por aqui"]);
   });
   it("2.117.0: the handle drags a card by the pointer: the others make room, and the drop saves the new place", () => {
     const p = dated();
@@ -436,14 +487,14 @@ describe("suggest: the page", () => {
     p.hass.user = { id: "u-ana", name: "Ana" };
     p._renderSuggest();
     const sheet = p._renderCardsSheet();
-    assert.equal(text(sheet), "Ordem dos cartões A ordem do Agora, só para você. Comece por aqui");
+    assert.equal(text(sheet), "Ordem dos cartões A ordem do Agora e quais cartões aparecem, só para você. Comece por aqui Voltar à ordem de sempre");
     assert.ok(!controls(sheet).some((c) => c.aria === "Arrastar Comece por aqui"), "one card alone: no handle");
     // the repetition off: no Voltam sozinhas; with the deadlines on, a move skips the hidden one
     p._app_.due_off = false;
     p._repeatOn = () => false;
     const t = text(p._renderCardsSheet());
     assert.doesNotMatch(t, /Voltam sozinhas/);
-    assert.match(t, /Mais adiante Sem nada agora$/);
+    assert.match(t, /Mais adiante Sem nada agora Voltar à ordem de sempre$/);
     p._moveNowCard("start", "late");
     assert.deepEqual(p._nowOrder().slice(0, 3), ["start", "today", "late"]);
   });
