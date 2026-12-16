@@ -358,7 +358,7 @@ describe("suggest: the page", () => {
     let t = text(sheet);
     assert.match(t, /^Ordem dos cartões A ordem do Agora e quais cartões aparecem, só para você\. Atrasados Hoje Sem nada agora Comece por aqui Amanhã Sem nada agora Próximos 7 dias Mais adiante Sem nada agora Voltam sozinhas Voltar à ordem de sempre$/);
     // 2.165.3 (o dono: «também deve ter o botão voltar ao original, o mesmo do resolvia»): sempre; na ordem de sempre, desativado
-    assert.match(render(sheet).html, /<button class="btn outline now-reset" disabled/);
+    assert.match(render(sheet).html, /<button class="now-reset" disabled/);
     // 2.117.0 (o dono: "essa opção de subir e descer é muito ruim… arrastar e soltar"): a alça em cada card, sem Subir e Descer
     assert.ok(controls(sheet).some((c) => c.aria === "Arrastar Atrasados"));
     assert.ok(!controls(sheet).some((c) => /^(Subir|Descer) /.test(c.aria || "")));
@@ -374,7 +374,7 @@ describe("suggest: the page", () => {
     sheet = p._renderCardsSheet();
     click(sheet, /Voltar à ordem de sempre/);
     assert.deepEqual(p.prefs.at(-1), { now_order: null });
-    assert.match(render(p._renderCardsSheet()).html, /<button class="btn outline now-reset" disabled/);
+    assert.match(render(p._renderCardsSheet()).html, /<button class="now-reset" disabled/);
   });
   it("2.165.3 (o dono: «No resolvia também opção de inativar um card»): the switch Mostrar; a card off leaves Agora, for that person only", () => {
     const p = dated();

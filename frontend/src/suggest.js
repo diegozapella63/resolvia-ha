@@ -379,7 +379,7 @@ export const SuggestMixin = (Base) =>
             </li>`)}
         </ol>
         ${/* 2.165.3 (o dono: «também deve ter o botão voltar ao original»): sempre no fim; na ordem de sempre, desativado */ ""}
-        <button class="btn outline now-reset" ?disabled=${!reset} @click=${() => reset && reset()}>${icon("rotate-ccw")}Voltar à ordem de sempre</button>
+        <button class="now-reset" ?disabled=${!reset} @click=${() => reset && reset()}>${icon("rotate-ccw")}Voltar à ordem de sempre</button>
       `;
     }
     _renderCardsSheet() {

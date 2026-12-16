@@ -588,9 +588,22 @@ export const styles = css`
   .now-cards .icon-btn:disabled {
     opacity: 0.3;
   }
+  /* 2.165.7 (o dono: "botão voltar a ordem de sempre do resolvia nos gráficos deixa no mesmo padrão dos outros apps"): a
+     linha na cor do app, no centro, como o .now-reset do CronologIA e do MemorIA */
   .now-reset {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
     width: 100%;
-    margin-top: 12px;
+    padding: 14px 4px 6px;
+    color: var(--rv-accent-ink);
+    font-weight: 600;
+    font-size: 14px;
+  }
+  .now-reset .i {
+    width: 18px;
+    height: 18px;
   }
   /* 2.165.3: na ordem de sempre, o Voltar à ordem de sempre fica apagado e sem toque */
   .now-reset:disabled {

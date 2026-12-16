@@ -129,7 +129,7 @@ describe("2.165.2 Gráficos › Ordem dos cartões (o botão no fim da aba, a ja
     assert.match(h, /title="Arrastar para mudar a ordem"/);
     assert.match(h, /aria-label="Mostrar Por lista"/);
     assert.ok(!/Subir|Descer/.test(h), "arrastar, sem Subir e Descer");
-    assert.match(h, /<button class="btn outline now-reset" disabled/, "2.165.3: na ordem de sempre, o Voltar desativado");
+    assert.match(h, /<button class="now-reset" disabled/, "2.165.3: na ordem de sempre, o Voltar desativado");
   });
   it("sem o Controlar prazos: sem as Atrasadas ao longo do tempo e o Por prazo", () => {
     assert.deepEqual(rows(new Panel(LISTS(), { due_off: true, ext_off: true })), ["resumo", "semanas", "idades", "listas", "pessoas", "repetidas"]);
