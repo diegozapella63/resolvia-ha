@@ -1,5 +1,9 @@
 # Mudanças
 
+## 2.165.6
+
+- **Uso da IA**: os quadros de Hoje, 7 dias e Este mês ganharam a borda, as barras dos dias ficam cinza e o dia escolhido na cor do app, como no InventarIA e no GerencIA. O título do custo ficou só **Custo pelo CorrerIA**.
+
 ## 2.165.5
 
 - **Anexos da tarefa**: o **Cancelar** do Apagar, o **Usar** das sugestões da IA e o **Fechar** delas ganharam o ícone, como os outros botões.
