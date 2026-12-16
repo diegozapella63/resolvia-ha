@@ -107,6 +107,9 @@ async def main():
             check("Item: Pagar a conta de luz do Banco Sol" in sug and "Prazo: 10/01/2027" in sug and not any(x in sug for x in ("356938035643809", "123.456", "AB1234", "IMEI", "CPF")), f"{tag}: as sugestões, sem o IMEI, o CPF e a série ({sug})")
             check((await sheet.locator("textarea").first.input_value()) == TAREFA, f"{tag}: nada mudou sozinho")
             await pg.screenshot(path=f"{SP}/shots/rva-sugestoes-{tag}.png")
+            # 2.165.5 (o dono: «nao temos algum padrão que todos os botões tem que ter icones?»): o Usar e o Fechar com o ícone
+            sem = await linha.locator(".anexo-sug button").evaluate_all("(bs) => bs.filter(b => !b.querySelector('svg')).map(b => b.textContent.trim())")
+            check(sem == [], f"{tag}: os botões das sugestões com o ícone ({sem})")
             await linha.locator("button[aria-label='Usar o item sugerido']").click(); await pg.wait_for_timeout(200)
             await linha.locator("button[aria-label='Usar o prazo sugerido']").click(); await pg.wait_for_timeout(200)
             f = await a.evaluate("(el) => [el._form.summary, el._form.date, el._form.anexoSug]")
@@ -149,6 +152,8 @@ async def main():
             await linha.locator(".anexo-acts .perigo").click(); await pg.wait_for_timeout(200)
             conf = (await linha.locator(".anexo-confirma").inner_text()).replace("\n", " ")
             check(conf.startswith("Apagar conta-de-luz.pdf? O anexo sai da tarefa agora."), f"{tag}: a pergunta ({conf})")
+            sem = await linha.locator(".anexo-confirma button").evaluate_all("(bs) => bs.filter(b => !b.querySelector('svg')).map(b => b.textContent.trim())")
+            check(sem == [], f"{tag}: o Cancelar e o Apagar com o ícone ({sem})")
             cf = await linha.locator(".anexo-confirma").evaluate("""(c) => { const s = c.querySelector('span'); const b = c.getBoundingClientRect();
               return { uma: s.offsetHeight <= parseFloat(getComputedStyle(s).fontSize) * 1.8, dentro: [...c.querySelectorAll('button')].every((x) => x.getBoundingClientRect().right <= b.right + 1) }; }""")
             check(cf["dentro"] and (cf["uma"] or L < 480), f"{tag}: a pergunta do Apagar inteira, {'numa linha, ' if L >= 480 else ''}com os botões dentro ({cf})")

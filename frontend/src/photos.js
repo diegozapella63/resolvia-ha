@@ -297,16 +297,16 @@ export const PhotosMixin = (Base) =>
         ${f.anexoApagar === file
           ? html`<div class="anexo-confirma" role="alert">
               <span>Apagar ${nome}? ${saved ? "O anexo sai da tarefa agora." : "O anexo ainda não foi salvo."}</span>
-              <button class="btn outline sm" @click=${() => this._setForm({ anexoApagar: null })}>Cancelar</button>
+              <button class="btn outline sm" @click=${() => this._setForm({ anexoApagar: null })}>${icon("x")}Cancelar</button>
               <button class="btn danger sm" @click=${() => this._apagarAnexo(file)}>${icon("trash")}Apagar</button>
             </div>`
           : nothing}
         ${sug
           ? html`<div class="anexo-sug">
               <span class="anexo-sug-t">${icon("sparkles")}Sugestões da IA</span>
-              ${sug.titulo ? html`<div class="anexo-sug-l"><span>Item: <b>${sug.titulo}</b></span><button class="btn outline sm" @click=${() => this._usarSugestao("titulo")} aria-label="Usar o item sugerido">Usar</button></div>` : nothing}
-              ${sug.prazo ? html`<div class="anexo-sug-l"><span>Prazo: <b>${dataBR(sug.prazo)}</b></span><button class="btn outline sm" @click=${() => this._usarSugestao("prazo")} aria-label="Usar o prazo sugerido">Usar</button></div>` : nothing}
-              <button class="text-btn" @click=${() => this._setForm({ anexoSug: null })}>Fechar</button>
+              ${sug.titulo ? html`<div class="anexo-sug-l"><span>Item: <b>${sug.titulo}</b></span><button class="btn outline sm" @click=${() => this._usarSugestao("titulo")} aria-label="Usar o item sugerido">${icon("check")}Usar</button></div>` : nothing}
+              ${sug.prazo ? html`<div class="anexo-sug-l"><span>Prazo: <b>${dataBR(sug.prazo)}</b></span><button class="btn outline sm" @click=${() => this._usarSugestao("prazo")} aria-label="Usar o prazo sugerido">${icon("check")}Usar</button></div>` : nothing}
+              <button class="text-btn" @click=${() => this._setForm({ anexoSug: null })}>${icon("x")}Fechar</button>
             </div>`
           : nothing}
       </div>`;

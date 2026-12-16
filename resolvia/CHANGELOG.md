@@ -1,5 +1,9 @@
 # Mudanças
 
+## 2.165.5
+
+- **Anexos da tarefa**: o **Cancelar** do Apagar, o **Usar** das sugestões da IA e o **Fechar** delas ganharam o ícone, como os outros botões.
+
 ## 2.165.4
 
 - **Uso da IA**: embaixo do custo do Claude e do Gemini pelo CorrerIA, a nota diz de que mês são os preços usados na conta: «O CorrerIA estima o custo com os preços de novembro de 2026.»
