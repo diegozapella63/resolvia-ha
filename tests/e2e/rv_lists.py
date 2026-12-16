@@ -134,8 +134,8 @@ async def main():
         txt = await pg.locator(".page").inner_text()
         check("Lista não encontrada" in txt and "removida ou renomeada" in txt, "removed while open: 'Lista não encontrada'")
         await pg.screenshot(path=f"{SP}/shots/rvl-removida.png")
-        await pg.locator(".page .btn", has_text="Voltar para o início").click(); await pg.wait_for_timeout(500)
-        check(await pg.locator(".page-title").inner_text() == "Agora", "Voltar para o início: the start (Sugestões, 2.48.0)")
+        await pg.locator(".page .btn", has_text="Voltar ao Agora").click(); await pg.wait_for_timeout(500)
+        check(await pg.locator(".page-title").inner_text() == "Agora", "Voltar ao Agora: the start (Sugestões, 2.48.0)")
         await pg.locator("nav .tab", has_text="Catálogo").click(); await pg.wait_for_timeout(500)
         check(await pg.locator(".page-title").inner_text() == "Catálogo" and "Viagem" not in await cards(), "and Listas without it")
 

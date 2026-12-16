@@ -54,7 +54,7 @@ describe("Falar with Usar IA off (2.160.0)", () => {
     await set({ ai_off: true });
     const res = await fetch(`${stack.appUrl}/api/voice`, { method: "POST", body: Buffer.alloc(32000) });
     assert.equal(res.status, 409);
-    assert.deepEqual(await res.json(), { error: "A IA está desligada em Mais › Configurações › Integrações", code: "ai_off" });
+    assert.deepEqual(await res.json(), { error: "A IA está desligada. Ligue em Mais › Configurações › Integrações › Usar IA.", code: "ai_off" });
     assert.equal(stack.fake.count(/stt|speech/i), 0);
     await set({ ai_off: null });
   });

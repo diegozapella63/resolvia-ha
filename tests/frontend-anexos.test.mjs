@@ -65,7 +65,7 @@ describe("anexos: Apagar, confirmed", () => {
     const p = painel({ "resolvia/photos/set": (m) => ({ photos: { [m.entity_id]: { "pagar a luz": m.photos } }, info: {}, notebook: { conectado: false, anexos: {} } }) });
     click(row(p, P), "Apagar o anexo 1");
     assert.equal(p._form.anexoApagar, P);
-    assert.match(text(row(p, P)), /Apagar conta-de-luz\.pdf\? Ele sai da tarefa agora\. Cancelar Apagar$/);
+    assert.match(text(row(p, P)), /Apagar conta-de-luz\.pdf\? O anexo sai da tarefa agora\. Cancelar Apagar$/);
     click(row(p, P), "Cancelar");
     assert.equal(p._form.anexoApagar, null);
     p._form.anexoApagar = P;
@@ -81,7 +81,7 @@ describe("anexos: Apagar, confirmed", () => {
   it("one not saved yet goes from the server now; one only of this screen, nothing to ask; a refusal is left to the sweep", async () => {
     const p = painel({ "resolvia/anexos/apagar": null });
     p._form.anexoApagar = J;
-    assert.match(text(row(p, J)), /Ele ainda não foi salvo/);
+    assert.match(text(row(p, J)), /O anexo ainda não foi salvo/);
     await p._apagarAnexo(J);
     assert.deepEqual(p.hass.calls.pop(), { type: "resolvia/anexos/apagar", file: J });
     assert.deepEqual(p._form.photos, [P]);
@@ -123,9 +123,9 @@ describe("anexos: Ler com a IA", () => {
     await p._lerAnexo(P);
     assert.deepEqual([p._form.anexoSug, p._form.anexoLendo], [null, null]);
     assert.deepEqual(p.toasts, ["A IA não achou o nome nem o prazo nesse anexo"]);
-    const q = painel({ "resolvia/anexos/ler": new Error("A IA está desligada em Mais › Configurações › Integrações") });
+    const q = painel({ "resolvia/anexos/ler": new Error("A IA está desligada. Ligue em Mais › Configurações › Integrações › Usar IA.") });
     await q._lerAnexo(P);
-    assert.deepEqual([q.toasts, q._form.anexoLendo], [["A IA está desligada em Mais › Configurações › Integrações"], null]);
+    assert.deepEqual([q.toasts, q._form.anexoLendo], [["A IA está desligada. Ligue em Mais › Configurações › Integrações › Usar IA."], null]);
     const r = painel({ "resolvia/anexos/ler": new Error("") });
     await r._lerAnexo(P);
     assert.deepEqual(r.toasts, ["A IA não conseguiu ler o anexo"]);

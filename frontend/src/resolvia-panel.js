@@ -1893,7 +1893,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
         </button>
         <div class="voice-state">${on ? html`<b>Ouvindo…</b> <span class="voice-time">${mm}:${ss}</span>` : f.rec === "starting" ? "Abrindo o microfone…" : "Toque no microfone e fale"}</div>
         <p class="voice-hint">${on ? "Toque de novo quando terminar." : html`Por exemplo: <i>“Comprar pilhas, trocar a lâmpada da sala e ligar para o encanador”</i>.`}</p>
-        ${target ? html`<p class="voice-hint">Vai para <b>${target.name}</b> (dá para trocar na revisão).</p>` : nothing}
+        ${target ? html`<p class="voice-hint">Vai para <b>${target.name}</b>. Você troca a lista na revisão.</p>` : nothing}
       </div>
       ${f.error ? html`<div class="imp-error">${icon("circle-alert")}<span>${f.error}</span></div>` : nothing}
       <div class="sheet-actions">
@@ -3020,7 +3020,6 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
           ? html`<div class="hero-big">${pending}<small>${pending === 1 ? "pendente" : "pendentes"}</small></div>
               <div class="hero-sub">${subBits.join(" · ")}</div>`
           : html`<div class="hero-big">Tudo<small>resolvido</small></div>
-              <div class="hero-sub">Nenhum item pendente. Aproveita.</div>
               <div class="stamp">RESOLVIDO</div>`}
         <div class="hero-fold"></div>
       </div>
@@ -3191,10 +3190,10 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
           <div class="empty">
             <div class="em-icon">${icon("circle-alert")}</div>
             <h3>Lista não encontrada</h3>
-            <p>Ela pode ter sido removida ou renomeada no Home Assistant.</p>
+            <p>A lista pode ter sido removida ou renomeada no Home Assistant.</p>
           </div>
         </div>
-        <button class="btn outline" style="width:100%" @click=${() => this._go("", true)}>${icon("house")}Voltar para o início</button>
+        <button class="btn outline" style="width:100%" @click=${() => this._go("", true)}>${icon("house")}Voltar ao Agora</button>
       </section>`;
     }
     const canCreate = has(l.features, F.CREATE) && !l.unavailable;
@@ -3256,8 +3255,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
                   <div class="empty">
                     ${total
                       ? html`<div class="big-stamp">RESOLVIDO</div>
-                          <h3>Nada pendente</h3>
-                          <p>Tudo nesta lista foi feito.</p>`
+                          <h3>Nada pendente</h3>`
                       : html`<div class="em-icon">${icon(l.icon)}</div>
                           <h3>Lista vazia</h3>
                           <p>${canCreate ? "Toque em Adicionar para pôr o primeiro item." :"Esta lista não aceita itens novos por aqui."}</p>`}
@@ -3275,7 +3273,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
             `
           : nothing}
         ${!canUpdate && items && items.length
-          ? html`<p class="foot">Esta lista é só leitura: a integração dela não permite editar itens.</p>`
+          ? html`<p class="foot">Esta lista é só leitura: o Home Assistant não deixa editar os itens dela.</p>`
           : nothing}
       </section>
     `;
@@ -4476,7 +4474,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
               <div class="row switch-row">
                 <div class="grow">
                   <div class="label">${icon("repeat", "lbl-ic")}Repetir tarefas</div>
-                  <div class="hint" style="white-space:normal">O item volta sozinho depois de feito: N dias depois, em dias da semana ou num dia do mês.</div>
+                  <div class="hint" style="white-space:normal">Depois de feito, o item volta sozinho: alguns dias depois, em dias da semana ou num dia do mês.</div>
                 </div>
                 <label class="switch"><input type="checkbox" switch role="switch" .checked=${on} @change=${(e) => this._toggleRepeat(e)} aria-label="Repetir tarefas" /><span class="track"></span></label>
               </div>
@@ -4519,7 +4517,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
     const n = this._rules.length;
     this._openSheet("confirm", {
       title: turnOff ? "Desligar a repetição?" : "Apagar as repetições?",
-      text: `${plural(n, "tarefa se repete", "tarefas se repetem")}. ${turnOff ? "Ao desligar, essas repetições são apagadas" : "Elas serão apagadas"}: os itens continuam nas listas, mas não voltam mais sozinhos depois de concluídos.`,
+      text: `${plural(n, "tarefa se repete", "tarefas se repetem")}. ${turnOff ? "Ao desligar, o app apaga as repetições" : "O app apaga as repetições"}. Os itens continuam nas listas, mas não voltam mais sozinhos depois de concluídos.`,
       label: turnOff ? `Apagar e desligar` : `Apagar ${plural(n, "repetição", "repetições")}`,
       run: async () => {
         this._closeSheet();
@@ -4559,7 +4557,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
             ${sw(this._app("show_done", false), "Mostrar os concluídos", (e) => this._saveAppPrefs({ show_done: e.target.checked }))}
           </div>
           <div class="row">
-            <div class="grow"><div class="label">${icon("notebook-pen", "lbl-ic")}Notas</div><div class="hint" style="white-space:normal">Um campo de notas em cada item.</div></div>
+            <div class="grow"><div class="label">${icon("notebook-pen", "lbl-ic")}Notas</div><div class="hint" style="white-space:normal">Cada item ganha um campo de notas.</div></div>
             ${sw(this._notesOn(), "Notas", (e) => this._saveAppPrefs({ notes_off: e.target.checked ? null : true }))}
           </div>
           <div class="row">
@@ -4698,9 +4696,9 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
   async _testDueAlert() {
     try {
       const res = await this.hass.callWS({ type: "resolvia/due_alert/test" });
-      this._showToast(res && res.today ? "Aviso enviado para o seu celular. Toque nele para abrir Agora." : "Aviso enviado para o seu celular (nada vence hoje).");
+      this._showToast(res && res.today ? "Aviso enviado para o seu celular. Toque no aviso para abrir o Agora." : "Aviso enviado para o seu celular (nada vence hoje).");
     } catch (err) {
-      this._showToast(`Não foi: ${err.message}`);
+      this._showToast(`Não consegui enviar o aviso: ${err.message}`);
     }
   }
 
@@ -4738,11 +4736,11 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
       ${on
         ? html`<div class="sub-op"><div class="sub-box sensor-list">
             ${[
-              ["sensor.resolvia_atrasados", `tarefas atrasadas, com cada uma nos atributos${this._app("owners_on", false) === true ? " e quantas de cada pessoa" : ""}`],
-              ["sensor.resolvia_vence_hoje", "o que vence hoje, com o horário"],
-              ["sensor.resolvia_paradas", "tarefas paradas há mais de 30 dias, da mais velha"],
-              ["binary_sensor.resolvia_compras", "ligado com algo para comprar, com os itens"],
-              ...(this._aiOn() ? [["sensor.resolvia_ia_hoje", "pedidos à IA hoje, com erros, limite e tokens estimados"]] : []),
+              ["sensor.resolvia_atrasados", "tarefas atrasadas"],
+              ["sensor.resolvia_vence_hoje", "o que vence hoje"],
+              ["sensor.resolvia_paradas", "tarefas paradas há mais de 30 dias"],
+              ["binary_sensor.resolvia_compras", "ligado com algo para comprar"],
+              ...(this._aiOn() ? [["sensor.resolvia_ia_hoje", "pedidos à IA hoje"]] : []),
             ].map(([id, what]) => html`<div class="sensor-row"><code>${id}</code><span>${what}</span></div>`)}
           </div></div>`
         : nothing}

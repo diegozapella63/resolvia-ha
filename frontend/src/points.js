@@ -218,7 +218,7 @@ export const PointsMixin = (Base) =>
           : {
               tone: "ok",
               title: `Conectado ao placar do CronologIA ${pl.versao}`.trim(),
-              text: `${pl.participantes.join(" × ")} · fecha ${PERIOD[pl.periodo] || "toda semana"}. ${pl.eu ? `Neste usuário, os pontos vão para ${pl.eu}.` : "Este usuário do Home Assistant não está no placar: ao concluir, o app pergunta quem fez."}`,
+              text: `${pl.participantes.join(" × ")} · fecha ${PERIOD[pl.periodo] || "toda semana"}. ${pl.eu ? `Para você, os pontos vão para ${pl.eu}.` : "Você não está no placar: ao concluir, o app pergunta quem fez."}`,
             };
       return html`<div class="panel" id="recompensas">
         ${this._secHead("trophy", "CronologIA", "Os pontos de quem conclui vão para as Recompensas do CronologIA.")}

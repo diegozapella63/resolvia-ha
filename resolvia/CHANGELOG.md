@@ -1,5 +1,17 @@
 # Mudanças
 
+## 2.164.1
+
+- Textos revistos para serem mais curtos e diretos:
+  - Nos Sensores, a lista diz só o que cada sensor conta.
+  - Os erros da IA dizem onde ligar ou configurar.
+  - O teste do aviso de prazos diz o que não deu certo.
+  - Os textos do anexo, da repetição e dos pontos dizem de quem falam.
+  - No Sobre, o CorrerIA fala da Conversa.
+- Nos Gráficos, os números do Resumo ficam sem a linha que repetia o título.
+- «Tudo resolvido» e «Nada pendente» ficam sem a frase de baixo, que repetia o título.
+- Lista não encontrada: o botão agora diz **Voltar ao Agora**.
+
 ## 2.164.0
 
 - **Sensores no Home Assistant**: um sensor novo, **ResolvIA: paradas**, com as tarefas que estão na lista há mais de 30 dias, da mais velha para a mais nova.

@@ -355,7 +355,7 @@ export const SuggestMixin = (Base) =>
           <h3 class="display">${icon("grip-vertical", "sh-ic")}Ordem dos cards</h3>
           <button class="icon-btn" tabindex="-1" @click=${() => this._fechar()} aria-label="Fechar">${icon("x")}</button>
         </div>
-        <p class="sheet-note top">A ordem da Agora, só para você.</p>
+        <p class="sheet-note top">A ordem do Agora, só para você.</p>
         <ol class="now-cards">
           ${vis.map((id) => {
             const [ic, name] = CARD_INFO[id];

@@ -217,12 +217,12 @@ export const ChartsMixin = (Base) =>
         },
         ...(this._dueOn()
           ? [
-              { ic: "triangle-alert", n: parte("late"), t: parte("late") === 1 ? "Atrasada" : "Atrasadas", sub: "Passaram do prazo", cls: parte("late") ? "late" : "" },
-              { ic: "calendar-clock", n: parte("today"), t: "Para hoje", sub: "Vencem hoje" },
+              { ic: "triangle-alert", n: parte("late"), t: parte("late") === 1 ? "Atrasada" : "Atrasadas", cls: parte("late") ? "late" : "" },
+              { ic: "calendar-clock", n: parte("today"), t: "Para hoje" },
             ]
           : [
-              { ic: "layout-list", n: listas, t: listas === 1 ? "Lista" : "Listas", sub: "Na tela" },
-              ...(s.ext ? [{ ic: "hard-hat", n: s.ext.ext, t: "Serviço externo", sub: "Quem é de fora" }] : []),
+              { ic: "layout-list", n: listas, t: listas === 1 ? "Lista" : "Listas" },
+              ...(s.ext ? [{ ic: "hard-hat", n: s.ext.ext, t: "Serviço externo" }] : []),
             ]),
       ];
       return html`<div class="panel g-panel g-full" id="g-resumo">
@@ -517,7 +517,6 @@ export const ChartsMixin = (Base) =>
                 <div class="empty">
                   <div class="em-icon">${icon("chart-bar")}</div>
                   <h3>Tudo resolvido</h3>
-                  <p>Nenhum item pendente nas listas.</p>
                 </div>
               </div>
               ${h ? html`<div class="g-grid">${tendencia} ${quem}</div>` : nothing}`}

@@ -148,7 +148,7 @@ async def main():
             # Apagar: pergunta antes; Cancelar deixa; Apagar tira da tarefa e o arquivo sai
             await linha.locator(".anexo-acts .perigo").click(); await pg.wait_for_timeout(200)
             conf = (await linha.locator(".anexo-confirma").inner_text()).replace("\n", " ")
-            check(conf.startswith("Apagar conta-de-luz.pdf? Ele sai da tarefa agora."), f"{tag}: a pergunta ({conf})")
+            check(conf.startswith("Apagar conta-de-luz.pdf? O anexo sai da tarefa agora."), f"{tag}: a pergunta ({conf})")
             cf = await linha.locator(".anexo-confirma").evaluate("""(c) => { const s = c.querySelector('span'); const b = c.getBoundingClientRect();
               return { uma: s.offsetHeight <= parseFloat(getComputedStyle(s).fontSize) * 1.8, dentro: [...c.querySelectorAll('button')].every((x) => x.getBoundingClientRect().right <= b.right + 1) }; }""")
             check(cf["dentro"] and (cf["uma"] or L < 480), f"{tag}: a pergunta do Apagar inteira, {'numa linha, ' if L >= 480 else ''}com os botões dentro ({cf})")

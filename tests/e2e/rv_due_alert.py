@@ -111,7 +111,7 @@ async def main():
                 got = notes()[n0:]
                 check([n["service"] for n in got] == ["mobile_app_pixel_8"] and "Trocar filtro do ar" in got[0]["message"], f"{tag}: Testar: what is due today, on my phone ({[(n['service'], n['message']) for n in got]})")
                 toast = await a.locator(".toast").inner_text() if await a.locator(".toast").count() else ""
-                check(toast.startswith("Aviso enviado para o seu celular.") and "Toque nele para abrir Agora" in toast and "Pixel" not in toast, f"{tag}: the toast, no device name ({toast})")
+                check(toast.startswith("Aviso enviado para o seu celular.") and "Toque no aviso para abrir o Agora" in toast and "Pixel" not in toast, f"{tag}: the toast, no device name ({toast})")
                 # 2.54.0: Quem recebe chooses: a tap takes Beto out (saved), another brings him back (everyone again)
                 await prazos.locator(".due-who .dw", has_text="Beto").click(); await pg.wait_for_timeout(700)
                 check(app_prefs().get("due_alert_people") == ["person.ana"] and await prazos.locator(".due-who .dw.on").all_inner_texts() == ["Ana"], f"{tag}: Beto out of Quem recebe ({app_prefs().get('due_alert_people')})")

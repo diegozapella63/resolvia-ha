@@ -1041,13 +1041,13 @@ class Session {
         return this.result(id, { ages: ages.all(), ai: lastSuggest, busy: !!suggestRun });
 
       case "resolvia/ai/suggest": {
-        if (store.prefs.app.ai_off) return this.error(id, "ai_off", "A IA está desligada em Mais › Configurações › Integrações");
+        if (store.prefs.app.ai_off) return this.error(id, "ai_off", "A IA está desligada. Ligue em Mais › Configurações › Integrações › Usar IA.");
         return this.result(id, await runSuggest(msg.items));
       }
 
       // Conversa (the chat beside the microphone): one turn -> {reply, actions, provider}
       case "resolvia/ai/chat": {
-        if (store.prefs.app.ai_off) return this.error(id, "ai_off", "A IA está desligada em Mais › Configurações › Integrações");
+        if (store.prefs.app.ai_off) return this.error(id, "ai_off", "A IA está desligada. Ligue em Mais › Configurações › Integrações › Usar IA.");
         return this.result(id, await ai.chat({ messages: msg.messages, context: msg.context }));
       }
 
@@ -1177,7 +1177,7 @@ class Session {
 
       // 2.161.0: Ler com a IA um anexo guardado: sugestões do nome e do prazo, que a pessoa confirma uma por uma
       case "resolvia/anexos/ler": {
-        if (store.prefs.app.ai_off) return this.error(id, "ai_off", "A IA está desligada em Mais › Configurações › Integrações");
+        if (store.prefs.app.ai_off) return this.error(id, "ai_off", "A IA está desligada. Ligue em Mais › Configurações › Integrações › Usar IA.");
         const file = String(msg.file || "");
         let data;
         try {
@@ -1492,7 +1492,7 @@ function handleExtract(req, res) {
     } catch (e) {
       return sendJson(res, 400, { error: "JSON inválido" });
     }
-    if (store.prefs.app.ai_off) return sendJson(res, 409, { error: "A IA está desligada em Mais › Configurações › Integrações", code: "ai_off" });
+    if (store.prefs.app.ai_off) return sendJson(res, 409, { error: "A IA está desligada. Ligue em Mais › Configurações › Integrações › Usar IA.", code: "ai_off" });
     const started = Date.now();
     try {
       const rooms = roomsOn() ? inventario.state.comodos.map((c) => ({ id: c.id, name: c.nome })) : [];
@@ -1537,7 +1537,7 @@ function handleChat(req, res) {
     } catch (e) {
       return sendJson(res, 400, { error: "JSON inválido" });
     }
-    if (store.prefs.app.ai_off) return sendJson(res, 409, { error: "A IA está desligada em Mais › Configurações › Integrações", code: "ai_off" });
+    if (store.prefs.app.ai_off) return sendJson(res, 409, { error: "A IA está desligada. Ligue em Mais › Configurações › Integrações › Usar IA.", code: "ai_off" });
     try {
       sendJson(res, 200, await ai.chat({ messages: body.messages, context: body.context }, new Date(), body.files));
     } catch (err) {
@@ -1620,7 +1620,7 @@ async function handleVoice(req, res) {
   // 2.160.0: com o Usar IA desligado, o áudio não vai a lugar nenhum (o mesmo 409 do MemorIA)
   if (store.prefs.app.ai_off) {
     req.resume();
-    return sendJson(res, 409, { error: "A IA está desligada em Mais › Configurações › Integrações", code: "ai_off" });
+    return sendJson(res, 409, { error: "A IA está desligada. Ligue em Mais › Configurações › Integrações › Usar IA.", code: "ai_off" });
   }
   const started = Date.now();
   try {

@@ -296,7 +296,7 @@ export const PhotosMixin = (Base) =>
         </div>
         ${f.anexoApagar === file
           ? html`<div class="anexo-confirma" role="alert">
-              <span>Apagar ${nome}? ${saved ? "Ele sai da tarefa agora." : "Ele ainda não foi salvo."}</span>
+              <span>Apagar ${nome}? ${saved ? "O anexo sai da tarefa agora." : "O anexo ainda não foi salvo."}</span>
               <button class="btn outline sm" @click=${() => this._setForm({ anexoApagar: null })}>Cancelar</button>
               <button class="btn danger sm" @click=${() => this._apagarAnexo(file)}>${icon("trash")}Apagar</button>
             </div>`

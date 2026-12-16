@@ -356,7 +356,7 @@ describe("suggest: the page", () => {
     assert.equal(p._sheet, "cards");
     let sheet = p._renderCardsSheet();
     let t = text(sheet);
-    assert.match(t, /^Ordem dos cards A ordem da Agora, só para você\. Atrasados Hoje Sem nada agora Comece por aqui Amanhã Sem nada agora Próximos 7 dias Mais adiante Sem nada agora Voltam sozinhas$/);
+    assert.match(t, /^Ordem dos cards A ordem do Agora, só para você\. Atrasados Hoje Sem nada agora Comece por aqui Amanhã Sem nada agora Próximos 7 dias Mais adiante Sem nada agora Voltam sozinhas$/);
     // 2.117.0 (o dono: "essa opção de subir e descer é muito ruim… arrastar e soltar"): a alça em cada card, sem Subir e Descer
     assert.ok(controls(sheet).some((c) => c.aria === "Arrastar Atrasados"));
     assert.ok(!controls(sheet).some((c) => /^(Subir|Descer) /.test(c.aria || "")));
@@ -436,7 +436,7 @@ describe("suggest: the page", () => {
     p.hass.user = { id: "u-ana", name: "Ana" };
     p._renderSuggest();
     const sheet = p._renderCardsSheet();
-    assert.equal(text(sheet), "Ordem dos cards A ordem da Agora, só para você. Comece por aqui");
+    assert.equal(text(sheet), "Ordem dos cards A ordem do Agora, só para você. Comece por aqui");
     assert.ok(!controls(sheet).some((c) => c.aria === "Arrastar Comece por aqui"), "one card alone: no handle");
     // the repetition off: no Voltam sozinhas; with the deadlines on, a move skips the hidden one
     p._app_.due_off = false;

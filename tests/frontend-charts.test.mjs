@@ -252,7 +252,7 @@ describe("charts: the screen", () => {
     const p = new Panel(LISTS(), { rooms: ROOMS_STATE() });
     const t = text(p._renderCharts());
     // 2.159.0: as Concluídas dos últimos 7 dias, do histórico (antes de ele chegar, «–»)
-    assert.match(t, /‹ Mais Resumo 6 Pendentes em 2 listas – Concluídas em 7 dias 1 Atrasada Passaram do prazo 1 Para hoje Vencem hoje Por lista/);
+    assert.match(t, /‹ Mais Resumo 6 Pendentes em 2 listas – Concluídas em 7 dias 1 Atrasada 1 Para hoje Por lista/);
     const h = render(p._renderCharts()).html;
     assert.match(h, /<div class="panel g-panel g-full" id="g-resumo">/);
     assert.match(h, /<div class="g-kpis" style="--k:4">/);
@@ -261,9 +261,9 @@ describe("charts: the screen", () => {
     assert.equal((h.match(/<span class="g-kpi-ic">/g) || []).length, 4, "um ícone em cada cartão");
     assert.doesNotMatch(h, /g-kpi-anel|com-anel/, "2.159.0: as Concluídas não são mais «X de Y» (as marcadas que ainda estavam na lista)");
     const q = new Panel(LISTS(), { due: false, ext: { "todo.casa": { "consertar a pia": true } } });
-    assert.match(text(q._renderCharts()), /Resumo 6 Pendentes em 2 listas – Concluídas em 7 dias 2 Listas Na tela 1 Serviço externo Quem é de fora Por lista/, "without deadlines: the lists and who is from outside");
+    assert.match(text(q._renderCharts()), /Resumo 6 Pendentes em 2 listas – Concluídas em 7 dias 2 Listas 1 Serviço externo Por lista/, "without deadlines: the lists and who is from outside");
     const r = new Panel([list("todo.casa", [item("a")])], { due: false });
-    assert.match(text(r._renderCharts()), /Resumo 1 Pendente em 1 lista – Concluídas em 7 dias 1 Lista Na tela Por lista/);
+    assert.match(text(r._renderCharts()), /Resumo 1 Pendente em 1 lista – Concluídas em 7 dias 1 Lista Por lista/);
     assert.match(render(r._renderCharts()).html, /--k:3/);
     assert.match(chartStyles, /\.g-grid > \.g-panel\.g-full \{ grid-column: 1 \/ -1; \}/);
     assert.match(chartStyles, /\.g-kpis \{ grid-template-columns: repeat\(var\(--k, 4\), minmax\(0, 1fr\)\); \}/);
@@ -271,7 +271,7 @@ describe("charts: the screen", () => {
 
   it("nothing pending: Tudo resolvido", () => {
     const p = new Panel([list("todo.casa", [done("a")]), list("todo.oculta", [item("b")], { hidden: true })]);
-    assert.equal(text(p._renderCharts()), "Gráficos Nada pendente ‹ Mais Tudo resolvido Nenhum item pendente nas listas.");
+    assert.equal(text(p._renderCharts()), "Gráficos Nada pendente ‹ Mais Tudo resolvido");
     assert.deepEqual(sections(p), []);
   });
 
@@ -488,7 +488,7 @@ describe("charts: the history (2.159.0)", () => {
     const p = new Panel([list("todo.casa", [done("a")])]);
     p._hist = hist(30);
     const t = text(p._renderCharts());
-    assert.match(t, /^Gráficos Nada pendente ‹ Mais Tudo resolvido Nenhum item pendente nas listas\. Atrasadas ao longo do tempo/);
+    assert.match(t, /^Gráficos Nada pendente ‹ Mais Tudo resolvido Atrasadas ao longo do tempo/);
     assert.deepEqual(sections(p), ["Atrasadas ao longo do tempo", "Criadas × concluídas por semana", "Concluídas por pessoa", "Repetidas: em dia × atrasadas"]);
   });
 

@@ -299,7 +299,7 @@ describe("with the fake AI", () => {
     });
     it("refuses reading and suggestions", async () => {
       await c.call("resolvia/prefs/set_app", { prefs: { ai_off: true } });
-      assert.deepEqual(await extract(stack, { text: "leite" }), { status: 409, body: { error: "A IA está desligada em Mais › Configurações › Integrações", code: "ai_off" } });
+      assert.deepEqual(await extract(stack, { text: "leite" }), { status: 409, body: { error: "A IA está desligada. Ligue em Mais › Configurações › Integrações › Usar IA.", code: "ai_off" } });
       await assert.rejects(c.call("resolvia/ai/suggest", { items: SUGGEST_ITEMS }), { code: "ai_off" });
       await c.call("resolvia/prefs/set_app", { prefs: { ai_off: false } });
       assert.equal((await extract(stack, { text: "leite" })).status, 200);
@@ -317,7 +317,7 @@ describe("an AI that answers out of format", () => {
   after(() => stack && stack.stop());
 
   it("the suggestion fails with 'formato', counted as an error, and keeps no pick", async () => {
-    await assert.rejects(c.call("resolvia/ai/suggest", { items: SUGGEST_ITEMS }), { code: "formato", message: /não devolveu sugestões no formato esperado/ });
+    await assert.rejects(c.call("resolvia/ai/suggest", { items: SUGGEST_ITEMS }), { code: "formato", message: /A IA não conseguiu sugerir agora/ });
     const u = await c.call("resolvia/ai/usage");
     assert.deepEqual([u.semana.chamadas, u.semana.erros, u.ultimas[0].resultado], [1, 1, "formato"]);
     assert.equal((await c.call("resolvia/suggest/get")).ai, null);

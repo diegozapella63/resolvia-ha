@@ -436,7 +436,7 @@ export class AI {
       return c;
     }
     const ents = list || (await this.entities());
-    if (!ents.length) throw coded("no_ai", "Nenhuma IA configurada no Home Assistant (integração com tarefa de IA).");
+    if (!ents.length) throw coded("no_ai", "Nenhuma IA configurada no Home Assistant. Siga os passos em Mais › Configurações › Integrações › IA.");
     if (sel) {
       const e = ents.find((x) => x.id === sel);
       if (!e) throw coded("gone", "A IA escolhida não está mais no Home Assistant. Escolha outra em Mais › Configurações › Integrações.");
@@ -546,7 +546,7 @@ export class AI {
       out = got.data;
       uso = got.uso;
       const picks = tameExternal(parseSuggestions(out, items.length), items).map((p) => ({ key: items[p.n - 1].key, motivo: p.motivo }));
-      if (!picks.length) throw coded("formato", "A IA não devolveu sugestões no formato esperado. Tente de novo.");
+      if (!picks.length) throw coded("formato", "A IA não conseguiu sugerir agora. Tente de novo.");
       return { picks, provider: entity.name };
     } catch (err) {
       failure = err;
