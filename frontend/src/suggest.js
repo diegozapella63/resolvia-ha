@@ -296,7 +296,7 @@ export const SuggestMixin = (Base) =>
     }
     /** 2.117.0 (o dono: "essa opção de subir e descer é muito ruim, nossos apps tem o padrão de arrastar e soltar para que eu
      *  possa rapidamente trocar as ordens"): Ordem dos cartões pela alça, como os itens de uma lista (o _dragStart). */
-    _cardDragStart(ev) {
+    _cardDragStart(ev, drop = (id, to) => this._dropNowCard(id, to)) {
       if (ev.button > 0) return;
       ev.preventDefault();
       const handle = ev.currentTarget;
@@ -334,7 +334,7 @@ export const SuggestMixin = (Base) =>
           r.style.transform = "";
           r.classList.remove("dragging", "shifting");
         });
-        if (st.target !== index) this._dropNowCard(row.dataset.card, rows[st.target].dataset.card);
+        if (st.target !== index) drop(row.dataset.card, rows[st.target].dataset.card);
       };
       handle.addEventListener("pointermove", move);
       handle.addEventListener("pointerup", end);

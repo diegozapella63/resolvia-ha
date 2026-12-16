@@ -4567,6 +4567,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
         </div>
         ${this._renderExternalOption(sw)}
         ${this._renderRulesPanels()}
+        ${this._renderChartsOrder(sw)}
         ${this._renderShortcut()}
     `;
   }

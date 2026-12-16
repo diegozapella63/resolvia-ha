@@ -46,6 +46,9 @@ const APP_FIELDS = {
   group_by_device: ["boolean"],
   show_done: ["boolean"],
   list_order: ["list", 200],
+  // 2.165.0: Configurações › Opções › Gráficos: a ordem dos cartões e os escondidos (ids de charts.js, CHART_CARDS)
+  charts_order: ["list", 40],
+  charts_hidden: ["list", 40],
   // "" / null = the AI Home Assistant prefers (Mais > Configurações > Integrações > Leitura por IA).
   ai_entity: ["string", 80],
   // 2.73.0: the AI for photos and PDFs; "" / null = the same as ai_entity

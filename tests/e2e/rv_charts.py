@@ -290,6 +290,33 @@ async def main():
         await a.evaluate("(el) => el._refreshRooms()"); await pg.wait_for_timeout(1200)
         await a.evaluate("(el) => el._saveListPrefs('todo.avisos', { hidden: null })"); await pg.wait_for_timeout(600)
 
+        # ---- 2.165.0 (o dono: «em todos os apps na parte de gráficos ter a opção de ordem dos cards»; «no mesmo padrão do
+        # agora do correria»): Configurações › Opções › Gráficos, cada cartão com a alça e a chave Mostrar; arrastar o Por
+        # lista para o alto e desligar a Idade das pendências; recarregada a página, os Gráficos seguem (o servidor guarda)
+        await a.evaluate("(el) => el._go('/config/opcoes')"); await pg.wait_for_timeout(800)
+        box = a.locator("#graficos-ordem")
+        names = [" ".join(t.split()) for t in await box.locator(".nc-row .label").all_inner_texts()]
+        check(len(names) == 11 and names[:2] == ["Resumo", "Atrasadas ao longo do tempo"] and await box.locator(".nc-row .grip").count() == 11 and await box.locator("input[aria-label='Mostrar Por lista']").count() == 1,
+              f"Opções › Gráficos: the 11 cards, each with the grip and the switch ({names})")
+        await box.locator(".nc-row").first.evaluate("(r) => r.scrollIntoView({ block: 'center' })"); await pg.wait_for_timeout(300)
+        grip = await box.locator(".nc-row[data-card=listas] .grip").bounding_box()
+        top = await box.locator(".nc-row").first.bounding_box()
+        await pg.mouse.move(grip["x"] + grip["width"] / 2, grip["y"] + grip["height"] / 2); await pg.mouse.down()
+        await pg.mouse.move(grip["x"] + grip["width"] / 2, top["y"] + 4, steps=14); await pg.mouse.up(); await pg.wait_for_timeout(900)
+        names = [" ".join(t.split()) for t in await box.locator(".nc-row .label").all_inner_texts()]
+        check(names[:2] == ["Por lista", "Resumo"], f"dragged by the grip: Por lista on top ({names[:3]})")
+        await box.locator("input[aria-label='Mostrar Idade das pendências']").uncheck(); await pg.wait_for_timeout(900)
+        check(await box.locator(".nc-row.off[data-card=idades]").count() == 1, "the hidden one dimmed")
+        await pg.screenshot(path=f"{SP}/shots/rvg-ordem-390.png")
+        await pg.reload(); await pg.wait_for_timeout(2000)
+        await a.evaluate("(el) => el._go('/graficos')"); await pg.wait_for_timeout(1000)
+        h = [x.strip() for x in await heads()]
+        check(h[:3] == ["Por lista", "Resumo", "Atrasadas ao longo do tempo"] and "Idade das pendências" not in h and len(h) == 10, f"after a reload: Por lista first, no Idade das pendências ({h})")
+        await a.evaluate("(el) => el._saveAppPrefs({ charts_order: null, charts_hidden: null })"); await pg.wait_for_timeout(600)
+        await a.evaluate("(el) => el._go('/graficos')"); await pg.wait_for_timeout(700)
+        h = [x.strip() for x in await heads()]
+        check(h[:2] == ["Resumo", "Atrasadas ao longo do tempo"] and len(h) == 11, f"back to the usual order ({h[:3]}, {len(h)})")
+
         # ---- light and dark, from 320 px to the computer: nothing wider than the screen
         await ctx.close()
         for scheme in ("light", "dark"):
