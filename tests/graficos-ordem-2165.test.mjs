@@ -1,14 +1,16 @@
 // ResolvIA 2.165.0 (o dono: «em todos os apps na parte de gráficos ter a opção de ordem dos cards»; «no mesmo padrão do
-// agora do correria»): Configurações › Opções › Gráficos, a ordem dos cartões dos Gráficos e quais aparecem, nos ajustes
-// do app (charts_order, charts_hidden): os mesmos no celular e no computador.
+// agora do correria»): a ordem dos cartões dos Gráficos e quais aparecem, nos ajustes do app (charts_order, charts_hidden):
+// os mesmos no celular e no computador. 2.165.2 (o dono: «Tem que ficar na aba no botão lá debaixo»): saiu de
+// Configurações › Opções e foi para o botão Ordem dos cartões no fim dos Gráficos, a janela do Agora.
 import "./_lit.mjs";
 import { describe, it, beforeEach, afterEach, mock } from "node:test";
 import assert from "node:assert/strict";
 import { html } from "../frontend/vendor/lit-all.min.js";
-import { render, fakeHass, hostOf } from "./_lit.mjs";
+import { render, fakeHass, hostOf, click, fire } from "./_lit.mjs";
 import { ChartsMixin, CHART_CARDS, chartOrder, chartMove, chartStyles } from "../frontend/src/charts.js";
 import { RoomsMixin } from "../frontend/src/rooms.js";
 import { ExternalMixin } from "../frontend/src/external.js";
+import { SuggestMixin } from "../frontend/src/suggest.js";
 import { colorById } from "../frontend/src/util.js";
 import { Store } from "../resolvia/rootfs/app/lib/store.js";
 import { local, tmpDir } from "./_helpers.mjs";
@@ -39,10 +41,14 @@ class Panel extends hostOf(RoomsMixin, ExternalMixin, ChartsMixin) {
   _dobrarTudo() {
     return "";
   }
+  _openSheet(name) {
+    this.opened = name;
+  }
 }
+// a janela da Ordem dos cartões do Agora (suggest.js), a mesma dos Gráficos
+Panel.prototype._renderOrderSheet = SuggestMixin(class {}).prototype._renderOrderSheet;
 const LISTS = () => [list("todo.casa", [item("Limpar o filtro"), item("Consertar a pia")], { name: "Casa" })];
 const sections = (p) => [...render(p._renderCharts()).html.matchAll(/<h2>([^<]+)<\/h2>/g)].map((m) => m[1]);
-const sw = (on, label) => html`<input type="checkbox" aria-label=${label} .checked=${on} />`;
 
 describe("2.165.0 Gráficos: a ordem dos cartões", () => {
   it("sem nada guardado: a ordem de sempre, a mesma dos Gráficos de antes", () => {
@@ -91,19 +97,39 @@ describe("2.165.0 Gráficos: a tela segue a ordem e os escondidos", () => {
   });
 });
 
-describe("2.165.0 Configurações › Opções › Gráficos", () => {
-  const rows = (p) => [...render(p._renderChartsOrder(sw)).html.matchAll(/data-card="([^"]+)"/g)].map((m) => m[1]);
-  it("uma linha por cartão, com a alça e a chave Mostrar; os de um recurso desligado ficam de fora", () => {
+
+describe("2.165.2 Gráficos › Ordem dos cartões (o botão no fim da aba, a janela do Agora)", () => {
+  beforeEach(() => mock.timers.enable({ apis: ["Date"], now: NOW }));
+  afterEach(() => mock.timers.reset());
+  const sheet = (p) => render(p._renderChartsSheet()).html;
+  const rows = (p) => [...sheet(p).matchAll(/data-card="([^"]+)"/g)].map((m) => m[1]);
+  it("o botão Ordem dos cartões no fim dos Gráficos, como o do Agora; ele abre a janela", () => {
     const p = new Panel(LISTS());
-    const h = render(p._renderChartsOrder(sw)).html;
-    assert.match(h, /<h2>Gráficos<\/h2>/);
-    assert.match(h, /A ordem e quais cartões aparecem nos Gráficos\./);
+    const h = render(p._renderCharts()).html;
+    assert.match(h, /<button class="add-line now-order"[^>]*>.*Ordem dos cartões<\/button>\s*<\/section>/s);
+    assert.ok(h.lastIndexOf("g-grid") < h.indexOf("now-order"), "depois dos cartões");
+    click(p._renderCharts(), "Ordem dos cartões");
+    assert.equal(p.opened, "graficos");
+  });
+  it("sem pendência e sem histórico: sem o botão (não há cartão)", () => {
+    assert.doesNotMatch(render(new Panel([list("todo.casa", [])])._renderCharts()).html, /now-order/);
+  });
+  it("todos escondidos: o botão fica, para mostrar de novo", () => {
+    assert.match(render(new Panel(LISTS(), { charts_hidden: ALL })._renderCharts()).html, /Ordem dos cartões/);
+  });
+  it("a janela do Agora: o título, a frase, uma linha por cartão com a alça e a chave Mostrar; sem os de um recurso desligado", () => {
+    const p = new Panel(LISTS());
+    const h = sheet(p);
+    assert.match(h, /<h3 class="display">.*Ordem dos cartões<\/h3>/s);
+    assert.match(h, /A ordem dos Gráficos e quais cartões aparecem, para todos da casa\./);
+    assert.match(h, /<ol class="now-cards">/);
     // sem o InventarIA (cômodos e equipamentos), sem a repetição: fora; Quem faz fica (Serviços externos ligado de início)
     assert.deepEqual(rows(p), ["resumo", "atrasadas-tempo", "semanas", "idades", "listas", "prazos", "pessoas", "repetidas", "quem"]);
     assert.match(h, /aria-label="Arrastar Resumo"/);
     assert.match(h, /title="Arrastar para mudar a ordem"/);
     assert.match(h, /aria-label="Mostrar Por lista"/);
     assert.ok(!/Subir|Descer/.test(h), "arrastar, sem Subir e Descer");
+    assert.doesNotMatch(h, /Voltar à ordem de sempre/, "na ordem de sempre, sem o Voltar");
   });
   it("sem o Controlar prazos: sem as Atrasadas ao longo do tempo e o Por prazo", () => {
     assert.deepEqual(rows(new Panel(LISTS(), { due_off: true, ext_off: true })), ["resumo", "semanas", "idades", "listas", "pessoas", "repetidas"]);
@@ -118,15 +144,15 @@ describe("2.165.0 Configurações › Opções › Gráficos", () => {
     p._rooms = { on: true, equips_on: true, comodos: [{ id: "garagem", nome: "Garagem", tipo: "bens" }], itens: [{ id: "carro", nome: "Carro", comodo: "garagem" }] };
     assert.ok(rows(p).includes("rooms") && rows(p).includes("equips"));
     p._soBens = () => true;
-    const h = render(p._renderChartsOrder(sw)).html;
-    assert.match(h, /aria-label="Arrastar Por bens"/);
+    assert.match(sheet(p), /aria-label="Arrastar Por bens"/);
   });
-  it("o escondido aparece apagado (.off) e com a chave desligada", () => {
+  it("o escondido aparece apagado (.off), com a chave desligada", () => {
     const p = new Panel(LISTS(), { charts_hidden: ["pessoas"] });
-    const t = p._renderChartsOrder(sw);
-    assert.match(render(t).html, /class="row nc-row off" data-card="pessoas"/);
+    assert.match(sheet(p), /class="row nc-row off" data-card="pessoas"/);
+    assert.match(sheet(p), /checked="false"[^>]*aria-label="Mostrar Concluídas por pessoa"/);
+    assert.match(sheet(p), /checked="true"[^>]*aria-label="Mostrar Por lista"/);
   });
-  it("a chave Mostrar: desligar guarda o escondido; ligar de novo tira (e, sem nenhum, apaga o ajuste)", async () => {
+  it("a chave Mostrar: desligar guarda o escondido; ligar de novo tira (e, sem nenhum, apaga o ajuste)", () => {
     const p = new Panel(LISTS());
     p._showChartCard("pessoas", false);
     assert.deepEqual(p.prefs.at(-1), { charts_hidden: ["pessoas"] });
@@ -137,14 +163,28 @@ describe("2.165.0 Configurações › Opções › Gráficos", () => {
     p._showChartCard("idades", true);
     assert.deepEqual(p.prefs.at(-1), { charts_hidden: null });
   });
+  it("a chave na janela chama o Mostrar do cartão", () => {
+    const p = new Panel(LISTS());
+    fire(p._renderChartsSheet(), "Mostrar Idade das pendências", "change", { target: { checked: false } });
+    assert.deepEqual(p.prefs.at(-1), { charts_hidden: ["idades"] });
+  });
   it("soltar um cartão no lugar de outro guarda a ordem inteira", () => {
     const p = new Panel(LISTS());
     p._dropChartCard("listas", "resumo");
     assert.deepEqual(p.prefs.at(-1).charts_order.slice(0, 3), ["listas", "resumo", "atrasadas-tempo"]);
     assert.equal(p.prefs.at(-1).charts_order.length, 11);
   });
-  it("o estilo da lista (como a Ordem dos cartões do Agora)", () => {
-    assert.match(chartStyles, /\.g-ordem \{ list-style: none;/);
+  it("com uma ordem própria (a guardada em Opções vale igual): o Voltar à ordem de sempre apaga a ordem", () => {
+    const p = new Panel(LISTS(), { charts_order: ["listas", "resumo"] });
+    assert.deepEqual(rows(p).slice(0, 2), ["listas", "resumo"]);
+    click(p._renderChartsSheet(), "Voltar à ordem de sempre");
+    assert.deepEqual(p.prefs.at(-1), { charts_order: null });
+  });
+  it("saiu de Configurações › Opções: nem o cartão nem o estilo dele", () => {
+    const src = fs.readFileSync(new URL("../frontend/src/resolvia-panel.js", import.meta.url), "utf8");
+    assert.doesNotMatch(src, /_renderChartsOrder/);
+    assert.match(src, /this\._sheet === "graficos"\) body = this\._renderChartsSheet\(\)/);
+    assert.doesNotMatch(chartStyles, /g-ordem/);
   });
 });
 

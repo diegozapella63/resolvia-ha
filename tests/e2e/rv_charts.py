@@ -290,14 +290,24 @@ async def main():
         await a.evaluate("(el) => el._refreshRooms()"); await pg.wait_for_timeout(1200)
         await a.evaluate("(el) => el._saveListPrefs('todo.avisos', { hidden: null })"); await pg.wait_for_timeout(600)
 
-        # ---- 2.165.0 (o dono: «em todos os apps na parte de gráficos ter a opção de ordem dos cards»; «no mesmo padrão do
-        # agora do correria»): Configurações › Opções › Gráficos, cada cartão com a alça e a chave Mostrar; arrastar o Por
-        # lista para o alto e desligar a Idade das pendências; recarregada a página, os Gráficos seguem (o servidor guarda)
+        # ---- 2.165.2 (o dono: «falei para você fazer a ordem dos cards igual do resolvia que fica direto na aba lá embaixo
+        # num botão ordem dos cards»; «Tem que ficar na aba no botão lá debaixo»): o botão Ordem dos cartões no fim dos
+        # Gráficos abre a janela do Agora, cada cartão com a alça e a chave Mostrar; arrastar o Por lista para o alto e
+        # desligar a Idade das pendências; recarregada a página, os Gráficos seguem (o servidor guarda)
         await a.evaluate("(el) => el._go('/config/opcoes')"); await pg.wait_for_timeout(800)
-        box = a.locator("#graficos-ordem")
+        check(await a.locator("#graficos-ordem").count() == 0 and "Ordem dos cartões" not in await a.locator(".page").first.inner_text(), "Configurações › Opções: no Gráficos card any more")
+        await a.evaluate("(el) => el._go('/graficos')"); await pg.wait_for_timeout(900)
+        btn = a.locator(".page .now-order")
+        last = await a.evaluate("(el) => { const p = el.shadowRoot.querySelector('.page'); return p.lastElementChild.className; }")
+        check(await btn.count() == 1 and (await btn.inner_text()).strip() == "Ordem dos cartões" and "now-order" in last, f"Gráficos: the Ordem dos cartões button, the last thing of the tab ({last})")
+        ag = await a.evaluate("(el) => { const b = el.shadowRoot.querySelector('.page .now-order'); const s = getComputedStyle(b); return [s.minHeight, s.fontWeight, s.fontSize, b.className].join('|'); }")
+        await btn.scroll_into_view_if_needed(); await pg.screenshot(path=f"{SP}/shots/rvg-ordem-botao-390.png")
+        await btn.click(); await pg.wait_for_timeout(700)
+        box = a.locator(".sheet")
+        check((await box.locator("h3").first.inner_text()).strip() == "Ordem dos cartões" and "A ordem dos Gráficos e quais cartões aparecem, para todos da casa." in await box.inner_text(), "the sheet of Agora: Ordem dos cartões and the line")
         names = [" ".join(t.split()) for t in await box.locator(".nc-row .label").all_inner_texts()]
         check(len(names) == 11 and names[:2] == ["Resumo", "Atrasadas ao longo do tempo"] and await box.locator(".nc-row .grip").count() == 11 and await box.locator("input[aria-label='Mostrar Por lista']").count() == 1,
-              f"Opções › Gráficos: the 11 cards, each with the grip and the switch ({names})")
+              f"the 11 cards, each with the grip and the switch ({names})")
         await box.locator(".nc-row").first.evaluate("(r) => r.scrollIntoView({ block: 'center' })"); await pg.wait_for_timeout(300)
         grip = await box.locator(".nc-row[data-card=listas] .grip").bounding_box()
         top = await box.locator(".nc-row").first.bounding_box()
@@ -307,7 +317,13 @@ async def main():
         check(names[:2] == ["Por lista", "Resumo"], f"dragged by the grip: Por lista on top ({names[:3]})")
         await box.locator("input[aria-label='Mostrar Idade das pendências']").uncheck(); await pg.wait_for_timeout(900)
         check(await box.locator(".nc-row.off[data-card=idades]").count() == 1, "the hidden one dimmed")
+        check(await box.locator(".now-reset").count() == 1, "an order of its own: Voltar à ordem de sempre")
         await pg.screenshot(path=f"{SP}/shots/rvg-ordem-390.png")
+        # the same button as the one at the end of Agora
+        await a.locator(".sheet .icon-btn[aria-label='Fechar']").click(); await pg.wait_for_timeout(500)
+        await a.evaluate("(el) => el._go('')"); await pg.wait_for_timeout(900)
+        ag2 = await a.evaluate("(el) => { const b = el.shadowRoot.querySelector('.page .now-order'); if (!b) return ''; const s = getComputedStyle(b); return [s.minHeight, s.fontWeight, s.fontSize, b.className].join('|'); }")
+        check(ag2 == ag, f"the same look as the one of Agora ({ag} / {ag2})")
         await pg.reload(); await pg.wait_for_timeout(2000)
         await a.evaluate("(el) => el._go('/graficos')"); await pg.wait_for_timeout(1000)
         h = [x.strip() for x in await heads()]
@@ -349,6 +365,12 @@ async def main():
                     # 2.109.0: os Gráficos têm a linha deles na barra lateral (antes, o Mais)
                     cur = await a.locator(".side-link[aria-current='page']").inner_text()
                     check(cur.strip() == "Gráficos", f"{scheme} computer: Gráficos lit in the sidebar ({cur.strip()})")
+                    # 2.165.2: a Ordem dos cartões no computador, um cartão por linha (como a do Agora)
+                    await a.locator(".page .now-order").click(); await pg.wait_for_timeout(500)
+                    xs2 = await a.evaluate("(el) => [...el.renderRoot.querySelectorAll('.sheet .nc-row')].map((r) => Math.round(r.getBoundingClientRect().x))")
+                    check(len(xs2) == 11 and len(set(xs2)) == 1, f"{scheme} computer: Ordem dos cartões, one card per line ({sorted(set(xs2))}, {len(xs2)})")
+                    await shot(pg, a, f"rvg-ordem-{w}-{scheme}")
+                    await a.locator(".sheet .icon-btn[aria-label='Fechar']").click(); await pg.wait_for_timeout(400)
                 await shot(pg, a, f"rvg-{w}-{scheme}")
             await ctx.close()
         check(not errs, f"no page errors {errs[:3]}")

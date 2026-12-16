@@ -4330,7 +4330,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
 
   _renderFoot() {
     // 2.110.2 (o dono: "Coloca a versão e objetivo e não coisas técnicas"): o nome, a versão e o que o app é (a linha do Sobre), só embaixo do Mais
-    return html`<p class="foot"><b>ResolvIA</b><br />v${VERSION} · Listas de tarefas com prazos, pontos e repetição.</p>`;
+    return html`<p class="foot"><b>Resolv<span class="ia">IA</span></b><br />v${VERSION} · Listas de tarefas com prazos, pontos e repetição.</p>`;
   }
 
   /** Mais: the menu, like the InventarIA (each row opens its screen; Configurações last). */
@@ -4567,7 +4567,6 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
         </div>
         ${this._renderExternalOption(sw)}
         ${this._renderRulesPanels()}
-        ${this._renderChartsOrder(sw)}
         ${this._renderShortcut()}
     `;
   }
@@ -4853,6 +4852,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
     else if (this._sheet === "bulk") body = this._renderBulkSheet();
     else if (this._sheet === "chat") body = this._renderChatSheet();
     else if (this._sheet === "cards") body = this._renderCardsSheet();
+    else if (this._sheet === "graficos") body = this._renderChartsSheet(); // 2.165.2: Gráficos › Ordem dos cartões
     else if (this._sheet === "lista") body = this._renderNovaLista();
     else if (this._sheet === "crono") body = this._renderCrono(); // 2.153.0: o Editar da CronologIA
     const cr = this._sheet === "crono" ? `sheet-cr ${this._cq && this._cq.pronto ? "pronto" : ""}` : "";

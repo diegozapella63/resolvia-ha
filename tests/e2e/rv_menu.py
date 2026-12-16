@@ -97,6 +97,10 @@ async def main():
         ws = {round((await rows.nth(i).bounding_box())["width"]) for i in range(5)}
         check(len(xs) == 1 and len(ws) == 1, f"the rows lined up, the same width ({xs}, {ws})")
         check("v2." in await a.locator(".foot").inner_text(), "the version at the bottom")
+        # 2.165.2 (o dono: «O nome resolvia lá embaixo deve ficar com ia colorido igual o correria»): só o «IA», na cor da marca
+        cor = await a.evaluate("""(el) => { const r = el.shadowRoot || el.renderRoot; const b = r.querySelector('.foot b'), ia = b && b.querySelector('.ia'), m = r.querySelector('.marca span');
+  return ia ? { ia: getComputedStyle(ia).color, nome: getComputedStyle(b).color, marca: m ? getComputedStyle(m).color : '', texto: ia.textContent, todo: b.textContent } : null; }""")
+        check(cor and cor["todo"] == "ResolvIA" and cor["texto"] == "IA" and cor["ia"] == cor["marca"] and cor["nome"] != cor["ia"], f"the «IA» of the name at the bottom in the color of the brand, the rest not ({cor})")
         await pg.screenshot(path=f"{SP}/shots/rvmn-menu-dark.png")
 
         # ---- each row opens its screen: ‹ Mais and Back return to the menu
@@ -125,7 +129,7 @@ async def main():
         await rows.nth(3).click(); await pg.wait_for_timeout(450)
         await a.get_by_role("tab", name="Opções", exact=True).click(); await pg.wait_for_timeout(400)
         heads = [h.strip() for h in await a.locator("[role=tabpanel] .mais-head h2").all_inner_texts()]
-        check(heads == ["Prazos", "Exibição", "Quem faz", "Repetição", "Gráficos"], f"Opções: Prazos, Exibição, Quem faz, Repetição and (2.165.0) Gráficos ({heads})")
+        check(heads == ["Prazos", "Exibição", "Quem faz", "Repetição"], f"Opções: Prazos, Exibição, Quem faz and Repetição; the order of the Gráficos is in the Gráficos (2.165.2) ({heads})")
         check(await a.locator("input[aria-label='Notas']").count() == 1 and await a.locator("#quem-faz input[aria-label='Serviços externos']").count() == 1, "Opções: the switches Notas and Serviços externos")
         check(await a.locator("#repeticao input[aria-label='Repetir tarefas']").count() == 1, "Repetição: the switch")
         await pg.screenshot(path=f"{SP}/shots/rvmn-opcoes-dark.png")

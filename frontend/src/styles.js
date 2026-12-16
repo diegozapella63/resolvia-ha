@@ -2237,6 +2237,11 @@ export const styles = css`
     letter-spacing: 0.3px;
     font-weight: 600;
   }
+  /* 2.165.2 (o dono: «O nome resolvia lá embaixo deve ficar com ia colorido igual o correria, vale para todos os apps»): o
+     «IA» do nome na cor do «IA» da marca do alto (o .brand span) */
+  .foot b .ia {
+    color: var(--rv-accent-ink);
+  }
 
   /* ---------- bottom nav ---------- */
   nav {
@@ -4476,8 +4481,9 @@ export const styles = css`
    * and the actions at the top right.
    */
   @media (min-width: 1000px) {
-    /* 2.109.0 (o dono: "em telas grandes, 2 colunas"): os cards do Agora lado a lado, na ordem escolhida */
-    .now-cards {
+    /* 2.109.0 (o dono: "em telas grandes, 2 colunas"): os cards do Agora lado a lado, na ordem escolhida. 2.165.2: só os da
+       tela (o div); a lista da janela Ordem dos cartões (o ol) fica uma linha por cartão, para arrastar */
+    div.now-cards {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 18px;

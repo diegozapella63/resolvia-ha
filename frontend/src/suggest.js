@@ -340,6 +340,32 @@ export const SuggestMixin = (Base) =>
       handle.addEventListener("pointerup", end);
       handle.addEventListener("pointercancel", end);
     }
+    /**
+     * A janela da Ordem dos cartões, a mesma no Agora (2.60.0) e nos Gráficos (2.165.2; o dono: «Tem que ficar na aba no
+     * botão lá debaixo»; «Igual o que falei do resolvia»): o título, a frase, uma linha por cartão com o ícone, o nome e a
+     * alça (o _cardDragStart) e, nos Gráficos, a chave Mostrar; embaixo, com uma ordem própria, o Voltar à ordem de sempre.
+     * rows: [{ id, ic, name, sub, late, off }]; drop(id, to); reset: a função ou null; show(id, on): só com a chave.
+     */
+    _renderOrderSheet({ note, rows, drop, reset = null, show = null }) {
+      return html`
+        <div class="sheet-head">
+          <h3 class="display">${icon("grip-vertical", "sh-ic")}Ordem dos cartões</h3>
+          <button class="icon-btn" tabindex="-1" @click=${() => this._fechar()} aria-label="Fechar">${icon("x")}</button>
+        </div>
+        <p class="sheet-note top">${note}</p>
+        <ol class="now-cards">
+          ${rows.map((r) => html`<li class="row nc-row ${r.sub || r.off ? "off" : ""}" data-card=${r.id}>
+              <span class="mais-ic ${r.late ? "late" : ""}" aria-hidden="true">${icon(r.ic)}</span>
+              <div class="grow"><div class="label">${r.name}</div>${r.sub ? html`<div class="hint">${r.sub}</div>` : nothing}</div>
+              ${rows.length > 1 ? html`<button class="grip" tabindex="-1" aria-label="Arrastar ${r.name}" title="Arrastar para mudar a ordem" @pointerdown=${(e) => this._cardDragStart(e, drop)} @click=${(e) => e.preventDefault()}>${icon("grip-vertical")}</button>` : nothing}
+              ${show
+                ? html`<label class="switch"><input type="checkbox" switch role="switch" .checked=${!r.off} @change=${(e) => show(r.id, e.target.checked)} aria-label="Mostrar ${r.name}" /><span class="track"></span></label>`
+                : nothing}
+            </li>`)}
+        </ol>
+        ${reset ? html`<button class="btn outline now-reset" @click=${reset}>${icon("rotate-ccw")}Voltar à ordem de sempre</button>` : nothing}
+      `;
+    }
     _renderCardsSheet() {
       const ids = this._nowOrder();
       const shown = this._nowShown || {};
@@ -347,28 +373,13 @@ export const SuggestMixin = (Base) =>
       // 2.106.0 (o dono: "se tá desligado, ocultar esses que não faz sentido aparecer"): with Controlar prazos (or the
       // repetition) off, its cards are not in the list; the order of each stays saved for when it is on again
       const off = (id) => (dueOff && (id === "coming" || DUE_GROUPS.some((g) => g.id === id))) || (id === "coming" && this._repeatOn && !this._repeatOn());
-      const why = (id) => (shown[id] ? "" : "Sem nada agora");
-      const vis = ids.filter((id) => !off(id));
       const custom = ids.join() !== NOW_CARDS.join();
-      return html`
-        <div class="sheet-head">
-          <h3 class="display">${icon("grip-vertical", "sh-ic")}Ordem dos cartões</h3>
-          <button class="icon-btn" tabindex="-1" @click=${() => this._fechar()} aria-label="Fechar">${icon("x")}</button>
-        </div>
-        <p class="sheet-note top">A ordem do Agora, só para você.</p>
-        <ol class="now-cards">
-          ${vis.map((id) => {
-            const [ic, name] = CARD_INFO[id];
-            const sub = why(id);
-            return html`<li class="row nc-row ${sub ? "off" : ""}" data-card=${id}>
-              <span class="mais-ic ${id === "late" ? "late" : ""}" aria-hidden="true">${icon(ic)}</span>
-              <div class="grow"><div class="label">${name}</div>${sub ? html`<div class="hint">${sub}</div>` : nothing}</div>
-              ${vis.length > 1 ? html`<button class="grip" tabindex="-1" aria-label="Arrastar ${name}" title="Arrastar para mudar a ordem" @pointerdown=${(e) => this._cardDragStart(e)} @click=${(e) => e.preventDefault()}>${icon("grip-vertical")}</button>` : nothing}
-            </li>`;
-          })}
-        </ol>
-        ${custom ? html`<button class="btn outline now-reset" @click=${() => this._saveNowOrder(null)}>${icon("rotate-ccw")}Voltar à ordem de sempre</button>` : nothing}
-      `;
+      return this._renderOrderSheet({
+        note: "A ordem do Agora, só para você.",
+        rows: ids.filter((id) => !off(id)).map((id) => ({ id, ic: CARD_INFO[id][0], name: CARD_INFO[id][1], sub: shown[id] ? "" : "Sem nada agora", late: id === "late" })),
+        drop: (id, to) => this._dropNowCard(id, to),
+        reset: custom ? () => this._saveNowOrder(null) : null,
+      });
     }
 
     /**

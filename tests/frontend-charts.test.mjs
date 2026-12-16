@@ -3,7 +3,9 @@ import "./_lit.mjs";
 import { describe, it, beforeEach, afterEach, mock } from "node:test";
 import assert from "node:assert/strict";
 import { html } from "../frontend/vendor/lit-all.min.js";
-import { text, click, labels, render, fakeHass, hostOf } from "./_lit.mjs";
+import { text as textoTodo, click, labels, render, fakeHass, hostOf } from "./_lit.mjs";
+// 2.165.2: the Ordem dos cartões button closes the Gráficos; the texts below end at the last chart (the button: graficos-ordem-2165.test.mjs)
+const text = (v) => textoTodo(v).replace(/ ?Ordem dos cartões$/, "");
 import { ChartsMixin, chartStyles, summarize, rank, foldTop, dueKey, DUE_PARTS, TOP, curto } from "../frontend/src/charts.js";
 import { RoomsMixin } from "../frontend/src/rooms.js";
 import { ExternalMixin } from "../frontend/src/external.js";

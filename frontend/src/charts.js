@@ -29,8 +29,9 @@ export const DUE_PARTS = [
 
 /**
  * 2.165.0 (o dono: «em todos os apps na parte de gráficos ter a opção de ordem dos cards»; «no mesmo padrão do agora do
- * correria»): os cartões dos Gráficos, na ordem de sempre, com o ícone e o nome da linha de Configurações › Opções › Gráficos.
- * A ordem e os escondidos ficam nos ajustes do app (charts_order, charts_hidden): os mesmos no celular e no computador.
+ * correria»): os cartões dos Gráficos, na ordem de sempre, com o ícone e o nome da linha da Ordem dos cartões
+ * (2.165.2: o botão no fim dos Gráficos). A ordem e os escondidos ficam nos ajustes do app (charts_order, charts_hidden):
+ * os mesmos no celular e no computador.
  */
 export const CHART_CARDS = [
   { id: "resumo", ic: "chart-column", name: "Resumo" },
@@ -230,7 +231,7 @@ export const ChartsMixin = (Base) =>
     _chartsHidden() {
       return new Set(this._chartsPref("charts_hidden") || []);
     }
-    /** Os cartões que a linha de Configurações mostra: os de um recurso desligado ficam de fora (e no lugar deles). */
+    /** Os cartões que a Ordem dos cartões mostra: os de um recurso desligado ficam de fora (e no lugar deles). */
     _chartsAvail(id) {
       if (id === "atrasadas-tempo" || id === "prazos") return this._dueOn();
       if (id === "rooms") return this._roomsOn();
@@ -248,30 +249,24 @@ export const ChartsMixin = (Base) =>
       this._saveAppPrefs({ charts_hidden: h.length ? h : null });
     }
     /**
-     * Configurações › Opções › Gráficos (2.165.0, como o Nos Gráficos do CorrerIA): uma linha por cartão, com o ícone, o
-     * nome, a alça para arrastar (o _cardDragStart da Ordem dos cartões do Agora) e a chave Mostrar.
+     * Gráficos › Ordem dos cartões (2.165.2; o dono: «falei para você fazer a ordem dos cards igual do resolvia que fica
+     * direto na aba lá embaixo num botão ordem dos cards»; «E você tá jogando isso para dentro das configs?»): a janela do
+     * Agora (o _renderOrderSheet), com a chave Mostrar de cada cartão; os de um recurso desligado ficam de fora.
      */
-    _renderChartsOrder(sw) {
+    _renderChartsSheet() {
       const hidden = this._chartsHidden();
-      const vis = chartOrder(this._chartsPref("charts_order")).filter((id) => this._chartsAvail(id));
+      const order = chartOrder(this._chartsPref("charts_order"));
       const info = (id) => {
         const c = CHART_CARDS.find((x) => x.id === id);
         return id === "equips" && this._soBens && this._soBens() ? { ...c, ic: "car", name: "Por bens" } : c;
       };
-      return html`<div class="panel" id="graficos-ordem">
-        ${this._secHead("chart-column", "Gráficos", "A ordem e quais cartões aparecem nos Gráficos.")}
-        <ol class="g-ordem">
-          ${vis.map((id) => {
-            const c = info(id);
-            return html`<li class="row nc-row ${hidden.has(id) ? "off" : ""}" data-card=${id}>
-              <span class="mais-ic" aria-hidden="true">${icon(c.ic)}</span>
-              <div class="grow"><div class="label">${c.name}</div></div>
-              <button class="grip" tabindex="-1" aria-label="Arrastar ${c.name}" title="Arrastar para mudar a ordem" @pointerdown=${(e) => this._cardDragStart(e, (a, b) => this._dropChartCard(a, b))} @click=${(e) => e.preventDefault()}>${icon("grip-vertical")}</button>
-              ${sw(!hidden.has(id), `Mostrar ${c.name}`, (e) => this._showChartCard(id, e.target.checked))}
-            </li>`;
-          })}
-        </ol>
-      </div>`;
+      return this._renderOrderSheet({
+        note: "A ordem dos Gráficos e quais cartões aparecem, para todos da casa.",
+        rows: order.filter((id) => this._chartsAvail(id)).map((id) => ({ ...info(id), off: hidden.has(id) })),
+        drop: (id, to) => this._dropChartCard(id, to),
+        reset: order.join() !== CHART_CARDS.map((c) => c.id).join() ? () => this._saveAppPrefs({ charts_order: null }) : null,
+        show: (id, on) => this._showChartCard(id, on),
+      });
     }
 
     /** A chart: the icon in the soft square and its title, like the sections of Mais. */
@@ -582,7 +577,7 @@ export const ChartsMixin = (Base) =>
       const h = this._hist;
       const status = { text: s.pending ? `${plural(s.pending, "pendente", "pendentes")} em ${plural(s.lists.length, "lista", "listas")}` : "Nada pendente" };
       // 2.159.0: os de tendência primeiro (o que piorou ou melhorou), depois onde estão as pendências; 2.165.0: na ordem e
-      // sem os escondidos de Configurações › Opções › Gráficos (cada um segue a regra dele quando não tem o que mostrar)
+      // sem os escondidos da Ordem dos cartões (cada um segue a regra dele quando não tem o que mostrar)
       const draw = {
         resumo: () => (s.pending ? this._gResumo(s) : nothing),
         "atrasadas-tempo": () => (h && this._dueOn() ? this._gAtrasadasTempo(h) : nothing),
@@ -614,16 +609,13 @@ export const ChartsMixin = (Base) =>
                 </div>
               </div>
               ${h ? html`<div class="g-grid">${cards}</div>` : nothing}`}
+        ${/* 2.165.2: no fim da aba, como no Agora */ ""}
+        ${s.pending || h ? html`<button class="add-line now-order" @click=${() => this._openSheet("graficos")}>${icon("sliders-horizontal")}Ordem dos cartões</button>` : nothing}
       </section>`;
     }
   };
 
 export const chartStyles = `
-  /* 2.165.0: Configurações › Opções › Gráficos, a lista com a alça e a chave (como a Ordem dos cartões do Agora) */
-  .g-ordem { list-style: none; margin: 0; padding: 0 2px; }
-  .g-ordem .row { gap: 12px; padding: 6px 0; }
-  .g-ordem .row:first-child { border-top: 0; }
-  .g-ordem .row.off .label { color: var(--rv-muted); }
   .g-panel { padding-bottom: 12px; }
   .g-panel.fechada { padding-bottom: 6px; }
   /* 2.150.0: o Resumo, os números do alto (os .g-kpis da CronologIA e do MemorIA), 18 px até a borda de baixo */
