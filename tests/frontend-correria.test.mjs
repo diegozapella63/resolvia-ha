@@ -32,7 +32,7 @@ describe("CorrerIA: the card", () => {
     const p = new Panel(fakeHass());
     p._app_.correria_on = true;
     p._correria = { on: true, ultimo: null };
-    assert.match(text(p._renderCorreriaPanel()), /Veja e mude as suas listas pela Conversa do CorrerIA, pelo WhatsApp ou por outra IA\. Nenhum pedido ainda Faça um pedido na Conversa do CorrerIA\.$/);
+    assert.match(text(p._renderCorreriaPanel()), /Veja e mude as suas listas pela Conversa do CorrerIA, pelo WhatsApp ou por outra IA\. Nenhum pedido Faça um pedido na Conversa do CorrerIA\.$/);
   });
   it("on and used: who and when", () => {
     const p = new Panel(fakeHass());

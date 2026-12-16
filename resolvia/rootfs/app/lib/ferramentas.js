@@ -276,10 +276,10 @@ export function toolList(on) {
     grava: true,
     apaga: true,
   });
-  // 2.99.0: os números do Relatório de pendências (Mais › Relatório), sem a lista das tarefas
+  // 2.99.0: os números do Relatório (Mais › Relatório), sem a lista das tarefas
   tools.push({
     nome: "relatorio",
-    titulo: "Relatório de pendências",
+    titulo: "Relatório",
     descricao: `Os números do Relatório do app: quantas pendentes${on.due ? ", atrasadas e para hoje" : ""}, por lista${on.due ? ", por prazo" : ""}${on.rooms ? ", por cômodo" : ""}${on.equips ? ", por equipamento" : ""}${on.ext ? " e quem faz" : ""}. De uma lista ou de todas as que aparecem. As tarefas em si vêm de resolvia_tarefas.`,
     entrada: obj({ lista: LISTA }),
     grava: false,
@@ -1149,7 +1149,7 @@ export class Ferramentas {
     return json(out);
   }
 
-  /** 2.99.0: os números do Relatório de pendências (o pendencias e o graficos do lib/report.js, os mesmos da página). */
+  /** 2.99.0: os números do Relatório (o pendencias e o graficos do lib/report.js, os mesmos da página). */
   async relatorio(a, on) {
     const lists = await this.lists();
     const pick = a.lista ? this.findList(lists, a.lista) : null;

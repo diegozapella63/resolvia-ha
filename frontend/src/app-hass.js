@@ -258,7 +258,7 @@ export async function createAppHass(onChange) {
         return body.file;
       },
       photoUrl: (file) => new URL(`api/photo/${encodeURIComponent(file)}`, location.href).href,
-      // Mais › Relatório de pendências: a page of the server, to print or save as PDF
+      // Mais › Relatório: a page of the server, to print or save as PDF
       report: (query) => new URL(`relatorio?${query}`, location.href).href,
       // Mais › Configurações › Dados
       data: {

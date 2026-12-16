@@ -852,7 +852,7 @@ describe("ferramentas: 2.99.0, as tarefas paradas (na_lista_ha_dias)", () => {
   });
 });
 
-describe("ferramentas: 2.100.0, relatorio (os números do Relatório de pendências)", () => {
+describe("ferramentas: 2.100.0, relatorio (os números do Relatório)", () => {
   it("os totais, por lista, por prazo e por cômodo", async () => {
     const s = setup();
     s.store.setRoom("todo.casa", "Passar pano", ["cozinha"]);

@@ -1,4 +1,4 @@
-// Mais › Relatório de pendências (2.45.0): the open tasks of the marked lists (or of the chosen one), with their
+// Mais › Relatório (2.45.0): the open tasks of the marked lists (or of the chosen one), with their
 // deadlines and what is on, and the page with a header (the app, the report, when, which lists).
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
@@ -25,7 +25,7 @@ const ITEMS = new Map([
   ["todo.velha", [{ uid: "v", summary: "Antiga", status: "needs_action" }]],
 ]);
 
-describe("Relatório de pendências", () => {
+describe("Relatório", () => {
   it("dueText: late, today, tomorrow, a day; with the time", () => {
     assert.deepEqual(dueText("2026-11-04", NOW), { text: "Atrasada há 3 dias", late: true, days: -3 });
     assert.equal(dueText("2026-11-06", NOW).text, "Atrasada desde ontem");
@@ -63,7 +63,7 @@ describe("Relatório de pendências", () => {
     const html = reportHtml(pendencias({ lists: LISTS, items: ITEMS, now: NOW }), { tema: "escuro", cor: "#ff5a4f" });
     assert.match(html, /<html lang="pt-BR" data-theme="dark">/);
     assert.match(html, /<span class="wm">Resolv<b>IA<\/b><\/span> · listas de tarefas<\/div>/, "the app and what it is, nothing repeated (2.47: no name of the house)");
-    assert.match(html, /<h1>Relatório de pendências<\/h1><p>O que falta fazer nas 2 listas marcadas · 07\/11\/2026 às 17:00<\/p>/);
+    assert.match(html, /<h1>Relatório<\/h1><p>O que falta fazer nas 2 listas marcadas · 07\/11\/2026 às 17:00<\/p>/);
     assert.match(html, /<option value="" selected>Todas as listas marcadas<\/option><option value="todo.casa">Casa<\/option>/);
     assert.doesNotMatch(html, /todo\.velha|Velha/, "a hidden list is not offered");
     assert.match(html, /Pagar &lt;luz&gt;/);
@@ -99,7 +99,7 @@ describe("Relatório de pendências", () => {
   it("2.149.0: itens: false: the header, the counts and the charts, without the part of each list; the PDF the same", () => {
     const rep = pendencias({ lists: LISTS, items: ITEMS, now: NOW });
     const sem = reportHtml(rep, { cor: "#ff5a4f", itens: false });
-    assert.match(sem, /<h1>Relatório de pendências<\/h1>/);
+    assert.match(sem, /<h1>Relatório<\/h1>/);
     assert.match(sem, /<div class="resumo">/);
     assert.match(sem, /<div class="graficos">/);
     assert.doesNotMatch(sem, /<section><h2>|Trocar filtro|Pagar &lt;luz&gt;/, "no list and no task");
@@ -113,7 +113,7 @@ describe("Relatório de pendências", () => {
     const vazio = reportHtml(pendencias({ lists: [], items: new Map(), now: NOW }), { itens: false });
     assert.match(vazio, /Nenhuma lista marcada/, "no list marked: says so, with or without the items");
     const pdf = reportPdf(rep, { itens: false }).toString("latin1");
-    assert.ok(pdf.includes("(Relat\\363rio de pend\\352ncias) Tj") && pdf.includes("(Por lista) Tj") && pdf.includes("(DESENVOLVIMENTO DE SOFTWARES) Tj"));
+    assert.ok(pdf.includes("(Relat\\363rio) Tj") && pdf.includes("(Por lista) Tj") && pdf.includes("(DESENVOLVIMENTO DE SOFTWARES) Tj"));
     assert.ok(!pdf.includes("(Pagar <luz>) Tj") && !pdf.includes("(Trocar filtro) Tj") && !pdf.includes("(Atrasada h\\341 3 dias) Tj"), "no task in the PDF");
     assert.ok(reportPdf(rep).toString("latin1").includes("(Pagar <luz>) Tj"), "by default: with the items");
   });
@@ -154,7 +154,7 @@ describe("the PDF (2.45.1)", () => {
     const rep = pendencias({ lists: LISTS, items: ITEMS, now: NOW });
     const s = reportPdf(rep, { cor: "#ff5a4f" }).toString("latin1");
     const has = (t) => assert.ok(s.includes(t), t);
-    has("(Relat\\363rio de pend\\352ncias) Tj");
+    has("(Relat\\363rio) Tj");
     has("/Producer (ResolvIA)"); // the writer is the MemorIA's too (tools/iguais.py): the name goes in producer
     has("(\\267 listas de tarefas) Tj");
     // 2.47: the charts and, at the foot, the mark of CorrerIA Code

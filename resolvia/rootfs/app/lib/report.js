@@ -1,4 +1,4 @@
-// Mais › Relatório de pendências: the open tasks of the lists, to see, print or save as PDF (like the report of
+// Mais › Relatório: the open tasks of the lists, to see, print or save as PDF (like the report of
 // the GerencIA). All the marked lists (the ones on the start screen) or the one chosen on the page; each task with
 // its deadline (late in red), and what is on in the app: repeat, points, rooms, equipment, Serviço externo.
 // The page has Baixar PDF (2.45.1): the app Home Assistant on the phone doesn't print a page, a PDF it opens.
@@ -504,7 +504,7 @@ export function reportHtml(rep, { tema = null, cor = "#ff8a65", parte = false, i
   const claro = "--bg:var(--ha-bg-light,#fafafa);--card:var(--ha-card-light,#fff);--fg:#141a22;--mut:#5b6573;--linha:#e3e7ec;--linha2:#eef1f4;--borda:#d6dbe2;--late:#d92d20;--pts:#b7791f;--today:#f59e0b;--ext:#4f46e5;--g1:#7b8590;--g2:#aab3bd;--g3:#d5dbe2;--ok:#1a7f37";
   const escuro = "--bg:var(--ha-bg-dark,#111111);--card:var(--ha-card-dark,#1c1c1c);--fg:#e8edf3;--mut:#9aa6b4;--linha:#2a3340;--linha2:#1f2732;--borda:#334051;--late:#ff6b5e;--pts:#f5c451;--today:#ffb547;--ext:#a5b4fc;--g1:#9aa6b4;--g2:#66727f;--g3:#3a4552;--ok:#4ac26b";
   const charts = chartList(graficos(rep));
-  const conteudo = `<header class="cab">${ICON(accent)}<div><div class="app"><span class="wm">Resolv<b>IA</b></span> · listas de tarefas</div><h1>Relatório de pendências</h1><p>O que falta fazer ${esc(which)} · ${when}</p></div></header>
+  const conteudo = `<header class="cab">${ICON(accent)}<div><div class="app"><span class="wm">Resolv<b>IA</b></span> · listas de tarefas</div><h1>Relatório</h1><p>O que falta fazer ${esc(which)} · ${when}</p></div></header>
 ${rep.total ? `<div class="resumo">${tiles}</div>` : ""}
 ${charts.length ? `<div class="graficos">${charts.map(chartHtml).join("")}</div>` : ""}
 ${!rep.sections.length ? `<p class="vazio">Nenhuma lista marcada.</p>` : itens ? rep.sections.map(section).join("") : ""}
@@ -521,7 +521,7 @@ ${CSS}</style><main class="relatorio">${conteudo}</main>`;
   return `<!doctype html><html lang="pt-BR"${attr}><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Relatório de pendências · ResolvIA</title>
+<title>Relatório · ResolvIA</title>
 <style>
 @font-face{font-family:Barlow;font-weight:400;src:url(fonts/barlow-400.woff2) format("woff2")}
 @font-face{font-family:Barlow;font-weight:600;src:url(fonts/barlow-600.woff2) format("woff2")}
@@ -586,7 +586,7 @@ export function reportPdf(rep, { cor = "#ff8a65", itens = true } = {}) {
   const PARTS = { late: C.late, today: "#f59e0b", week: "#7b8590", later: "#aab3bd", none: "#d5dbe2", house: "#aab3bd", ext: "#4f46e5", rest: "#aab3bd", novas: "#aab3bd", meio: "#f59e0b" };
   // the phrase of the signal: red what is bad, green what is good, grey the rest (as on the screen)
   const SIN = { ruim: [C.late, mixWhite(C.late, 0.12)], bom: [OK, mixWhite(OK, 0.12)], neutro: [C.mut, C.line2] };
-  const pdf = new Pdf({ title: "Relatório de pendências · ResolvIA", producer: "ResolvIA" });
+  const pdf = new Pdf({ title: "Relatório · ResolvIA", producer: "ResolvIA" });
   const M = 40;
   const W = pdf.W - 2 * M;
   const BOTTOM = pdf.H - 64; // the foot: a line and the mark of CorrerIA Code
@@ -618,7 +618,7 @@ export function reportPdf(rep, { cor = "#ff8a65", itens = true } = {}) {
     pdf.text(tx + w1, y + 24, "IA", { size: 15, bold: true, color: A });
     const w2 = textWidth("IA", 15, true);
     pdf.text(tx + w1 + w2 + 6, y + 24, "· listas de tarefas", { size: 10, color: C.mut });
-    pdf.text(tx, y + 52, "Relatório de pendências", { size: 22, bold: true, color: C.fg });
+    pdf.text(tx, y + 52, "Relatório", { size: 22, bold: true, color: C.fg });
     pdf.text(tx, y + 72, `O que falta fazer ${which} · ${when}`, { size: 10, color: C.mut });
     y += h + 14;
   };
@@ -645,7 +645,7 @@ export function reportPdf(rep, { cor = "#ff8a65", itens = true } = {}) {
   const newPage = () => {
     pdf.addPage();
     y = M;
-    pdf.text(M, y + 10, "Relatório de pendências · ResolvIA", { size: 9, color: C.mut });
+    pdf.text(M, y + 10, "Relatório · ResolvIA", { size: 9, color: C.mut });
     y += 26;
   };
 

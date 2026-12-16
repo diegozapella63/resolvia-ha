@@ -1,4 +1,4 @@
-# ResolvIA 2.45.0: Mais › Relatório de pendências. A row of the menu opens a page of the server, in the theme and
+# ResolvIA 2.45.0: Mais › Relatório. A row of the menu opens a page of the server, in the theme and
 # the color of the app: a header (the icon and the name of the app, what the report is, when, which lists), the
 # counts, a section per marked list with its open tasks (late first, in red) and what is on (points, repeat); the
 # list can be changed there (one list; 2.46: never a hidden one); Voltar returns to the app.
@@ -54,8 +54,8 @@ async def main():
                 # the points on, so the report shows them
                 await a.evaluate("(el) => el._saveAppPrefs({ points_on: true })"); await pg.wait_for_timeout(600)
             await a.locator("nav .tab", has_text="Mais").click(); await pg.wait_for_timeout(500)
-            row = a.locator(".more-row", has_text="Relatório de pendências")
-            check(await row.count() == 1 and "Para imprimir ou salvar em PDF." in await row.inner_text(), f"{scheme}: the row in Mais")
+            row = a.locator(".more-row", has_text="Relatório")
+            check(await row.count() == 1 and "O que falta fazer, para imprimir ou salvar em PDF." in await row.inner_text(), f"{scheme}: the row in Mais")
             url0 = pg.url
             await row.click(); await pg.wait_for_timeout(300)
             # 2.124.0 (o dono: "pq o relatório do inventaria trás e deixa o menu lateral…"; "Igual ao InventarIA"): a screen
@@ -64,7 +64,7 @@ async def main():
             check(pg.url == url0 and await pg.evaluate(VIEW) == "relatorio", f"{scheme}: a screen of the app, the same page ({pg.url})")
             check(await a.locator(".brand-head .uplink", has_text="Mais").count() == 1 and await a.locator(".brand-head .head-row .eyebrow").count() == 1, f"{scheme}: the top of every screen, with ‹ Mais")
             head = await pg.locator("rel-corpo header.cab").inner_text()
-            check("ResolvIA" in head.replace("\n", "") and "Relatório de pendências" in head and "O que falta fazer" in head and re.search(r"\d\d/\d\d/\d{4} às \d\d:\d\d", head), f"{scheme}: the header ({head!r})")
+            check("ResolvIA" in head.replace("\n", "") and "Relatório" in head and "O que falta fazer" in head and re.search(r"\d\d/\d\d/\d{4} às \d\d:\d\d", head), f"{scheme}: the header ({head!r})")
             check(await pg.locator("rel-corpo header.cab svg.ic").count() == 1, f"{scheme}: the icon of the app")
             tiles = [t.replace("\n", " ") for t in await pg.locator("rel-corpo .resumo div").all_inner_texts()]
             check(tiles and tiles[0].startswith("Pendentes"), f"{scheme}: the counts ({tiles})")

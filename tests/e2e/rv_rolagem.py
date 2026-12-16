@@ -45,7 +45,7 @@ async def main():
             a = pg.locator("resolvia-panel")
             e = await pg.evaluate(ESTADO)
             check(e is not None and e["botoes"] == 1, f"{w}: the button is in the <main> after the panel connects ({e})")
-            for tela in ("Configurações", "Relatório de pendências"):
+            for tela in ("Configurações", "Relatório"):
                 await a.evaluate("(el) => el._go('/mais')"); await pg.wait_for_timeout(400)
                 linha = a.locator(".more-row", has_text=tela).first
                 if await linha.is_visible(): await linha.click()

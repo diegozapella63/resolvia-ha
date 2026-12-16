@@ -1027,7 +1027,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
   }
 
   /**
-   * Mais › Relatório de pendências (2.124.0; o dono: "pq o relatório do inventaria trás e deixa o menu lateral e quando eu
+   * Mais › Relatório (2.124.0; o dono: "pq o relatório do inventaria trás e deixa o menu lateral e quando eu
    * faço isso no do memoria e no do resolvia ele faz totalmente diferente?"; "Igual ao InventarIA"): uma tela do app
    * (/relatorio), com a barra lateral e o ‹ Mais; o relatório é a parte que o servidor faz (relatorio?parte=1), no
    * <rel-corpo> (relatorio.js), e o Baixar PDF continua o do servidor.
@@ -3095,7 +3095,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
           ? html`<div class="panel">
               <div class="empty">
                 <div class="em-icon">${icon("clipboard-list")}</div>
-                <h3>Nenhuma lista ainda</h3>
+                <h3>Nenhuma lista</h3>
                 <p>Crie uma lista em Configurações › Dispositivos e serviços › Adicionar integração › “Lista de tarefas local”.</p>
               </div>
             </div>`
@@ -4312,7 +4312,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
     return [
       ["/listas", "list-checks", "Listas", "Nome, cor, ícone e quais aparecem."],
       ["/graficos", "chart-bar", "Gráficos", this._chartsLine()],
-      ["/relatorio", "clipboard-list", "Relatório de pendências", "Para imprimir ou salvar em PDF."],
+      ["/relatorio", "clipboard-list", "Relatório", "O que falta fazer, para imprimir ou salvar em PDF."],
       ["/config", "sliders-horizontal", "Configurações", cfg[0].toUpperCase() + cfg.slice(1)],
       ["/sobre", "info", "Sobre", "CorrerIA Code, os apps e o GitHub."],
     ];
@@ -4368,7 +4368,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
 
   _listsStatus() {
     const hidden = this._L.filter((l) => l.hidden).length;
-    return { text: this._L.length ? `${plural(this._L.length, "lista", "listas")}${hidden ? ` · ${plural(hidden, "oculta", "ocultas")}` : ""}` : "Nenhuma lista ainda" };
+    return { text: this._L.length ? `${plural(this._L.length, "lista", "listas")}${hidden ? ` · ${plural(hidden, "oculta", "ocultas")}` : ""}` : "Nenhuma lista" };
   }
 
   /**
@@ -4500,7 +4500,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
                             <button class="icon-btn" style="color:var(--rv-muted)" aria-label="Parar de repetir" @click=${() => this._setRule(r.entity_id, { uid: r.uid, summary: r.match || r.summary, days: null })}>${icon("x")}</button>
                           </div>`;
                         })
-                      : html`<div class="row"><div class="hint" style="white-space:normal">Nenhuma ainda. Abra um item e escolha como ele se repete, em “Repetir”.</div></div>`}
+                      : html`<div class="row"><div class="hint" style="white-space:normal">Nenhum item se repete. Abra um item e escolha em Repetir.</div></div>`}
                   </div></div>`}
             </div>`;
   }
@@ -4731,7 +4731,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
     return html`<div class="panel" id="sensores">
       ${this._secHead("activity", "Sensores no Home Assistant")}
       <div class="row switch-row">
-        <div class="grow"><div class="label">${icon("activity", "lbl-ic")}Criar sensores</div><div class="hint" style="white-space:normal">O que está atrasado, o que vence hoje, as paradas e as compras aparecem no Home Assistant, para usar em painéis e automações.</div></div>
+        <div class="grow"><div class="label">${icon("activity", "lbl-ic")}Criar sensores</div><div class="hint" style="white-space:normal">O que o ResolvIA acompanha aparece no Home Assistant, para usar em painéis e automações.</div></div>
         <label class="switch"><input type="checkbox" switch role="switch" .checked=${on} @change=${(e) => this._saveAppPrefs({ sensors_on: e.target.checked ? true : null })} aria-label="Criar sensores" /><span class="track"></span></label>
       </div>
       ${on
@@ -4757,7 +4757,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
       </div>`;
     if (!on) {
       return html`<div class="panel" id="leitura-ia">
-        ${this._secHead("sparkles", "IA", "Usa a IA configurada no Home Assistant.")}
+        ${this._secHead("sparkles", "IA", "Usa a IA do Home Assistant ou o Claude e o Gemini pelo CorrerIA.")}
         ${sw}
       </div>`;
     }
@@ -4774,7 +4774,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
     }
     if (ai.reason) detail = `${detail} ${ai.reason}`.trim();
     return html`<div class="panel" id="leitura-ia">
-      ${this._secHead("sparkles", "IA", "Usa a IA configurada no Home Assistant.")}
+      ${this._secHead("sparkles", "IA", "Usa a IA do Home Assistant ou o Claude e o Gemini pelo CorrerIA.")}
       ${sw}
       <div class="sub-op"><div class="sub-box">
       <div class="ai-state ${tone}"><span class="dot"></span><div><b>${title}</b>${detail ? html`<span>${detail}</span>` : nothing}</div></div>
@@ -4803,8 +4803,8 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
             <b>Como configurar</b>
             <ol class="steps">
               <li>No Home Assistant, abra Configurações › Dispositivos e serviços › Adicionar integração.</li>
-              <li>Escolha a IA: Anthropic (Claude), OpenAI, Google Gemini ou Ollama (modelo local, de graça). Cole a chave de API quando pedir.</li>
-              <li>Na integração, adicione uma tarefa de IA (AI Task). Para ler fotos, use um modelo que entenda imagens.</li>
+              <li>Escolha a IA: Anthropic para o Claude, OpenAI, Google Gemini ou Ollama, que roda em casa e é de graça. Cole a chave quando o Home Assistant pedir.</li>
+              <li>Na integração, adicione uma tarefa de IA. Para ler fotos, escolha um modelo que entenda imagens.</li>
               <li>Volte aqui e escolha essa IA na lista.</li>
             </ol>
           </div>`}

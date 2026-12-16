@@ -70,7 +70,7 @@ async def main():
         check(j["app"] == "resolvia" and j["url"] == f"http://127.0.0.1:{APP_PORT}" and j["ferramentas"] == "/api/integracao/ferramentas", f"the file of the contract {j['url']}")
         await pg.wait_for_timeout(400)
         txt = " ".join((await panel.inner_text()).split())
-        check("Veja e mude as suas listas pela Conversa do CorrerIA, pelo WhatsApp ou por outra IA." in txt and "Nenhum pedido ainda" in txt and "Faça um pedido na Conversa do CorrerIA." in txt, f"on, never used: {txt}")
+        check("Veja e mude as suas listas pela Conversa do CorrerIA, pelo WhatsApp ou por outra IA." in txt and "Nenhum pedido Faça" in txt and "Faça um pedido na Conversa do CorrerIA." in txt, f"on, never used: {txt}")
         await no_overflow(pg, "390 px dark")
         await panel.screenshot(path=f"{SHOTS}/rv_correria_ligado_escuro.png")
         st, body = tools()

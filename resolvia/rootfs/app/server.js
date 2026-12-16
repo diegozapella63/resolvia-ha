@@ -1649,7 +1649,7 @@ async function lookOfLists() {
 }
 
 /**
- * Mais › Relatório de pendências: the open tasks of the marked lists (or of ?lista=), to see, print or save as
+ * Mais › Relatório: the open tasks of the marked lists (or of ?lista=), to see, print or save as
  * PDF; tema and cor: the ones of the app. Only what is on: deadlines, repeat, points, rooms, equipment, externo.
  * The lists with the names and the colors of the app (the charts).
  */

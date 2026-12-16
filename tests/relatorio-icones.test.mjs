@@ -1,5 +1,5 @@
 // 2.155.0 (o dono: "nos relatórios pdf não tem os icones, igual da tela mesmo, pq? isso vale para todos os apps"): no PDF
-// do Relatório de pendências, cada número do resumo, cada gráfico e cada lista com o ícone num quadrado, como na tela: na
+// do Relatório, cada número do resumo, cada gráfico e cada lista com o ícone num quadrado, como na tela: na
 // cor do app, o de Atrasadas em vermelho, com o fundo da cor clarinha.
 import test from "node:test";
 import assert from "node:assert/strict";

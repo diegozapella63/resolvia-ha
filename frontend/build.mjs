@@ -43,7 +43,7 @@ await build({
   publicPath: "./",
 });
 
-// The boxes of the pages made by the server (the Relatório de pendências).
+// The boxes of the pages made by the server (the Relatório).
 copyFileSync(resolve(here, "src/selectsheet.js"), resolve(root, "resolvia/rootfs/app/www/selectsheet.js"));
 // the background and the cards of the Home Assistant theme, for the report page too
 copyFileSync(resolve(here, "src/hatema.js"), resolve(root, "resolvia/rootfs/app/www/hatema.js"));

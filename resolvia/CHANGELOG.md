@@ -1,5 +1,15 @@
 # Mudanças
 
+## 2.165.1
+
+- O **Relatório de pendências** se chama só **Relatório**, no Mais, na tela e no PDF (o dono: «Chama só de relatório aqui no resolvia e no memória»). A linha do Mais diz o que tem nele: «O que falta fazer, para imprimir ou salvar em PDF.»
+- Textos mais curtos, iguais em todos os apps da família:
+  - **IA**: o texto de cima diz que o app usa a IA do Home Assistant ou o Claude e o Gemini pelo CorrerIA. O **Como configurar** ficou sem parênteses.
+  - **Sensores no Home Assistant**: a frase embaixo de **Criar sensores** é a mesma em todos os apps.
+  - **Uso da IA**: onde ver o consumo do Gemini, da OpenAI e do Claude, em frases curtas.
+- As listas vazias dizem só o que há: «Nenhuma lista», «Nenhum pedido», «Nenhum backup» e «Nenhuma versão anterior».
+- **Repetições** vazia: «Nenhum item se repete. Abra um item e escolha em Repetir.»
+
 ## 2.165.0
 
 - **Gráficos** com a ordem dos cartões e quais aparecem, em **Mais › Configurações › Opções › Gráficos** (o dono: «em todos os apps na parte de gráficos ter a opção de ordem dos cards»; «no mesmo padrão do agora do correria»): arraste um cartão pela alça para mudar a ordem e desligue o **Mostrar** dele para escondê-lo. Vale para a casa toda, no celular e no computador.

@@ -52,7 +52,7 @@ export const CorreriaMixin = (Base) =>
           <label class="switch"><input type="checkbox" switch role="switch" .checked=${on} @change=${(e) => this._setCorreria(e.target.checked)} aria-label="Usar com o CorrerIA" /><span class="track"></span></label>
         </div>
         ${on
-          ? html`<div class="sub-op"><div class="sub-box"><div class="ai-state ${used ? "ok" : ""}"><span class="dot"></span><div>${used ? html`<b>${used}</b>` : html`<b>Nenhum pedido ainda</b><span>Faça um pedido na Conversa do CorrerIA.</span>`}</div></div></div></div>`
+          ? html`<div class="sub-op"><div class="sub-box"><div class="ai-state ${used ? "ok" : ""}"><span class="dot"></span><div>${used ? html`<b>${used}</b>` : html`<b>Nenhum pedido</b><span>Faça um pedido na Conversa do CorrerIA.</span>`}</div></div></div></div>`
           : nothing}
       </div>`;
     }

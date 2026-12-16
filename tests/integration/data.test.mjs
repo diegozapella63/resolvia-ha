@@ -321,7 +321,7 @@ describe("without a usable share folder", () => {
   });
 });
 
-describe("Mais › Relatório de pendências (2.45.0)", () => {
+describe("Mais › Relatório (2.45.0)", () => {
   it("the page of the server: the marked lists, the tasks with what is on, in the theme and color of the app", async () => {
     // the restore tests above put the data back: set what this one needs
     await c.call("resolvia/prefs/set_list", { entity_id: CASA, prefs: { name: "Minha Casa" } });
@@ -336,7 +336,7 @@ describe("Mais › Relatório de pendências (2.45.0)", () => {
     const html = await res.text();
     assert.match(html, /<html lang="pt-BR" data-theme="light">/);
     assert.match(html, /--a:#ff5a4f/);
-    assert.match(html, /<h1>Relatório de pendências<\/h1>/);
+    assert.match(html, /<h1>Relatório<\/h1>/);
     assert.match(html, /<\/svg><\/span>Minha Casa<\/span>/, "the name given in the ResolvIA");
     assert.match(html, /Passar pano na casa<small>repete toda semana[^<]*<\/small>/);
     assert.match(html, /\+10 pontos/);
@@ -359,7 +359,7 @@ describe("Mais › Relatório de pendências (2.45.0)", () => {
     assert.match(res.headers.get("content-disposition"), /^attachment; filename="pendencias-casa-\d{4}-\d{2}-\d{2}\.pdf"$/);
     const pdf = Buffer.from(await res.arrayBuffer()).toString("latin1");
     assert.ok(pdf.startsWith("%PDF-1.4") && pdf.trimEnd().endsWith("%%EOF"));
-    assert.ok(pdf.includes("(Relat\\363rio de pend\\352ncias) Tj") && pdf.includes("(Minha Casa) Tj") && pdf.includes("(Passar pano na casa) Tj"));
+    assert.ok(pdf.includes("(Relat\\363rio) Tj") && pdf.includes("(Minha Casa) Tj") && pdf.includes("(Passar pano na casa) Tj"));
     assert.ok(pdf.includes("1 0.353 0.31 rg"), "the color of the app");
   });
   it("one list: ?lista=", async () => {
@@ -369,12 +369,12 @@ describe("Mais › Relatório de pendências (2.45.0)", () => {
   });
   it("2.149.0: ?itens=0 (the Mostrar itens off): the counts and the charts, without the tasks; the PDF the same", async () => {
     const html = await (await get(`/relatorio?lista=${CASA}&itens=0`)).text();
-    assert.match(html, /<h1>Relatório de pendências<\/h1>/);
+    assert.match(html, /<h1>Relatório<\/h1>/);
     assert.equal((html.match(/<section>/g) || []).length, 0);
     assert.doesNotMatch(html, /Passar pano na casa/);
     assert.match(html, /itens=0/, "the PDF of what is on screen");
     const pdf = Buffer.from(await (await get(`/relatorio.pdf?lista=${CASA}&itens=0`)).arrayBuffer()).toString("latin1");
-    assert.ok(pdf.includes("(Relat\\363rio de pend\\352ncias) Tj") && !pdf.includes("(Passar pano na casa) Tj"));
+    assert.ok(pdf.includes("(Relat\\363rio) Tj") && !pdf.includes("(Passar pano na casa) Tj"));
     const com = await (await get(`/relatorio?lista=${CASA}&itens=1`)).text();
     assert.match(com, /Passar pano na casa/);
   });

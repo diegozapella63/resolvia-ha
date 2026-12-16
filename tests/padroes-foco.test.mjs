@@ -84,7 +84,7 @@ test("2.124.0: a parte do relatório, sem a página em volta, no tema do app", (
   const parte = reportHtml(rep, { tema: "escuro", cor: "#3b82f6", parte: true });
   assert.ok(parte.startsWith("<style>:host{display:block;--a:#3b82f6;--bg:var(--ha-bg-dark"));
   assert.ok(!/<html|<body|class="barra"|Voltar|@font-face/.test(parte), "só a parte: o app desenha o alto, as escolhas e o Baixar PDF");
-  for (const pedaco of ['<header class="cab">', "Relatório de pendências", 'class="resumo"', "Regar as plantas", '<footer class="marca">']) assert.ok(parte.includes(pedaco), pedaco);
+  for (const pedaco of ['<header class="cab">', "Relatório", 'class="resumo"', "Regar as plantas", '<footer class="marca">']) assert.ok(parte.includes(pedaco), pedaco);
   assert.ok(reportHtml(rep, { tema: "claro", parte: true }).includes("--bg:var(--ha-bg-light"));
   // a página do servidor continua igual (o mesmo estilo)
   const pagina = reportHtml(rep, { tema: "claro" });
