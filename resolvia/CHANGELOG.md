@@ -1,5 +1,18 @@
 # Mudanças
 
+## 2.164.2
+
+- Textos iguais em todos os apps da família:
+  - O cartão do CorrerIA diz que dá para ver e mudar as listas pela Conversa do CorrerIA, pelo WhatsApp ou por outra IA.
+  - O Falar e o microfone dizem o que fazer em frases curtas.
+  - Quando a IA pelo CorrerIA não responde, o erro termina com «Tente de novo.».
+  - Os erros ao importar um backup dizem o que houve e o que fazer.
+  - Quando o app não consegue gravar na pasta de mídia ou na de backups, ele diz o que conferir.
+- «Ordem dos cards» agora é «Ordem dos cartões».
+- Em Personalizar, «Mostrar no início» agora é «Mostrar a lista».
+- Uma lista indisponível diz onde conferir a integração.
+- Sem endereço seguro, o Digitalizar com IA diz «Precisa de endereço seguro».
+
 ## 2.164.1
 
 - Textos revistos para serem mais curtos e diretos:

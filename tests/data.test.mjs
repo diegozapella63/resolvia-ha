@@ -200,12 +200,12 @@ describe("parseImport", () => {
   });
 
   it("explains what is wrong with the file", () => {
-    assert.throws(() => parseImport(makeZip([{ name: "a.txt", data: "x" }])), { code: "invalid_format", message: /não tem o arquivo resolvia\.json/ });
-    assert.throws(() => parseImport(Buffer.from("{nope")), { code: "invalid_format", message: /nem um \.json válido/ });
+    assert.throws(() => parseImport(makeZip([{ name: "a.txt", data: "x" }])), { code: "invalid_format", message: /não é um backup do ResolvIA\. Escolha o arquivo de um Exportar/ });
+    assert.throws(() => parseImport(Buffer.from("{nope")), { code: "invalid_format", message: /^Este arquivo não é um backup do ResolvIA\. Escolha o arquivo de um Exportar ou de um backup\.$/ });
     for (const raw of ["[]", "3", "null", '{"foo":1}', '"x"']) {
-      assert.throws(() => parseImport(Buffer.from(raw)), { code: "invalid_format", message: /não é do ResolvIA/ }, raw);
+      assert.throws(() => parseImport(Buffer.from(raw)), { code: "invalid_format", message: /não é um backup do ResolvIA/ }, raw);
     }
-    assert.throws(() => parseImport(Buffer.from("not a zip"), "x.zip"), /não é um \.zip/);
+    assert.throws(() => parseImport(Buffer.from("not a zip"), "x.zip"), /incompleto ou não é um backup/);
   });
 
   it("accepts any file with prefs, lists or rules", () => {

@@ -75,9 +75,9 @@ async def main():
         style = await a.locator(".list-card", has_text="Casa da praia").first.get_attribute("style")
         check("#2" in (style or "") or "--c:" in (style or ""), f"the card has its color ({(style or '')[:40]})")
 
-        # ---- 2.70.0: Sem cor and Sem ícone (the first choice of each), and the icons of Mostrar no início and Controlar prazos
+        # ---- 2.70.0: Sem cor and Sem ícone (the first choice of each), and the icons of Mostrar a lista and Controlar prazos
         await personalizar()
-        for lab in ("Mostrar no início", "Controlar prazos"):
+        for lab in ("Mostrar a lista", "Controlar prazos"):
             n = await sheet.locator(".row .label", has_text=lab).locator("svg.lbl-ic").count()
             check(n == 1, f"{lab} has its icon, like the other options")
         # 2.103.0 (o PADROES.md, Itens dentro de um campo): the options in the recessed box, a line between them
@@ -119,8 +119,8 @@ async def main():
         inativas = " ".join((await a.locator("#listas-inativas > .mais-head").inner_text()).split())
         check(inativas == "Inativas 1", f"Mais › Listas counts it as hidden ({inativas})")
         await personalizar()
-        mostrar = sheet.locator(".row:has(.label:text-is('Mostrar no início')) input")
-        check(not await mostrar.is_checked(), "Personalizar: Mostrar no início off")
+        mostrar = sheet.locator(".row:has(.label:text-is('Mostrar a lista')) input")
+        check(not await mostrar.is_checked(), "Personalizar: Mostrar a lista off")
         await mostrar.click(); await sheet.locator(".btn.primary", has_text="Salvar").click(); await pg.wait_for_timeout(600)
         await go("/minhas-listas")
         check("Casa" in await cards(), "back on the start screen")

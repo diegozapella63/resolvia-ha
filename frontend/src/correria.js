@@ -48,11 +48,11 @@ export const CorreriaMixin = (Base) =>
       return html`<div class="panel" id="correria">
         ${this._secHead("zap", "CorrerIA")}
         <div class="row switch-row">
-          <div class="grow"><div class="label">${icon("zap", "lbl-ic")}Usar com o CorrerIA</div><div class="hint" style="white-space:normal">Você pergunta e mexe nas suas listas pelo WhatsApp ou por qualquer IA com MCP.</div></div>
+          <div class="grow"><div class="label">${icon("zap", "lbl-ic")}Usar com o CorrerIA</div><div class="hint" style="white-space:normal">Veja e mude as suas listas pela Conversa do CorrerIA, pelo WhatsApp ou por outra IA.</div></div>
           <label class="switch"><input type="checkbox" switch role="switch" .checked=${on} @change=${(e) => this._setCorreria(e.target.checked)} aria-label="Usar com o CorrerIA" /><span class="track"></span></label>
         </div>
         ${on
-          ? html`<div class="sub-op"><div class="sub-box"><div class="ai-state ${used ? "ok" : ""}"><span class="dot"></span><div>${used ? html`<b>${used}</b>` : html`<b>Nenhum uso ainda</b><span>Conecte no app CorrerIA.</span>`}</div></div></div></div>`
+          ? html`<div class="sub-op"><div class="sub-box"><div class="ai-state ${used ? "ok" : ""}"><span class="dot"></span><div>${used ? html`<b>${used}</b>` : html`<b>Nenhum pedido ainda</b><span>Faça um pedido na Conversa do CorrerIA.</span>`}</div></div></div></div>`
           : nothing}
       </div>`;
     }

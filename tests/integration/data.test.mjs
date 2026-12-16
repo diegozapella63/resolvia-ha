@@ -273,10 +273,10 @@ describe("import (Importar backup)", () => {
     let r = await importFile("isso não é json", "notas.txt");
     assert.deepEqual([r.status, r.body.code], [400, "invalid_format"]);
     r = await importFile(JSON.stringify({ foo: 1 }), "x.json");
-    assert.deepEqual([r.status, r.body.code, r.body.error], [400, "invalid_format", "Esse .json não é do ResolvIA."]);
+    assert.deepEqual([r.status, r.body.code, r.body.error], [400, "invalid_format", "Este arquivo não é um backup do ResolvIA. Escolha o arquivo de um Exportar ou de um backup."]);
     r = await importFile("PK not really", "backup.zip");
     assert.equal(r.status, 400);
-    assert.match(r.body.error, /\.zip/);
+    assert.match(r.body.error, /incompleto ou não é um backup/);
     r = await importFile("{}", "%E0%A4%A", { raw: true });
     assert.deepEqual([r.status, r.body.code], [400, "invalid_format"]);
     assert.deepEqual(await c.call("resolvia/prefs/get"), before);
@@ -289,11 +289,11 @@ describe("import (Importar backup)", () => {
   });
 
   it(
-    "a file over 30 MB is refused with 413 'Arquivo grande demais' (every time)",
+    "a file over 30 MB is refused with 413 and the maximum (every time)",
     async () => {
       const got = [];
       for (let i = 0; i < 4; i++) got.push(await rawPost(stack, "/api/import", 31 * 1024 * 1024, { "x-file-name": "grande.zip" }));
-      assert.deepEqual(got, Array(4).fill('HTTP 413 {"error":"Arquivo grande demais"}'));
+      assert.deepEqual(got, Array(4).fill('HTTP 413 {"error":"O arquivo passa de 30 MB, o máximo para importar."}'));
     },
   );
 });

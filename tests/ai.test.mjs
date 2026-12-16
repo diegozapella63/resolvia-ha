@@ -445,7 +445,7 @@ describe("AI: which AI reads", () => {
     const st = await newAI({ mediaDir: blocked }).ai.status();
     assert.equal(st.ready, true);
     assert.equal(st.images, false);
-    assert.match(st.reason, /pasta media/);
+    assert.match(st.reason, /pasta de mídia do Home Assistant.+reinicie o ResolvIA em Configurações › Aplicativos/);
     const none = await newAI({ states: [] }).ai.status();
     assert.equal(none.ready, false);
     assert.match(none.reason, /Nenhuma IA/);

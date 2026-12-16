@@ -553,7 +553,7 @@ export const styles = css`
     width: 18px;
     height: 18px;
   }
-  /* Agora › Ordem dos cards (2.60.0): the line at the end of Agora and the list in the sheet, like the CronologIA */
+  /* Agora › Ordem dos cartões (2.60.0): the line at the end of Agora and the list in the sheet, like the CronologIA */
   .now-order {
     display: flex;
     align-items: center;
@@ -1456,7 +1456,7 @@ export const styles = css`
     cursor: grab;
     flex: none;
   }
-  /* 2.117.0: a Ordem dos cards também pela alça (o mesmo .grip dos itens) */
+  /* 2.117.0: a Ordem dos cartões também pela alça (o mesmo .grip dos itens) */
   .nc-row.dragging {
     position: relative;
     z-index: 5;

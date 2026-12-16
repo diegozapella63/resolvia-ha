@@ -1,5 +1,5 @@
 // frontend/src/suggest.js: Agora (Sugestões up to 2.59: what to resolve now), Comece por aqui (automatic or by the AI)
-// and Ordem dos cards (2.60.0).
+// and Ordem dos cartões (2.60.0).
 import "./_lit.mjs";
 import { describe, it, beforeEach, afterEach, mock } from "node:test";
 import assert from "node:assert/strict";
@@ -245,7 +245,7 @@ describe("suggest: the AI", () => {
 });
 
 describe("suggest: the page", () => {
-  it("nothing pending: the notebook page says it (2.97.0), with the summary beside it (2.125.0), without Ordem dos cards; without lists, Tudo em dia", () => {
+  it("nothing pending: the notebook page says it (2.97.0), with the summary beside it (2.125.0), without Ordem dos cartões; without lists, Tudo em dia", () => {
     assert.equal(text(new Panel([list("todo.a", [])])._renderSuggest()), `Agora Folha 0 Resumo ${SEM_PRAZOS} Mais cheia Tudo resolvido`);
     assert.equal(text(new Panel([])._renderSuggest()), "Agora Nada pendente Tudo em dia");
   });
@@ -277,13 +277,13 @@ describe("suggest: the page", () => {
   };
   it("2.48.0: the start of the app: late and today first, then Comece por aqui (without them), then the rest of what is due", () => {
     const t = text(dated()._renderSuggest());
-    assert.match(t, /^Agora Folha 4 Resumo Atrasados Pagar luz 1 .* Mais cheia casa 4 pendentes Atrasados 1 Comece por aqui 2 Varrer .* Lavar .* Próximos 7 dias 1 Voltam sozinhas 1 Ordem dos cards$/);
+    assert.match(t, /^Agora Folha 4 Resumo Atrasados Pagar luz 1 .* Mais cheia casa 4 pendentes Atrasados 1 Comece por aqui 2 Varrer .* Lavar .* Próximos 7 dias 1 Voltam sozinhas 1 Ordem dos cartões$/);
     assert.doesNotMatch(t, /Comece por aqui.*Pagar luz/, "a late one is not repeated in Comece por aqui");
   });
   it("2.48.0: nothing pending but a task that comes back by itself: it shows", () => {
     const p = new Panel([list("todo.a", [])]);
     p.due = { cards: {}, coming: html`<div>Voltam sozinhas 1</div>`, comingN: 1, rows: [], late: 0, today: 0 };
-    assert.equal(text(p._renderSuggest()), `Agora Folha 0 Resumo ${SEM_PRAZOS} Mais cheia Tudo resolvido Voltam sozinhas 1 Ordem dos cards`);
+    assert.equal(text(p._renderSuggest()), `Agora Folha 0 Resumo ${SEM_PRAZOS} Mais cheia Tudo resolvido Voltam sozinhas 1 Ordem dos cartões`);
   });
   it("2.125.0: the summary of the lists beside the notebook page (the owner: \"essas infos devem aparecer do lado do card bonitão ali no agora, igual o inventaria faz\")", () => {
     const p = dated();
@@ -347,16 +347,16 @@ describe("suggest: the page", () => {
     assert.deepEqual(nowOrder(["shopping", "x", "late", "late"]), ["late", "today", "start", "tomorrow", "week", "later", "coming"], "2.106.0: the Compras of before goes away");
     assert.deepEqual(nowOrder(["coming", "start"]), ["late", "today", "coming", "start", "tomorrow", "week", "later"]);
   });
-  it("2.60.0: Ordem dos cards: each person their order; dragging (2.117.0) and Voltar à ordem de sempre", () => {
+  it("2.60.0: Ordem dos cartões: each person their order; dragging (2.117.0) and Voltar à ordem de sempre", () => {
     const p = dated();
     p.hass.user = { id: "u-ana", name: "Ana" };
     p._repeatOn = () => true;
     const v = p._renderSuggest();
-    click(v, /^Ordem dos cards$/);
+    click(v, /^Ordem dos cartões$/);
     assert.equal(p._sheet, "cards");
     let sheet = p._renderCardsSheet();
     let t = text(sheet);
-    assert.match(t, /^Ordem dos cards A ordem do Agora, só para você\. Atrasados Hoje Sem nada agora Comece por aqui Amanhã Sem nada agora Próximos 7 dias Mais adiante Sem nada agora Voltam sozinhas$/);
+    assert.match(t, /^Ordem dos cartões A ordem do Agora, só para você\. Atrasados Hoje Sem nada agora Comece por aqui Amanhã Sem nada agora Próximos 7 dias Mais adiante Sem nada agora Voltam sozinhas$/);
     // 2.117.0 (o dono: "essa opção de subir e descer é muito ruim… arrastar e soltar"): a alça em cada card, sem Subir e Descer
     assert.ok(controls(sheet).some((c) => c.aria === "Arrastar Atrasados"));
     assert.ok(!controls(sheet).some((c) => /^(Subir|Descer) /.test(c.aria || "")));
@@ -364,7 +364,7 @@ describe("suggest: the page", () => {
     assert.deepEqual(p.prefs.at(-1), { now_order: { "u-ana": ["late", "start", "today", "tomorrow", "week", "later", "coming"] } });
     p._dropNowCard("late", "start");
     assert.deepEqual(p._nowOrder().slice(0, 3), ["start", "late", "today"]);
-    assert.match(text(p._renderSuggest()), /^Agora .* Comece por aqui 2 .* Atrasados 1 Próximos 7 dias 1 Voltam sozinhas 1 Ordem dos cards$/);
+    assert.match(text(p._renderSuggest()), /^Agora .* Comece por aqui 2 .* Atrasados 1 Próximos 7 dias 1 Voltam sozinhas 1 Ordem dos cartões$/);
     // another person: the order of always
     p.hass.user = { id: "u-beto", name: "Beto" };
     assert.deepEqual(p._nowOrder(), NOW_CARDS);
@@ -377,7 +377,7 @@ describe("suggest: the page", () => {
   it("2.117.0: the handle drags a card by the pointer: the others make room, and the drop saves the new place", () => {
     const p = dated();
     p.hass.user = { id: "u-ana", name: "Ana" };
-    // the rows of Ordem dos cards, 40 px each, one under the other
+    // the rows of Ordem dos cartões, 40 px each, one under the other
     const fila = (ids) => {
       const parent = {};
       const rows = ids.map((id, k) => ({
@@ -430,13 +430,13 @@ describe("suggest: the page", () => {
     p._cardDragStart({ button: 0, preventDefault() {}, currentTarget: h1, clientY: 0 });
     assert.deepEqual([parou, Object.keys(h1.on), so[0].classList.s.size, p.prefs.length], [0, [], 0, n]);
   });
-  it("2.106.0: Ordem dos cards with Controlar prazos off: only the cards that are on (the owner: \"se tá desligado, ocultar\")", () => {
+  it("2.106.0: Ordem dos cartões with Controlar prazos off: only the cards that are on (the owner: \"se tá desligado, ocultar\")", () => {
     const p = new Panel([list("todo.casa", ["Varrer"])]);
     p._app_.due_off = true;
     p.hass.user = { id: "u-ana", name: "Ana" };
     p._renderSuggest();
     const sheet = p._renderCardsSheet();
-    assert.equal(text(sheet), "Ordem dos cards A ordem do Agora, só para você. Comece por aqui");
+    assert.equal(text(sheet), "Ordem dos cartões A ordem do Agora, só para você. Comece por aqui");
     assert.ok(!controls(sheet).some((c) => c.aria === "Arrastar Comece por aqui"), "one card alone: no handle");
     // the repetition off: no Voltam sozinhas; with the deadlines on, a move skips the hidden one
     p._app_.due_off = false;

@@ -25,14 +25,14 @@ describe("CorrerIA: the card", () => {
   it("off (the default): the switch, nothing else", () => {
     const p = new Panel(fakeHass());
     const view = p._renderCorreriaPanel();
-    assert.equal(text(view), "CorrerIA Usar com o CorrerIA Você pergunta e mexe nas suas listas pelo WhatsApp ou por qualquer IA com MCP.");
+    assert.equal(text(view), "CorrerIA Usar com o CorrerIA Veja e mude as suas listas pela Conversa do CorrerIA, pelo WhatsApp ou por outra IA.");
     assert.deepEqual(labels(view, "change"), ["Usar com o CorrerIA"]);
   });
   it("on, never used: says to connect in the app CorrerIA", () => {
     const p = new Panel(fakeHass());
     p._app_.correria_on = true;
     p._correria = { on: true, ultimo: null };
-    assert.match(text(p._renderCorreriaPanel()), /Você pergunta e mexe nas suas listas pelo WhatsApp ou por qualquer IA com MCP\. Nenhum uso ainda Conecte no app CorrerIA\.$/);
+    assert.match(text(p._renderCorreriaPanel()), /Veja e mude as suas listas pela Conversa do CorrerIA, pelo WhatsApp ou por outra IA\. Nenhum pedido ainda Faça um pedido na Conversa do CorrerIA\.$/);
   });
   it("on and used: who and when", () => {
     const p = new Panel(fakeHass());

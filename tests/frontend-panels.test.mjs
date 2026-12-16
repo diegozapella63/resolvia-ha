@@ -333,7 +333,7 @@ describe("data panel: Mais › Configurações › Dados", () => {
     none._backups = null;
     assert.match(text(none._renderBackups()), /Carregando…/);
     none._backups = { available: false, backups: [] };
-    assert.match(text(none._renderBackups()), /A pasta share não está disponível/);
+    assert.match(text(none._renderBackups()), /O app não consegue gravar na pasta do Home Assistant onde ficam os backups\./);
     assert.match(t, /Escolher arquivo.*Ver versões/);
     assert.deepEqual([...render(p._renderDataPanel()).html.matchAll(/href="([^"]+)"/g)].map((m) => m[1]), ["/api/export/csv", "/api/export/json", "/api/export/zip"]);
   });
@@ -352,7 +352,7 @@ describe("data panel: Mais › Configurações › Dados", () => {
     const p = P(api({ backups: async () => ({ available: false, backups: [] }) }));
     await p._loadBackups();
     const v = p._renderDataPanel();
-    assert.match(text(v), /A pasta share não está disponível para o app\./);
+    assert.match(text(v), /O app não consegue gravar na pasta do Home Assistant onde ficam os backups\./);
     assert.match(controls(v).find((c) => /Criar backup/.test(c.text)).attrs, /disabled/);
     const q = P(api({ backups: async () => Promise.reject(new Error("sem share")) }));
     await q._loadBackups();

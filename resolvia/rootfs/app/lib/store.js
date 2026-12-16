@@ -86,7 +86,7 @@ const APP_FIELDS = {
   // Mais > Configurações > Integrações > CorrerIA: true = the WhatsApp, the Claude and the Gemini read and change the
   // lists through the app CorrerIA (off unless turned on; it does not need Usar IA)
   correria_on: ["boolean"],
-  // Agora › Ordem dos cards (2.60.0): {user of Home Assistant (or "" without one): [card ids]}, each person their own
+  // Agora › Ordem dos cartões (2.60.0): {user of Home Assistant (or "" without one): [card ids]}, each person their own
   now_order: ["order", 50],
 };
 

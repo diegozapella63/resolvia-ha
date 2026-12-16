@@ -252,7 +252,7 @@ async def main():
         await pg.locator("#rv-data-import").set_input_files(f"{SP}/rvf-alheio.json"); await pg.wait_for_timeout(300)
         await pg.locator(".sheet .btn.primary", has_text="Importar").click(); await pg.wait_for_timeout(1000)
         toast = await pg.locator(".toast span").inner_text()
-        check(toast == "Não consegui importar. Esse .json não é do ResolvIA.", f"a file of something else: says so ({toast})")
+        check(toast == "Não consegui importar. Este arquivo não é um backup do ResolvIA. Escolha o arquivo de um Exportar ou de um backup.", f"a file of something else: says so ({toast})")
         check(not errs, f"no page errors {errs[:3]}")
         await b.close()
 try:

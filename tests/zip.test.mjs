@@ -137,7 +137,7 @@ describe("readZip: broken or unsupported files", () => {
   it("not a zip, empty, or cut short", () => {
     const good = makeZip([{ name: "a", data: "b".repeat(100) }]);
     for (const buf of [Buffer.alloc(0), Buffer.from("{}"), Buffer.from("x".repeat(100)), good.subarray(0, good.length - 5)]) {
-      assert.throws(() => readZip(buf), /incompleto ou não é um \.zip/);
+      assert.throws(() => readZip(buf), /incompleto ou não é um backup\. Baixe de novo/);
     }
   });
 
@@ -157,7 +157,7 @@ describe("readZip: broken or unsupported files", () => {
   it("an unknown compression", () => {
     const zip = makeZip([{ name: "a", data: "b" }]);
     zip.writeUInt16LE(12, layout(zip).cdAt + 10);
-    assert.throws(() => readZip(zip), /compressão que o app não lê \(12\)/);
+    assert.throws(() => readZip(zip), /compactado de um jeito que o app não lê\. Use o arquivo do Exportar/);
   });
 
   it("a zip that would unpack to more than the limit", () => {
@@ -166,7 +166,7 @@ describe("readZip: broken or unsupported files", () => {
       { name: "b", data: "y".repeat(600) },
     ]);
     assert.equal(readZip(zip, { maxTotal: 1200 }).length, 2);
-    assert.throws(() => readZip(zip, { maxTotal: 1199 }), /grande demais/);
+    assert.throws(() => readZip(zip, { maxTotal: 1199 }), /o máximo para importar/);
   });
 
   it("corrupted deflate data throws instead of returning garbage", () => {

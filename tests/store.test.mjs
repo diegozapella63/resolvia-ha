@@ -520,7 +520,7 @@ describe("Store: list and app prefs", () => {
     assert.deepEqual(store.prefs.app, {});
   });
 
-  it("2.60.0: app prefs: Agora › Ordem dos cards, each person their order (short ids, no repeats; empty or null = unset)", (t) => {
+  it("2.60.0: app prefs: Agora › Ordem dos cartões, each person their order (short ids, no repeats; empty or null = unset)", (t) => {
     const { store } = newStore(t);
     store.setAppPrefs({ now_order: { "u-ana": ["start", "late", "start"], "u-beto": [], "u-caio": ["Bad Id"], "": ["shopping"] } });
     assert.deepEqual(store.prefs.app, { now_order: { "u-ana": ["start", "late"], "": ["shopping"] } });

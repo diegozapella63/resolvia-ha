@@ -113,6 +113,6 @@ test("2.123.0: o X da janela, a alça de arrastar e a lixeira de uma linha ficam
   assert.match(ler("frontend/src/chat.js"), /class="icon-btn" tabindex="-1" aria-label="Fechar"/, "a Conversa");
   assert.match(ler("frontend/src/memoria-ia.js"), /<button class="mem-del" tabindex="-1" aria-label="Apagar"/, "a lixeira de uma frase da Memória da IA");
   assert.match(ler("frontend/src/selectsheet.js"), /class="ss-x" tabindex="-1" aria-label="Fechar"/, "as caixas de seleção");
-  assert.match(ler("frontend/src/suggest.js"), /<button class="grip" tabindex="-1"/, "a Ordem dos cards");
+  assert.match(ler("frontend/src/suggest.js"), /<button class="grip" tabindex="-1"/, "a Ordem dos cartões");
   assert.match(ler("frontend/src/resolvia-panel.js"), /<button class="grip" tabindex="-1"/, "os itens de uma lista");
 });

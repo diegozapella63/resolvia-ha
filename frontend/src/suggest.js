@@ -5,7 +5,7 @@
 // worth points, what came back (repeats), what the CronologIA dated for today (without the ones
 // already in a group of what is due). Shopping lists go apart (you resolve them at the store). With
 // Usar IA on, Sugerir com IA lets the AI pick the Comece por aqui instead, each with why (only when
-// asked; kept until asked again or Voltar ao automático). Ordem dos cards (2.60.0, like the CronologIA): each
+// asked; kept until asked again or Voltar ao automático). Ordem dos cartões (2.60.0, like the CronologIA): each
 // person puts the cards in their order.
 // Mixed into <resolvia-panel>.
 import { html, nothing, repeat, unsafeSVG } from "../vendor/lit-all.min.js";
@@ -37,7 +37,7 @@ export const DUE_GROUPS = [
   { id: "later", title: "Mais adiante", icon: "hourglass", test: () => true },
 ];
 
-// Agora › Ordem dos cards (2.60.0): the cards of Agora, in the order they come by default. Each person chooses theirs
+// Agora › Ordem dos cartões (2.60.0): the cards of Agora, in the order they come by default. Each person chooses theirs
 // (app.now_order: {user of Home Assistant or "": [ids]}); every card is in it, also the ones with nothing now or with
 // Controlar prazos off. One missing from a saved order (new in a later version) goes after the one before it by default.
 // 2.106.0 (o dono: "essa parte de compras pode tirar do agora"; "para o resolvia a lista de compras é só uma lista
@@ -260,7 +260,7 @@ export const SuggestMixin = (Base) =>
       </div>`;
     }
 
-    // ------------------------------------------------------------ Agora › Ordem dos cards (2.60.0)
+    // ------------------------------------------------------------ Agora › Ordem dos cartões (2.60.0)
     // Each person their own order (app.now_order, by the user of Home Assistant; without one: "").
     _nowKey() {
       const u = this.hass && this.hass.user;
@@ -295,7 +295,7 @@ export const SuggestMixin = (Base) =>
       this._saveNowOrder(ids);
     }
     /** 2.117.0 (o dono: "essa opção de subir e descer é muito ruim, nossos apps tem o padrão de arrastar e soltar para que eu
-     *  possa rapidamente trocar as ordens"): Ordem dos cards pela alça, como os itens de uma lista (o _dragStart). */
+     *  possa rapidamente trocar as ordens"): Ordem dos cartões pela alça, como os itens de uma lista (o _dragStart). */
     _cardDragStart(ev) {
       if (ev.button > 0) return;
       ev.preventDefault();
@@ -352,7 +352,7 @@ export const SuggestMixin = (Base) =>
       const custom = ids.join() !== NOW_CARDS.join();
       return html`
         <div class="sheet-head">
-          <h3 class="display">${icon("grip-vertical", "sh-ic")}Ordem dos cards</h3>
+          <h3 class="display">${icon("grip-vertical", "sh-ic")}Ordem dos cartões</h3>
           <button class="icon-btn" tabindex="-1" @click=${() => this._fechar()} aria-label="Fechar">${icon("x")}</button>
         </div>
         <p class="sheet-note top">A ordem do Agora, só para você.</p>
@@ -435,7 +435,7 @@ export const SuggestMixin = (Base) =>
         start: s.pending ? this._renderStart(s) : nothing,
         coming: due.coming || nothing,
       };
-      // for Ordem dos cards: which have something now
+      // for Ordem dos cartões: which have something now
       this._nowShown = Object.fromEntries(NOW_CARDS.map((id) => [id, !!parts[id] && parts[id] !== nothing]));
       return html`
         <section class="page">
@@ -448,7 +448,7 @@ export const SuggestMixin = (Base) =>
           ${any
             ? html`${/* 2.120.0 (o dono, com o print do Agora com o Comece por aqui: "opção de abrir e fechar tudo aqui também"):
                  já com um cartão */ ""}${listed ? nothing : this._dobrarTudo(".now-cards .panel > .mais-head", true, 1)}<div class="now-cards">${this._nowOrder().map((id) => parts[id] || nothing)}</div>
-                <button class="add-line now-order" @click=${() => this._openSheet("cards")}>${icon("sliders-horizontal")}Ordem dos cards</button>`
+                <button class="add-line now-order" @click=${() => this._openSheet("cards")}>${icon("sliders-horizontal")}Ordem dos cartões</button>`
             : listed
             ? nothing
             : html`<div class="panel">

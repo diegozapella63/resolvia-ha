@@ -1,5 +1,5 @@
 # ResolvIA 2.60.0: Sugestões is now Agora (the tab, the side bar and the title); each card of what is due has its icon
-# (Atrasados in red); Ordem dos cards at the end of Agora, like the CronologIA: each person their order (2.117.0: dragging
+# (Atrasados in red); Ordem dos cartões at the end of Agora, like the CronologIA: each person their order (2.117.0: dragging
 # the grip), kept after a reload, Voltar à ordem de sempre; the Back of the phone closes the sheet. Also: Verificar de
 # novo at the width of the card on the phone (280 px on the computer, 2.109.0) and the text fields that keep the size the
 # person left them (textareas.js, the same file in every app), but not the box of the Conversa.
@@ -74,9 +74,9 @@ async def main():
         check(before.index("late") < before.index("start") < before.index("tomorrow") < before.index("week"), f"the order of always: late, Comece por aqui, then the later ones ({before})")
         await pg.screenshot(path=f"{SP}/shots/rvag-agora-390.png", full_page=True)
 
-        # Ordem dos cards
+        # Ordem dos cartões
         btn = a.locator(".now-order")
-        check(await btn.inner_text() == "Ordem dos cards", "Ordem dos cards at the end of Agora")
+        check(await btn.inner_text() == "Ordem dos cartões", "Ordem dos cartões at the end of Agora")
         await btn.click(); await pg.wait_for_timeout(400)
         sheet = a.locator(".sheet")
         rows = [" ".join(t.split()) for t in await sheet.locator(".nc-row").all_inner_texts()]

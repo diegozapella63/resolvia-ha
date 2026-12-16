@@ -1810,7 +1810,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
             <b>Como configurar</b>
             <ol class="steps">
               <li>Com o <a class="site" href="https://www.nabucasa.com/" target="_blank" rel="noopener noreferrer">Home Assistant Cloud</a>, a fala para texto já vem pronta.</li>
-              <li>Sem ele, instale o app Whisper, que é de graça e roda em casa, e aceite a integração que o Home Assistant oferecer.</li>
+              <li>Sem ele, instale o app Whisper e aceite a integração que o Home Assistant oferecer. Ele é de graça e roda em casa.</li>
               <li>Volte aqui, toque em Verificar de novo e escolha o motor na lista.</li>
             </ol>
           </div>`
@@ -2038,7 +2038,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
         appending,
         flash: 0,
         error: window.isSecureContext === false
-          ? "Aqui, a câmera só funciona num endereço seguro (https), como o do Home Assistant Cloud ou o seu endereço externo. Neste endereço (http), escolha uma foto: tire na hora pela câmera do celular e depois escolha."
+          ? "A câmera só abre aqui com o Home Assistant num endereço seguro (https), como o do Home Assistant Cloud. Dá para tirar a foto pelo celular e escolher."
           : "Este navegador não deixa o app usar a câmera. Escolha uma foto: dá para tirar na hora pela câmera do celular e depois escolher.",
       };
       try {
@@ -3235,7 +3235,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
              com a busca, o Abrir tudo e o Fechar tudo ficam à direita dela; sem a busca (um item só), na linha da contagem */ ""}
         ${l.items && l.items.length > 1 ? this._buscaCampo("itens", "Procurar item", !!items && !items.length, "Nenhum item com isso.", this._dobrarTudo(".grp-h, .done-toggle", false, 1)) : nothing}
         ${l.unavailable
-          ? html`<div class="panel"><div class="empty"><div class="em-icon">${icon("circle-alert")}</div><h3>Lista indisponível</h3><p>O Home Assistant não está conseguindo falar com a integração desta lista agora.</p></div></div>`
+          ? html`<div class="panel"><div class="empty"><div class="em-icon">${icon("circle-alert")}</div><h3>Lista indisponível</h3><p>O Home Assistant não está conseguindo falar com a integração desta lista agora. Confira a integração em Configurações › Dispositivos e serviços do Home Assistant.</p></div></div>`
           : !items
             ? html`<div class="panel">${[70, 52, 84].map((w) => html`<div class="skeleton" style="width:${w}%"></div>`)}</div>`
             : pending.length
@@ -3627,7 +3627,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
   /**
    * Agora (Sugestões up to 2.59), with Controlar prazos on: what is due, by when (Atrasados, Hoje, Amanhã, Próximos 7
    * dias, Mais adiante), and the tasks that come back by themselves. {cards: {late, today, tomorrow, week, later}, coming,
-   * rows, late, today}: each card with its icon, in the order of the person (Ordem dos cards, 2.60.0).
+   * rows, late, today}: each card with its icon, in the order of the person (Ordem dos cartões, 2.60.0).
    */
   _dueSections() {
     const lists = this._visible();
@@ -5148,7 +5148,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
         <div class="imp-tiles">
           ${tile("text", "clipboard-paste", "Colar mensagem")}
           ${tile("photos", "images", "Escolher fotos ou PDF", !ai.images)}
-          ${tile("scan", "scan-text", "Digitalizar com\u00a0IA", !ai.images, camOk ? "" : "Precisa de https")}
+          ${tile("scan", "scan-text", "Digitalizar com\u00a0IA", !ai.images, camOk ? "" : "Precisa de endereço seguro")}
         </div>
         ${junto ? anexar : nothing}
       </div>
@@ -5363,11 +5363,11 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
         <div class="opt-rows">
       <div class="row">
         <div class="grow">
-          <div class="label">${icon("eye", "lbl-ic")}Mostrar no início</div>
+          <div class="label">${icon("eye", "lbl-ic")}Mostrar a lista</div>
           ${'' /* 2.135.0 (o dono: "mostrar no inicio logo abaixo colocar o que ele faz, igual o controlar prazos") */}
-          <div class="hint" style="white-space:normal">A lista aparece no Agora, nas Tarefas e na barra lateral.</div>
+          <div class="hint" style="white-space:normal">Aparece no Agora, nas Tarefas e na barra lateral.</div>
         </div>
-        <label class="switch"><input type="checkbox" switch role="switch" .checked=${!f.hidden} @change=${(e) => this._setForm({ hidden: !e.target.checked })} aria-label="Mostrar no início" /><span class="track"></span></label>
+        <label class="switch"><input type="checkbox" switch role="switch" .checked=${!f.hidden} @change=${(e) => this._setForm({ hidden: !e.target.checked })} aria-label="Mostrar a lista" /><span class="track"></span></label>
       </div>
       ${!this._dueOn()
         ? nothing

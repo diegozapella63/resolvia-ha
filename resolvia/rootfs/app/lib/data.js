@@ -121,7 +121,7 @@ export function backupZip(snap, version, photos = []) {
       "resolvia.json tem tudo: as listas com os itens (prazo, notas, concluídos), os nomes, cores e ícones\n" +
       "das listas e as tarefas que se repetem; resolvia.csv abre no Excel; a pasta listas tem um arquivo de texto por lista;\n" +
       "a pasta fotos tem os anexos das tarefas (as fotos e os PDFs).\n" +
-      "Para restaurar: Mais > Configurações > Dados > Importar, e escolha este .zip. Os itens que faltarem voltam para as listas.\n",
+      "Para restaurar: Mais › Configurações › Dados › Importar, e escolha este .zip. Os itens que faltarem voltam para as listas.\n",
   });
   return makeZip(files);
 }
@@ -134,7 +134,7 @@ export function parseImport(buf, fileName = "") {
   if (isZip || /\.zip$/i.test(fileName)) {
     const entries = readZip(buf).filter((e) => !e.name.startsWith("__MACOSX/") && !path.basename(e.name).startsWith("._"));
     const entry = entries.find((e) => path.basename(e.name) === "resolvia.json") || entries.find((e) => /\.json$/i.test(e.name));
-    if (!entry) throw Object.assign(new Error("O .zip não tem o arquivo resolvia.json."), { code: "invalid_format" });
+    if (!entry) throw Object.assign(new Error("Este arquivo não é um backup do ResolvIA. Escolha o arquivo de um Exportar ou de um backup."), { code: "invalid_format" });
     text = entry.data.toString("utf8");
     fotos = entries.map((e) => [PHOTO_FILE.exec(e.name), e.data]).filter(([m, d]) => m && tipoDoArquivo(d) === m[2]).map(([m, d]) => ({ name: m[1], data: d }));
   } else {
@@ -144,10 +144,10 @@ export function parseImport(buf, fileName = "") {
   try {
     raw = JSON.parse(text.replace(/^﻿/, ""));
   } catch (e) {
-    throw Object.assign(new Error("O arquivo não é um backup do ResolvIA (.zip) nem um .json válido."), { code: "invalid_format" });
+    throw Object.assign(new Error("Este arquivo não é um backup do ResolvIA. Escolha o arquivo de um Exportar ou de um backup."), { code: "invalid_format" });
   }
   if (!raw || typeof raw !== "object" || !("prefs" in raw || "lists" in raw || "rules" in raw)) {
-    throw Object.assign(new Error("Esse .json não é do ResolvIA."), { code: "invalid_format" });
+    throw Object.assign(new Error("Este arquivo não é um backup do ResolvIA. Escolha o arquivo de um Exportar ou de um backup."), { code: "invalid_format" });
   }
   // the photos of the .zip, out of the way of the data (not written with it): the server puts the files back
   if (fotos.length) Object.defineProperty(raw, "fotos_do_zip", { value: fotos, enumerable: false });
@@ -186,7 +186,7 @@ export class Backups {
   }
 
   save(zip) {
-    if (!this.available()) throw Object.assign(new Error("A pasta share não está disponível para o app."), { code: "no_share" });
+    if (!this.available()) throw Object.assign(new Error("O app não consegue gravar na pasta do Home Assistant onde ficam os backups. Confira se há espaço livre e reinicie o ResolvIA em Configurações › Aplicativos do Home Assistant."), { code: "no_share" });
     let name = `resolvia-${fileStamp()}.zip`;
     for (let n = 2; fs.existsSync(path.join(this.dir, name)); n++) name = `resolvia-${fileStamp()}-${n}.zip`;
     fs.writeFileSync(path.join(this.dir, name), zip);

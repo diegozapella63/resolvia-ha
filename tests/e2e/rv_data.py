@@ -239,7 +239,7 @@ async def main():
 
         # ---- bad files
         st, out = post("api/import", b'{"foo": 1}', "x.json")
-        check(st == 400 and "não é do ResolvIA" in out["error"], "foreign JSON refused")
+        check(st == 400 and out["error"] == "Este arquivo não é um backup do ResolvIA. Escolha o arquivo de um Exportar ou de um backup.", "foreign JSON refused")
         st, out = post("api/import", b"not json", "x.txt")
         check(st == 400, "garbage refused")
         r = await ws({"type": "resolvia/backups/restore", "name": "../../etc/passwd"})

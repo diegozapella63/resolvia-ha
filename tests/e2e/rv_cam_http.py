@@ -38,7 +38,7 @@ async def main():
         for _ in range(60):
             if await tile.count() and await tile.is_enabled(): break
             await pg.wait_for_timeout(250)
-        check("Precisa de https" in await tile.inner_text() and "no-cam" in (await tile.get_attribute("class")), "the tile says it needs https before the tap")
+        check("Precisa de endereço seguro" in await tile.inner_text() and "no-cam" in (await tile.get_attribute("class")), "the tile says it needs https before the tap")
         # 2.152.2 (o dono: "pode tirar fora todos esses comentários do app, pq já aparece no botão a informação")
         check("Em http a câmera não abre aqui" not in await a.locator(".sheet").inner_text() and await a.locator(".sheet .imp-help").count() == 0, "no help line: the tile says it")
         await a.locator(".sheet").screenshot(path=f"{SP}/shots/rvc-tiles.png")
@@ -57,7 +57,7 @@ async def main():
         await a.evaluate("(el) => el._closeSheet()"); await pg.wait_for_timeout(300)
         await a.evaluate("(el) => el._openImport(null, 'voice')"); await pg.wait_for_timeout(1200)
         st = await a.locator(".sheet").inner_text()
-        check("endereço seguro (https)" in st and "nem no app do Home Assistant" in st, f"Falar over http explains it ({st[:120]!r})")
+        check("O microfone só funciona com o Home Assistant num endereço seguro (https)" in st, f"Falar over http explains it ({st[:120]!r})")
         # Colar over http: no button (it could only say "toque e segure")
         await a.evaluate("(el) => el._closeSheet()"); await pg.wait_for_timeout(300)
         await a.evaluate("(el) => el._openImport(null, 'text')"); await pg.wait_for_timeout(500)
