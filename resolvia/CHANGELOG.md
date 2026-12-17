@@ -1,5 +1,9 @@
 # Mudanças
 
+## 2.165.9
+
+- **Padrão de faixa de alerta e alerta retrátil (`PADROES.md`)**: avisos soltos (`.ai-box`) atualizados para a faixa de alerta arredondada da família (âmbar suave com borda fina), além da classe retrátil `.aviso-det`.
+
 ## 2.165.8
 
 - **Caixas de seleção**: a mesma dos outros apps da família, que mostra a foto de cada opção quando ela tem uma.

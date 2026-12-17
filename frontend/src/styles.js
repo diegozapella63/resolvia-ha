@@ -2686,26 +2686,71 @@ export const styles = css`
   .imp-tile[disabled] {
     opacity: 0.45;
   }
+  /* 2.165.9 (PADROES.md: Faixa de alerta e alerta retrátil) */
   .ai-box {
     display: flex;
     gap: 10px;
     align-items: flex-start;
-    padding: 14px;
+    padding: 11px 13px;
     border-radius: 12px;
-    background: var(--rv-surface-2);
-    border: 1px solid var(--rv-line);
+    background: color-mix(in srgb, var(--rv-warn, #b45309) 12%, var(--rv-surface));
+    border: 1px solid color-mix(in srgb, var(--rv-warn, #b45309) 32%, transparent);
     font-size: 14px;
-    line-height: 1.5;
-    color: var(--rv-muted);
+    line-height: 1.45;
+    color: var(--rv-text-2);
     margin-bottom: 18px;
   }
   .ai-box .i {
     flex: none;
-    width: 17px;
-    height: 17px;
-    margin-top: 2px;
-    color: var(--rv-text-2);
+    width: 18px;
+    height: 18px;
+    margin-top: 1px;
+    color: var(--rv-warn, #b45309);
   }
+  .aviso-det {
+    background: color-mix(in srgb, var(--rv-warn, #b45309) 12%, var(--rv-surface));
+    border: 1px solid color-mix(in srgb, var(--rv-warn, #b45309) 32%, transparent);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .aviso-det > summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 11px 13px;
+    cursor: pointer;
+    list-style: none;
+    font-size: 14px;
+    font-weight: 650;
+    color: var(--rv-warn, #b45309);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .aviso-det > summary::-webkit-details-marker { display: none; }
+  .aviso-det > summary .av-t { flex: 1 1 auto; min-width: 0; }
+  .aviso-det > summary .av-n {
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--rv-warn, #b45309) 14%, transparent);
+    color: var(--rv-warn, #b45309);
+    white-space: nowrap;
+  }
+  .aviso-det > summary .av-ch { width: 16px; height: 16px; flex: none; transition: transform .15s; }
+  .aviso-det[open] > summary .av-ch { transform: rotate(180deg); }
+  .aviso-det .av-lista {
+    list-style: none;
+    margin: 0;
+    padding: 0 13px 10px;
+    border-top: 1px solid color-mix(in srgb, var(--rv-warn, #b45309) 18%, transparent);
+  }
+  .aviso-det .av-lista li {
+    padding: 7px 0;
+    font-size: 13.5px;
+    color: var(--rv-text);
+    border-top: 1px solid color-mix(in srgb, var(--rv-warn, #b45309) 14%, transparent);
+  }
+  .aviso-det .av-lista li:first-child { border-top: 0; padding-top: 9px; }
   .sheet-lead {
     margin: -4px 2px 16px;
     font-size: 15px;
