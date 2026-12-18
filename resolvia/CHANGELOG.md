@@ -1,5 +1,9 @@
 # Mudanças
 
+## 2.168.0
+
+- Fechar ou abrir um cartão não faz mais a tela pular: o título que você tocou fica no mesmo lugar, também no fim da página.
+
 ## 2.167.1
 
 - Por dentro, a ligação com o CorrerIA ficou igual à dos outros apps. Nada muda na tela.

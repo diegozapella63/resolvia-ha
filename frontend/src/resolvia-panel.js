@@ -23,6 +23,7 @@ import { proxima, primeira, rotulo, DIAS_SEMANA, voltaDepois, diasEntre } from "
 import "./teclas.js"; // 2.110.0: o Tab e as setas no computador (o mesmo arquivo em todos os apps)
 import "./abanova.js"; // a tela numa aba nova pelo botão do meio (o mesmo arquivo em todos os apps)
 import "./dobrartudo.js"; // 2.112.0: Abrir tudo e Fechar tudo (o mesmo arquivo em todos os apps)
+import "./sempular.js"; // 2.168.0: o título do cartão que fecha fica no lugar (o mesmo arquivo no MemorIA e no EconomIA)
 import "./semcorte.js"; // 2.147.0: o texto dos botões nunca é cortado (o mesmo arquivo em todos os apps)
 import { baixarNoTopo, nomeDoDia } from "./relatorio.js"; // 2.124.0: o relatório numa tela do app (o <rel-corpo>)
 import { swipeStart, swipeEnd, slideIn } from "./swipe.js";
@@ -561,7 +562,11 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
       /* private window: only for now */
     }
     this._haptic("light");
+    // 2.168.0 (o dono: "se eu clico em expandir, o scroll sobe e some o uso da ia, tendo que ir no scroll de novo, pq? parece um bug
+    // geral nos apps"): o título tocado fica no mesmo lugar da tela, também no fim da página (o sempular.js)
+    window.semPular.segurar(head);
     this._applyFolds();
+    window.semPular.acertar();
   }
 
   firstUpdated() {

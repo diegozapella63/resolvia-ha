@@ -449,6 +449,7 @@ export const SuggestMixin = (Base) =>
       if (!card) return;
       const head = card.querySelector(":scope > .mais-head");
       if (head && card.classList.contains("fechada")) this._toggleFold(head);
+      window.semPular?.solta(); // 2.168.0: aqui a tela vai até o cartão (o título não fica preso; o sempular.js vem com o painel)
       card.scrollIntoView({ block: "start", behavior: "smooth" });
     }
 
