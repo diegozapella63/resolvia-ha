@@ -5,7 +5,7 @@ import path from "node:path";
 import { Store, normalize, taskKey, datesInfo, photoList, anexoNome } from "../resolvia/rootfs/app/lib/store.js";
 import { tmpDir, fakeLog, local } from "./_helpers.mjs";
 
-const EMPTY = { version: 1, prefs: { lists: {}, app: {} }, rules: {}, points: {}, rooms: {}, equips: {}, ext: {}, photos: {}, anexos: {}, dues: {} };
+const EMPTY = { version: 1, prefs: { lists: {}, app: {} }, rules: {}, points: {}, rooms: {}, equips: {}, ext: {}, photos: {}, anexos: {}, dues: {}, notas: {} };
 
 /** A store in a fresh temp dir, with its timers and clock under the test's control. */
 function newStore(t, { now = local(2026, 11, 2, 9, 0, 0), file } = {}) {
@@ -737,7 +737,7 @@ describe("Store: Começar do zero (2.53.0)", () => {
     store.data.rules.r1 = { id: "r1", entity_id: "todo.casa", summary: "Varrer", days: 7 };
     store.flush();
     const out = store.erase();
-    assert.deepEqual(out, { rules: 1, points: 2, rooms: 1, equips: 1, ext: 1, dues: 0 });
+    assert.deepEqual(out, { rules: 1, points: 2, rooms: 1, equips: 1, ext: 1, dues: 0, notas: 0 });
     const d = onDisk();
     assert.deepEqual([d.rules, d.points, d.rooms, d.equips, d.ext], [{}, {}, {}, {}, {}]);
     assert.equal(d.prefs.lists["todo.casa"].name, "Casa da Ana");
@@ -747,7 +747,7 @@ describe("Store: Começar do zero (2.53.0)", () => {
     assert.deepEqual(v, ["resolvia-20261109-100000000-antes-de-apagar.json"]);
     const copy = JSON.parse(fs.readFileSync(path.join(dir, "versoes", v[0]), "utf8"));
     assert.equal(copy.points["todo.casa"]["lavar a louca"], 10, "the copy has what was erased");
-    assert.deepEqual(store.erase(), { rules: 0, points: 0, rooms: 0, equips: 0, ext: 0, dues: 0 }, "nothing more to erase");
+    assert.deepEqual(store.erase(), { rules: 0, points: 0, rooms: 0, equips: 0, ext: 0, dues: 0, notas: 0 }, "nothing more to erase");
   });
 
   it("revisão: without the copy (versoes/ not writable), nothing goes and it says why (no_copy)", (t) => {
@@ -772,7 +772,7 @@ describe("Store: Começar do zero (2.53.0)", () => {
     const { store, versions, dir } = newStore(t, { now: local(2026, 11, 9, 10, 0, 0) });
     store.data.points = { "todo.casa": { varrer: 5 } }; // nothing on disk yet
     assert.equal(fs.existsSync(path.join(dir, "resolvia.json")), false);
-    assert.deepEqual(store.erase(), { rules: 0, points: 1, rooms: 0, equips: 0, ext: 0, dues: 0 });
+    assert.deepEqual(store.erase(), { rules: 0, points: 1, rooms: 0, equips: 0, ext: 0, dues: 0, notas: 0 });
     const v = versions();
     assert.deepEqual(v, ["resolvia-20261109-100000000-antes-de-apagar.json"]);
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, "versoes", v[0]), "utf8")).points, { "todo.casa": { varrer: 5 } });
@@ -911,6 +911,50 @@ describe("Store: the deadlines of the app (2.58.0, the lists that take no date)"
     assert.throws(() => store.setDue("light.x", "Sabão", "2026-12-01"), /to-do/);
     assert.throws(() => store.setDue(L, "  ", "2026-12-01"), /name/);
     assert.deepEqual(normalize({ dues: { [L]: { "Sabão  em pó": "2026-12-01", x: "2026-02-31x", y: 3 }, "light.x": { a: "2026-12-01" }, "todo.z": "x" } }).dues, { [L]: { "sabao em po": "2026-12-01" } });
+  });
+});
+
+// 2.166.0 (o dono: "compras e tarefas gerais desativa o Notas ali, não deve, devo conseguir também preencher")
+describe("Store: the notes of the app (2.166.0, the lists that take no notes)", () => {
+  it("by the name of the task; a rename takes them along; a task gone loses them (the done ones keep theirs); checked on loading", async () => {
+    const { cleanNota, MAX_NOTA, MAX_NOTAS } = await import("../resolvia/rootfs/app/lib/store.js");
+    assert.equal(cleanNota("  Duas\r\ncartelas  "), "Duas\ncartelas");
+    assert.equal(cleanNota("   "), null);
+    assert.equal(cleanNota(null), null);
+    assert.equal(cleanNota({ a: 1 }), null, "not a text");
+    assert.equal(cleanNota(12), "12");
+    assert.equal(cleanNota("x".repeat(MAX_NOTA + 50)).length, MAX_NOTA);
+    const store = new Store(tmpDir(), fakeLog());
+    const L = "todo.notas_e_rotinas_do_alexa_shopping_list";
+    assert.deepEqual(store.notas, {});
+    assert.equal(store.setNota(L, "  Pilhas AA ", " As de sempre "), "As de sempre");
+    assert.equal(store.notaFor(L, "pilhas  aa"), "As de sempre");
+    assert.equal(store.notaFor(L, "Outra"), null);
+    assert.equal(store.notaFor("todo.outra", "Pilhas AA"), null);
+    store.renameNota(L, "Pilhas AA", "Pilhas AAA");
+    assert.deepEqual(store.notas[L], { "pilhas aaa": "As de sempre" });
+    store.renameNota(L, "Nenhuma", "Outra");
+    store.setNota(L, "Sabão em pó", "O de coco");
+    store.setNota(L, "Pilhas AAAA", "Quatro", "Pilhas AAA");
+    assert.deepEqual(store.notas[L], { "pilhas aaaa": "Quatro", "sabao em po": "O de coco" }, "set with the old name: renamed");
+    assert.equal(store.dropNotas(L, new Set(["sabao em po"]), new Set(["outra"])), 0, "only the ones the app deleted");
+    assert.equal(store.dropNotas(L, new Set(["sabao em po"])), 1, "Pilhas AAAA is gone");
+    assert.deepEqual(store.notas[L], { "sabao em po": "O de coco" });
+    assert.equal(store.dropNotas(L, new Set(["sabao em po"])), 0);
+    assert.equal(store.dropNotas("todo.outra", new Set()), 0);
+    assert.equal(store.setNota(L, "Sabão em pó", ""), null, "empty clears");
+    assert.deepEqual(store.notas, {}, "the last one gone: the list goes too");
+    assert.throws(() => store.setNota("light.x", "Sabão", "x"), /to-do/);
+    assert.throws(() => store.setNota(L, "  ", "x"), /name/);
+    // the list full: a new one doesn't go in, the ones there still change
+    store.data.notas = { [L]: Object.fromEntries(Array.from({ length: MAX_NOTAS }, (_, i) => [`t${i}`, "x"])) };
+    assert.equal(store.setNota(L, "Nova", "y"), null);
+    assert.equal(store.setNota(L, "t1", "z"), "z");
+    assert.deepEqual(
+      normalize({ notas: { [L]: { "Sabão  em pó": " O de coco ", x: "  ", y: 3, z: {} }, "light.x": { a: "b" }, "todo.z": "x" } }).notas,
+      { [L]: { "sabao em po": "O de coco", y: "3" } },
+    );
+    assert.deepEqual(normalize({ notas: "x" }).notas, {});
   });
 });
 

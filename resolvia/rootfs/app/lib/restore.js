@@ -138,13 +138,18 @@ export class Restore {
       const t = to(id);
       if (!dues[t] || id === t) dues[t] = m;
     }
+    const notas = {}; // 2.166.0: the notes the app keeps for the lists without notes
+    for (const [id, m] of Object.entries(isObj(raw.notas) ? raw.notas : {})) {
+      const t = to(id);
+      if (!notas[t] || id === t) notas[t] = m;
+    }
     const photos = {}; // 2.81.0: which photos are of which task (the files are not in the backup: they stay in /data/fotos)
     for (const [id, m] of Object.entries(isObj(raw.photos) ? raw.photos : {})) {
       const t = to(id);
       if (!photos[t] || id === t) photos[t] = m;
     }
     // 2.161.0: the name of each attachment (by file, the same in any house)
-    this.store.replaceAll({ prefs: { lists, app }, rules, points, rooms, equips, ext, dues, photos, anexos: isObj(raw.anexos) ? raw.anexos : {} }, reason);
+    this.store.replaceAll({ prefs: { lists, app }, rules, points, rooms, equips, ext, dues, notas, photos, anexos: isObj(raw.anexos) ? raw.anexos : {} }, reason);
 
     // Repeating tasks whose item isn't here (yet) bind again by name.
     for (const r of Object.values(this.store.rules)) {

@@ -224,6 +224,34 @@ function cleanDues(raw) {
   return out;
 }
 
+/**
+ * 2.166.0 (o dono: "compras e tarefas gerais desativa o Notas ali, não deve, devo conseguir também preencher"): as notas
+ * que o app guarda para as listas cuja integração não aceita notas (a Lista de compras), como os prazos (dues): até
+ * MAX_NOTA letras cada uma e MAX_NOTAS por lista. cleanNota -> o texto, sem \r e sem os espaços das pontas, ou null.
+ */
+export const MAX_NOTA = 4000;
+export const MAX_NOTAS = 2000;
+export function cleanNota(v) {
+  if (v == null || typeof v === "object") return null;
+  const s = String(v).replace(/\r/g, "").trim().slice(0, MAX_NOTA);
+  return s || null;
+}
+/** {todo.x: {task key: text}}: the notes the app keeps for the lists that take no description (2.166.0). */
+function cleanNotas(raw) {
+  const out = {};
+  if (!isObj(raw)) return out;
+  for (const [id, map] of Object.entries(raw)) {
+    if (!/^todo\.[a-z0-9_]+$/.test(id) || !isObj(map)) continue;
+    const m = {};
+    for (const [k, v] of Object.entries(map).slice(0, MAX_NOTAS)) {
+      const t = cleanNota(v);
+      if (k && taskKey(k) && t) m[taskKey(k)] = t;
+    }
+    if (Object.keys(m).length) out[id] = m;
+  }
+  return out;
+}
+
 // 2.81.0: the photos of a task: the files kept in /data/fotos ("3f9c…a1.jpg"), up to MAX_PHOTOS for each task
 // 2.161.0 (Anexos): also a PNG or a PDF, on the same map ("3f9c…a1.pdf")
 export const PHOTO_RE = /^[a-f0-9]{16}\.(?:jpg|png|pdf)$/;
@@ -294,7 +322,7 @@ function cleanExternal(raw) {
 
 /** The file contents, checked. Strict (imports) also validates every preference. */
 export function normalize(raw, strict = false) {
-  const data = { version: 1, prefs: { lists: {}, app: {} }, rules: {}, points: {}, rooms: {}, equips: {}, ext: {}, photos: {}, anexos: {}, dues: {} };
+  const data = { version: 1, prefs: { lists: {}, app: {} }, rules: {}, points: {}, rooms: {}, equips: {}, ext: {}, photos: {}, anexos: {}, dues: {}, notas: {} };
   if (!isObj(raw)) return data;
   if (isObj(raw.prefs)) {
     if (isObj(raw.prefs.lists)) {
@@ -346,6 +374,7 @@ export function normalize(raw, strict = false) {
   data.anexos = cleanAnexos(raw.anexos, data.photos); // 2.161.0: {file: {nome, em}}
   data.equips = cleanLinks(raw.equips); // {todo.x: {task key: item id | [item ids] of the InventarIA}}
   data.dues = cleanDues(raw.dues); // {todo.x: {task key: deadline}}: the lists without dates (2.58.0)
+  data.notas = cleanNotas(raw.notas); // {todo.x: {task key: text}}: the lists without notes (2.166.0)
   // the day each daily alert went out ({prazos: "YYYY-MM-DD"}), so it goes once a day even after a restart
   if (isObj(raw.alerts) && typeof raw.alerts.prazos === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.alerts.prazos)) data.alerts = { prazos: raw.alerts.prazos };
   // the owners of the lists came from the CronologIA once (2.42.0): never again, so a list made everyone's stays so
@@ -452,7 +481,7 @@ export class Store {
    */
   erase(extra = null) {
     const count = (o) => Object.values(o || {}).reduce((n, m) => n + (m && typeof m === "object" ? Object.keys(m).length : 0), 0);
-    const out = { rules: Object.keys(this.data.rules).length, points: count(this.data.points), rooms: count(this.data.rooms), equips: count(this.data.equips), ext: count(this.data.ext), dues: count(this.data.dues) };
+    const out = { rules: Object.keys(this.data.rules).length, points: count(this.data.points), rooms: count(this.data.rooms), equips: count(this.data.equips), ext: count(this.data.ext), dues: count(this.data.dues), notas: count(this.data.notas) };
     // a casa que nunca gravou grava agora: a cópia sai do arquivo
     if (this.timer || !fs.existsSync(this.file)) this.flush({ version: false });
     if (!this.version("antes-de-apagar", true, extra)) {
@@ -460,7 +489,7 @@ export class Store {
       err.code = "no_copy";
       throw err;
     }
-    this.data = { ...this.data, rules: {}, points: {}, rooms: {}, equips: {}, ext: {}, dues: {}, photos: {}, anexos: {} };
+    this.data = { ...this.data, rules: {}, points: {}, rooms: {}, equips: {}, ext: {}, dues: {}, notas: {}, photos: {}, anexos: {} };
     this.flush({ version: false });
     return out;
   }
@@ -658,6 +687,63 @@ export class Store {
     if (Object.keys(next).length) all[entityId] = next;
     else delete all[entityId];
     this.data.dues = all;
+    this.save();
+    return gone.length;
+  }
+
+  /**
+   * The notes the app keeps (2.166.0), for the lists whose integration takes no description (the Shopping list): by the
+   * name of the task, like the deadlines. notaFor -> "text" | null.
+   */
+  get notas() {
+    return this.data.notas || {};
+  }
+
+  notaFor(entityId, summary) {
+    const map = this.notas[entityId];
+    return (map && map[taskKey(summary)]) || null;
+  }
+
+  /** Sets (a text) or clears (null or empty) the notes of a task; `previous`: the old name after a rename. */
+  setNota(entityId, summary, text, previous = null) {
+    if (typeof entityId !== "string" || !/^todo\.[a-z0-9_]+$/.test(entityId)) throw new Error("Not a to-do entity");
+    const key = taskKey(summary);
+    if (!key) throw new Error("Task name required");
+    const all = { ...this.notas };
+    const map = { ...(all[entityId] || {}) };
+    if (previous != null && taskKey(previous) !== key) delete map[taskKey(previous)];
+    let t = cleanNota(text);
+    if (t && !(key in map) && Object.keys(map).length >= MAX_NOTAS) t = null; // a lista cheia: a nota nova não entra
+    if (t) map[key] = t;
+    else delete map[key];
+    if (Object.keys(map).length) all[entityId] = map;
+    else delete all[entityId];
+    this.data.notas = all;
+    this.save();
+    return t;
+  }
+
+  /** Moves the notes of a task to its new name (a rename). */
+  renameNota(entityId, from, to) {
+    const t = this.notaFor(entityId, from);
+    if (t && taskKey(from) !== taskKey(to)) this.setNota(entityId, to, t, from);
+  }
+
+  /**
+   * The notes of a list whose task is gone go (done ones keep theirs: the Concluídos shows them); keep: the task keys
+   * still in the list; only: just these keys (the ones the app deleted), or all of the list.
+   */
+  dropNotas(entityId, keep, only = null) {
+    const map = this.notas[entityId];
+    if (!map) return 0;
+    const gone = Object.keys(map).filter((k) => !keep.has(k) && (!only || only.has(k)));
+    if (!gone.length) return 0;
+    const all = { ...this.notas };
+    const next = { ...map };
+    for (const k of gone) delete next[k];
+    if (Object.keys(next).length) all[entityId] = next;
+    else delete all[entityId];
+    this.data.notas = all;
     this.save();
     return gone.length;
   }

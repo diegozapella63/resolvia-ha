@@ -107,13 +107,23 @@ async def main():
         # 2.108.0: com uma mudança (o prazo), o X pergunta «Salvar as mudanças?»; Descartar fecha sem salvar
         await close(); await pg.locator(".sair-descartar").click(); await pg.wait_for_timeout(300)
 
-        # ---- Lista de compras: reorder, but no dates and no notes
+        # ---- Lista de compras: reorder, but no dates and no notes (the app keeps both)
         check(await open_list("Lista de compras") == "Lista de compras", "Lista de compras opens")
         f = await facts()
         check(f["quick"] == 1 and f["grips"] == 3 and f["limpar"] == 1, f"Lista de compras: add, reorder, clear done ({f})")
         s = await sheet_of("Manteiga")
-        # 2.58.0: a list that takes no date gets a deadline kept by the app
-        check(s["labels"] == ["Item", "Anexos", "Prazo", "Quem faz", "Lista"] and s["trash"] == 1, f"Lista de compras: no notes, a deadline of the app ({s['labels']})")
+        # 2.58.0: a list that takes no date gets a deadline kept by the app; 2.166.0 (o dono: "compras e tarefas gerais desativa
+        # o Notas ali, não deve, devo conseguir também preencher"): and notes kept by the app
+        check(s["labels"] == ["Item", "Anexos", "Prazo", "Quem faz", "Notas", "Lista"] and s["trash"] == 1, f"Lista de compras: notes and a deadline of the app ({s['labels']})")
+        nt = pg.locator(".sheet .notes-field textarea")
+        check(await nt.is_visible() and await nt.is_editable(), "Lista de compras: Notas can be filled")
+        await nt.fill("A sem sal, 200 g")
+        await pg.locator(".sheet .btn.primary").click(); await pg.wait_for_timeout(700)
+        it = await item(COMPRAS, "Manteiga")
+        notas = json.load(open(f"{DATA}/resolvia.json")).get("notas", {})
+        check(it.get("description") == "A sem sal, 200 g" and notas.get(COMPRAS) == {"manteiga": "A sem sal, 200 g"}, f"Lista de compras: the notes kept by the app ({it}, {notas})")
+        s = await sheet_of("Manteiga")
+        check(await pg.locator(".sheet .notes-field textarea").input_value() == "A sem sal, 200 g", "Lista de compras: reopened, with the notes")
         await close(); await pg.wait_for_timeout(300)
         keys0 = await pg.locator(".panel.items .item[data-drag]").evaluate_all("(els) => els.map((e) => e.dataset.key)")
         grip = await pg.locator(f".item[data-key='{keys0[-1]}'] .grip").bounding_box()
@@ -144,7 +154,7 @@ async def main():
         f = await facts()
         check(f["quick"] == 1 and f["grips"] == 0 and f["limpar"] == 1, f"Alexa: add and clear, no reorder ({f})")
         s = await sheet_of("Leite")
-        check(s["labels"] == ["Item", "Anexos", "Prazo", "Quem faz", "Lista"] and s["trash"] == 1, f"Alexa: no notes, a deadline of the app ({s['labels']})")
+        check(s["labels"] == ["Item", "Anexos", "Prazo", "Quem faz", "Notas", "Lista"] and s["trash"] == 1, f"Alexa: notes and a deadline of the app ({s['labels']})")
         check(await pg.locator(".sheet .app-due").count() == 0, "Alexa: no hint before a date")
         # 2.69.0: Lista with the list where the item is marked (also when it takes no new item), without "(mover)"
         on = [t.strip() for t in await pg.locator(".sheet .pick.list.on").all_inner_texts()]

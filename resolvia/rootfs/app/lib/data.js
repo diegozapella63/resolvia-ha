@@ -44,6 +44,7 @@ export function snapshot(store, lists, version) {
     photos: store.data.photos || {}, // 2.81.0: which photos are of which task (the files stay in /data/fotos)
     anexos: store.data.anexos || {}, // 2.161.0: the name each attachment had and when it came
     dues: store.data.dues || {},
+    notas: store.data.notas || {}, // 2.166.0: the notes the app keeps for the lists without notes
     lists: lists.map((l) => ({
       entity_id: l.entity_id,
       name: l.name,

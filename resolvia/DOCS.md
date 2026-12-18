@@ -180,7 +180,9 @@ Exemplo: "Passar pano" com **3 dias**. Você marca como feito no domingo e ele v
 
 ## O que dá para fazer em cada lista
 
-Depende da integração da lista. A Lista de tarefas local aceita tudo (prazo, horário, notas, reordenar). A Shopping list aceita reordenar mas não prazos. As listas da Alexa aceitam adicionar, editar e apagar. O ResolvIA mostra só o que cada lista suporta, com uma exceção: o prazo (veja **Prazo nas listas sem data**, em Prazos).
+Depende da integração da lista. A Lista de tarefas local aceita tudo (prazo, horário, notas, reordenar). A Shopping list aceita reordenar mas não prazos. As listas da Alexa aceitam adicionar, editar e apagar. O ResolvIA mostra só o que cada lista suporta, com duas exceções: o prazo (veja **Prazo nas listas sem data**, em Prazos) e as notas.
+
+**Notas nas listas sem notas**: nas listas cuja integração não aceita notas (a Shopping list, as da Alexa), as **Notas** ficam guardadas no próprio ResolvIA, pelo nome da tarefa, como o prazo. Elas aparecem na tarefa, no **Editar**, no **Buscar** e no CorrerIA, e a IA lê e escreve nelas. Ficam fora do app da Alexa e da tela de listas do Home Assistant. A tarefa concluída fica com as notas; apagada, em qualquer lugar, perde as notas. Renomeada aqui, leva as notas junto. Movida para uma lista que aceita notas, as notas vão para o Home Assistant. Entram no exportar e no backup, e saem no **Começar do zero**.
 
 ## Recompensas (pontos)
 

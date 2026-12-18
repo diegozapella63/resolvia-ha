@@ -163,7 +163,11 @@ function callService(msg) {
         if (!(l.features & F.DUE_DATETIME)) fail("service_validation_error", "due_datetime not supported");
         item.due = data.due_datetime ? new Date(data.due_datetime.replace(" ", "T")).toISOString() : undefined;
       }
-      if ("description" in data) item.description = data.description || undefined;
+      if ("description" in data) {
+        // 2.166.0: like Home Assistant, a list without notes refuses them (the ResolvIA keeps them, appSend)
+        if (!(l.features & F.DESCRIPTION)) fail("service_validation_error", "description not supported");
+        item.description = data.description || undefined;
+      }
     };
     if (msg.service === "add_item") {
       const item = { uid: `u${seq++}`, summary: data.item, status: "needs_action" };

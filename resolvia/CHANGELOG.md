@@ -1,5 +1,9 @@
 # Mudanças
 
+## 2.166.0
+
+- **Notas** em todas as listas: na Shopping list e nas listas da Alexa, que não aceitam notas, o campo **Notas** fica ligado e o ResolvIA guarda o texto. As notas aparecem na tarefa, no **Editar**, no **Buscar** e no CorrerIA, ficam na tarefa concluída e vão junto quando a tarefa muda de lista.
+
 ## 2.165.10
 
 - **Uso da IA**: saiu a frase «O CorrerIA estima o custo…» embaixo do custo. Cada tipo de pedido diz o que é e de onde vem: **Ler mensagem colada**, **Ler fotos e PDF**, **Ler anexo da tarefa**, **Ler arquivo pelo CorrerIA**, **Sugestões do Comece por aqui** e **Conversa**.

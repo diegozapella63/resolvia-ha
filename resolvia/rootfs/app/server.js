@@ -118,8 +118,14 @@ const todoStates = new Map();
 // the app with the date features on (resolvia_prazo marks them); the date the screen, the repetition, the tools or a
 // restore send with add_item/update_item stays here (appSend), and the items come with it (itemsWithDue). A task done
 // or deleted loses it. Nothing changes in Home Assistant.
+// Notas no ResolvIA (2.166.0; o dono: "compras e tarefas gerais desativa o Notas ali, não deve, devo conseguir também
+// preencher"): do mesmo jeito, a lista cuja integração não aceita notas ganha as notas guardadas pelo app (resolvia_notas),
+// com as concluídas; a tarefa apagada perde a dela.
 const F_DUE = 16 | 32; // SET_DUE_DATE | SET_DUE_DATETIME
+const F_DESC = 64; // SET_DESCRIPTION_ON_ITEM
 const appDueIds = new Set();
+const appDescIds = new Set();
+const notasSaem = new Map(); // entity_id -> the task keys the app deleted: their notes go when the list shows them gone
 const rawStates = new Map(); // entity_id -> the state of Home Assistant
 const rawItems = new Map(); // entity_id -> the items of Home Assistant (without the deadlines of the app)
 const itemWatchers = new Set(); // {session, id, entity}: the screens following the items of a list
@@ -128,18 +134,31 @@ const itemWatchers = new Set(); // {session, id, entity}: the screens following 
 const infoDates = new Set();
 function withAppDue(id, st) {
   const f = Number(st && st.attributes && st.attributes.supported_features) || 0;
-  if (!st || f & F_DUE || !(f & (1 | 4)) || infoDates.has(id)) {
-    appDueIds.delete(id);
-    return st;
-  }
-  appDueIds.add(id);
-  return { ...st, attributes: { ...st.attributes, supported_features: f | F_DUE, resolvia_prazo: true } };
+  const edita = !!st && !!(f & (1 | 4));
+  const due = edita && !(f & F_DUE) && !infoDates.has(id);
+  const desc = edita && !(f & F_DESC);
+  if (due) appDueIds.add(id);
+  else appDueIds.delete(id);
+  if (desc) appDescIds.add(id);
+  else appDescIds.delete(id);
+  if (!due && !desc) return st;
+  const attributes = { ...st.attributes, supported_features: f | (due ? F_DUE : 0) | (desc ? F_DESC : 0) };
+  if (due) attributes.resolvia_prazo = true;
+  if (desc) attributes.resolvia_notas = true;
+  return { ...st, attributes };
 }
-/** The items of a list with the deadlines the app keeps (only the open ones without a date of their own). */
+/** The items of a list with the deadlines the app keeps (only the open ones without a date of their own) and its notes. */
 function itemsWithDue(id, items) {
   const map = appDueIds.has(id) && store.dues[id];
-  if (!map || !Array.isArray(items)) return items;
-  return items.map((i) => (i && i.status === "needs_action" && !i.due && map[taskKey(i.summary)] ? { ...i, due: map[taskKey(i.summary)] } : i));
+  const notas = appDescIds.has(id) && store.notas[id];
+  if ((!map && !notas) || !Array.isArray(items)) return items;
+  return items.map((i) => {
+    if (!i) return i;
+    const k = taskKey(i.summary);
+    const due = map && i.status === "needs_action" && !i.due && map[k];
+    const nota = notas && !i.description && notas[k];
+    return due || nota ? { ...i, ...(due ? { due } : {}), ...(nota ? { description: nota } : {}) } : i;
+  });
 }
 /** A deadline of the app changed: the screens following the list and the alert see it now. */
 function pushDues(id) {
@@ -151,34 +170,58 @@ function pushDues(id) {
   publishPresence();
   taskSensors.schedule();
 }
-/** ha.send for the parts that change tasks: the date of a list without dates stays in the app. */
+/** ha.send for the parts that change tasks: the date of a list without dates and the notes of a list without notes stay in the app. */
 async function appSend(msg, timeout) {
   if (msg && msg.type === "todo/item/list") {
     const r = await ha.send(msg, timeout);
-    return r && appDueIds.has(msg.entity_id) ? { ...r, items: itemsWithDue(msg.entity_id, r.items) } : r;
+    return r && (appDueIds.has(msg.entity_id) || appDescIds.has(msg.entity_id)) ? { ...r, items: itemsWithDue(msg.entity_id, r.items) } : r;
   }
-  const ids = msg && msg.type === "call_service" && msg.domain === "todo" && (msg.service === "add_item" || msg.service === "update_item") ? [].concat((msg.target && msg.target.entity_id) || []) : [];
-  const id = ids.length === 1 && appDueIds.has(ids[0]) ? ids[0] : null;
+  const todo = msg && msg.type === "call_service" && msg.domain === "todo";
+  const ids = todo ? [].concat((msg.target && msg.target.entity_id) || []) : [];
+  // 2.166.0: the tasks the app deletes from a list without notes: their notes go when the list shows them gone (not before:
+  // the repetition adds the next one, with the same name, before deleting the done one)
+  if (todo && (msg.service === "remove_item" || msg.service === "remove_completed_items") && ids.length === 1 && appDescIds.has(ids[0])) {
+    const raw = rawItems.get(ids[0]) || [];
+    const sai = msg.service === "remove_item" ? [].concat((msg.service_data && msg.service_data.item) || []).map(String) : null;
+    const keys = raw.filter((i) => (sai ? sai.includes(i.uid) || sai.includes(i.summary) : i.status === "completed")).map((i) => taskKey(i.summary));
+    if (sai) for (const k of sai) if (!raw.some((i) => i.uid === k)) keys.push(taskKey(k));
+    if (keys.length) notasSaem.set(ids[0], new Set([...(notasSaem.get(ids[0]) || []), ...keys]));
+  }
+  const muda = todo && (msg.service === "add_item" || msg.service === "update_item");
+  const id = muda && ids.length === 1 && (appDueIds.has(ids[0]) || appDescIds.has(ids[0])) ? ids[0] : null;
   if (!id) return ha.send(msg, timeout);
   const data = { ...(msg.service_data || {}) };
-  const hasDue = "due_date" in data || "due_datetime" in data;
+  const appDue = appDueIds.has(id);
+  const appDesc = appDescIds.has(id);
+  const hasDue = appDue && ("due_date" in data || "due_datetime" in data);
   const due = data.due_datetime || data.due_date || null;
-  delete data.due_date;
-  delete data.due_datetime;
+  const hasDesc = appDesc && "description" in data;
+  const nota = data.description;
+  if (appDue) {
+    delete data.due_date;
+    delete data.due_datetime;
+  }
+  if (appDesc) delete data.description;
   let summary = msg.service === "add_item" ? String(data.item || "") : null;
   if (msg.service === "update_item") {
     const it = (rawItems.get(id) || []).find((i) => i.uid === data.item || i.summary === data.item);
     const before = it ? it.summary : String(data.item || "");
     summary = data.rename ? String(data.rename) : before;
-    // a rename takes its deadline along before Home Assistant tells the old name is gone
-    if (data.rename && before) store.renameDue(id, before, data.rename);
+    // a rename takes its deadline and its notes along before Home Assistant tells the old name is gone
+    if (data.rename && before && appDue) store.renameDue(id, before, data.rename);
+    if (data.rename && before && appDesc) store.renameNota(id, before, data.rename);
   }
-  // only the date changed: nothing for Home Assistant
+  // only the date or the notes changed: nothing for Home Assistant
   const out = msg.service === "update_item" && Object.keys(data).length <= 1 ? {} : await ha.send({ ...msg, service_data: data }, timeout);
-  if (hasDue && summary) {
-    store.setDue(id, summary, due);
-    pushDues(id);
+  if (hasDue && summary) store.setDue(id, summary, due);
+  let novaSem = false;
+  if (summary && hasDesc) store.setNota(id, summary, nota);
+  // a new task without notes doesn't take the notes of a gone one with the same name
+  else if (summary && appDesc && msg.service === "add_item" && store.notaFor(id, summary) && !(rawItems.get(id) || []).some((i) => taskKey(i.summary) === taskKey(summary))) {
+    store.setNota(id, summary, null);
+    novaSem = true;
   }
+  if (summary && (hasDue || hasDesc || novaSem)) pushDues(id);
   return out;
 }
 const haApp = new Proxy(ha, {
@@ -757,6 +800,18 @@ function syncItemSubs() {
         const up = st && st.state !== "unavailable" && st.state !== "unknown";
         // the deadlines of the app whose task is done or deleted go (not when the list comes back empty: a glitch)
         if (up && appDueIds.has(id) && raw.length && store.dropDues(id, new Set(raw.filter((i) => i.status === "needs_action").map((i) => taskKey(i.summary))))) publishPresence();
+        // 2.166.0: the notes of the app whose task is gone (the done ones keep theirs); the empty list only drops the ones
+        // the app deleted itself (an empty list may be a glitch)
+        if (up && appDescIds.has(id)) {
+          const tem = new Set(raw.map((i) => taskKey(i.summary)));
+          if (raw.length) store.dropNotas(id, tem);
+          const sai = notasSaem.get(id);
+          if (sai) {
+            store.dropNotas(id, tem, sai);
+            for (const k of sai) if (!tem.has(k)) sai.delete(k);
+            if (!sai.size) notasSaem.delete(id);
+          }
+        }
         const items = itemsWithDue(id, raw);
         if (up) ages.track(id, items);
         if (up) historico.observar(id, items, { prazos: prazoNa(id), regra: (i) => regraDe(id, i) });
@@ -1294,7 +1349,7 @@ class Session {
         const w = { session: this, id, entity };
         const sub = ha.subscribe(
           { type: "todo/item/subscribe", entity_id: entity },
-          (ev) => this.event(id, ev && appDueIds.has(entity) ? { ...ev, items: itemsWithDue(entity, ev.items) } : ev),
+          (ev) => this.event(id, ev && (appDueIds.has(entity) || appDescIds.has(entity)) ? { ...ev, items: itemsWithDue(entity, ev.items) } : ev),
           () => {
             this.subs.delete(id);
             itemWatchers.delete(w);
