@@ -28,6 +28,7 @@ import { baixarNoTopo, nomeDoDia } from "./relatorio.js"; // 2.124.0: o relatór
 import { swipeStart, swipeEnd, slideIn } from "./swipe.js";
 import { styles } from "./styles.js";
 import { usagePanel, usageStyles, aiLabel } from "./usage-panel.js";
+import { USO_NOMES } from "./uso-nomes.js"; // o nome de cada tipo no Uso da IA
 import { renderEquipPicker, equipPickerStyles } from "./equip-picker.js";
 import { themePicker, colorPicker, lookStyles, colorOfDay } from "./look.js";
 import { unsafeCSS } from "../vendor/lit-all.min.js";
@@ -1695,6 +1696,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
       app: "ResolvIA",
       using: [ai.using && ai.using.id, ai.photos && ai.photos.id], // a de conversar e a de ler fotos: o consumo de cada uma
       names: Object.fromEntries((ai.entities || []).map((e) => [e.id, e.name])),
+      kinds: USO_NOMES,
     });
   }
 
@@ -3705,7 +3707,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
       this.requestUpdate();
     };
     return html`<span class="filters-sub" id="incluir-quem">${icon("user-round", "lbl-ic")}De quem é</span>
-      <div class="filters who-filter" role="radiogroup" aria-labelledby="incluir-quem">${["", ...people].map((n) => {
+      <div class="filters who-filter" role="radiogroup" aria-labelledby="incluir-quem" style="--n:${people.length + 1}">${["", ...people].map((n) => {
         const on = n ? fold(cur) === fold(n) : !cur;
         return html`<button class="pick ${on ? "on" : ""}" role="radio" aria-checked=${on ? "true" : "false"} @click=${() => pick(n)}>${icon(n ? "user-round" : "users")}<span>${n || "Todos"}</span></button>`;
       })}</div>`;
@@ -3889,7 +3891,8 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
           this.requestUpdate();
         }}>${icon("sliders-horizontal", "lbl-ic")}Filtros${this._incluirShut ? html`<span class="filters-val">· ${this._filtrosVal(selecting) || "Só pendentes"}</span>` : nothing}</button>
         <div class="incluir ${this._incluirShut ? "shut" : ""}">
-        <div class="filters" role="group" aria-labelledby="incluir">
+        ${'' /* 2.165.10: o --n é o número de escolhas, para caberem todas numa linha quando há lugar (o .filters do styles.js) */}
+        <div class="filters" role="group" aria-labelledby="incluir" style="--n:${[!selecting, this._extOn(), this._rooms && this._rooms.encontrado && this._roomsOn(), this._rooms && this._rooms.encontrado && this._equipsOn()].filter(Boolean).length}">
           ${selecting ? nothing : this._searchToggle("circle-check", "Concluídos", this._searchDone, () => (this._searchDone = !this._searchDone))}
           ${/* Serviços externos, Cômodos and Equipamentos only with their option on (off: they aren't there) */ ""}
           ${this._extOn() ? this._searchToggle("hard-hat", "Serviços externos", this._searchExt, () => (this._searchExt = !this._searchExt)) : nothing}
@@ -4859,7 +4862,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
     const falar = this._passoFalar();
     return html`
       <div class="scrim ${this._sheet === "chat" ? "chat-scrim" : ""}" @click=${() => this._fechar()}></div>
-      <div class="sheet ${JANELAS_LARGAS.has(this._sheet) && !falar ? "larga" : ""} ${falar ? "falar" : ""} ${this._sheet === "chat" ? "sheet-chat" : ""} ${cr}" tabindex="-1" role="dialog" aria-modal="true" style=${this._sheetStyle() + this._cronoAltura()} @keydown=${(e) => e.key === "Escape" && this._fechar()}>
+      <div class="sheet ${JANELAS_LARGAS.has(this._sheet) && !falar ? "larga" : ""} ${falar ? "falar" : ""} ${this._sheet === "chat" ? "sheet-chat" : ""} ${cr}" tabindex="-1" role="dialog" aria-modal="true" style=${this._cronoAltura()} @keydown=${(e) => e.key === "Escape" && this._fechar()}>
         <div class="grab"></div>
         ${body}
       </div>
@@ -4897,13 +4900,11 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
     `;
   }
 
-  _sheetStyle() {
-    const f = this._form || {};
-    const l = this._list(f.target || f.listId);
-    const c = this._sheet === "customize" && l ? this._formColor(f, l) : l && l.color;
-    if (!c || c.none) return c ? colorVars(c, this._dark) : "";
-    return `--rv-accent:${c.fill};--rv-accent-ink:${this._dark ? c.fill : c.ink};--rv-accent-soft:${hexToRgba(c.fill, this._dark ? 0.18 : 0.14)};${colorVars(c, this._dark)}`;
-  }
+  // 2.165.10 (o dono: "as cores devem mudar somente do botão... ao clicar na lista ele muda a cor do botão e de todo o tema,
+  // isso não, o tema é o que prevalece, as cores das categorias, listas, etc.. serve somente para o botão e em lugares onde
+  // essa lista é visualizada como informação"): a janela não leva mais a cor da lista escolhida (o _sheetStyle saiu); a cor
+  // fica só no que mostra a lista, cada um com o seu style: os botões .pick.list, o .imp-dest, as amostras e o .icon-grid
+  // do Personalizar.
 
   /**
    * A maintenance or routine kept by the CronologIA: read only (the CronologIA writes the name, date and notes back).
@@ -5332,7 +5333,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
     if (!l) return nothing;
     const color = this._formColor(f, l);
     const ic = f.icon === "sem" ? null : f.icon || guessIcon(`${l.origName} ${l.group || ""} ${l.id}`);
-    // 2.89.6 (o dono: "se eu já tenho campo nome, não preciso logo acima ter o nome"): sem o cartão de cima; a cor escolhida aparece no ícone do título
+    // 2.89.6 (o dono: "se eu já tenho campo nome, não preciso logo acima ter o nome"): sem o cartão de cima; a cor escolhida aparecia no ícone do título (2.165.10: a janela fica com a cor do app; a cor escolhida, nas amostras e nos ícones)
     return html`
       <div class="sheet-head">
         <h3 class="display">${icon("sliders-horizontal", "sh-ic")}Personalizar</h3>

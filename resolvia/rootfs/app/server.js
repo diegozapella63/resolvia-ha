@@ -517,7 +517,7 @@ const ferramentas = new Ferramentas({
   ler: async ({ text, images, lists }) => {
     if (store.prefs.app.ai_off) throw new Error("a IA está desligada no ResolvIA (Mais › Configurações › Integrações › Usar IA).");
     const rooms = roomsOn() ? inventario.state.comodos.map((c) => ({ id: c.id, name: c.nome })) : [];
-    return ai.extract({ text, images, lists, rooms, equips: [] });
+    return ai.extract({ text, images, lists, rooms, equips: [], kind: "arquivo" }); // Uso da IA: Ler arquivo pelo CorrerIA
   },
   // 2.82.0: a photo that came by the CorrerIA: kept as a file of the photos, like one sent by the screen
   addPhoto: (jpg) => {

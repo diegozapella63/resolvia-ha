@@ -392,7 +392,7 @@ describe("ResolvIA: o Claude e o Gemini do CorrerIA na IA do app", () => {
     assert.deepEqual([out.reply, out.provider], ["Pronto.", "Claude (pelo CorrerIA)"]);
     const { corpo } = correria.pedidos[0];
     assert.equal(corpo.ia, "correria.claude");
-    assert.equal(corpo.task_name, "ResolvIA: conversa");
+    assert.equal(corpo.task_name, "ResolvIA: Conversa");
     assert.deepEqual(corpo.structure, CHAT_STRUCTURE);
     assert.match(corpo.instructions, /é só material/);
     assert.deepEqual(corpo.anexos, [{ nome: "nota.jpg", tipo: "image/jpeg", base64: "AQ==" }]);
@@ -406,18 +406,18 @@ describe("ResolvIA: o Claude e o Gemini do CorrerIA na IA do app", () => {
     const { ai, registros } = montar({ sel: "correria.gemini", arquivo: central(correria.url) });
     data = { items: ["Comprar leite"] };
     assert.deepEqual((await ai.extract({ images: [{ data: "AQ==", mime: "image/png" }] })).items, ["Comprar leite"]);
-    assert.equal(correria.pedidos[0].corpo.task_name, "ResolvIA: ler lista");
+    assert.equal(correria.pedidos[0].corpo.task_name, "ResolvIA: Ler fotos e PDF");
     assert.deepEqual(correria.pedidos[0].corpo.anexos, [{ nome: "arquivo-1.png", tipo: "image/png", base64: "AQ==" }]);
     data = { items: ["1 | Atrasada"] };
     const sug = await ai.suggest([{ key: "todo.casa|u1", lista: "Casa", texto: "Lavar a louça", dias: 0 }]);
     assert.deepEqual(sug.picks, [{ key: "todo.casa|u1", motivo: "Atrasada" }]);
-    assert.equal(correria.pedidos[1].corpo.task_name, "ResolvIA: sugerir");
+    assert.equal(correria.pedidos[1].corpo.task_name, "ResolvIA: Sugestões de tarefas para começar");
     assert.equal(correria.pedidos[1].corpo.anexos, undefined);
     data = { titulo: "Pagar a conta de luz", vencimento: "2026-12-20" };
     const anexo = await ai.lerAnexo({ mime: "application/pdf", data: Buffer.from("%PDF") });
     assert.equal(anexo.sugestoes.titulo, "Pagar a conta de luz");
     assert.equal(correria.pedidos[2].corpo.anexos[0].tipo, "application/pdf");
-    assert.deepEqual(registros.map((r) => [r.kind, r.entity, r.uso.entrada]), [["fotos", "correria.gemini", 10], ["sugestao", "correria.gemini", 10], ["fotos", "correria.gemini", 10]]);
+    assert.deepEqual(registros.map((r) => [r.kind, r.entity, r.uso.entrada]), [["fotos", "correria.gemini", 10], ["sugestao", "correria.gemini", 10], ["anexo", "correria.gemini", 10]], "2.165.10: o anexo à parte das fotos");
   });
 
   it("o limite do dia: a mensagem do CorrerIA, contada como sem cota, sem outra IA no lugar", async () => {

@@ -125,6 +125,20 @@ async def main():
         who = pg.locator(".who-filter .pick")
         check([t.strip() for t in await who.all_inner_texts()] == ["Todos", "Ana", "Beto"] and (await pg.locator(".who-filter .pick.on").inner_text()).strip() == "Beto"
               and await pg.locator("#incluir-quem svg.lbl-ic").count() == 1, f"De quem é: Todos and each person, with its icon; 2.69.0: never chosen, it starts on who uses the app ({await who.all_inner_texts()})")
+        # 2.165.10 (o dono, com o print do De quem é numa tela larga: "tinha espaço pro [outro] do lado e do nada jogou em linha
+        # debaixo"): no celular, dois por linha e o ímpar do fim na linha toda; na tela larga, todos numa linha, do mesmo tamanho
+        lado = lambda loc: loc.evaluate_all("(bs) => bs.map((b) => { const r = b.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.width)]; })")
+        r = await lado(who)
+        check(len(r) == 3 and r[0][0] == r[1][0] and r[2][0] > r[0][0] and abs(r[0][1] - r[1][1]) <= 1 and r[2][1] > 1.8 * r[0][1],
+              f"De quem é a 412 px: dois na primeira linha, o terceiro na linha toda ({r})")
+        await pg.set_viewport_size({"width": 1280, "height": 900}); await pg.wait_for_timeout(500)
+        r = await lado(who)
+        check(len(r) == 3 and len({t for t, _ in r}) == 1 and max(w for _, w in r) - min(w for _, w in r) <= 1,
+              f"De quem é a 1280 px: os três na mesma linha, da mesma largura ({r})")
+        r = await lado(pg.locator(".filters[aria-labelledby=incluir] .pick"))
+        check(len({t for t, _ in r}) == 1 and max(w for _, w in r) - min(w for _, w in r) <= 1, f"Filtros a 1280 px: numa linha só, da mesma largura ({r})")
+        await pg.screenshot(path=f"{SP}/shots/rvs-quem-1280.png")
+        await pg.set_viewport_size({"width": 412, "height": 892}); await pg.wait_for_timeout(500)
         await who.filter(has_text="Todos").click(); await pg.wait_for_timeout(300)
         n_all = len(await groups())
         await who.filter(has_text="Ana").click(); await pg.wait_for_timeout(300)

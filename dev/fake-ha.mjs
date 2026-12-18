@@ -5,6 +5,7 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { acceptUpgrade } from "../resolvia/rootfs/app/lib/ws.js";
+import { tarefa } from "../resolvia/rootfs/app/lib/ai.js";
 
 const PORT = Number(process.env.FAKE_HA_PORT || 8123);
 const TOKEN = process.env.FAKE_HA_TOKEN || "dev";
@@ -191,7 +192,7 @@ function fakeAI(msg) {
   if (!msg.return_response) fail("service_validation_error", "return_response required");
   const d = msg.service_data || {};
   // Conversa: answers the last thing the person said; "adiciona X na lista Y" and "conclui X em Y" become actions
-  if (/: conversa$/.test(d.task_name || "") && d.structure && d.structure.resposta) {
+  if (/: [Cc]onversa$/.test(d.task_name || "") && d.structure && d.structure.resposta) {
     // the clip of the Conversa: the files must be where Home Assistant looks for them
     const sent = (d.attachments || []).map((a) => {
       const p = path.join(MEDIA_DIR, String(a.media_content_id || "").replace("media-source://media_source/local/", ""));
@@ -226,7 +227,7 @@ function fakeAI(msg) {
     return { context: { id: "ctx" }, response: { conversation_id: "c1", data: { resposta, acoes } } };
   }
   // 2.161.0: Ler com a IA um anexo: a conta de luz inventada, com um IMEI, um CPF e um número de série que o app tira
-  if (d.task_name === "ResolvIA: ler anexo") {
+  if (d.task_name === tarefa("anexo")) { // 2.165.10: o nome do Uso da IA (TAREFAS, no lib/ai.js)
     const sent = (d.attachments || []).map((a) => {
       const p = path.join(MEDIA_DIR, String(a.media_content_id || "").replace("media-source://media_source/local/", ""));
       if (!fs.existsSync(p)) fail("service_validation_error", `attachment not found: ${p}`);
@@ -249,7 +250,7 @@ function fakeAI(msg) {
   aiCalls.push({ entity_id: d.entity_id, files });
   console.log("fake AI call", JSON.stringify({ entity_id: d.entity_id, files }));
   let items;
-  if (d.task_name === "ResolvIA: sugerir") {
+  if (d.task_name === tarefa("sugestao")) {
     // Sugestões › Pedir à IA: the first 3 items, with a reason (2.106.0: a shopping list is a list like the others)
     const rows = ((d.instructions || "").split('"""')[1] || "").split("\n").filter((r) => /^\d+ \|/.test(r));
     items = rows.slice(0, 3).map((r, k) => `${r.split(" | ")[0]} | Motivo de teste ${k + 1}`);

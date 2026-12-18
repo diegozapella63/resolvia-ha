@@ -1899,6 +1899,20 @@ export const styles = css`
   .filters .pick:last-child:nth-child(odd) {
     grid-column: 1 / -1;
   }
+  /* 2.165.10 (o dono, com o print do Buscar › Filtros › De quem é numa tela larga: "ficou errado aqui, tinha espaço pro
+     [outro] do lado e do nada jogou em linha debaixo"): com lugar, todas as escolhas numa linha só, do mesmo tamanho, como o
+     Agrupar por (o --n no style); no celular estreito, como antes: duas por linha e o ímpar do fim na linha toda */
+  .incluir {
+    container-type: inline-size;
+  }
+  @container (min-width: 560px) {
+    .filters[style*="--n"] {
+      grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+    }
+    .filters[style*="--n"] .pick:last-child:nth-child(odd) {
+      grid-column: auto;
+    }
+  }
 
   /* Opções › Prazos › Avisar o que vence hoje, the piece of every app of the family (the model is the GerencIA):
      the time in a box of the app (half to half an hour, no AM/PM) in the first of two equal halves (the second is for

@@ -468,7 +468,7 @@ describe("AI.extract: what is asked", () => {
     const { ai, ha } = newAI({ answer: () => ({ items: ["leite"] }) });
     const out = await ai.extract({ text: "leite", listName: "Compras", lists: [LISTS[0]] });
     const d = serviceCall(ha).service_data;
-    assert.equal(d.task_name, "ResolvIA: ler lista");
+    assert.equal(d.task_name, "ResolvIA: Ler mensagem colada"); // 2.165.10: o nome do Uso da IA
     assert.equal(d.entity_id, "ai_task.google");
     assert.deepEqual(Object.keys(d.structure), ["items"]);
     assert.equal(d.structure.items.required, true);
@@ -649,7 +649,7 @@ describe("AI.suggest", () => {
       provider: "Google AI",
     });
     const d = serviceCall(ha).service_data;
-    assert.equal(d.task_name, "ResolvIA: sugerir");
+    assert.equal(d.task_name, "ResolvIA: Sugestões de tarefas para começar");
     assert.deepEqual(Object.keys(d.structure), ["items"]);
     assert.match(d.instructions, /3 \| Mercado \| Leite \| idade desconhecida/);
   });
@@ -719,7 +719,7 @@ describe("2.161.0: Ler com a IA um anexo", () => {
     assert.deepEqual(sugestoesDoAnexo({ vencimento: "amanhã" }), {});
     assert.deepEqual([sugestoesDoAnexo(null), sugestoesDoAnexo(["x"])], [{}, {}]);
   });
-  it("the PDF goes as an attachment to the AI that reads files, with the rules of privacy; the file leaves after; it counts as photos", async () => {
+  it("the PDF goes as an attachment to the AI that reads files, with the rules of privacy; the file leaves after; it counts as anexo (2.165.10: Ler anexo da tarefa, apart from the photos)", async () => {
     const rec = [];
     let seen = null;
     const { ai, ha, mediaDir } = newAI({
@@ -733,13 +733,13 @@ describe("2.161.0: Ler com a IA um anexo", () => {
     });
     const out = await ai.lerAnexo({ mime: "application/pdf", data: PDF });
     assert.deepEqual(out, { sugestoes: { titulo: "Pagar a conta de luz", prazo: "2027-01-10" }, provider: "Google AI" });
-    assert.equal(seen.task_name, "ResolvIA: ler anexo");
+    assert.equal(seen.task_name, "ResolvIA: Ler anexo da tarefa");
     assert.equal(seen.entity_id, "ai_task.google");
     assert.deepEqual(Object.keys(seen.structure), ["titulo", "vencimento"]);
     assert.equal(seen.attachments[0].media_content_type, "application/pdf");
     assert.match(seen.instructions, /nunca extraia nem devolva número de série, IMEI, telefone, CPF, CNPJ, número de cartão, de conta ou de agência bancária, nem a linha digitável/);
     assert.equal(fs.readdirSync(path.join(mediaDir, "resolvia", "ia-temp")).length, 0, "the copy leaves after the reading");
-    assert.deepEqual([rec[0].kind, rec[0].images, rec[0].result], ["fotos", 1, "ok"]);
+    assert.deepEqual([rec[0].kind, rec[0].images, rec[0].result], ["anexo", 1, "ok"]);
     assert.ok(serviceCall(ha));
   });
   it("refused: not a photo nor a PDF; no Home Assistant; the AI fails (counted)", async () => {

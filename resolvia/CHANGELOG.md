@@ -1,5 +1,14 @@
 # Mudanças
 
+## 2.165.10
+
+- **Uso da IA**: saiu a frase «O CorrerIA estima o custo…» embaixo do custo. Cada tipo de pedido diz o que é e de onde vem: **Ler mensagem colada**, **Ler fotos e PDF**, **Ler anexo da tarefa**, **Ler arquivo pelo CorrerIA**, **Sugestões do Comece por aqui** e **Conversa**.
+- **Uso da IA**: saiu a parte **Em 7 dias**, com os tipos de pedido.
+- **Uso da IA**: Os pedidos à IA chegam ao Uso da IA do CorrerIA com o mesmo nome daqui, como **ResolvIA: Ler fotos e PDF**. As sugestões do **Sugerir com IA** se chamam **Sugestões de tarefas para começar**.
+- **Uso da IA**: as notas de onde ver o consumo e o saldo ficam numa dobra fechada, **Onde ver o consumo e o saldo**.
+- **Janelas**: a cor da lista fica só no botão; a janela fica com a cor do app.
+- **Buscar › Filtros**: na tela larga, as escolhas dos Filtros e do **De quem é** ficam numa linha só, do mesmo tamanho. No celular continuam duas por linha.
+
 ## 2.165.9
 
 - **Padrão de faixa de alerta e alerta retrátil (`PADROES.md`)**: avisos soltos (`.ai-box`) atualizados para a faixa de alerta arredondada da família (âmbar suave com borda fina), além da classe retrátil `.aviso-det`.

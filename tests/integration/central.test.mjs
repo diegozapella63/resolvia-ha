@@ -56,7 +56,7 @@ describe("Central do CorrerIA no servidor", () => {
     assert.equal(pedidos[0].url, "/api/central/gerar");
     assert.equal(pedidos[0].headers.authorization, `Bearer ${chave}`);
     assert.equal(pedidos[0].headers["x-app"], "resolvia");
-    assert.equal(pedidos[0].corpo.task_name, "ResolvIA: conversa");
+    assert.equal(pedidos[0].corpo.task_name, "ResolvIA: Conversa");
     const uso = await c.call("resolvia/ai/usage");
     assert.deepEqual([uso.ultimas[0].ia, uso.ultimas[0].tokens, uso.ultimas[0].custo_usd], ["correria.claude", 1000, 0.003]);
   });
