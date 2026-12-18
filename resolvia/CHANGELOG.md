@@ -1,5 +1,9 @@
 # Mudanças
 
+## 2.168.1
+
+- **Caixas de seleção**: o nome de cada grupo de opções (por exemplo, os grupos de contas e cartões) aparece sem letras maiúsculas, no mesmo tamanho dos títulos dos campos dos outros apps.
+
 ## 2.168.0
 
 - Fechar ou abrir um cartão não faz mais a tela pular: o título que você tocou fica no mesmo lugar, também no fim da página.
