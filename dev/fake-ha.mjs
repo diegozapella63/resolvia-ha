@@ -196,7 +196,7 @@ function fakeAI(msg) {
   if (!msg.return_response) fail("service_validation_error", "return_response required");
   const d = msg.service_data || {};
   // Conversa: answers the last thing the person said; "adiciona X na lista Y" and "conclui X em Y" become actions
-  if (/: [Cc]onversa$/.test(d.task_name || "") && d.structure && d.structure.resposta) {
+  if (/: [Cc]onversa por chat$/.test(d.task_name || "") && d.structure && d.structure.resposta) {
     // the clip of the Conversa: the files must be where Home Assistant looks for them
     const sent = (d.attachments || []).map((a) => {
       const p = path.join(MEDIA_DIR, String(a.media_content_id || "").replace("media-source://media_source/local/", ""));

@@ -12,7 +12,7 @@ const src = readFileSync(new URL("../resolvia/rootfs/app/lib/ai.js", import.meta
 describe("2.165.10: o nome de cada pedido à IA", () => {
   it("os nomes do servidor são os da tela", () => {
     assert.deepEqual(TAREFAS, USO_NOMES);
-    assert.equal(tarefa("conversa"), "ResolvIA: Conversa");
+    assert.equal(tarefa("conversa"), "ResolvIA: Conversa por chat");
     assert.equal(tarefa("outro"), "ResolvIA: Ler mensagem colada", "um tipo sem nome: o da mensagem");
   });
 

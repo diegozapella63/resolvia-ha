@@ -1,5 +1,9 @@
 # Mudanças
 
+## 2.166.1
+
+- **Uso da IA**: o custo da tela **Conversa** agora se chama **Conversa por chat**, nos Últimos pedidos e no Uso da IA do CorrerIA («ResolvIA: Conversa por chat»).
+
 ## 2.166.0
 
 - **Notas** em todas as listas: na Shopping list e nas listas da Alexa, que não aceitam notas, o campo **Notas** fica ligado e o ResolvIA guarda o texto. As notas aparecem na tarefa, no **Editar**, no **Buscar** e no CorrerIA, ficam na tarefa concluída e vão junto quando a tarefa muda de lista.
