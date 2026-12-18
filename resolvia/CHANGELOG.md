@@ -1,5 +1,9 @@
 # Mudanças
 
+## 2.167.1
+
+- Por dentro, a ligação com o CorrerIA ficou igual à dos outros apps. Nada muda na tela.
+
 ## 2.167.0
 
 - **Pontos**, **Repetir › Outro** e **Todo dia**: o campo do número tem o tamanho dos outros campos e não mostra mais as setinhas do navegador; letras não entram.

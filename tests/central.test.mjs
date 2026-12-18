@@ -290,6 +290,29 @@ describe("Central do CorrerIA: gerarDados, o caminho único", () => {
     assert.equal(ha.calls.length, 0, "o Home Assistant fica de fora");
     await assert.rejects(gerarDados({ ha, correria: null, entity: "correria.claude", pedido: PEDIDO }), { code: "gone" });
   });
+
+  it("o arquivo da CronologIA 1.206.0 (o mesmo nos 3): Para pesquisar na internet pela central, sem anexos; um Assistente de conversa (conversation.*)", async () => {
+    const correria = await fakeCorreria();
+    const { c } = casa({ arquivo: central(correria.url, null, { gerar: { rota: ROTA, pesquisar: true } }) });
+    assert.equal(c.centrais().find((x) => x.id === "correria.claude").pesquisar, true, "a central que pesquisa diz nas caixas");
+    const ha = fakeHa("nunca");
+    const out = await gerarDados({ ha, correria: c, entity: "correria.claude", pedido: PEDIDO, arquivos: [{ data: "AQ==", mime: "image/png" }], pesquisar: true });
+    assert.equal(out.data, "Pronto.");
+    assert.deepEqual([correria.pedidos[0].corpo.pesquisar, correria.pedidos[0].corpo.anexos], [true, undefined], "pesquisa sem os anexos");
+    const { c: sem } = casa({ arquivo: central(correria.url) });
+    assert.equal(sem.centrais()[0].pesquisar, undefined);
+    await assert.rejects(gerarDados({ ha, correria: sem, entity: "correria.claude", pedido: PEDIDO, pesquisar: true }), { code: "gone" });
+    // o Assistente de conversa do Home Assistant: o conversation.process, e a fala dele é a resposta
+    const fala = (tipo, texto) => ({ response: { response: { response_type: tipo, speech: { plain: { speech: texto } } } } });
+    const conv = { calls: [], send: async (msg) => (conv.calls.push(msg), fala("action_done", "Tome com água.")) };
+    assert.deepEqual(await gerarDados({ ha: conv, entity: "conversation.perplexity", pedido: PEDIDO }), { data: "Tome com água.", uso: null });
+    assert.deepEqual([conv.calls[0].domain, conv.calls[0].service, conv.calls[0].service_data], ["conversation", "process", { text: PEDIDO.instructions, agent_id: "conversation.perplexity" }]);
+    await assert.rejects(gerarDados({ ha: { send: async () => fala("error", "Sem   rede") }, entity: "conversation.perplexity", pedido: PEDIDO }), {
+      code: "ha_error",
+      message: "O assistente de conversa respondeu com erro: Sem rede",
+    });
+    assert.deepEqual(await gerarDados({ ha: { send: async () => null }, entity: "conversation.perplexity", pedido: PEDIDO }), { data: "", uso: null });
+  });
 });
 
 describe("Central do CorrerIA: o Uso da IA", () => {
