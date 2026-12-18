@@ -5,6 +5,22 @@ import os as _os
 RESOLVIA = _os.environ.get("E2E_RESOLVIA", "")
 import asyncio, json, os, struct, subprocess, time, shutil, zlib
 from playwright.async_api import async_playwright
+# 2.167.0: a régua da skill padroes-tela (medidas.md): o elemento contra a referência do mesmo papel; [] quando iguais
+REGUA = """((novo, ref) => {
+  const acha = (s, r = document) => { const e = r.querySelector(s); if (e) return e;
+    for (const h of r.querySelectorAll('*')) if (h.shadowRoot) { const x = acha(s, h.shadowRoot); if (x) return x; }
+    return null; };
+  const P = ['font-size', 'font-weight', 'line-height', 'font-family', 'text-transform', 'letter-spacing', 'padding-top',
+    'padding-bottom', 'border-top-width', 'border-top-left-radius', 'column-gap', 'flex-direction'];
+  const med = (e) => { const c = getComputedStyle(e), o = {}; for (const p of P) o[p] = c.getPropertyValue(p);
+    o.altura = Math.round(e.getBoundingClientRect().height); const i = e.querySelector('svg');
+    o.icone = i ? Math.round(i.getBoundingClientRect().width) : 0; return o; };
+  const a = acha(novo), b = acha(ref);
+  if (!a || !b) return ['não achei ' + (a ? ref : novo)];
+  const A = med(a), B = med(b);
+  return Object.keys(A).filter(k => A[k] !== B[k]).map(k => `${k}: ${A[k]} ≠ ${B[k]} (referência)`);
+})"""
+
 SP = _os.environ["E2E_TMP"]; REPO = RESOLVIA
 DATA, SHARE = f"{SP}/rvf-data", f"{SP}/rvf-share"
 for d in (DATA, SHARE): shutil.rmtree(d, ignore_errors=True)
@@ -50,7 +66,11 @@ async def main():
         campo = sheet.locator(".field.imp-field")
         check(await sheet.locator(".photos-field").count() == 0 and (await campo.locator(":scope > .flabel").inner_text()).strip() == "Fotos e mensagens", "Novo item: um bloco só em cima, Fotos e mensagens (sem outro campo Fotos embaixo)")
         subs = [t.strip() for t in await campo.locator(".imp-sub").all_inner_texts()]
-        check([x.upper() for x in subs] == ["LER COM A IA", "ANEXAR NA TAREFA"], f"as duas linhas com o nome do que cada uma faz ({subs})")
+        check(subs == ["Ler com a IA", "Anexar na tarefa"], f"as duas linhas com o nome do que cada uma faz, sem maiúsculas ({subs})")
+        # 2.167.0 (a skill padroes-tela): cada um com o ícone e a medida do título de campo
+        for s in (".field.imp-field > .imp-sub", ".field.imp-field > .imp-sub.photos-sub"):
+            r = await pg.evaluate(REGUA + "(%r, %r)" % (s, ".field.imp-field > .flabel"))
+            check(r == [], f"{s}: a régua contra o título do campo ({r})")
         ordem = await sheet.evaluate("(s) => [...s.querySelectorAll(':scope .field > .flabel, :scope label.field > .flabel')].map((l) => l.textContent.trim())")
         check(ordem[:2] == ["Fotos e mensagens", "Item"], f"em cima, antes do Item ({ordem[:3]})")
         bts = campo.locator(".photo-tiles .imp-tile")

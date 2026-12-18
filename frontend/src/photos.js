@@ -327,7 +327,7 @@ export const PhotosMixin = (Base) =>
       // 2.83.0: in Novo item, inside the block at the top (Fotos e mensagens), as a second row of tiles: only to keep the
       // file with the task, without the AI reading it
       if (inline) {
-        return html`<div class="imp-sub photos-sub">Anexar na tarefa${list.length ? html` <span class="count">(${list.length})</span>` : nothing}</div>
+        return html`<div class="imp-sub photos-sub">${icon("paperclip", "lbl-ic")}Anexar na tarefa${list.length ? html` <span class="count">(${list.length})</span>` : nothing}</div>
           <div class="imp-tiles photo-tiles">
             <button type="button" class="imp-tile" ?disabled=${full} @click=${() => this._taskPhotoCamera()}>${icon("camera")}<span>Tirar foto</span></button>
             <button type="button" class="imp-tile" ?disabled=${full} @click=${() => this._taskPhotoInput()}>${icon("upload")}<span>Escolher arquivo</span></button>

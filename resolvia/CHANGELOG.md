@@ -1,5 +1,13 @@
 # Mudanças
 
+## 2.167.0
+
+- **Pontos**, **Repetir › Outro** e **Todo dia**: o campo do número tem o tamanho dos outros campos e não mostra mais as setinhas do navegador; letras não entram.
+- **Novo item › Fotos e mensagens**: **Ler com a IA** e **Anexar na tarefa** ganharam ícone e o tamanho dos outros títulos, sem letras maiúsculas.
+- **Selecionar**: a tela fica na cor do app, e o nome da lista no alto aparece sem letras maiúsculas.
+- **Uso da IA**: o nome de cada quadro (Hoje, 7 dias, Este mês) aparece sem letras maiúsculas.
+- **Conversa**, **Gráficos** e **Sobre**: os textos com tamanhos fora da escala do app agora usam a escala.
+
 ## 2.166.1
 
 - **Uso da IA**: o custo da tela **Conversa** agora se chama **Conversa por chat**, nos Últimos pedidos e no Uso da IA do CorrerIA («ResolvIA: Conversa por chat»).

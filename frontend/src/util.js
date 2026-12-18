@@ -154,6 +154,14 @@ export const taskKey = (s) =>
     .trim()
     .slice(0, 255);
 
+/** O campo de número (o PADROES.md: nada de type="number", que traz as setas do navegador): um campo de texto com
+ * inputmode="numeric"; o que não é número sai ao digitar. e: o evento input; devolve só os dígitos. */
+export const soNumero = (e) => {
+  const v = e.target.value.replace(/\D/g, "");
+  if (v !== e.target.value) e.target.value = v;
+  return v;
+};
+
 export const clip = (s, n = 38) => (s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s);
 
 // ---------- lists ----------

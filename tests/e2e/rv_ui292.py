@@ -7,6 +7,22 @@ INVENTARIA = _os.environ.get("E2E_INVENTARIA", "")
 FIX = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "fixtures")
 import asyncio, subprocess, os, json, time, shutil
 from playwright.async_api import async_playwright
+# 2.167.0: a régua da skill padroes-tela (medidas.md): o elemento contra a referência do mesmo papel; [] quando iguais
+REGUA = """((novo, ref) => {
+  const acha = (s, r = document) => { const e = r.querySelector(s); if (e) return e;
+    for (const h of r.querySelectorAll('*')) if (h.shadowRoot) { const x = acha(s, h.shadowRoot); if (x) return x; }
+    return null; };
+  const P = ['font-size', 'font-weight', 'line-height', 'font-family', 'text-transform', 'letter-spacing', 'padding-top',
+    'padding-bottom', 'border-top-width', 'border-top-left-radius', 'column-gap', 'flex-direction'];
+  const med = (e) => { const c = getComputedStyle(e), o = {}; for (const p of P) o[p] = c.getPropertyValue(p);
+    o.altura = Math.round(e.getBoundingClientRect().height); const i = e.querySelector('svg');
+    o.icone = i ? Math.round(i.getBoundingClientRect().width) : 0; return o; };
+  const a = acha(novo), b = acha(ref);
+  if (!a || !b) return ['não achei ' + (a ? ref : novo)];
+  const A = med(a), B = med(b);
+  return Object.keys(A).filter(k => A[k] !== B[k]).map(k => `${k}: ${A[k]} ≠ ${B[k]} (referência)`);
+})"""
+
 SP = _os.environ["E2E_TMP"]
 REPO = RESOLVIA
 DATA, SHARE = f"{SP}/rvu-data", f"{SP}/rvu-share"
@@ -74,7 +90,18 @@ async def main():
         await open_casa(pg)
         await row.locator(".it-body").click(); await pg.wait_for_timeout(400)
         check(await pg.locator(".sheet .flabel", has_text="Repetir").count() == 1, "on: the field is back")
-        await pg.locator(".sheet .pick", has_text="Depois de concluir").click(); await pg.locator(".sheet .pick", has_text="2 dias").click()
+        await pg.locator(".sheet .pick", has_text="Depois de concluir").click()
+        # 2.167.0 (a skill padroes-tela, «Proibido» 5): o Outro abre um campo de texto com inputmode="numeric", sem as setas do
+        # navegador; o que não é número sai ao digitar; a medida do campo (o Item), só mais estreito
+        await pg.locator(".sheet .rep-sub .pick", has_text="Outro").click()
+        num = pg.locator(".sheet input.num")
+        check([await num.get_attribute("type"), await num.get_attribute("inputmode")] == ["text", "numeric"], "o Outro: texto com inputmode numeric")
+        await num.fill(""); await num.press_sequentially("1a2"); await pg.wait_for_timeout(200)
+        check(await num.input_value() == "12", f"só os números ficam ({await num.input_value()})")
+        r = await pg.evaluate(REGUA + "(%r, %r)" % (".sheet input.num", ".sheet textarea[data-obrigatorio='summary']"))
+        alt = await num.evaluate("(e) => Math.round(e.getBoundingClientRect().height)")
+        check([x for x in r if not x.startswith("altura")] == [] and alt == 50, f"a medida do campo do Item, 50 px ({r}, {alt})")
+        await pg.locator(".sheet .pick", has_text="2 dias").click()
         await pg.locator(".sheet .btn.primary").click(); await pg.wait_for_timeout(800)
         await wait_for(lambda: any(r["days"] == 2 for r in stored()["rules"].values()), "rule saved")
         await wait_for(lambda: list(presence()["repete"].get("todo.casa", {}).values()) == [2], "the CronologIA learns it")

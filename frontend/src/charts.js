@@ -627,7 +627,7 @@ export const chartStyles = `
   .g-kpi-ic .i { width: 18px; height: 18px; }
   .g-kpi > .g-kpi-t { grid-column: 2 / -1; grid-row: 1; min-width: 0; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .g-kpi > b { grid-column: 1 / 3; grid-row: 2; min-width: 0; font-family: var(--rv-display); font-size: 26px; font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; }
-  .g-kpi > small { grid-column: 1 / -1; grid-row: 3; margin-top: -4px; font-size: 12.5px; color: var(--rv-muted); }
+  .g-kpi > small { grid-column: 1 / -1; grid-row: 3; margin-top: -4px; font-size: 13px; color: var(--rv-muted); }
   .g-kpi.late > b { color: var(--rv-late); }
   @media (min-width: 640px) {
     .g-kpis { grid-template-columns: repeat(var(--k, 4), minmax(0, 1fr)); }
@@ -644,7 +644,7 @@ export const chartStyles = `
   .g-tile .i { width: 18px; height: 18px; }
   /* the word beside the name (the room of an equipment, who does it) shows whole or not at all: it wraps to a hidden line */
   .g-name { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; min-width: 0; height: 20px; overflow: hidden; }
-  .g-name b { flex: 0 1 auto; max-width: 100%; min-width: 0; font-size: 15.5px; font-weight: 600; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .g-name b { flex: 0 1 auto; max-width: 100%; min-width: 0; font-size: 15px; font-weight: 600; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .g-name small { flex: none; font-size: 13px; line-height: 20px; color: var(--rv-muted); white-space: nowrap; }
   .g-n { font-family: var(--rv-display); font-size: 20px; font-weight: 600; line-height: 1; text-align: right; font-variant-numeric: tabular-nums; }
   .g-bar { grid-column: 2 / -1; height: 8px; border-radius: 4px; background: var(--rv-surface-2); overflow: hidden; }
@@ -652,10 +652,10 @@ export const chartStyles = `
   .g-row.with-pct .g-bar { grid-column: 2 / 3; }
   .g-row.bare.with-pct .g-bar { grid-column: 1 / 2; }
   .g-bar i { display: block; height: 100%; border-radius: 4px; background: var(--c, var(--rv-accent)); }
-  .g-pct { font-size: 12.5px; line-height: 1; color: var(--rv-muted); text-align: right; font-variant-numeric: tabular-nums; }
+  .g-pct { font-size: 13px; line-height: 1; color: var(--rv-muted); text-align: right; font-variant-numeric: tabular-nums; }
   button.g-row:active { background: var(--rv-surface-2); }
   button.g-row:active .g-bar { background: var(--rv-surface); }
-  .g-more { display: flex; align-items: center; gap: 10px; width: calc(100% + 16px); min-height: 44px; margin: 0 -8px; padding: 8px; border-radius: 12px; color: var(--rv-accent-ink); font-size: 14.5px; font-weight: 600; }
+  .g-more { display: flex; align-items: center; gap: 10px; width: calc(100% + 16px); min-height: 44px; margin: 0 -8px; padding: 8px; border-radius: 12px; color: var(--rv-accent-ink); font-size: 15px; font-weight: 600; }
   .g-more-t { flex: 1; text-align: left; }
   .g-more .g-n { color: var(--rv-muted); font-size: 18px; }
   .g-more .chev { width: 18px; height: 18px; color: var(--rv-muted); transition: transform 0.2s; }
@@ -699,12 +699,12 @@ export const chartStyles = `
   .g-traco { fill: none; stroke: var(--c); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
   .g-area { fill: var(--c); opacity: 0.12; stroke: none; }
   .g-max { position: absolute; top: 0; left: 0; font-size: 12px; line-height: 16px; color: var(--rv-muted); font-variant-numeric: tabular-nums; }
-  .g-eixo { display: flex; justify-content: space-between; margin: 6px 0 4px; font-size: 12.5px; color: var(--rv-muted); }
+  .g-eixo { display: flex; justify-content: space-between; margin: 6px 0 4px; font-size: 13px; color: var(--rv-muted); }
   .g-cols { display: flex; align-items: stretch; gap: 6px; height: 130px; border-bottom: 1px solid var(--rv-line); }
   .g-col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
   .g-col-bars { flex: 1; display: flex; align-items: flex-end; justify-content: center; gap: 2px; }
   .g-col-bars i { display: block; flex: 0 1 12px; min-width: 4px; border-radius: 4px 4px 0 0; background: var(--c); }
-  .g-col small { margin: 0 -3px -22px; padding-top: 6px; font-size: 11.5px; line-height: 16px; color: var(--rv-muted); text-align: center; white-space: nowrap; }
+  .g-col small { margin: 0 -3px -22px; padding-top: 6px; font-size: 12px; line-height: 16px; color: var(--rv-muted); text-align: center; white-space: nowrap; }
   .g-cols + .g-leg { margin-top: 28px; }
   .g-leg { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 6px; font-size: 13.5px; color: var(--rv-text-2); }
   .g-leg span { display: inline-flex; align-items: center; gap: 6px; }

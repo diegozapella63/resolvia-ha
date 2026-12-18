@@ -72,6 +72,7 @@ import {
   ymd,
   parseListText,
   prepareImage,
+  soNumero,
 } from "./util.js";
 
 // from resolvia/config.yaml, put here by the build (frontend/build.mjs); the only place the version is written
@@ -176,6 +177,10 @@ const quickIc = (label) => ({ Hoje: "sun", "Amanhã": "sunrise", Ontem: "undo-2"
 const IN_MORE = ["listas", "graficos", "relatorio", "config", "sobre"];
 // Novo/Editar item › Horário: Dia todo, this one or another (2.48.0)
 const DEFAULT_TIME = "08:00";
+
+/** 2.167.0 (a skill padroes-tela, «Proibido» 4): o aviso no lugar do relatório (abrindo, sem prévia, deu erro). O
+ * <rel-corpo> tem o Shadow DOM só dele, sem o CSS do app: o estilo vai junto, como no relatório que vem do servidor. */
+const repAviso = (t) => `<style>p{margin:16px 0;color:var(--rv-text-2,#888)}</style><p>${t}</p>`;
 
 class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin(ExternalMixin(ChatMixin(RoomsMixin(SuggestMixin(PointsMixin(DataMixin(LitElement)))))))))))))) {
   static properties = {
@@ -1071,7 +1076,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
     if (!r || !r.report) {
       if (this._repChave !== "previa") {
         this._repChave = "previa";
-        this._repHtml = `<p style="color:var(--rv-text-2,#888);margin:16px 0">Na prévia, o relatório não abre.</p>`;
+        this._repHtml = repAviso("Na prévia, o relatório não abre.");
         this.requestUpdate();
       }
       return;
@@ -1079,7 +1084,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
     const key = this._repQuery(true);
     if (this._repChave === key) return;
     this._repChave = key;
-    if (!this._repHtml) this._repHtml = `<p style="color:var(--rv-text-2,#888);margin:16px 0">Abrindo o relatório…</p>`;
+    if (!this._repHtml) this._repHtml = repAviso("Abrindo o relatório…");
     fetch(r.report(key))
       .then((res) => (res.ok ? res.text() : Promise.reject(new Error(String(res.status)))))
       .then((t) => {
@@ -1090,7 +1095,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
       .catch(() => {
         if (this._repChave !== key) return;
         this._repChave = null;
-        this._repHtml = `<p style="color:var(--rv-text-2,#888);margin:16px 0">Não deu para abrir o relatório. Tente de novo.</p>`;
+        this._repHtml = repAviso("Não deu para abrir o relatório. Tente de novo.");
         this.requestUpdate();
       });
   }
@@ -1797,7 +1802,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
       ${this._secHead("mic", "Falar", "Quem transforma a sua fala em texto, na Conversa.")}
       <div class="ai-state ${tone}"><span class="dot"></span><div><b>${title}</b>${detail ? html`<span>${detail}</span>` : nothing}</div></div>
       ${opts.length || sel
-        ? html`<label class="field" style="margin:14px 0 0">
+        ? html`<label class="field">
             <span class="flabel">${icon("mic", "lbl-ic")}Fala para texto</span>
             <select class="select" aria-label="Fala para texto" @change=${(e) => this._chooseVoice(e.target.value)}>
               <option value="" ?selected=${!sel}>Automático${v && v.auto ? `: ${v.auto.name}` : ""}</option>
@@ -3435,7 +3440,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
     const n = rows.filter((i) => this._sel.keys.has(keyOf(i))).length;
     const all = n === rows.length && rows.length > 0;
     return html`
-      <section class="page selecting-page" style=${colorVars(l.color, this._dark)}>
+      <section class="page selecting-page">
         <div class="detail-head sel-head">
           <button class="icon-btn" @click=${() => this._endSelect()} aria-label="Cancelar seleção">${icon("x")}</button>
           <div class="dh-text">
@@ -3877,7 +3882,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
         <label class="search-box">
           ${icon("search")}
           <input type="search" data-q="buscar" placeholder="Procurar" .value=${this._query} @input=${(e) => (this._query = e.target.value)} enterkeyhint="search" aria-label="Procurar em todas as listas" />
-          ${this._query ? html`<button class="icon-btn" style="width:40px;height:40px" @click=${() => (this._query = "")} aria-label="Limpar">${icon("x")}</button>` : nothing}
+          ${this._query ? html`<button class="icon-btn" @click=${() => (this._query = "")} aria-label="Limpar">${icon("x")}</button>` : nothing}
         </label>
         ${selecting ? nothing : this._dobrarTudo(".grp-h", false)}
         </div>
@@ -4217,7 +4222,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
             </div>
             ${f.setPts && f.ptsCustom
               ? html`<div class="time-row">
-                  <input type="number" inputmode="numeric" min="1" max="1000" class="num" aria-label="Pontos" .value=${String(f.pts || "")} @input=${(e) => this._setForm({ pts: Math.max(0, Math.min(1000, parseInt(e.target.value, 10) || 0)) })} />
+                  <input type="text" inputmode="numeric" maxlength="4" class="num" aria-label="Pontos" .value=${String(f.pts || "")} @input=${(e) => this._setForm({ pts: Math.max(0, Math.min(1000, parseInt(soNumero(e), 10) || 0)) })} />
                   <span class="tl">pontos</span>
                 </div>`
               : nothing}
@@ -4781,7 +4786,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
       <div class="sub-op"><div class="sub-box">
       <div class="ai-state ${tone}"><span class="dot"></span><div><b>${title}</b>${detail ? html`<span>${detail}</span>` : nothing}</div></div>
       ${ents.length || sel || selPhotos
-        ? html`<label class="field" style="margin:14px 0 0">
+        ? html`<label class="field">
               <span class="flabel">${icon("message-circle", "lbl-ic")}Para conversar</span>
               <select class="select" aria-label="IA para conversar" @change=${(e) => this._chooseAi(e.target.value)}>
                 <option value="" ?selected=${!sel}>Padrão do Home Assistant</option>
@@ -4790,7 +4795,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
                 ${sel && !ents.some((e) => e.id === sel) ? html`<option value=${sel} selected>${aiLabel(sel)}</option>` : nothing}
               </select>
             </label>
-            <label class="field" style="margin:14px 0 0">
+            <label class="field">
               <span class="flabel">${icon("scan-text", "lbl-ic")}Para ler fotos e PDFs</span>
               <select class="select" aria-label="IA para ler fotos e PDFs" @change=${(e) => this._chooseAi(e.target.value, "ai_photos")}>
                 <option value="" ?selected=${!selPhotos}>Igual à de conversar</option>
@@ -5050,7 +5055,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
                   ${f.repeatCustom
                     ? html`<div class="time-row">
                         <span class="tl">A cada</span>
-                        <input type="number" inputmode="numeric" min="1" max="365" class="num" .value=${String(f.repeat || "")} @input=${(e) => this._setForm({ repeat: Math.max(0, Math.min(365, parseInt(e.target.value, 10) || 0)) })} />
+                        <input type="text" inputmode="numeric" maxlength="3" class="num" .value=${String(f.repeat || "")} @input=${(e) => this._setForm({ repeat: Math.max(0, Math.min(365, parseInt(soNumero(e), 10) || 0)) })} />
                         <span class="tl">dias</span>
                       </div>`
                     : nothing}`
@@ -5066,7 +5071,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
             ${f.rmodo === "mes"
               ? html`<div class="time-row">
                     <span class="tl">Todo dia</span>
-                    <input type="number" inputmode="numeric" min="1" max="31" class="num" aria-label="Dia do mês" .value=${String(f.rdia || "")} @input=${(e) => this._setRepDia(parseInt(e.target.value, 10), feat)} />
+                    <input type="text" inputmode="numeric" maxlength="2" class="num" aria-label="Dia do mês" .value=${String(f.rdia || "")} @input=${(e) => this._setRepDia(parseInt(soNumero(e), 10), feat)} />
                   </div>
                   ${f.rdia > 28 ? html`<div class="field-hint">${icon("info")}<span>Num mês mais curto, no último dia.</span></div>` : nothing}`
               : nothing}
@@ -5146,7 +5151,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
     const tile = (key, ic, text, off = false, note = "") => html`<button type="button" class="imp-tile ${note ? "no-cam" : ""}" ?disabled=${off} @click=${run[key]}>${icon(ic)}<span>${text}</span>${note ? html`<small>${note}</small>` : nothing}</button>`;
     return html`<div class="field imp-field">
         ${label ? html`<span class="flabel">${icon("sparkles", "lbl-ic")}${junto ? "Fotos e mensagens" : "Trazer de mensagem ou foto"}</span>` : nothing}
-        ${junto ? html`<div class="imp-sub">Ler com a IA</div>` : nothing}
+        ${junto ? html`<div class="imp-sub">${icon("scan-text", "lbl-ic")}Ler com a IA</div>` : nothing}
         <div class="imp-tiles">
           ${tile("text", "clipboard-paste", "Colar mensagem")}
           ${tile("photos", "images", "Escolher fotos ou PDF", !ai.images)}

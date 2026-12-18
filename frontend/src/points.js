@@ -4,7 +4,7 @@
 // Mixed into <resolvia-panel>.
 import { html, nothing, unsafeSVG } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
-import { plural, clip, taskKey } from "./util.js";
+import { plural, clip, taskKey, soNumero } from "./util.js";
 
 const icon = (name, cls = "") =>
   html`<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${unsafeSVG(ICONS[name] || ICONS["list-checks"])}</svg>`;
@@ -154,7 +154,7 @@ export const PointsMixin = (Base) =>
         </div>
         ${custom
           ? html`<div class="time-row">
-              <input type="number" inputmode="numeric" min="1" max="1000" class="num" .value=${String(n || "")} @input=${(e) => this._setForm({ points: Math.max(0, Math.min(1000, parseInt(e.target.value, 10) || 0)) })} />
+              <input type="text" inputmode="numeric" maxlength="4" class="num" .value=${String(n || "")} @input=${(e) => this._setForm({ points: Math.max(0, Math.min(1000, parseInt(soNumero(e), 10) || 0)) })} />
               <span class="tl">pontos</span>
             </div>`
           : nothing}
@@ -175,7 +175,7 @@ export const PointsMixin = (Base) =>
         <div class="who-grid">
           ${(f.participantes || []).map((p) => html`<button class="who-btn" @click=${() => f.run(p)}><span class="who-av">${(p || "?").trim().charAt(0).toUpperCase()}</span><b>${p}</b></button>`)}
         </div>
-        <button class="btn outline" style="width:100%;margin-top:12px" @click=${() => f.run("")}>${icon("x")}Ninguém do placar (sem pontos)</button>
+        <button class="btn outline" @click=${() => f.run("")}>${icon("x")}Ninguém do placar (sem pontos)</button>
       `;
     }
 

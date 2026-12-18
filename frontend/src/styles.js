@@ -226,12 +226,13 @@ export const styles = css`
     line-height: 1.5;
     margin: -8px 2px 20px;
   }
+  /* 2.167.0 (a skill padroes-tela, «Proibido» 1: nada de título em maiúsculas espaçadas): o título pequeno em cima do
+     título grande (o nome da lista no Selecionar) tem a medida do título de campo */
   .overline {
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--rv-muted);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.3;
+    color: var(--rv-text-2);
   }
 
   /* ---------- hero (spiral notebook page) ---------- */
@@ -955,6 +956,24 @@ export const styles = css`
   .item.done > .pts {
     opacity: 0.55;
   }
+  /* 2.167.0 (a skill padroes-tela, «Proibido» 4: o vão vem da classe, não do style="…px"): o Ninguém do placar embaixo
+     da grade de pessoas, na largura toda, 18 px abaixo (o vão antes do botão de baixo) */
+  .who-grid + .btn {
+    width: 100%;
+    margin-top: 18px;
+  }
+  /* o campo logo depois do estado da IA (Falar e IA): 14 px abaixo do estado, 18 px entre um campo e outro */
+  .ai-state + .field {
+    margin: 14px 0 0;
+  }
+  .ai-state + .field + .field {
+    margin: 18px 0 0;
+  }
+  /* o X que limpa o Procurar, 40 px */
+  .search-box > .icon-btn {
+    width: 40px;
+    height: 40px;
+  }
   .who-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
@@ -1013,19 +1032,6 @@ export const styles = css`
     height: 17px;
     margin-top: 1px;
     color: var(--rv-accent-ink);
-  }
-  .field input.num {
-    width: 84px;
-    border: 1.5px solid var(--rv-line-strong);
-    background: var(--rv-bg);
-    border-radius: 12px;
-    padding: 9px 12px;
-    font-size: 16px;
-    outline: 0;
-    text-align: center;
-  }
-  .field input.num:focus {
-    border-color: var(--rv-accent);
   }
   .offline {
     flex: none;
@@ -1234,7 +1240,7 @@ export const styles = css`
     display: flex;
     gap: 8px;
     margin: -4px 6px 16px;
-    font-size: 12.5px;
+    font-size: 13px;
     line-height: 1.45;
     color: var(--rv-muted);
   }
@@ -2445,6 +2451,15 @@ export const styles = css`
     resize: none;
     line-height: 1.4;
   }
+  /* 2.167.0 (a skill padroes-tela, «Proibido» 5; o dono: "campo de parcelas totalmente fora do padrão dos apps"): o campo
+     de número é um campo de texto com inputmode="numeric", sem as setas do navegador, com a medida dos outros campos;
+     só mais estreito (o padding do campo também dentro da linha do Outro, que tem o seu) */
+  .field input.num,
+  .field .time-row input.num {
+    width: 84px;
+    padding: 12px 14px;
+    text-align: center;
+  }
   .field textarea:focus,
   .field input:focus {
     border-color: var(--rv-accent);
@@ -2667,7 +2682,7 @@ export const styles = css`
     color: var(--rv-muted);
   }
   .imp-tile.no-cam small {
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 600;
     color: var(--rv-late, var(--rv-muted));
   }
@@ -2742,7 +2757,7 @@ export const styles = css`
   .aviso-det > summary::-webkit-details-marker { display: none; }
   .aviso-det > summary .av-t { flex: 1 1 auto; min-width: 0; }
   .aviso-det > summary .av-n {
-    font-size: 12.5px;
+    font-size: 13px;
     font-weight: 600;
     padding: 2px 8px;
     border-radius: 999px;
@@ -3815,12 +3830,12 @@ export const styles = css`
     color: var(--rv-text-2);
   }
   /* 2.83.0: Novo item › Fotos e mensagens: duas linhas no mesmo bloco, cada uma com o nome do que faz */
+  /* 2.167.0 (a skill padroes-tela, «Proibido» 1): os dois títulos de dentro do Fotos e mensagens com a medida do título de
+     campo (o ícone de 18 px e 500 14px na cor secundária), sem maiúsculas */
   .imp-sub {
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--rv-muted);
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--rv-text-2);
     margin: 2px 0 8px;
   }
   .imp-tiles + .imp-sub {
@@ -4291,7 +4306,7 @@ export const styles = css`
   @media (max-width: 400px) {
     .tabs-wrap > .seg.compact.more-tabs > button {
       padding: 0 6px;
-      font-size: 14.5px;
+      font-size: 14px;
     }
   }
   @media (max-width: 360px) {
@@ -5029,7 +5044,7 @@ export const styles = css`
     padding: 10px 12px;
     border-radius: 12px;
     background: var(--rv-surface-2);
-    font-size: 14.5px;
+    font-size: 15px;
     line-height: 1.4;
   }
   .heard .i {
@@ -5180,7 +5195,7 @@ export const styles = css`
 
   /* 2.65.0 (padrão da família): toda linha com título tem o ícone antes dele; entre as opções de uma seção não há linha
      (o ícone marca onde cada uma começa); as listas de dados (com o quadradinho do ícone) continuam com a linha */
-  .label:has(> .lbl-ic), .flabel:has(> .lbl-ic) {
+  .label:has(> .lbl-ic), .flabel:has(> .lbl-ic), .imp-sub:has(> .lbl-ic) {
     display: flex;
     align-items: center;
     gap: 8px;
