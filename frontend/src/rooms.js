@@ -6,7 +6,7 @@
 // Mixed into <resolvia-panel>.
 import { html, nothing, unsafeSVG } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
-import { plural, clip } from "./util.js";
+import { plural, clip, colorById, colorVars } from "./util.js";
 import { renderEquipPicker } from "./equip-picker.js";
 
 const icon = (name, cls = "") =>
@@ -252,6 +252,23 @@ export const RoomsMixin = (Base) =>
       return c ? c.nome : null;
     }
 
+    /**
+     * 2.169.0 (o dono: "no cadastro de comodos também temos que ter o recurso de informar uma cor, igual as categorias, e
+     * essa cor deve refletir nos botões dos comodos em todos os apps"): a cor do cômodo, a do InventarIA, como as variáveis
+     * de uma lista (--c, --ci, --cs); sem ela (um InventarIA antigo), "" (o botão neutro, com a porta).
+     */
+    _comodoCor(id) {
+      const c = this._roomList().find((x) => x.id === id);
+      const cor = c && colorById(c.cor);
+      return cor ? colorVars(cor, this._dark) : "";
+    }
+
+    /** 2.169.0: o botão de um cômodo (o Cômodo do item e o do Alterar N itens): com a cor, o pontinho dela; marcado, tingido. */
+    _roomPick(c, on, locked, click) {
+      const cor = this._comodoCor(c.id);
+      return html`<button class="pick room ${cor ? "list" : ""} ${on ? "on" : ""}" style=${cor} aria-pressed=${on ? "true" : "false"} ?disabled=${locked} @click=${click}>${cor ? html`<span class="dot"></span>` : icon("door-open")}<span>${clip(c.nome, 22)}</span></button>`;
+    }
+
     /** Every room of the house (2 or more; Bens is not one) is in ids? (Todos: a task of the whole house.) */
     _allRooms(ids) {
       const list = this._houseRooms();
@@ -277,7 +294,10 @@ export const RoomsMixin = (Base) =>
       const names = ids.map((id) => this._roomName(id)).join(", ");
       if (this._allRooms(ids)) return html`<span class="tag room" title=${names}>${icon("house")}Todos os cômodos</span>`;
       if (ids.length > 1) return html`<span class="tag room" title=${names}>${icon("door-open")}Vários cômodos</span>`;
-      return ids.length ? html`<span class="tag room">${icon(ids[0] === this._bensId() ? "car" : "door-open")}${clip(this._roomName(ids[0]), 22)}</span>` : nothing;
+      if (!ids.length) return nothing;
+      // 2.169.0 (o dono: "colocar tipo em lugares assim a cor do comodo, igual a lista ao lado"): na cor do cômodo, como a lista
+      const cor = this._comodoCor(ids[0]);
+      return html`<span class="tag room ${cor ? "cor" : ""}" style=${cor}>${icon(ids[0] === this._bensId() ? "car" : "door-open")}${clip(this._roomName(ids[0]), 22)}</span>`;
     }
 
     /** Item sheet: Cômodo (when on). With equipment, the rooms are those of the items, locked. */
@@ -303,7 +323,7 @@ export const RoomsMixin = (Base) =>
           ${allIds.length > 1
             ? html`<button class="pick room all-rooms ${all ? "on" : ""}" aria-pressed=${all ? "true" : "false"} ?disabled=${locked} @click=${() => this._setForm(all ? { room: null, rooms: [] } : { rooms: allIds, room: allIds[0] })}>${icon("house")}<span>Todos</span></button>`
             : nothing}
-          ${this._houseRooms().map((c) => html`<button class="pick room ${rooms.includes(c.id) ? "on" : ""}" aria-pressed=${rooms.includes(c.id) ? "true" : "false"} ?disabled=${locked} @click=${() => toggle(c.id)}>${icon("door-open")}<span>${clip(c.nome, 22)}</span></button>`)}
+          ${this._houseRooms().map((c) => this._roomPick(c, rooms.includes(c.id), locked, () => toggle(c.id)))}
         </div>
         ${locked ? html`<span class="field-hint">${icon("lock")}<span>Vem ${f.equips.length > 1 ? "dos equipamentos" : "do equipamento"}.</span></span>` : nothing}
       </div>`;

@@ -55,6 +55,15 @@ describe("Placar.read: the CronologIA scoreboard", () => {
     assert.equal(placar(file({ donos_listas: ["x"] })).p.read(NOW).donos, null);
   });
 
+  it("2.169.0: pessoas (CronologIA 1.213.0+), cada pessoa e pet com a sua cor, limpas (lib/cor-pessoas.js); a tela recebe", (t) => {
+    const j = file({ pessoas: [{ nome: "Ana", pet: false, cor: "rosa" }, { nome: "Rex", pet: true, cor: "ouro" }, { nome: "Zé", cor: "roxo" }] });
+    assert.deepEqual(placar(j).p.read(NOW).pessoas, [{ nome: "Ana", pet: false, cor: "rosa" }, { nome: "Rex", pet: true, cor: "ouro" }]);
+    assert.deepEqual(placar(file()).p.read(NOW).pessoas, [], "uma CronologIA antiga: ninguém (os botões neutros)");
+    assert.deepEqual(placar(file({ ...j, resolvia: false })).p.read(NOW).pessoas.length, 2, "com a integração desligada lá, as cores continuam");
+    t.mock.timers.enable({ apis: ["Date"], now: NOW });
+    assert.deepEqual(placar(j).p.view("user-ana").pessoas.map((p) => p.cor), ["rosa", "ouro"]);
+  });
+
   it("no CronologIA: no file, broken file, another app, or a file older than 2 hours", () => {
     assert.equal(placar(null).p.read(NOW), null);
     assert.equal(placar("{broken").p.read(NOW), null);
@@ -68,7 +77,7 @@ describe("Placar.read: the CronologIA scoreboard", () => {
     assert.equal(placar(file({ placar: { ativo: true, participantes: [] } })).p.read(NOW).ativo, false);
     assert.equal(placar(file({ placar: { ativo: false, participantes: ["Ana"] } })).p.read(NOW).ativo, false);
     const bare = placar(file({ placar: null, espelho: null, versao: undefined })).p.read(NOW);
-    assert.deepEqual(bare, { versao: "", ativo: false, desligado: false, periodo: "semana", participantes: [], usuarios: {}, espelho: {}, donos: null, tela: "" });
+    assert.deepEqual(bare, { versao: "", ativo: false, desligado: false, periodo: "semana", participantes: [], usuarios: {}, espelho: {}, donos: null, tela: "", pessoas: [] });
   });
 
   it("2.153.0: the calendar and the event of each mirrored task (cal, ev) and the screen of the CronologIA (tela)", () => {

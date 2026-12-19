@@ -1,5 +1,11 @@
 # Mudanças
 
+## 2.169.0
+
+- **Cômodos com cor**: cada cômodo aparece na cor escolhida no InventarIA. A etiqueta do cômodo na tarefa fica na cor dele, como a da lista ao lado. Os botões de cômodo (no item, em **Alterar itens** e no que a IA leu) mostram um pontinho na cor e, quando marcados, ficam com o fundo e a borda nessa cor. Em **Agrupar por › Cômodo** e no gráfico **Por cômodo**, cada cômodo também aparece na cor dele.
+- **Pessoas e pets com cor**: cada pessoa aparece na cor escolhida em CronologIA › Mais › Família. A cor vale para os botões de **De quem é** (em Personalizar e nos Filtros de Tarefas), para **Quem recebe** o aviso de prazos, para **Quem fez?** e para os grupos de **Agrupar por › De quem é**.
+- O resto da tela continua na cor do app. Um cômodo sem cor (com um InventarIA mais antigo) ou uma pessoa que não está no CronologIA aparece como antes.
+
 ## 2.168.1
 
 - **Caixas de seleção**: o nome de cada grupo de opções (por exemplo, os grupos de contas e cartões) aparece sem letras maiúsculas, no mesmo tamanho dos títulos dos campos dos outros apps.

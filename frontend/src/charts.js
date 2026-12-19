@@ -383,7 +383,7 @@ export const ChartsMixin = (Base) =>
         key,
         ic,
         title,
-        html`${s.frase ? this._gSinal(s.sinal, s.frase) : nothing}${f.shown.map((r) => this._gRow({ name: r.name, sub: subLugar(r.late, d7(r), r.room || ""), n: r.n, max: data.rows[0].n, cls: r.late ? "tem-late" : "", go: () => this._chartsSearch(r.name, key), label: `${r.name}: ${plural(r.n, "pendente", "pendentes")}` }))}
+        html`${s.frase ? this._gSinal(s.sinal, s.frase) : nothing}${f.shown.map((r) => this._gRow({ name: r.name, sub: subLugar(r.late, d7(r), r.room || ""), n: r.n, max: data.rows[0].n, cls: r.late ? "tem-late" : "", style: key === "rooms" ? this._comodoCor(r.id) : "", go: () => this._chartsSearch(r.name, key), label: `${r.name}: ${plural(r.n, "pendente", "pendentes")}` }))}
           ${this._gMore(key, data.rows, f, unit)}
           ${data.none ? html`<p class="g-foot">${none}: <b>${data.none}</b></p>` : nothing}`,
       );

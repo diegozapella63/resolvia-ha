@@ -4,7 +4,8 @@
 // Mixed into <resolvia-panel>.
 import { html, nothing, unsafeSVG } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
-import { plural, clip, taskKey, soNumero } from "./util.js";
+import { plural, clip, taskKey, soNumero, colorById, colorVars } from "./util.js";
+import { corDaPessoa } from "../../resolvia/rootfs/app/lib/cor-pessoas.js";
 
 const icon = (name, cls = "") =>
   html`<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${unsafeSVG(ICONS[name] || ICONS["list-checks"])}</svg>`;
@@ -28,6 +29,17 @@ export const PointsMixin = (Base) =>
         this._pts = null;
       }
       this.requestUpdate();
+    }
+
+    /**
+     * 2.169.0 (o dono: "também termos cores para as pessoas e pets e os botões se entenderem nessas cores em todos os apps"):
+     * a cor de uma pessoa, a da CronologIA (Mais › Família; o pessoas do integracao.json de lá, no placar daqui), como as
+     * variáveis de uma lista (--c, --ci, --cs); sem a CronologIA ou sem a pessoa lá, "" (o botão neutro).
+     */
+    _pessoaCor(nome) {
+      const pl = this._pts && this._pts.placar;
+      const cor = colorById(corDaPessoa((pl && pl.pessoas) || [], nome));
+      return cor ? colorVars(cor, this._dark) : "";
     }
 
     /** Points on and the scoreboard reachable: tasks show and give points. */
@@ -173,7 +185,7 @@ export const PointsMixin = (Base) =>
         </div>
         <p class="sheet-note top">${clip(f.title || "", 40)} · <b>+${f.points} pontos</b></p>
         <div class="who-grid">
-          ${(f.participantes || []).map((p) => html`<button class="who-btn" @click=${() => f.run(p)}><span class="who-av">${(p || "?").trim().charAt(0).toUpperCase()}</span><b>${p}</b></button>`)}
+          ${(f.participantes || []).map((p) => html`<button class="who-btn" style=${this._pessoaCor(p)} @click=${() => f.run(p)}><span class="who-av">${(p || "?").trim().charAt(0).toUpperCase()}</span><b>${p}</b></button>`)}
         </div>
         <button class="btn outline" @click=${() => f.run("")}>${icon("x")}Ninguém do placar (sem pontos)</button>
       `;

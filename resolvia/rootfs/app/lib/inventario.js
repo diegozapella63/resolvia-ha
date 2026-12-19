@@ -4,6 +4,7 @@
 // uma chave; aqui só lemos esse arquivo e chamamos /api/integracao/comodos.
 import fs from "node:fs";
 import path from "node:path";
+import { CORES_PESSOAS as CORES } from "./cor-pessoas.js"; // the palette of 12 (the same in every app)
 
 const coded = (code, message) => Object.assign(new Error(message), { code });
 const EVERY_MS = 10 * 60 * 1000;
@@ -71,8 +72,9 @@ export class Inventario {
           const comodos = (Array.isArray(out.comodos) ? out.comodos : [])
             .filter((c) => c && typeof c.id === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(c.id))
             .slice(0, 80)
-            // tipo "bens": the area Bens of the InventarIA (house, car: outside the house), always the last one
-            .map((c) => ({ id: c.id, nome: String(c.nome || c.id).slice(0, 60), itens: Number(c.itens) || 0, ...(c.tipo === "bens" ? { tipo: "bens" } : {}) }));
+            // tipo "bens": the area Bens of the InventarIA (house, car: outside the house), always the last one; cor (2.169.0):
+            // the color of the room there (an id of the palette of 12), for its buttons and its tag here
+            .map((c) => ({ id: c.id, nome: String(c.nome || c.id).slice(0, 60), itens: Number(c.itens) || 0, ...(c.tipo === "bens" ? { tipo: "bens" } : {}), ...(CORES.includes(c.cor) ? { cor: c.cor } : {}) }));
           let itens = [];
           let erro = null;
           if (this.items()) {

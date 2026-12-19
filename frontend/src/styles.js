@@ -992,6 +992,11 @@ export const styles = css`
   .who-btn:active {
     transform: scale(0.97);
   }
+  /* 2.169.0: a pessoa com a cor da CronologIA */
+  .who-btn[style*="--cs"] .who-av {
+    background: var(--cs);
+    color: var(--ci);
+  }
   .who-av {
     width: 48px;
     height: 48px;
@@ -1071,6 +1076,13 @@ export const styles = css`
     margin-top: 10px;
   }
   .tag.list {
+    border-color: transparent;
+    background: var(--cs);
+    color: var(--ci);
+  }
+  /* 2.169.0 (o dono: "colocar tipo em lugares assim a cor do comodo, igual a lista ao lado"): o cômodo com a cor do
+     InventarIA, como a lista */
+  .tag.room.cor {
     border-color: transparent;
     background: var(--cs);
     color: var(--ci);
@@ -1863,6 +1875,11 @@ export const styles = css`
     background: var(--rv-accent-soft);
     color: var(--rv-accent-ink);
   }
+  /* 2.169.0: o grupo de um cômodo ou de uma pessoa com cor: o ícone na cor dele */
+  .panel.search-list > .grp-h .tile[style*="--cs"] {
+    background: var(--cs);
+    color: var(--ci);
+  }
   .panel.search-list > .grp-h .tile .i {
     width: 18px;
     height: 18px;
@@ -1993,6 +2010,14 @@ export const styles = css`
   }
   .due-who .dw.off b {
     opacity: 0.75;
+  }
+  /* 2.169.0: a pessoa com a cor da CronologIA: o ícone na cor; marcada, o fundo tingido e a borda */
+  .due-who .dw.cor .i {
+    color: var(--ci);
+  }
+  .due-who .dw.cor.on {
+    border-color: var(--c);
+    background: var(--cs);
   }
 
   /* ---------- chips / pickers ---------- */

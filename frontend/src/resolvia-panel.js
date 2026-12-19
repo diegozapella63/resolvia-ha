@@ -3354,7 +3354,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
     if (how === "comodo") {
       for (const i of rows) put(this._roomIdOf(l.id, i.summary) || "", i);
       const order = this._roomList().map((c) => c.id).filter((id) => by.has(id));
-      return [...order.map((id) => ({ id: `comodo:${id}`, name: this._roomName(id), icon: "door-open", rows: by.get(id) })), ...(by.has("") ? [{ id: "comodo:", name: "Sem cômodo", icon: "ban", rows: by.get("") }] : [])];
+      return [...order.map((id) => ({ id: `comodo:${id}`, name: this._roomName(id), icon: "door-open", tile: this._comodoCor(id), rows: by.get(id) })), ...(by.has("") ? [{ id: "comodo:", name: "Sem cômodo", icon: "ban", rows: by.get("") }] : [])];
     }
     const names = new Map();
     for (const i of rows) {
@@ -3386,7 +3386,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
           off ? shut.delete(id) : shut.add(id);
           store.set(LISTA_GRUPOS_KEY, [...shut]);
           this.requestUpdate();
-        }}><span class="tile">${icon(g.icon)}</span><b>${g.name}</b><span class="grp-n">${plural(g.rows.length, "item", "itens")}</span></button>
+        }}><span class="tile" style=${g.tile || ""}>${icon(g.icon)}</span><b>${g.name}</b><span class="grp-n">${plural(g.rows.length, "item", "itens")}</span></button>
         ${off ? nothing : repeat(g.rows, keyOf, (i) => this._renderItem(l, i, { draggable: drag && inOrder && !isDone(i), selectable: selectable && !isDone(i) }))}
       </div>`;
     });
@@ -3719,7 +3719,8 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
     return html`<span class="filters-sub" id="incluir-quem">${icon("user-round", "lbl-ic")}De quem é</span>
       <div class="filters who-filter" role="radiogroup" aria-labelledby="incluir-quem" style="--n:${people.length + 1}">${["", ...people].map((n) => {
         const on = n ? fold(cur) === fold(n) : !cur;
-        return html`<button class="pick ${on ? "on" : ""}" role="radio" aria-checked=${on ? "true" : "false"} @click=${() => pick(n)}>${icon(n ? "user-round" : "users")}<span>${n || "Todos"}</span></button>`;
+        const cor = n ? this._pessoaCor(n) : ""; // 2.169.0: a pessoa na cor dela (a da CronologIA), com o pontinho
+        return html`<button class="pick ${cor ? "list" : ""} ${on ? "on" : ""}" style=${cor} role="radio" aria-checked=${on ? "true" : "false"} @click=${() => pick(n)}>${cor ? html`<span class="dot"></span>` : icon(n ? "user-round" : "users")}<span>${n || "Todos"}</span></button>`;
       })}</div>`;
   }
 
@@ -3794,7 +3795,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
       }
     }
     const order = this._roomList().map((c) => c.id).filter((id) => by.has(id));
-    return [...order.map((id) => ({ id: `comodo:${id}`, name: this._roomName(id), icon: "door-open", rows: by.get(id) })), ...(by.has("") ? [{ id: "comodo:", name: "Sem cômodo", icon: "ban", rows: by.get("") }] : [])];
+    return [...order.map((id) => ({ id: `comodo:${id}`, name: this._roomName(id), icon: "door-open", tile: this._comodoCor(id), rows: by.get(id) })), ...(by.has("") ? [{ id: "comodo:", name: "Sem cômodo", icon: "ban", rows: by.get("") }] : [])];
   }
 
   /** 2.97.0 (PADROES.md): o Filtros fechado diz os que estão ligados ao lado do nome. */
@@ -3862,7 +3863,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
     // 2.85.0: Agrupar por: the lists (as always), when they are due (_byDue) or the rooms of the InventarIA (a task in several rooms goes in the first;
     // the ones without a room, last). Each group: {id, name, color, rows: [{l, i}]}
     const how = this._searchGroupNow();
-    const groups = how === "comodo" ? this._byRoom(results) : how === "prazo" ? this._byDue(results) : how === "quem" ? gruposDeQuem(results) : results.map(({ l, hits }) => ({ id: l.id, name: `${l.name}${l.group ? ` · ${l.group}` : ""}`, color: l.color, icon: l.icon || "list-checks", rows: hits.map((i) => ({ l, i })) }));
+    const groups = how === "comodo" ? this._byRoom(results) : how === "prazo" ? this._byDue(results) : how === "quem" ? gruposDeQuem(results).map((g) => (g.id === "quem:" ? g : { ...g, tile: this._pessoaCor(g.name) })) : results.map(({ l, hits }) => ({ id: l.id, name: `${l.name}${l.group ? ` · ${l.group}` : ""}`, color: l.color, icon: l.icon || "list-checks", rows: hits.map((i) => ({ l, i })) }));
     // 2.89.0: the link of a round: while nobody opens or closes a group, only the room of the link is open (the lists and
     // the rooms of the InventarIA arrive little by little: a set of closed ids made in one render would miss the later ones)
     const only = this._openRoom && how === "comodo" && groups.some((x) => fold(x.name) === fold(this._openRoom)) ? fold(this._openRoom) : "";
@@ -3929,7 +3930,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
                       if (shut) this._searchShut.delete(g.id);
                       else this._searchShut.add(g.id);
                       this.requestUpdate();
-                    }}><span class="tile">${icon(g.icon)}</span><b>${g.name}</b><span class="grp-n">${plural(g.rows.length, "item", "itens")}</span></button>
+                    }}><span class="tile" style=${g.tile || ""}>${icon(g.icon)}</span><b>${g.name}</b><span class="grp-n">${plural(g.rows.length, "item", "itens")}</span></button>
                     ${shut ? nothing : repeat(g.rows, ({ l, i }) => this._bkey(l, i), ({ l, i }) =>
                       selecting
                         ? this._renderItem(l, i, { selecting: true, selected: this._bsel.keys.has(this._bkey(l, i)), locked: this._bulkLocked(l, i), onToggle: () => this._toggleBulk(l, i) })
@@ -4160,9 +4161,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
               ${allIds.length > 1
                 ? html`<button class="pick room all-rooms ${allRooms ? "on" : ""}" ?disabled=${locked} @click=${() => this._setForm(allRooms ? { setRooms: true, rooms: [] } : { setRooms: true, rooms: allIds })}>${icon("house")}<span>Todos</span></button>`
                 : nothing}
-              ${this._houseRooms().map(
-                (c) => html`<button class="pick room ${(f.setRooms || locked) && rooms.includes(c.id) ? "on" : ""}" aria-pressed=${(f.setRooms || locked) && rooms.includes(c.id) ? "true" : "false"} ?disabled=${locked} @click=${() => toggleRoom(c.id)}>${icon("door-open")}<span>${clip(c.nome, 22)}</span></button>`,
-              )}
+              ${this._houseRooms().map((c) => this._roomPick(c, (f.setRooms || locked) && rooms.includes(c.id), locked, () => toggleRoom(c.id)))}
             </div>
             ${locked ? html`<span class="field-hint">${icon("lock")}<span>Vem ${eqIds.length > 1 ? "dos equipamentos" : "do equipamento"}.</span></span>` : nothing}
           </div>`
@@ -4663,7 +4662,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
                 ? html`<p class="field-hint">${people === null ? "Não consegui ver as pessoas da casa." : "Procurando as pessoas da casa…"}</p>`
                 : people.length
                   ? html`<div class="due-who" role="group" aria-label="Quem recebe">${people.map(
-                      (p) => html`<button type="button" class="dw ${isOn(p) ? "on" : ""} ${p.phone ? "" : "off"}" aria-pressed=${isOn(p) ? "true" : "false"} @click=${() => this._toggleAlertPerson(p)}>${icon("user-round")}<b>${p.name}</b>${p.phone ? nothing : html`<span>sem celular</span>`}</button>`,
+                      (p) => html`<button type="button" class="dw ${isOn(p) ? "on" : ""} ${p.phone ? "" : "off"} ${this._pessoaCor(p.name) ? "cor" : ""}" style=${this._pessoaCor(p.name)} aria-pressed=${isOn(p) ? "true" : "false"} @click=${() => this._toggleAlertPerson(p)}>${icon("user-round")}<b>${p.name}</b>${p.phone ? nothing : html`<span>sem celular</span>`}</button>`,
                     )}</div>
                     ${without.length
                       ? html`<p class="field-hint">${icon("info")}<span>Sem celular para ${list(without)}: ligue o celular à pessoa no Home Assistant.</span></p>`
@@ -5245,8 +5244,8 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
                   </label>`
                 : nothing}
               ${this._roomsOn()
-                ? html`<label class="imp-dest imp-room ${it.room ? "" : "none"}">
-                    ${icon(it.room === "*" ? "house" : "door-open")}<span class="dname">${it.room === "*" ? "Todos os cômodos" : it.room ? clip(this._roomName(it.room) || "", 30) : "Cômodo"}</span>${icon("chevron-down")}
+                ? html`<label class="imp-dest imp-room ${it.room ? "" : "none"}" style=${this._comodoCor(it.room)}>
+                    ${this._comodoCor(it.room) ? html`<span class="dot"></span>` : icon(it.room === "*" ? "house" : "door-open")}<span class="dname">${it.room === "*" ? "Todos os cômodos" : it.room ? clip(this._roomName(it.room) || "", 30) : "Cômodo"}</span>${icon("chevron-down")}
                     <select aria-label="Cômodo de ${it.text}" @change=${(e) => this._setImportItem(i, { room: e.target.value || null })}>
                       <option value="" ?selected=${!it.room}>Nenhum</option>
                       ${this._houseRooms().length > 1 ? html`<option value="*" ?selected=${it.room === "*"}>Todos os cômodos</option>` : nothing}
@@ -5418,7 +5417,8 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
       <div class="chip-row grid owner-pick" role="radiogroup" aria-label="De quem é">
         ${["", ...names].map((n) => {
           const on = n ? fold(f.owner || "") === fold(n) : !f.owner;
-          return html`<button class="pick ${on ? "on" : ""}" role="radio" aria-checked=${on ? "true" : "false"} @click=${() => this._setForm({ owner: n })}>${icon(n ? "user-round" : "users")}<span>${n || "Todos"}</span></button>`;
+          const cor = n ? this._pessoaCor(n) : ""; // 2.169.0: a pessoa na cor dela (a da CronologIA), com o pontinho
+          return html`<button class="pick ${cor ? "list" : ""} ${on ? "on" : ""}" style=${cor} role="radio" aria-checked=${on ? "true" : "false"} @click=${() => this._setForm({ owner: n })}>${cor ? html`<span class="dot"></span>` : icon(n ? "user-round" : "users")}<span>${n || "Todos"}</span></button>`;
         })}
       </div>
       ${'' /* 2.135.0 (o dono: "tirar fora essa o aviso de prazos vai só para xxxx, isso já está definido na config"): sem o aviso */}

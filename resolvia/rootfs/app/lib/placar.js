@@ -4,6 +4,7 @@
 // to it as the cronologia_pontos event.
 import fs from "node:fs";
 import path from "node:path";
+import { pessoasDaCronologia } from "./cor-pessoas.js";
 
 const FRESH_MS = 2 * 3600 * 1000;
 const fold = (s) =>
@@ -51,7 +52,9 @@ export class Placar {
         const desligado = j.resolvia === false;
         // donos_listas (1.53.0+): whose each list was there (De quem é), taken here once
         const donos = j.donos_listas && typeof j.donos_listas === "object" && !Array.isArray(j.donos_listas) ? j.donos_listas : null;
-        value = { versao: String(j.versao || "").slice(0, 20), ativo: !desligado && !!p.ativo && participantes.length > 0, desligado, periodo: String(p.periodo || "semana"), participantes, usuarios, espelho: desligado ? {} : espelho, donos, tela };
+        // pessoas (CronologIA 1.213.0+): cada pessoa e pet de lá com a sua cor (Mais › Família), para os botões daqui
+        const pessoas = pessoasDaCronologia(j);
+        value = { versao: String(j.versao || "").slice(0, 20), ativo: !desligado && !!p.ativo && participantes.length > 0, desligado, periodo: String(p.periodo || "semana"), participantes, usuarios, espelho: desligado ? {} : espelho, donos, tela, pessoas };
       }
     } catch (e) {
       /* no CronologIA here */

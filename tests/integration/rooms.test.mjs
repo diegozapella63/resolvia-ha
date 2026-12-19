@@ -11,10 +11,11 @@ import { httpServer, json } from "../_helpers.mjs";
 const CASA = "todo.casa";
 const SHOP = "todo.notas_e_rotinas_do_alexa_shopping_list";
 const KEY = "chave-do-inventaria";
+// 2.169.0: a cor de cada cômodo, a do InventarIA (o Banheiro de um InventarIA antigo, sem ela)
 const COMODOS = [
-  { id: "cozinha", nome: "Cozinha", itens: 3 },
+  { id: "cozinha", nome: "Cozinha", itens: 3, cor: "laranja" },
   { id: "banheiro", nome: "Banheiro", itens: 1 },
-  { id: "quarto", nome: "Quarto", itens: 2 },
+  { id: "quarto", nome: "Quarto", itens: 2, cor: "azul" },
 ];
 const ITENS = [
   { id: "pia_1", nome: "Pia", comodo: "cozinha", zona: "Bancada" },
@@ -90,7 +91,7 @@ describe("rooms", () => {
 
   it("the integration file shares the rooms and the room of each task", async () => {
     const p = await waitFor(() => stack.presence().comodos, { what: "comodos in the file" });
-    assert.deepEqual(p.lista, COMODOS.map(({ id, nome }) => ({ id, nome })));
+    assert.deepEqual(p.lista, COMODOS.map(({ id, nome, cor }) => ({ id, nome, ...(cor ? { cor } : {}) })), "2.169.0: com a cor, para a CronologIA");
     assert.deepEqual(p.tarefas, { [CASA]: { "trocar o filtro do ar": "quarto" } });
   });
 });

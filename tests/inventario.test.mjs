@@ -174,6 +174,13 @@ describe("Inventario.refresh", () => {
     assert.equal(s.log.of("warn").length, 2, "after a success, the error is logged again");
   });
 
+  it("2.169.0: a cor de cada cômodo (um id da paleta de 12); outra coisa fica fora", async () => {
+    const s = inv();
+    routes["/api/integracao/comodos"] = [200, { comodos: [{ id: "cozinha", nome: "Cozinha", cor: "laranja" }, { id: "quarto", nome: "Quarto", cor: "#FF0000" }, { id: "bens", nome: "Bens", tipo: "bens", cor: "grafite" }] }];
+    const st = await s.i.refresh();
+    assert.deepEqual(st.comodos, [{ id: "cozinha", nome: "Cozinha", itens: 0, cor: "laranja" }, { id: "quarto", nome: "Quarto", itens: 0 }, { id: "bens", nome: "Bens", itens: 0, tipo: "bens", cor: "grafite" }]);
+  });
+
   it("a wrong key is an error of the InventarIA", async () => {
     const { i } = inv({ info: { url: srv.url, chave: "errada" } });
     assert.equal((await i.refresh()).erro, "Chave inválida");

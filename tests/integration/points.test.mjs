@@ -19,6 +19,7 @@ before(async () => {
     gravado_em: new Date().toISOString(),
     placar: { ativo: true, periodo: "semana", participantes: ["Ana", "José"], usuarios: { "user-ana": "Ana" } },
     espelho: { [CASA]: { [MIRRORED]: { pontos: 7, tipo: "rotina" } } },
+    pessoas: [{ nome: "Ana", pet: false, cor: "rosa" }, { nome: "Rex", pet: true, cor: "ouro" }], // CronologIA 1.213.0
   });
   await stack.start();
   ana = await stack.client({ "x-remote-user-id": "user-ana", "x-remote-user-name": "ana" });
@@ -35,7 +36,9 @@ describe("points off (the default)", () => {
     assert.equal(p.on, false);
     assert.deepEqual(p.points, {});
     // 2.153.0: a tela da CronologIA (sem ela no arquivo, "")
-    assert.deepEqual(p.placar, { versao: "1.40.0", ativo: true, desligado: false, periodo: "semana", participantes: ["Ana", "José"], eu: "Ana", tela: "" });
+    // 2.169.0: as pessoas e os pets da CronologIA com a cor de cada um (os botões de pessoa daqui)
+    const pessoas = [{ nome: "Ana", pet: false, cor: "rosa" }, { nome: "Rex", pet: true, cor: "ouro" }];
+    assert.deepEqual(p.placar, { versao: "1.40.0", ativo: true, desligado: false, periodo: "semana", participantes: ["Ana", "José"], eu: "Ana", tela: "", pessoas });
     assert.deepEqual(p.espelho, { [CASA]: { [MIRRORED]: { pontos: 7, tipo: "rotina" } } });
     assert.equal((await stranger.call("resolvia/points/get")).placar.eu, null);
     await ana.call("resolvia/points/set", { entity_id: CASA, summary: "Pagar conta de luz", points: 20 });

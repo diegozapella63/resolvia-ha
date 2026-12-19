@@ -196,6 +196,13 @@ describe("charts: the screen", () => {
   beforeEach(() => mock.timers.enable({ apis: ["Date"], now: NOW }));
   afterEach(() => mock.timers.reset());
 
+  it("2.169.0: Por cômodo, a barra de cada cômodo na cor dele (a do InventarIA); sem ela, a do app", () => {
+    const comodos = ROOMS.map((r) => (r.id === "cozinha" ? { ...r, cor: "laranja" } : r));
+    const h = render(new Panel(LISTS(), { rooms: ROOMS_STATE({ comodos }) })._renderCharts()).html;
+    assert.match(h, /class="g-row[^"]*" style="--c:#FFA23E;[^"]*" aria-label="Cozinha/);
+    assert.match(h, /class="g-row[^"]*" style="" aria-label="Sala/);
+  });
+
   it("the line of the menu says what is on", () => {
     assert.equal(new Panel([], { rooms: ROOMS_STATE() })._chartsLine(), "Pendências por lista, cômodo, equipamento e prazo.");
     assert.equal(new Panel([], { rooms: ROOMS_STATE({ on: false }) })._chartsLine(), "Pendências por lista, equipamento e prazo.");
