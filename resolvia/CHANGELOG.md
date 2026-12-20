@@ -1,5 +1,10 @@
 # Mudanças
 
+## 2.170.0
+
+- **Cartões fechados**: todos com a mesma altura, a mesma dos outros apps, com o título no meio.
+- **Botões de escolha no celular**: quando quatro ou mais opções não cabem numa linha, elas vão para duas colunas, com o ícone e a letra de sempre. Antes, a letra diminuía e o ícone sumia.
+
 ## 2.169.0
 
 - **Cômodos com cor**: cada cômodo aparece na cor escolhida no InventarIA. A etiqueta do cômodo na tarefa fica na cor dele, como a da lista ao lado. Os botões de cômodo (no item, em **Alterar itens** e no que a IA leu) mostram um pontinho na cor e, quando marcados, ficam com o fundo e a borda nessa cor. Em **Agrupar por › Cômodo** e no gráfico **Por cômodo**, cada cômodo também aparece na cor dele.

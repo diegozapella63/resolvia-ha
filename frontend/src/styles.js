@@ -645,6 +645,23 @@ export const styles = css`
   .panel.dobra.fechada > .mais-head {
     padding-bottom: 16px;
   }
+  /* 2.170.0 (o dono, com os prints da CronologIA: "Cards fora do tamanho padrão, revisar todos os apps, os cards devem ter
+     uma altura padrão em TODOS os APPS"): fechado, todo cartão com título tem a mesma altura nos 8 apps, 78 px por dentro,
+     com o título no meio; antes, 74 px */
+  .panel.dobra.fechada {
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+  }
+  .panel.dobra.fechada > .mais-head {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    min-height: 78px;
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+    padding-top: 8px !important;
+    padding-bottom: 8px !important;
+  }
   /* 2.67.0: the fields of choices of a window fold with a tap on the title (the arrow at the end); closed, only the
      chosen chips (or the chosen equipment) show */
   .sheet .field.dobravel > .flabel {
