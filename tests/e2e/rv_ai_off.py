@@ -121,6 +121,12 @@ async def main():
         cabe = await conversar.evaluate(CABE)
         check(cabe[0] <= cabe[1], f"390 px: the name of the AI that left fits in the closed box ({cabe})")
         await pg.locator("#leitura-ia").screenshot(path=f"{SP}/shots/rva-central-saiu.png")
+        # 2.172.1: sem IA nenhuma, o cartão manda aos passos de baixo (antes, mandava para a própria tela)
+        await pg.evaluate("async () => { const el = document.querySelector('resolvia-panel'); await el._saveAppPrefs({ ai_entity: null }); }"); await pg.wait_for_timeout(800)
+        await pg.evaluate("() => { const el = document.querySelector('resolvia-panel'); el._aiState = { ready: false, images: false, sem_ia: true, reason: 'Sem IA configurada.', entities: [] }; el._aiChecking = false; el.requestUpdate(); }"); await pg.wait_for_timeout(200)
+        estado = " ".join((await pg.locator("#leitura-ia .ai-state").inner_text()).split())
+        check(estado == "Não configurada Nenhuma IA no Home Assistant. Siga os passos abaixo.", f"no AI: the card points to the steps below ({estado})")
+        check(await pg.locator("#leitura-ia .steps li").count() == 4, "and the steps are there")
         check(not errs, f"no page errors {errs}")
         await b.close()
 try:

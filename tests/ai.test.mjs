@@ -447,8 +447,7 @@ describe("AI: which AI reads", () => {
     assert.equal(st.images, false);
     assert.match(st.reason, /pasta de mídia do Home Assistant.+reinicie o ResolvIA em Configurações › Aplicativos/);
     const none = await newAI({ states: [] }).ai.status();
-    assert.equal(none.ready, false);
-    assert.match(none.reason, /Nenhuma IA/);
+    assert.deepEqual([none.ready, none.sem_ia, none.reason], [false, true, "Sem IA configurada."], "the card of the AI tells the steps; the other screens have Ver IA");
   });
 });
 

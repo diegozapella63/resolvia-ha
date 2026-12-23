@@ -39,6 +39,11 @@ async def main():
         check(names and sorted(names) == sorted(home_names), f"the lists, as on the home ({names})")
         nums = [t.strip() for t in await side.locator(".side-list .sl-num").all_inner_texts()]
         check(all(n.isdigit() or n == "" for n in nums), f"each with what is left ({nums})")
+        # 2.172.1: um nome comprido termina em «…» e o número continua na barra (antes, a linha passava da barra)
+        await a.evaluate("el => { const v = el._visible.bind(el); el._visible = () => v().map((l, i) => i ? l : { ...l, name: 'Compras da casa de praia da família para o verão inteiro', pending: 12 }); el.requestUpdate(); }"); await pg.wait_for_timeout(300)
+        fim = await side.evaluate("s => { const l = s.querySelector('.side-list'), n = l.querySelector('.sl-num'), t = l.querySelector('.sl-name'); return [l.getBoundingClientRect().right, n.getBoundingClientRect().right, s.getBoundingClientRect().right, t.scrollWidth > t.clientWidth, n.textContent.trim()]; }")
+        check(fim[0] <= fim[2] and fim[1] <= fim[2] - 8 and fim[3] and fim[4] == "12", f"a long name ends in … and the number stays on the bar ({fim})")
+        await a.evaluate("el => { delete el._visible; el.requestUpdate(); }"); await pg.wait_for_timeout(300)
         # 2.120.0 (o dono: "se ter só uma lista o procurar vai ficar visivel? se não, pode alterar e deixar visivel"): o
         # Procurar à vista, também quando só uma lista aparece
         check(await side.locator(".side-busca input").is_visible(), "the Procurar of the lists")

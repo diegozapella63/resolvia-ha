@@ -88,7 +88,7 @@ describe("ferramentas: alterar_tarefas (o Alterar de várias)", () => {
     ctx.call = async () => {
       throw new Error("o Home Assistant caiu");
     };
-    await assert.rejects(run("alterar_tarefas", { ids: ["todo.casa:c1"], texto: "x", prazo: "2026-11-20" }), /o Home Assistant caiu/);
+    await assert.rejects(run("alterar_tarefas", { ids: ["todo.casa:c1"], prazo: "2026-11-20" }), /o Home Assistant caiu/);
   });
 });
 

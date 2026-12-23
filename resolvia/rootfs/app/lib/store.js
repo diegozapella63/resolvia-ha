@@ -756,6 +756,22 @@ export class Store {
     return this._setLink("rooms", entityId, summary, room, previous);
   }
 
+  /**
+   * 2.172.1: a task with a new name or in another list takes along the rooms and the items kept for it, as they are (also
+   * one the InventarIA did not list yet). False when there was nothing to take.
+   */
+  movePlace(fromEntity, from, toEntity, to) {
+    if (fromEntity === toEntity && taskKey(from) === taskKey(to)) return false;
+    let moved = false;
+    for (const [field, ids] of [["rooms", this.roomsFor(fromEntity, from)], ["equips", this.equipsFor(fromEntity, from)]]) {
+      if (!ids.length) continue;
+      this._setLink(field, toEntity, to, ids);
+      this._setLink(field, fromEntity, from, null);
+      moved = true;
+    }
+    return moved;
+  }
+
   /** rooms / equips: {todo.x: {task key: id}}, by the name of the task (like the points). */
   _setLink(field, entityId, summary, value, previous = null) {
     if (typeof entityId !== "string" || !/^todo\.[a-z0-9_]+$/.test(entityId)) throw new Error("Not a to-do entity");

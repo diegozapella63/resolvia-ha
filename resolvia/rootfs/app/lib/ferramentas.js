@@ -10,6 +10,7 @@ import { taskKey, externalValue, MAX_PHOTOS } from "./store.js";
 import { dueText, pendencias, graficos } from "./report.js";
 import { rotulo, fixa, primeira, proxima, intervalo } from "./repete.js";
 import { feriado } from "./feriados.js";
+import { argumentoDesconhecido } from "./correria.js";
 
 const F = { CREATE: 1, DELETE: 2, UPDATE: 4, DUE_DATE: 16, DUE_DATETIME: 32, DESCRIPTION: 64 };
 const has = (features, flag) => ((features || 0) & flag) === flag;
@@ -114,6 +115,8 @@ function taskProps(on, edit) {
   if (on.ext) p.externo = { type: "string", description: `Serviço externo: quem faz, de fora da casa (ex.: Eletricista); "sim" sem dizer quem${edit ? '; vazio tira' : ""}.` };
   return p;
 }
+
+const TUDO_LIGADO = { due: true, repeat: true, points: true, rooms: true, equips: true, ext: true, owners: true };
 
 /** The tools, by what is on in the app now. */
 export function toolList(on) {
@@ -488,6 +491,9 @@ export class Ferramentas {
       indicadores: () => this.indicadores(a),
     }[String(nome || "")];
     if (!run) throw new FerramentaDesconhecida(nome);
+    const campos = (ligado) => Object.keys((toolList(ligado).find((f) => f.nome === String(nome)) || { entrada: obj({}) }).entrada.properties);
+    const sobra = argumentoDesconhecido(a, campos(TUDO_LIGADO), campos(on));
+    if (sobra) throw err(sobra);
     return run();
   }
 
@@ -1348,12 +1354,12 @@ export class Ferramentas {
     const notes = f.notes !== undefined ? f.notes : stripMark(item.description);
     const st = this.c.store;
     const rule = this.ruleOf(list.id, item);
-    // what the app keeps by the name of the task: it goes along with a rename or a move (as on the screen; rooms and
-    // equipment only while they are on)
+    // what the app keeps by the name of the task: it goes along with a rename or a move, with its option on or off (as on
+    // the screen)
     const had = {
       points: st.pointsFor(list.id, item.summary),
-      rooms: on.rooms ? st.roomsFor(list.id, item.summary) : undefined,
-      equips: on.equips ? st.equipsFor(list.id, item.summary) : undefined,
+      rooms: st.roomsFor(list.id, item.summary),
+      equips: st.equipsFor(list.id, item.summary),
       ext: st.externalFor(list.id, item.summary),
       photos: st.photosFor ? st.photosFor(list.id, item.summary) : undefined,
     };
@@ -1379,7 +1385,7 @@ export class Ferramentas {
       });
       // what the task had here goes away with it
       if (rule) this.c.recurring.setRule({ entity_id: list.id, uid: rule.uid, summary: rule.match || rule.summary, days: 0 });
-      this.saveExtras(list, item.summary, null, { points: 0, rooms: had.rooms && [], equips: had.equips && [], ext: null, photos: had.photos && had.photos.length ? [] : undefined });
+      this.saveExtras(list, item.summary, null, { points: 0, rooms: [], equips: [], ext: null, photos: had.photos && had.photos.length ? [] : undefined });
       await this.c.call("remove_item", { item: [keyOf(item)] }, list.id);
       this.c.changed();
       const now = this.extrasText(target, made || { summary, status: "needs_action" }, on);

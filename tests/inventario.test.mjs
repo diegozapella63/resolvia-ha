@@ -1,4 +1,4 @@
-import { describe, it, before, after } from "node:test";
+import { describe, it, before, after, afterEach, mock } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -277,5 +277,49 @@ describe("Inventario labels", () => {
     assert.equal(i.itemLabel(i.state.itens[0]), "Geladeira (Cozinha)");
     assert.equal(i.itemLabel(i.state.itens[2]), "Furadeira", "an item without a room");
     assert.equal(i.itemLabel({ nome: "Fantasma", comodo: "sumiu" }), "Fantasma");
+  });
+});
+
+describe("Inventario: no answer (the apps start together after a power cut)", () => {
+  afterEach(() => {
+    mock.restoreAll();
+    mock.timers.reset();
+  });
+  it("asks again in 5, 15 and 30 s; an answer brings the rooms and stops it", async () => {
+    mock.timers.enable({ apis: ["setTimeout"] });
+    const { i, changes } = inv({ info: { url: "http://inventario", chave: KEY } });
+    let fora = true;
+    const f = mock.method(globalThis, "fetch", async () => {
+      if (fora) throw new Error("fetch failed");
+      return { ok: true, status: 200, json: async () => ({ versao: "1.15.0", comodos: COMODOS }) };
+    });
+    const depois = async (ms) => {
+      mock.timers.tick(ms);
+      await i.busy;
+      return f.mock.callCount();
+    };
+    await i.refresh();
+    assert.deepEqual([i.state.erro, i.state.comodos.length], ["fetch failed", 0]);
+    assert.deepEqual([await depois(4999), await depois(1), await depois(15000)], [1, 2, 3]);
+    fora = false;
+    assert.equal(await depois(30000), 4);
+    assert.deepEqual([i.state.erro, i.state.comodos.length, changes()], [null, 4, 2]);
+    assert.equal(await depois(600000), 4);
+  });
+  it("the items that do not answer count too; an answer with an error does not", async () => {
+    mock.timers.enable({ apis: ["setTimeout"] });
+    const { i } = inv({ info: { url: "http://inventario", chave: KEY }, items: true });
+    let itens = () => {
+      throw new Error("fetch failed");
+    };
+    const f = mock.method(globalThis, "fetch", async (url) => (url.endsWith("/itens") ? itens() : { ok: true, status: 200, json: async () => ({ comodos: COMODOS }) }));
+    await i.refresh();
+    itens = () => ({ ok: false, status: 500, json: async () => ({}) });
+    mock.timers.tick(5000);
+    await i.busy;
+    assert.equal(f.mock.callCount(), 4, "the rooms and the items, twice");
+    mock.timers.tick(600000);
+    await i.busy;
+    assert.equal(f.mock.callCount(), 4);
   });
 });

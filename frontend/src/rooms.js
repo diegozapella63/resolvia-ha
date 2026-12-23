@@ -142,10 +142,10 @@ export const RoomsMixin = (Base) =>
     }
 
     /** Sets the items of a task (an id, a list of ids; null or [] removes); its room comes from them. */
-    async _setTaskEquip(listId, summary, equips, previous = null) {
+    async _setTaskEquip(listId, summary, equips) {
       if (!this._equipsOn()) return;
       try {
-        this._rooms = await this.hass.callWS({ type: "resolvia/equips/set", entity_id: listId, summary, equips: asIds(equips), ...(previous != null ? { previous_summary: previous } : {}) });
+        this._rooms = await this.hass.callWS({ type: "resolvia/equips/set", entity_id: listId, summary, equips: asIds(equips) });
         this.requestUpdate();
       } catch (err) {
         this._showToast(err.message || "Não consegui guardar o equipamento");
@@ -220,12 +220,27 @@ export const RoomsMixin = (Base) =>
       return list.filter((id) => this._roomList().some((c) => c.id === id));
     }
 
-    /** Saves the room and the items of a task when they changed (or the task was renamed). */
-    async _saveTaskPlace(listId, summary, f, previous = null) {
+    /**
+     * 2.172.1: a task that changes its name or its list takes along the rooms and the items kept for it. The server moves
+     * them: the screen does not know them with the option off, nor before the InventarIA answers (after a power cut, a new
+     * name lost the room of the task).
+     */
+    async _moveTaskPlace(from, fromSummary, to, summary) {
+      try {
+        this._rooms = await this.hass.callWS({ type: "resolvia/place/move", entity_id: from, summary: fromSummary, to_entity_id: to, to_summary: summary });
+        this.requestUpdate();
+      } catch (err) {
+        this._showToast(err.message || "Não consegui guardar o cômodo");
+      }
+    }
+
+    /** Saves the room and the items of a task when they changed; from {list, summary}: where it was (a new name or list). */
+    async _saveTaskPlace(listId, summary, f, from = null) {
       const rooms = this._formRooms(f);
       const equips = this._equipsOn() ? f.equips || [] : [];
-      if (!sameIds(rooms, f.roomsOrig || []) || (previous && (f.roomsOrig || []).length)) await this._setTaskRoom(listId, summary, rooms, previous);
-      if (!sameIds(equips, f.equipsOrig || []) || (previous && (f.equipsOrig || []).length)) await this._setTaskEquip(listId, summary, equips, previous);
+      if (from) await this._moveTaskPlace(from.list, from.summary, listId, summary);
+      if (!sameIds(rooms, f.roomsOrig || [])) await this._setTaskRoom(listId, summary, rooms);
+      if (!sameIds(equips, f.equipsOrig || [])) await this._setTaskEquip(listId, summary, equips);
     }
 
     /** Where a task is, as text for Buscar: its rooms, its items (and their zones); each can be left out. */
@@ -275,11 +290,11 @@ export const RoomsMixin = (Base) =>
       return list.length > 1 && list.every((c) => (ids || []).includes(c.id));
     }
 
-    /** Sets the room(s) of a task (an id or a list; null or [] removes it); `previous` is the old name after a rename. */
-    async _setTaskRoom(listId, summary, room, previous = null) {
+    /** Sets the room(s) of a task (an id or a list; null or [] removes it). */
+    async _setTaskRoom(listId, summary, room) {
       if (!this._roomsOn()) return;
       try {
-        this._rooms = await this.hass.callWS({ type: "resolvia/rooms/set", entity_id: listId, summary, rooms: asIds(room), ...(previous != null ? { previous_summary: previous } : {}) });
+        this._rooms = await this.hass.callWS({ type: "resolvia/rooms/set", entity_id: listId, summary, rooms: asIds(room) });
         this.requestUpdate();
       } catch (err) {
         this._showToast(err.message || "Não consegui guardar o cômodo");

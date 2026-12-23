@@ -6,6 +6,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { CORES_PESSOAS as CORES } from "./cor-pessoas.js"; // the palette of 12 (the same in every app)
 
+import { deNovo } from "./de-novo.js";
+
 const coded = (code, message) => Object.assign(new Error(message), { code });
 const EVERY_MS = 10 * 60 * 1000;
 
@@ -26,6 +28,7 @@ export class Inventario {
     this.busy = null;
     this.timer = null;
     this.lastLog = "";
+    this.deNovo = deNovo(() => this.refresh().catch(() => {}));
   }
 
   /** The connection file, or null when the InventarIA is not installed (or is older than 1.14.0). */
@@ -61,6 +64,7 @@ export class Inventario {
     if (this.busy) return this.busy;
     this.busy = (async () => {
       const before = JSON.stringify(this.state);
+      let semResposta = false;
       if (!this.enabled() && !this.items()) {
         this.state = { encontrado: !!this.info(), comodos: [], itens: [], erro: null, versao: null, at: null };
       } else if (!this.info()) {
@@ -88,6 +92,7 @@ export class Inventario {
               // an InventarIA 1.14.0 has the rooms but not the items
               erro = err.status === 404 ? "Para os equipamentos, atualize o InventarIA (1.15.0 ou mais nova)." : err.message;
               itens = this.state.itens || [];
+              semResposta = !err.http;
             }
           }
           const area = comodos.find((c) => c.tipo === "bens");
@@ -106,10 +111,13 @@ export class Inventario {
         } catch (err) {
           // keep the rooms read before: a restart of the InventarIA should not empty the tasks
           this.state = { ...this.state, encontrado: true, erro: err.message };
+          semResposta = !err.http;
           if (this.lastLog !== err.message) this.log.warn(`InventarIA: ${err.message}`);
           this.lastLog = err.message;
         }
       }
+      // 2.172.1: os apps ligam juntos (uma queda de luz): sem resposta, pergunta de novo logo, e não só na próxima leitura
+      this.deNovo(semResposta);
       if (JSON.stringify(this.state) !== before) this.onChange();
       return this.state;
     })().finally(() => {

@@ -90,12 +90,12 @@ describe("rooms: saving", () => {
     await r._loadRooms();
     assert.equal(r.hass.calls.length, 0);
   });
-  it("_setTaskRoom and _setTaskEquip: null removes, the old name goes after a rename, errors become toasts", async () => {
+  it("_setTaskRoom and _setTaskEquip: null removes, errors become toasts", async () => {
     const p = panel(ROOMS(), { "resolvia/rooms/set": ROOMS(), "resolvia/equips/set": new Error("") });
     await p._setTaskRoom("todo.casa", "Limpar", "cozinha");
-    await p._setTaskRoom("todo.casa", "Limpar 2", "", "Limpar");
+    await p._setTaskRoom("todo.casa", "Limpar 2", "");
     assert.deepEqual(p.hass.calls[0], { type: "resolvia/rooms/set", entity_id: "todo.casa", summary: "Limpar", rooms: ["cozinha"] });
-    assert.deepEqual(p.hass.calls[1], { type: "resolvia/rooms/set", entity_id: "todo.casa", summary: "Limpar 2", rooms: [], previous_summary: "Limpar" });
+    assert.deepEqual(p.hass.calls[1], { type: "resolvia/rooms/set", entity_id: "todo.casa", summary: "Limpar 2", rooms: [] });
     await p._setTaskEquip("todo.casa", "Limpar", "geladeira");
     assert.deepEqual(p.toasts, ["Não consegui guardar o equipamento"]);
     const off = panel({ ...ROOMS(), on: false, equips_on: false });

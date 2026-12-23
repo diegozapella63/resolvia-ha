@@ -54,7 +54,7 @@ Com a tela larga (1000 pixels ou mais, como no InventarIA), as abas de baixo vir
 - Um link vira uma etiqueta curta: `Ver sobre: https://github.com/fulano/projeto` mostra `fulano/projeto`.
 - Para mudar o nome, a cor, o ícone, de quem é e os prazos de uma lista, use **Mais › Listas** e toque na lista (**Personalizar**). Ali também fica a chave que esconde a lista do início. O **Limpar** dos concluídos fica no fim da lista.
 - **Cor** e **Ícone** (em Personalizar): a primeira escolha de cada um é **Sem cor** (a lista nas cores do tema) e **Sem ícone** (sem o quadrinho); **Padrão** volta à cor e ao ícone automáticos.
-- **De quem é** (em Personalizar, com **Mais › Configurações › Opções › Exibição › De quem é** ligado; quem já tinha uma lista de uma pessoa começa com ele ligado): **Todos** (o padrão) ou uma pessoa da casa. Desligado, o De quem é some do Personalizar e do Buscar e todas as listas valem para todos; o que estava escolhido fica guardado. O aviso de prazos de uma lista com dono vai só para o celular dessa pessoa, e na CronologIA (1.53.0 ou mais novo) ela só aparece para essa pessoa. Se a CronologIA já tinha o dono de alguma lista, ele vem sozinho, uma vez. Com a CronologIA (1.213.0 ou mais nova), cada pessoa aparece na cor escolhida lá, em **Mais › Família** (2.169.0): o pontinho no botão e, marcado, o fundo e a borda nessa cor; vale também nos Filtros de Tarefas, no **Quem recebe** do aviso de prazos, no **Quem fez?** e no **Agrupar por › De quem é**.
+- **De quem é** (em Personalizar, com **Mais › Configurações › Opções › Exibição › De quem é** ligado; quem já tinha uma lista de uma pessoa começa com ele ligado): **Todos** (o padrão) ou uma pessoa da casa. Desligado, o De quem é some do Personalizar e do Buscar e todas as listas valem para todos; o que estava escolhido fica guardado. O aviso de prazos de uma lista com dono vai só para o celular dessa pessoa, e no CronologIA (1.53.0 ou mais novo) ela só aparece para essa pessoa. Se o CronologIA já tinha o dono de alguma lista, ele vem sozinho, uma vez. Com o CronologIA (1.213.0 ou mais novo), cada pessoa aparece na cor escolhida lá, em **Mais › Família** (2.169.0): o pontinho no botão e, marcado, o fundo e a borda nessa cor; vale também nos Filtros de Tarefas, no **Quem recebe** do aviso de prazos, no **Quem fez?** e no **Agrupar por › De quem é**.
 
 ### Mover vários itens de lista
 
@@ -189,7 +189,7 @@ Depende da integração da lista. A Lista de tarefas local aceita tudo (prazo, h
 Com o **CronologIA** no mesmo Home Assistant, a integração com o ResolvIA ligada lá (CronologIA › Mais › Integrações › Tarefas do ResolvIA › Usar a integração, desligada por padrão desde a 1.16.0) e o placar ligado (CronologIA › Recompensas), as tarefas daqui podem valer pontos:
 
 1. Em **Mais › Configurações › Integrações › Recompensas**, ligue **Usar recompensas** (começa desligado; desligado, o card mostra só a chave e nada vai para o placar). Ligado, aparece se o placar do CronologIA foi encontrado, quem participa e para quem vão os pontos neste usuário.
-2. Abra uma tarefa e escolha **Pontos para quem concluir** (+5, +10, +20, +30, +50 ou outro valor). A tarefa passa a mostrar os pontos (**+10**, em dourado) do lado do nome, como na CronologIA: na lista, no Buscar e no Agora.
+2. Abra uma tarefa e escolha **Pontos para quem concluir** (+5, +10, +20, +30, +50 ou outro valor). A tarefa passa a mostrar os pontos (**+10**, em dourado) do lado do nome, como no CronologIA: na lista, no Buscar e no Agora.
 3. Ao concluir, os pontos vão para o placar: para a pessoa ligada ao seu usuário do Home Assistant, ou para quem você escolher em **Quem fez?**. Com duas pessoas no placar, o aviso de baixo tem **Foi** e o nome da outra, para trocar; desmarcar a tarefa tira os pontos do dia.
 
 Os pontos ficam pelo nome da tarefa em cada lista, então valem também quando uma tarefa que se repete volta. A mesma tarefa no mesmo dia conta uma vez só, mesmo concluída no CronologIA. Concluir pela Alexa ou pela tela padrão do Home Assistant não dá pontos (o app não sabe quem foi).
@@ -243,7 +243,7 @@ No CronologIA 1.10.0 ou mais novo, **Mais › Integrações › Tarefas do Resol
 
 - **Concluir** aqui vale como Feito no CronologIA: os pontos vão para quem concluiu (ou para quem você escolher em **Quem fez?**), com o **Foi…** do aviso para trocar. Logo depois a tarefa volta pendente com a data seguinte.
 - **Desmarcar** (ou **Desfazer**) desfaz no CronologIA também.
-- Tocar na tarefa abre o **Editar** da própria CronologIA, numa janela por cima daqui (com a CronologIA 1.183.0 ou mais nova); o X, o toque fora e o Voltar fecham, e com uma mudança ela pergunta se salva. Sem a CronologIA aberta no Home Assistant, a janela só mostra o nome, a data, os pontos e as notas. **Apagar** tira da lista até a próxima data.
+- Tocar na tarefa abre o **Editar** do próprio CronologIA, numa janela por cima daqui (com o CronologIA 1.183.0 ou mais novo); o X, o toque fora e o Voltar fecham, e com uma mudança a janela pergunta se salva. Sem o CronologIA aberto no Home Assistant, a janela só mostra o nome, a data, os pontos e as notas. **Apagar** tira da lista até a próxima data.
 - Nas notas vai uma marcação técnica, `[cr:…]`, que liga a tarefa à do CronologIA. O app a esconde.
 
 ## CorrerIA (WhatsApp e qualquer IA com MCP)

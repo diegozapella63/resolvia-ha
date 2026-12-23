@@ -266,7 +266,11 @@ const bensOn = () => store.prefs.app.bens_on === true;
 // 2.102.0: o Usar bens vale sozinho, sem o Usar equipamentos: um bem é um item da área Bens, ligado à tarefa como um equipamento
 // (itemsOn: os itens de uma tarefa valem; só com o Usar bens, os itens são só os bens)
 const itemsOn = () => equipsOn() || bensOn();
-const inventario = new Inventario({ shareDir: SHARE_DIR, log, enabled: roomsOn, items: itemsOn, bens: bensOn, soBens: () => bensOn() && !equipsOn(), onChange: () => publishPresence() });
+const inventario = new Inventario({ shareDir: SHARE_DIR, log, enabled: roomsOn, items: itemsOn, bens: bensOn, soBens: () => bensOn() && !equipsOn(), onChange: () => {
+    publishPresence();
+    // 2.172.1: the open screens read the rooms again (the InventarIA answered after them)
+    for (const w of dataWatchers) w.session.event(w.id, { comodos: true });
+  } });
 // 2.79.0, Opções › Exibição › De quem é (off unless turned on): off, every list is everyone's (what was chosen is kept)
 const ownersOn = () => store.prefs.app.owners_on === true;
 const ownerOf = (prefs) => (ownersOn() && prefs && prefs.owner) || "";
@@ -1188,6 +1192,13 @@ class Session {
       // ---- Recompensas: points per task, given to the CronologIA scoreboard
       // ---- Cômodos do InventarIA
       case "resolvia/rooms/get":
+        // 2.172.1: the last reading failed: ask the InventarIA again now (what comes back goes to the open screens)
+        if (inventario.state.erro) inventario.refresh().catch(() => {});
+        return this.result(id, roomsState());
+
+      // 2.172.1: a new name or another list: the rooms and the items kept go along, with the options on or off
+      case "resolvia/place/move":
+        if (store.movePlace(msg.entity_id, String(msg.summary || ""), msg.to_entity_id, String(msg.to_summary || ""))) publishPresence();
         return this.result(id, roomsState());
 
       case "resolvia/rooms/refresh":

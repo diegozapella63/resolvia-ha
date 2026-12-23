@@ -117,6 +117,17 @@ describe("Relatório", () => {
     assert.ok(!pdf.includes("(Pagar <luz>) Tj") && !pdf.includes("(Trocar filtro) Tj") && !pdf.includes("(Atrasada h\\341 3 dias) Tj"), "no task in the PDF");
     assert.ok(reportPdf(rep).toString("latin1").includes("(Pagar <luz>) Tj"), "by default: with the items");
   });
+  it("2.172.1: inside the app, the letters and the colors of the app, in the light and in the dark; a page of its own keeps its own", () => {
+    const rep = pendencias({ lists: LISTS, items: ITEMS, now: NOW });
+    const estilo = (o) => reportHtml(rep, { parte: true, ...o }).match(/<style>([\s\S]*?)<\/style>/)[1];
+    for (const tema of [null, "claro", "escuro"]) {
+      const css = estilo({ tema });
+      assert.match(css, /--card:var\(--rv-surface\);--fg:var\(--rv-text\)/, String(tema));
+      assert.doesNotMatch(css.replaceAll('"RV Barlow Condensed"', "").replaceAll('"RV Barlow"', ""), /Barlow/, "the page that shows it has only these letters");
+      assert.ok(css.indexOf("--card:var(--rv-surface)") > css.lastIndexOf("--card:#"), "the colors of the app come last");
+    }
+    assert.doesNotMatch(reportHtml(rep, {}), /RV Barlow|--rv-/, "the page of the server has no app around it");
+  });
   // 2.151.0 (o dono: "o mesmo vale para resumos dos relatórios, para todos os apps")
   it("2.151.0: each count of the summary with its icon, the name above and the number below", () => {
     const rep = pendencias({ lists: LISTS, items: ITEMS, now: NOW });

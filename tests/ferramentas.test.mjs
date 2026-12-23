@@ -443,12 +443,24 @@ describe("ferramentas: editar_tarefa", () => {
     assert.deepEqual(s.store.roomsFor("todo.casa", "Regar o jardim"), ["sala"]);
     assert.equal(s.store.externalFor("todo.casa", "Regar o jardim"), "Jardineiro");
   });
-  it("with rooms and equipment off, a rename leaves them where they are (as the screen does)", async () => {
+  it("with rooms and equipment off, a rename takes them along too (as the screen does)", async () => {
     const s = setup({ on: { ...ON, rooms: false, equips: false } });
     s.store.setRoom("todo.casa", "Passar pano", "sala");
     await s.run("editar_tarefa", { id: "Passar pano", texto: "Passar pano na casa" });
-    assert.deepEqual(s.store.roomsFor("todo.casa", "Passar pano"), ["sala"]);
-    assert.deepEqual(s.store.roomsFor("todo.casa", "Passar pano na casa"), []);
+    assert.deepEqual(s.store.roomsFor("todo.casa", "Passar pano"), []);
+    assert.deepEqual(s.store.roomsFor("todo.casa", "Passar pano na casa"), ["sala"]);
+  });
+  it("a field the tool does not have is refused, with the ones it takes now; one of an option off says which option", async () => {
+    const s = setup({ on: { ...ON, rooms: false } });
+    await assert.rejects(s.run("criar_tarefa", { lista: "Casa", texto: "Pagar a luz", valor: 50 }), (e) => {
+      assert.equal(e.status, 400);
+      assert.match(e.message, /^Argumento desconhecido: valor\. Valem: lista, texto, prazo, /);
+      assert.doesNotMatch(e.message, /comodos/, "the rooms are off");
+      return true;
+    });
+    assert.equal(s.item("todo.casa", "Pagar a luz"), undefined, "nothing is created");
+    await assert.rejects(s.run("criar_tarefa", { lista: "Casa", texto: "Pagar a luz", comodos: ["Sala"] }), /desligado no ResolvIA/);
+    await assert.rejects(s.run("resumo", { x: 1 }), { message: "Argumento desconhecido: x. Valem: nenhum." });
   });
   it("notes keep the mark of the CronologIA; the deadline and the time can be cleared", async () => {
     const s = setup();

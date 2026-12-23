@@ -341,3 +341,44 @@ describe("InventarIA problems", () => {
     assert.equal(r.emap[CASA]["limpar o filtro do ar"], "ar_1");
   });
 });
+
+describe("2.172.1: an edit never loses the room of a task", () => {
+  it("a new name takes the room and the items along, with the option on or off; nothing kept, nothing changes", async () => {
+    await c.call("resolvia/prefs/set_app", { prefs: { rooms_on: true, equips_on: true, bens_on: false } });
+    await c.call("resolvia/equips/set", { entity_id: CASA, summary: "Trocar o filtro da geladeira", equips: ["geladeira_1"] });
+    let r = await rooms();
+    assert.equal(r.map[CASA]["trocar o filtro da geladeira"], "cozinha", "the room of the item");
+    await c.call("resolvia/prefs/set_app", { prefs: { rooms_on: false, equips_on: false } });
+    r = await c.call("resolvia/place/move", { entity_id: CASA, summary: "Trocar o filtro da geladeira", to_entity_id: CASA, to_summary: "Trocar o filtro" });
+    assert.deepEqual([r.map, r.emap], [{}, {}], "off: the screen does not see them");
+    await c.call("resolvia/prefs/set_app", { prefs: { rooms_on: true, equips_on: true } });
+    r = await waitFor(async () => {
+      const x = await rooms();
+      return x.itens.length ? x : null;
+    }, { what: "the items read again" });
+    assert.equal(r.map[CASA]["trocar o filtro"], "cozinha");
+    assert.equal(r.emap[CASA]["trocar o filtro"], "geladeira_1");
+    assert.equal(r.map[CASA]["trocar o filtro da geladeira"], undefined);
+    const antes = JSON.stringify([r.map, r.emap]);
+    r = await c.call("resolvia/place/move", { entity_id: CASA, summary: "Sem nada guardado", to_entity_id: CASA, to_summary: "Outro nome" });
+    assert.equal(JSON.stringify([r.map, r.emap]), antes);
+    r = await c.call("resolvia/place/move", { entity_id: CASA, summary: "Trocar o filtro", to_entity_id: SHOP, to_summary: "Trocar o filtro" });
+    assert.equal(r.map[SHOP]["trocar o filtro"], "cozinha", "to another list");
+    assert.equal((r.map[CASA] || {})["trocar o filtro"], undefined);
+    await assert.rejects(c.call("resolvia/place/move", { entity_id: SHOP, summary: "Trocar o filtro", to_entity_id: "light.sala", to_summary: "x" }), { message: "Not a to-do entity" });
+    await c.call("resolvia/place/move", { entity_id: SHOP, summary: "Trocar o filtro", to_entity_id: SHOP, to_summary: "TROCAR O FILTRO" });
+    assert.equal((await rooms()).map[SHOP]["trocar o filtro"], "cozinha", "the same name in capitals: it stays");
+  });
+
+  it("the last reading failed: opening a screen asks the InventarIA again, and the open screens hear of it", async () => {
+    mode = "down";
+    let r = await c.call("resolvia/rooms/refresh");
+    assert.equal(r.erro, "InventarIA reiniciando");
+    const { events } = await c.subscribe("resolvia/data/subscribe");
+    mode = "ok";
+    await rooms();
+    await waitFor(() => events.some((e) => e.comodos), { what: "the open screens hear of it" });
+    r = await rooms();
+    assert.deepEqual([r.erro, r.comodos.length], [null, 3]);
+  });
+});

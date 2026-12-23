@@ -2543,9 +2543,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
         if (f.repeatOrig !== "null") await this._setRule(list.id, { uid: item.uid, summary: item.summary, days: null });
         if (f.points) await this._setTaskPoints(target.id, summary, f.points);
         if (f.pointsOrig) await this._setTaskPoints(list.id, item.summary, 0);
-        await this._saveTaskPlace(target.id, summary, { ...f, roomsOrig: [], equipsOrig: [] });
-        if ((f.roomsOrig || []).length) await this._setTaskRoom(list.id, item.summary, null);
-        if ((f.equipsOrig || []).length) await this._setTaskEquip(list.id, item.summary, null);
+        await this._saveTaskPlace(target.id, summary, f, { list: list.id, summary: item.summary });
         await this._saveTaskExternal(target.id, summary, { ...f, extOrig: null });
         if (f.extOrig) await this._setTaskExternal(list.id, item.summary, null);
         // the photos go along: first out of the task that leaves (the files stay while the other keeps them)
@@ -2573,7 +2571,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
     if ((f.points || 0) !== (f.pointsOrig || 0) || (f.pointsOrig && summary !== item.summary)) {
       await this._setTaskPoints(list.id, summary, f.points || 0, summary !== item.summary ? item.summary : null);
     }
-    await this._saveTaskPlace(list.id, summary, f, summary !== item.summary ? item.summary : null);
+    await this._saveTaskPlace(list.id, summary, f, summary !== item.summary ? { list: list.id, summary: item.summary } : null);
     await this._saveTaskExternal(list.id, summary, f, summary !== item.summary ? item.summary : null);
     await this._saveTaskPhotos(list.id, summary, f, summary !== item.summary ? item.summary : null);
     if (this._repKey(f) !== f.repeatOrig) {
@@ -3211,7 +3209,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
           <div class="empty">
             <div class="em-icon">${icon("circle-alert")}</div>
             <h3>Lista não encontrada</h3>
-            <p>A lista pode ter sido removida ou renomeada no Home Assistant.</p>
+            <p>A lista pode ter sido apagada ou renomeada no Home Assistant.</p>
           </div>
         </div>
         <button class="btn outline" style="width:100%" @click=${() => this._go("", true)}>${icon("house")}Voltar ao Agora</button>
@@ -3510,16 +3508,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
       await this._setTaskPoints(target.id, summary, pts);
       await this._setTaskPoints(list.id, summary, 0);
     }
-    const rooms = this._roomIdsOf(list.id, summary);
-    const equips = this._equipIdsOf(list.id, summary);
-    if (rooms.length) {
-      await this._setTaskRoom(target.id, summary, rooms);
-      await this._setTaskRoom(list.id, summary, null);
-    }
-    if (equips.length) {
-      await this._setTaskEquip(target.id, summary, equips);
-      await this._setTaskEquip(list.id, summary, null);
-    }
+    await this._moveTaskPlace(list.id, summary, target.id, summary);
     const ext = this._externalRaw(list.id, summary);
     if (ext) {
       await this._setTaskExternal(target.id, summary, ext);
@@ -4792,7 +4781,8 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
       detail = `Usando ${ai.using.name}${sel ? "" : ", a IA padrão do Home Assistant"}.`;
       if (ai.photos) detail += ` Para fotos, ${ai.photos.name}.`;
     }
-    if (ai.reason) detail = `${detail} ${ai.reason}`.trim();
+    if (ai.sem_ia) detail = `Nenhuma IA no Home Assistant. ${ents.length ? "Escolha uma na lista abaixo." : "Siga os passos abaixo."}`;
+    else if (ai.reason) detail = `${detail} ${ai.reason}`.trim();
     return html`<div class="panel" id="leitura-ia">
       ${this._secHead("sparkles", "IA", "Usa a IA do Home Assistant ou o Claude e o Gemini pelo CorrerIA.")}
       ${sw}
@@ -5171,7 +5161,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
         </div>
         ${junto ? anexar : nothing}
       </div>
-      ${ai.ready ? nothing : html`<div class="ai-box">${icon("scan-text")}<span>Cada linha ou vírgula vira um item. Para ler fotos, ligue a IA em Mais › Configurações › Integrações.</span></div>`}`;
+      ${ai.ready ? nothing : html`<div class="ai-box">${icon("scan-text")}<span>Cada linha ou vírgula vira um item.${label ? " Para ler fotos, configure a IA em Mais › Configurações › Integrações." : ""}</span></div>`}`;
   }
 
   _renderImportSheet() {
@@ -5240,7 +5230,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
               return html`<div class="imp-row ${it.on ? "" : "off"} ${many || this._roomsOn() || this._equipsOn() ? "has-dest" : ""}">
               <button class="check ${it.on ? "on" : ""}" role="checkbox" aria-checked=${it.on ? "true" : "false"} aria-label="Incluir" @click=${() => this._setImportItem(i, { on: !it.on })}>${icon("check")}</button>
               <textarea class="imp-text" rows="1" data-size="off" .value=${it.text} aria-label="Item" @keydown=${(e) => e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && e.preventDefault()} @input=${(e) => this._setImportItem(i, { text: e.target.value })}></textarea>
-              <button class="icon-btn mini" aria-label="Remover" @click=${() => this._setForm({ items: f.items.filter((_, j) => j !== i) })}>${icon("x")}</button>
+              <button class="icon-btn mini" aria-label="Tirar item" @click=${() => this._setForm({ items: f.items.filter((_, j) => j !== i) })}>${icon("x")}</button>
               ${many || this._roomsOn() || this._equipsOn()
                 ? html`<div class="imp-chips">
               ${many && dest

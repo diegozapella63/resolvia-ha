@@ -356,7 +356,7 @@ describe("a Home Assistant without AI", () => {
   it("status explains; reading answers 409 no_ai", async () => {
     const s = await c.call("resolvia/ai/status");
     assert.equal(s.ready, false);
-    assert.match(s.reason, /Nenhuma IA configurada/);
+    assert.deepEqual([s.sem_ia, s.reason], [true, "Sem IA configurada."]);
     const r = await extract(stack, { text: "leite" });
     assert.equal(r.status, 409);
     assert.equal(r.body.code, "no_ai");

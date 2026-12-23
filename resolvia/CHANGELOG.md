@@ -1,5 +1,17 @@
 # Mudanças
 
+## 2.172.1
+
+- **Cômodo e equipamento da tarefa**: continuam nela quando você muda o nome ou a lista. Antes, sumiam se o InventarIA estivesse fora do ar.
+- **InventarIA**: quando os apps abrem juntos, depois de uma queda de luz, os cômodos aparecem em segundos. Antes, podia levar 10 minutos.
+- **Relatório**: a letra e as cores são as do app. Antes, pareciam de outro lugar.
+- **IA**: sem nenhuma IA no Home Assistant, o cartão manda aos passos logo abaixo. Antes, mandava para a própria tela.
+- **Barra lateral**: um nome de lista comprido termina em «…», e a contagem continua à vista.
+- **Apagar**: na pergunta antes de apagar, os dois botões têm a mesma largura.
+- **Tema escuro**: o número vermelho do **Agora** e o microfone ligado ficam mais fáceis de ler.
+- **CorrerIA**: quando a IA pede algo que o app não tem, o app responde o que vale, e ela tenta de novo. Antes, essa parte do pedido sumia sem aviso.
+- Se o app travar, o Home Assistant o abre de novo sozinho.
+
 ## 2.172.0
 
 - **Dados**: se o arquivo dos dados estragar, um cartão no **Agora** diz de quando é a versão que voltou, com o **Ver versões**. Antes, o app voltava a uma versão antiga sem avisar. Se nenhuma abrir, nada é apagado, e o cartão leva ao **Ver backups**.

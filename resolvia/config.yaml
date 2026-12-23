@@ -1,6 +1,6 @@
 # https://developers.home-assistant.io/docs/apps/configuration
 name: ResolvIA
-version: "2.172.0"
+version: "2.172.1"
 slug: resolvia
 description: Suas listas de tarefas do Home Assistant num visual caprichado, com tarefas que voltam sozinhas e leitura de listas por foto.
 url: "https://github.com/diegozapella63/resolvia-ha/tree/main/resolvia"
@@ -24,3 +24,4 @@ homeassistant_api: true
 map:
   - media:rw
   - share:rw
+watchdog: "tcp://[HOST]:[PORT:8099]"

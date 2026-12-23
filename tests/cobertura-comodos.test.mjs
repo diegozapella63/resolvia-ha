@@ -18,34 +18,43 @@ const QUARTOS = () => ({
   emap: {},
 });
 const painel = (r = QUARTOS(), answers = {}) => {
-  const p = new Panel(fakeHass({ "resolvia/rooms/set": () => QUARTOS(), "resolvia/equips/set": () => QUARTOS(), ...answers }));
+  const p = new Panel(fakeHass({ "resolvia/rooms/set": () => QUARTOS(), "resolvia/equips/set": () => QUARTOS(), "resolvia/place/move": () => QUARTOS(), ...answers }));
   p._rooms = r;
   p.hass.resolvia = {};
   return p;
 };
-const pedidos = (p) => p.hass.calls.map((c) => [c.type, c.rooms || c.equips, c.previous_summary || null]);
+const pedidos = (p) => p.hass.calls.map((c) => [c.type, c.rooms || c.equips || [c.entity_id, c.summary, c.to_entity_id, c.to_summary]]);
 
 describe("cômodos: o que o Salvar do item guarda", () => {
   it("só o que mudou: o cômodo escolhido; os equipamentos (e o cômodo deles); nada quando nada mudou", async () => {
     const p = painel();
     await p._saveTaskPlace("todo.casa", "Varrer", { rooms: ["sala"], roomsOrig: [], equips: [], equipsOrig: [] });
-    assert.deepEqual(pedidos(p), [["resolvia/rooms/set", ["sala"], null]]);
+    assert.deepEqual(pedidos(p), [["resolvia/rooms/set", ["sala"]]]);
     const q = painel();
     await q._saveTaskPlace("todo.casa", "Limpar o fogão", { equips: ["fogao"], equipsOrig: [], roomsOrig: [] });
-    assert.deepEqual(pedidos(q), [["resolvia/rooms/set", ["cozinha"], null], ["resolvia/equips/set", ["fogao"], null]]);
+    assert.deepEqual(pedidos(q), [["resolvia/rooms/set", ["cozinha"]], ["resolvia/equips/set", ["fogao"]]]);
     assert.ok(q.updates >= 2, "a tela desenha de novo com o que o servidor guardou");
     const r = painel();
     await r._saveTaskPlace("todo.casa", "Varrer", { rooms: ["sala"], roomsOrig: ["sala"], equips: [], equipsOrig: [] });
     await r._saveTaskPlace("todo.casa", "Varrer", { room: "sala", roomsOrig: "sala" });
     assert.deepEqual(r.hass.calls, []);
-    await r._saveTaskPlace("todo.casa", "Varrer", {}, "Varrer antes");
-    assert.deepEqual(r.hass.calls, [], "renomeada sem cômodo nem equipamento: nada a levar");
   });
 
-  it("renomeada: o cômodo e os equipamentos que ela tinha vão para o nome novo", async () => {
+  it("renomeada ou em outra lista: o servidor leva o cômodo e os equipamentos; depois, só o que mudou", async () => {
     const p = painel();
-    await p._saveTaskPlace("todo.casa", "Limpar o fogão a gás", { equips: ["fogao"], equipsOrig: ["fogao"], roomsOrig: ["cozinha"] }, "Limpar o fogão");
-    assert.deepEqual(pedidos(p), [["resolvia/rooms/set", ["cozinha"], "Limpar o fogão"], ["resolvia/equips/set", ["fogao"], "Limpar o fogão"]]);
+    await p._saveTaskPlace("todo.casa", "Limpar o fogão a gás", { equips: ["fogao"], equipsOrig: ["fogao"], roomsOrig: ["cozinha"] }, { list: "todo.casa", summary: "Limpar o fogão" });
+    assert.deepEqual(pedidos(p), [["resolvia/place/move", ["todo.casa", "Limpar o fogão", "todo.casa", "Limpar o fogão a gás"]]]);
+    const q = painel();
+    await q._saveTaskPlace("todo.sitio", "Varrer", { rooms: ["cozinha"], roomsOrig: ["sala"] }, { list: "todo.casa", summary: "Varrer" });
+    assert.deepEqual(pedidos(q), [["resolvia/place/move", ["todo.casa", "Varrer", "todo.sitio", "Varrer"]], ["resolvia/rooms/set", ["cozinha"]]]);
+  });
+
+  it("sem a lista de cômodos (o InventarIA não respondeu) ou com a opção desligada: o que está guardado vai junto", async () => {
+    for (const r of [{ ...QUARTOS(), comodos: [], itens: [] }, { ...QUARTOS(), on: false, equips_on: false }]) {
+      const p = painel(r);
+      await p._saveTaskPlace("todo.casa", "Trocar o filtro", { rooms: [], roomsOrig: [], equips: [], equipsOrig: [] }, { list: "todo.casa", summary: "Trocar filtro" });
+      assert.deepEqual(pedidos(p), [["resolvia/place/move", ["todo.casa", "Trocar filtro", "todo.casa", "Trocar o filtro"]]]);
+    }
   });
 
   it("sem os cômodos nem os equipamentos ligados, nada é guardado", async () => {
@@ -59,6 +68,9 @@ describe("cômodos: o que o Salvar do item guarda", () => {
     await p._setTaskRoom("todo.casa", "Varrer", "sala");
     await p._setTaskEquip("todo.casa", "Varrer", ["sofa"]);
     assert.deepEqual(p.toasts, ["Não consegui guardar o cômodo", "Não consegui guardar o equipamento"]);
+    const q = painel(QUARTOS(), { "resolvia/place/move": new Error("") });
+    await q._moveTaskPlace("todo.casa", "Varrer", "todo.casa", "Varrer a sala");
+    assert.deepEqual(q.toasts, ["Não consegui guardar o cômodo"]);
   });
 });
 

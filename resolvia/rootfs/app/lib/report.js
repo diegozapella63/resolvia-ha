@@ -379,6 +379,13 @@ function chartHtml(c) {
 const MARCA = `<footer class="marca"><span class="raio" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M${ZAP.map((p) => p.join(" ")).join("L")}Z"/></svg></span>` +
   `<span><b class="nome">Correr<i>IA</i> Code</b><small>desenvolvimento de softwares</small></span></footer>`;
 
+/**
+ * 2.172.1: inside the app, the report has the letters of the app, by the name it loads them (frontend/src/fonts.js: with
+ * the name of the page, the titles and the numbers came out in the wide letter of the system), and its text and its grays.
+ */
+const letraDoApp = (css) => css.replaceAll('"Barlow Condensed",Barlow', '"RV Barlow Condensed","RV Barlow"').replaceAll(" Barlow,sans-serif", ' "RV Barlow",sans-serif');
+const DO_APP = "--bg:var(--rv-bg);--card:var(--rv-surface);--fg:var(--rv-text);--mut:var(--rv-muted);--linha:var(--rv-line);--linha2:var(--rv-surface-2);--borda:var(--rv-line-strong);--late:var(--rv-late)";
+
 /** The look of the report (the header, the counts, the charts, the lists and the mark), the same on the page and on the
  * screen of the app (2.124.0: the report is a screen of the app, the part of the page inside it). 2.138.0 (o dono, com o
  * print do Relatório: "Os espaçamentos não estão no padrão"): 18 px entre os blocos, como em toda tela (o PADROES.md,
@@ -513,10 +520,10 @@ ${MARCA}`;
   // inside the screen of the app (in a shadow root: its look stays its own), in the theme of the app; the app draws the
   // top of the screen, the choice of the lists and Baixar PDF
   if (parte) {
-    return `<style>:host{display:block;--a:${accent};${tema === "escuro" ? escuro : claro};color:var(--fg);font:15px/1.45 Barlow,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+    return `<style>:host{display:block;--a:${accent};${tema === "escuro" ? escuro : claro};${DO_APP};color:var(--fg);font:15px/1.45 "RV Barlow",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 *{box-sizing:border-box}
 main{display:block}
-${CSS}</style><main class="relatorio">${conteudo}</main>`;
+${letraDoApp(CSS)}</style><main class="relatorio">${conteudo}</main>`;
   }
   return `<!doctype html><html lang="pt-BR"${attr}><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
