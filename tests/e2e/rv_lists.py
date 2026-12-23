@@ -132,7 +132,7 @@ async def main():
         check(await pg.locator(".items .item .it-text").all_inner_texts() == ["Passaporte", "Protetor solar"], "its items")
         fake_ha("DELETE", "/dev/list/todo.viagem"); await pg.wait_for_timeout(1000)
         txt = await pg.locator(".page").inner_text()
-        check("Lista não encontrada" in txt and "removida ou renomeada" in txt, "removed while open: 'Lista não encontrada'")
+        check("Lista não encontrada" in txt and "apagada ou renomeada" in txt, "removed while open: 'Lista não encontrada'")
         await pg.screenshot(path=f"{SP}/shots/rvl-removida.png")
         await pg.locator(".page .btn", has_text="Voltar ao Agora").click(); await pg.wait_for_timeout(500)
         check(await pg.locator(".page-title").inner_text() == "Agora", "Voltar ao Agora: the start (Sugestões, 2.48.0)")
