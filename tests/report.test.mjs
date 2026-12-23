@@ -131,7 +131,7 @@ describe("Relatório", () => {
 
 describe("the PDF (2.45.1)", () => {
   it("text in WinAnsi (the accents of Portuguese), widths and lines that fit", () => {
-    assert.deepEqual([...winAnsi("ação·€—x😀")], [0x61, 0xe7, 0xe3, 0x6f, 0xb7, 0x80, 0x97, 0x78, 0x3f]);
+    assert.deepEqual([...winAnsi("ação·€—x😀")], [0x61, 0xe7, 0xe3, 0x6f, 0xb7, 0x80, 0x97, 0x78], "the emoji is left out");
     assert.equal(textWidth("Olá", 10), 15.56);
     assert.equal(textWidth("Olá", 10, true) > textWidth("Olá", 10), true);
     assert.deepEqual(wrap("Estudo completo home assistant", 80, 11), ["Estudo", "completo home", "assistant"]);
@@ -420,7 +420,7 @@ describe("the PDF writer: pictures in the text", () => {
   assert.match(s, /\(Caf\\351 \) Tj ET\nq 9\.2 0 0 9\.2 [\d.]+ [\d.]+ cm \/Im1 Do Q\nBT \/F1 10 Tf [\d. ]+ rg [\d.]+ [\d.]+ Td \( fim \) Tj ET\nBT[^\n]+\(!\) Tj ET/);
   assert.equal((s.match(/\/Im1 Do/g) || []).length, 3);
   assert.match(s, /\/ColorSpace \/DeviceRGB \/BitsPerComponent 8 \/SMask \d+ 0 R \/Filter \/FlateDecode/);
-  assert.match(s, /\/Resources << \/Font << \/F1 \d+ 0 R \/F2 \d+ 0 R >> \/XObject << \/Im1 \d+ 0 R >> >>/);
+  assert.match(s, /\/Resources << \/Font << \/F1 \d+ 0 R \/F2 \d+ 0 R \/F3 \d+ 0 R >> \/XObject << \/Im1 \d+ 0 R >> >>/);
   assert.doesNotMatch(new Pdf().text(10, 10, "sem figura").build().toString("latin1"), /XObject/);
 });
 });

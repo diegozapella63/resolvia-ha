@@ -592,7 +592,7 @@ describe("AI.extract: photos", () => {
         throw new Error("model overloaded");
       },
     });
-    await assert.rejects(ai.extract({ images: [{ data: "AA==" }] }), /model overloaded/);
+    await assert.rejects(ai.extract({ images: [{ data: "AA==" }] }), { code: "ha_error", message: "A IA não respondeu. Tente de novo." });
     assert.deepEqual(await emptied(path.join(mediaDir, "resolvia", "ia-temp")), []);
   });
 });
@@ -749,7 +749,7 @@ describe("2.161.0: Ler com a IA um anexo", () => {
     await assert.rejects(newAI({ ready: false }).ai.lerAnexo({ mime: "application/pdf", data: PDF }), { code: "no_ai" });
     const rec = [];
     const falha = newAI({ usage: { record: (r) => rec.push(r) }, answer: () => { throw new Error("caiu"); } });
-    await assert.rejects(falha.ai.lerAnexo({ mime: "image/png", data: PDF }), /caiu/);
+    await assert.rejects(falha.ai.lerAnexo({ mime: "image/png", data: PDF }), { code: "ha_error", message: "A IA não respondeu. Tente de novo." });
     assert.equal(rec[0].output, 0);
     const semMidia = newAI({ mediaDir: path.join(tmpDir(), "arquivo.txt") });
     fs.writeFileSync(semMidia.mediaDir, "x");

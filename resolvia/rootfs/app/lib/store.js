@@ -4,6 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import { DadosAviso, TENTAR_DE_NOVO, tirar } from "./dados-aviso.js";
 import { fixa } from "./repete.js";
 
 const VERSION_EVERY = 10 * 60 * 1000;
@@ -390,9 +391,7 @@ export class Store {
     this.data = normalize(null);
     this.timer = null;
     this.lastVersion = 0;
-    // o resolvia.json que não abre ainda está no lugar (badAt) e se a cópia dele já foi guardada (badKept)
-    this.badAt = false;
-    this.badKept = false;
+    this.arquivo = new DadosAviso(this.file, log); // o arquivo que não abre, a gravação que falha e o recado na tela
     fs.mkdirSync(dir, { recursive: true });
     let why = "";
     try {
@@ -403,40 +402,13 @@ export class Store {
       if (err.code !== "ENOENT") why = err.message;
     }
     // Só a casa sem o arquivo começa vazia. Um arquivo que não abre (cortado, sem permissão) fica guardado ao lado, e a
-    // casa abre com a versão anterior mais nova que abre; sem nenhuma, vazia. Antes, a primeira gravação punha a casa
-    // vazia por cima dele e, em meia hora, as 3 versões também.
+    // casa abre com a versão anterior mais nova que abre; sem nenhuma, vazia e sem gravar nada por cima. Antes, a primeira
+    // gravação punha a casa vazia por cima dele e, em meia hora, as 3 versões também.
     if (why) {
-      this.badAt = true;
-      const kept = this._keepBad();
       const v = this._lastGoodVersion();
       if (v) this.data = normalize(v.data);
-      this.log.warn(
-        `Não consegui ler ${this.file}: ${why}. ${kept ? `Ele ficou guardado em ${path.basename(kept)}.` : "Não deu para guardar uma cópia dele: nada é salvo por cima."} ` +
-          (v ? `Abri a versão anterior ${v.name}.` : "Nenhuma versão anterior abre: a casa começa vazia."),
-      );
-      this.flush({ version: false });
+      if (this.arquivo.estragou(why, v)) this.flush({ version: false });
     }
-  }
-
-  /**
-   * O resolvia.json que não abre, guardado ao lado (resolvia.json.ilegivel-<data>): uma cópia ou, sem conseguir ler, ele
-   * mesmo, movido. Devolve o caminho (null: não deu, e nada é salvo por cima dele).
-   */
-  _keepBad() {
-    let name = `${this.file}.ilegivel-${stamp()}`;
-    for (let n = 2; fs.existsSync(name); n++) name = `${this.file}.ilegivel-${stamp()}-${n}`;
-    try {
-      fs.copyFileSync(this.file, name, fs.constants.COPYFILE_EXCL);
-    } catch (e) {
-      try {
-        fs.renameSync(this.file, name);
-        this.badAt = false;
-      } catch (err) {
-        return null;
-      }
-    }
-    this.badKept = true;
-    return name;
   }
 
   /** A versão anterior mais nova (/data/versoes) que abre: {name, data}, ou null. */
@@ -466,6 +438,7 @@ export class Store {
     const next = normalize(raw, true);
     if (this.timer) this.flush({ version: false });
     this.version(reason, true);
+    this.arquivo.trocados();
     this.data = next;
     this.flush({ version: false });
     return this.data;
@@ -482,14 +455,16 @@ export class Store {
   erase(extra = null) {
     const count = (o) => Object.values(o || {}).reduce((n, m) => n + (m && typeof m === "object" ? Object.keys(m).length : 0), 0);
     const out = { rules: Object.keys(this.data.rules).length, points: count(this.data.points), rooms: count(this.data.rooms), equips: count(this.data.equips), ext: count(this.data.ext), dues: count(this.data.dues), notas: count(this.data.notas) };
-    // a casa que nunca gravou grava agora: a cópia sai do arquivo
-    if (this.timer || !fs.existsSync(this.file)) this.flush({ version: false });
+    // a casa que nunca gravou (ou que não abriu, e agora recomeça) grava agora: a cópia sai do arquivo
+    if (this.arquivo.naoAbriu) this.arquivo.trocados();
+    if (this.timer || this.arquivo.ruim || !fs.existsSync(this.file)) this.flush({ version: false });
     if (!this.version("antes-de-apagar", true, extra)) {
       const err = new Error("Não consegui guardar a cópia em Versões anteriores. Nada foi apagado.");
       err.code = "no_copy";
       throw err;
     }
     this.data = { ...this.data, rules: {}, points: {}, rooms: {}, equips: {}, ext: {}, dues: {}, notas: {}, photos: {}, anexos: {} };
+    this.arquivo.trocados();
     this.flush({ version: false });
     return out;
   }
@@ -514,11 +489,12 @@ export class Store {
   version(reason = "auto", force = false, extra = null) {
     if (!force && Date.now() - this.lastVersion < VERSION_EVERY) return null;
     // o arquivo que não abre não vira versão (ele já está guardado ao lado e tiraria uma boa das 3)
-    if (this.badAt || !fs.existsSync(this.file)) return null;
+    if (this.arquivo.ruim || !fs.existsSync(this.file)) return null;
+    let name = "";
     try {
       fs.mkdirSync(this.versionsDir, { recursive: true });
       let at = new Date();
-      let name = `resolvia-${stamp(at)}-${reason}.json`;
+      name = `resolvia-${stamp(at)}-${reason}.json`;
       while (fs.existsSync(path.join(this.versionsDir, name))) {
         at = new Date(at.getTime() + 1);
         name = `resolvia-${stamp(at)}-${reason}.json`;
@@ -530,6 +506,7 @@ export class Store {
       return name;
     } catch (err) {
       this.log.warn(`Não consegui guardar uma versão: ${err.message}`);
+      if (name) tirar(path.join(this.versionsDir, name)); // cortada no meio, tiraria uma boa das 3
       return null;
     }
   }
@@ -836,20 +813,11 @@ export class Store {
   flush({ version = true } = {}) {
     clearTimeout(this.timer);
     this.timer = null;
-    // nunca por cima do resolvia.json que não abre sem antes guardar uma cópia dele
-    if (this.badAt && !this.badKept && !this._keepBad()) {
-      this.log.error(`Não salvei ${this.file}: o arquivo que não abre ainda não foi guardado.`);
-      return;
-    }
-    if (version) this.version("auto");
-    const tmp = `${this.file}.tmp`;
-    try {
-      fs.writeFileSync(tmp, JSON.stringify(this.data, null, 1));
-      fs.renameSync(tmp, this.file);
-      this.badAt = false;
-    } catch (err) {
-      this.log.error(`Could not save ${this.file}: ${err.message}`);
-    }
+    if (version && !this.arquivo.falha) this.version("auto");
+    // não gravou (o disco cheio): a tela diz, e o app tenta de novo; as versões boas ficam como estão até lá
+    if (this.arquivo.gravar(JSON.stringify(this.data, null, 1)) || this.arquivo.naoAbriu) return;
+    this.timer = setTimeout(() => this.flush(), TENTAR_DE_NOVO);
+    if (this.timer.unref) this.timer.unref();
   }
 
   static clean(raw, fields) {

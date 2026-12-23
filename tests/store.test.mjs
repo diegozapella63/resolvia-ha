@@ -8,10 +8,12 @@ import { tmpDir, fakeLog, local } from "./_helpers.mjs";
 const EMPTY = { version: 1, prefs: { lists: {}, app: {} }, rules: {}, points: {}, rooms: {}, equips: {}, ext: {}, photos: {}, anexos: {}, dues: {}, notas: {} };
 
 /** A store in a fresh temp dir, with its timers and clock under the test's control. */
-function newStore(t, { now = local(2026, 11, 2, 9, 0, 0), file } = {}) {
+function newStore(t, { now = local(2026, 11, 2, 9, 0, 0), file, versoes } = {}) {
   t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: now.getTime() });
   const dir = tmpDir("resolvia-store-");
   if (file !== undefined) fs.writeFileSync(path.join(dir, "resolvia.json"), typeof file === "string" ? file : JSON.stringify(file));
+  if (versoes) fs.mkdirSync(path.join(dir, "versoes"));
+  for (const [nome, texto] of Object.entries(versoes || {})) fs.writeFileSync(path.join(dir, "versoes", nome), texto);
   const log = fakeLog();
   const store = new Store(dir, log);
   return { store, dir, log, onDisk: () => JSON.parse(fs.readFileSync(path.join(dir, "resolvia.json"), "utf8")), versions: () => (fs.existsSync(path.join(dir, "versoes")) ? fs.readdirSync(path.join(dir, "versoes")).sort() : []) };
@@ -686,12 +688,16 @@ describe("Store: saving and versions", () => {
     assert.match(log.of("warn")[0], /Não consegui guardar uma versão/);
   });
 
-  it("logs (and survives) a file that cannot be saved", (t) => {
-    const { store, dir, log } = newStore(t);
+  it("logs (and survives) a file that cannot be saved, and tries again by itself in 30 s", (t) => {
+    const { store, dir, log, onDisk } = newStore(t);
     fs.mkdirSync(path.join(dir, "resolvia.json.tmp"));
+    store.setPoints("todo.casa", "Varrer", 5);
     store.flush();
     assert.equal(log.of("error").length, 1);
-    assert.match(log.of("error")[0], /Could not save/);
+    assert.match(log.of("error")[0], /^Não consegui salvar .*resolvia\.json: .*Tento de novo a cada 30 segundos\.$/);
+    fs.rmdirSync(path.join(dir, "resolvia.json.tmp"));
+    t.mock.timers.tick(30000);
+    assert.deepEqual(onDisk().points, { "todo.casa": { varrer: 5 } });
   });
 
   it("replaceAll: keeps a copy of what was there (pending changes included) and saves the cleaned data", (t) => {
@@ -781,63 +787,69 @@ describe("Store: Começar do zero (2.53.0)", () => {
 
 describe("Store: revisão, o arquivo que não abre", () => {
   /** The files of the folder, with the resolvia.json.ilegivel-<data> as «ilegivel». */
-  const arquivos = (dir) => fs.readdirSync(dir).map((f) => (/^resolvia\.json\.ilegivel-\d{8}-\d{9}$/.test(f) ? "ilegivel" : f)).sort();
+  const arquivos = (dir) => fs.readdirSync(dir).map((f) => (/^resolvia\.json\.ilegivel-\d{8}-\d{6}$/.test(f) ? "ilegivel" : f)).sort();
+  const casa = (n) => JSON.stringify({ prefs: { lists: {}, app: { accent: "rosa" } }, points: { "todo.casa": { varrer: n } } });
 
-  it("is kept beside, the house opens empty and is saved at once (never the empty house over it)", (t) => {
+  it("without any previous version: the house opens empty and nothing is written over it until someone chooses", (t) => {
     const { store, dir, log, onDisk } = newStore(t, { file: '{"points": {"todo.casa": {"varrer": 5' });
     assert.deepEqual(store.data, EMPTY);
-    assert.match(log.of("warn")[0], /^Não consegui ler .*resolvia\.json: .*Ele ficou guardado em resolvia\.json\.ilegivel-20261102-090000000\. Nenhuma versão anterior abre: a casa começa vazia\.$/);
-    assert.equal(store.timer, null, "salvo já");
+    assert.match(log.of("warn")[0], /^Não consegui ler .*resolvia\.json: .*Nenhuma versão anterior abre: nada é gravado por cima até restaurar um backup, importar ou começar do zero\.$/);
+    store.setPoints("todo.casa", "Varrer", 9);
+    t.mock.timers.tick(60000);
+    assert.deepEqual(arquivos(dir), ["resolvia.json"]);
+    assert.equal(fs.readFileSync(path.join(dir, "resolvia.json"), "utf8"), '{"points": {"todo.casa": {"varrer": 5', "inteiro");
+    // Restaurar um backup: a casa dele entra, e o arquivo ruim fica guardado ao lado
+    store.replaceAll(JSON.parse(casa(3)), "antes-de-restaurar");
     assert.deepEqual(arquivos(dir), ["ilegivel", "resolvia.json"], "nem virou versão");
-    assert.equal(fs.readFileSync(path.join(dir, "resolvia.json.ilegivel-20261102-090000000"), "utf8"), '{"points": {"todo.casa": {"varrer": 5', "inteiro");
-    assert.deepEqual(onDisk(), EMPTY);
+    const guardado = fs.readdirSync(dir).find((f) => f.startsWith("resolvia.json.ilegivel-"));
+    assert.equal(fs.readFileSync(path.join(dir, guardado), "utf8"), '{"points": {"todo.casa": {"varrer": 5', "inteiro");
+    assert.deepEqual(onDisk().points, { "todo.casa": { varrer: 3 } });
     const log2 = fakeLog();
-    new Store(dir, log2);
-    assert.deepEqual(log2.lines, [], "aberto de novo: a casa de antes, sem aviso");
+    assert.deepEqual(new Store(dir, log2).points, { "todo.casa": { varrer: 3 } });
+    assert.deepEqual(log2.lines, [], "aberto de novo, sem aviso");
   });
 
   it("opens with the newest previous version that opens (not the bad file, not one without prefs)", (t) => {
-    const { dir } = newStore(t);
-    const vdir = path.join(dir, "versoes");
-    fs.mkdirSync(vdir);
-    const casa = (n) => JSON.stringify({ prefs: { lists: {}, app: { accent: "rosa" } }, points: { "todo.casa": { varrer: n } } });
-    fs.writeFileSync(path.join(vdir, "resolvia-20261101-100000000-auto.json"), casa(1));
-    fs.writeFileSync(path.join(vdir, "resolvia-20261101-110000-auto.json"), casa(2)); // the old name, without the ms
-    fs.writeFileSync(path.join(vdir, "resolvia-20261101-120000000-auto.json"), "{ estragada");
-    fs.writeFileSync(path.join(vdir, "resolvia-20261101-130000000-auto.json"), "{}");
-    fs.writeFileSync(path.join(dir, "resolvia.json"), "");
-    const log = fakeLog();
-    const s = new Store(dir, log);
-    assert.match(log.of("warn")[0], /Abri a versão anterior resolvia-20261101-110000-auto\.json\.$/);
-    assert.deepEqual([s.points, s.prefs.app.accent], [{ "todo.casa": { varrer: 2 } }, "rosa"]);
-    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, "resolvia.json"), "utf8")).points, { "todo.casa": { varrer: 2 } }, "já salva");
-    assert.equal(fs.readdirSync(vdir).length, 4, "o arquivo ruim não virou versão (tiraria uma boa)");
+    const { dir, log, store, onDisk } = newStore(t, {
+      file: "",
+      versoes: {
+        "resolvia-20261101-100000000-auto.json": casa(1),
+        "resolvia-20261101-110000-auto.json": casa(2), // the old name, without the ms
+        "resolvia-20261101-120000000-auto.json": "{ estragada",
+        "resolvia-20261101-130000000-auto.json": "{}",
+      },
+    });
+    assert.match(log.of("warn")[0], /Ele ficou guardado em resolvia\.json\.ilegivel-20261102-090000\. Abri a versão anterior resolvia-20261101-110000-auto\.json\.$/);
+    assert.deepEqual([store.points, store.prefs.app.accent], [{ "todo.casa": { varrer: 2 } }, "rosa"]);
+    assert.equal(store.timer, null, "salva já");
+    assert.deepEqual(onDisk().points, { "todo.casa": { varrer: 2 } });
+    assert.equal(fs.readdirSync(path.join(dir, "versoes")).length, 4, "o arquivo ruim não virou versão (tiraria uma boa)");
   });
 
-  it("no previous version opens: the house opens empty", (t) => {
-    const { dir } = newStore(t);
-    const vdir = path.join(dir, "versoes");
-    fs.mkdirSync(vdir);
-    fs.writeFileSync(path.join(vdir, "resolvia-20261101-120000000-auto.json"), "{ estragada");
-    fs.writeFileSync(path.join(vdir, "resolvia-20261101-130000000-auto.json"), '{"points": {}}');
-    fs.writeFileSync(path.join(dir, "resolvia.json"), "{");
-    const log = fakeLog();
-    const s = new Store(dir, log);
-    assert.match(log.of("warn")[0], /Nenhuma versão anterior abre: a casa começa vazia\.$/);
-    assert.deepEqual(s.data, EMPTY);
-  });
-
-  it("a file that is not an object of the ResolvIA is bad too", (t) => {
+  it("no previous version opens, or the file is not an object of the ResolvIA: empty, and the file stays", (t) => {
+    const { log, store } = newStore(t, { file: "{", versoes: { "resolvia-20261101-120000000-auto.json": "{ estragada", "resolvia-20261101-130000000-auto.json": '{"points": {}}' } });
+    assert.match(log.of("warn")[0], /Nenhuma versão anterior abre: /);
+    assert.deepEqual(store.data, EMPTY);
     for (const ruim of ["null", "42", "[1, 2]"]) {
-      const { dir, log, store } = newStore(t, { file: ruim });
-      assert.match(log.of("warn")[0], /: não é um arquivo do ResolvIA\./, ruim);
-      assert.deepEqual(store.data, EMPTY, ruim);
-      assert.deepEqual(arquivos(dir), ["ilegivel", "resolvia.json"], ruim);
       t.mock.timers.reset();
+      const outro = newStore(t, { file: ruim });
+      assert.match(outro.log.of("warn")[0], /: não é um arquivo do ResolvIA\./, ruim);
+      assert.deepEqual(outro.store.data, EMPTY, ruim);
+      assert.deepEqual(arquivos(outro.dir), ["resolvia.json"], ruim);
     }
   });
 
-  it("without keeping it, nothing is saved over it, no version, no Começar do zero (and it tries again each time)", (t) => {
+  it("Começar do zero on it: the app starts over and saves again, with the bad file kept beside", (t) => {
+    const { store, dir, versions, onDisk } = newStore(t, { file: "{ estragado" });
+    assert.deepEqual(store.erase(), { rules: 0, points: 0, rooms: 0, equips: 0, ext: 0, dues: 0, notas: 0 });
+    assert.deepEqual(versions(), ["resolvia-20261102-090000000-antes-de-apagar.json"]);
+    assert.deepEqual(arquivos(dir), ["ilegivel", "resolvia.json", "versoes"]);
+    store.setPoints("todo.casa", "Varrer", 9);
+    store.flush();
+    assert.deepEqual(onDisk().points, { "todo.casa": { varrer: 9 } });
+  });
+
+  it("without keeping it, nothing is saved over it, no version, no Começar do zero (and it tries again by itself)", (t) => {
     const copia = fs.copyFileSync;
     const move = fs.renameSync;
     fs.copyFileSync = () => {
@@ -850,11 +862,11 @@ describe("Store: revisão, o arquivo que não abre", () => {
     let s;
     let dir;
     try {
-      const made = newStore(t, { file: "{ estragado" });
+      const made = newStore(t, { file: "{ estragado", versoes: { "resolvia-20261101-100000000-auto.json": casa(1) } });
       s = made.store;
       dir = made.dir;
-      assert.match(made.log.of("warn")[0], /Não deu para guardar uma cópia dele: nada é salvo por cima\./);
-      assert.match(made.log.of("error")[0], /^Não salvei .*resolvia\.json: o arquivo que não abre ainda não foi guardado\.$/);
+      assert.match(made.log.of("warn")[0], /Não deu para guardar uma cópia dele: nada é salvo por cima\. Abri a versão anterior /);
+      assert.match(made.log.of("error")[0], /^Não consegui salvar .*resolvia\.json: o arquivo que não abre ainda não foi guardado\. Tento de novo a cada 30 segundos\.$/);
       s.setPoints("todo.casa", "Varrer", 5);
       s.flush();
       assert.equal(fs.readFileSync(path.join(dir, "resolvia.json"), "utf8"), "{ estragado", "o ruim continua lá, inteiro");
@@ -865,8 +877,8 @@ describe("Store: revisão, o arquivo que não abre", () => {
       fs.copyFileSync = copia;
       fs.renameSync = move;
     }
-    s.flush();
-    assert.deepEqual(arquivos(dir), ["ilegivel", "resolvia.json"]);
+    t.mock.timers.tick(30000);
+    assert.deepEqual(arquivos(dir), ["ilegivel", "resolvia.json", "versoes", "voltou.json"]);
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, "resolvia.json"), "utf8")).points, { "todo.casa": { varrer: 5 } });
   });
 
@@ -876,14 +888,14 @@ describe("Store: revisão, o arquivo que não abre", () => {
       throw Object.assign(new Error("sem permissão de leitura"), { code: "EACCES" });
     };
     try {
-      const { dir, store, log } = newStore(t, { file: "{ estragado" });
+      const { dir, store, log } = newStore(t, { file: "{ estragado", versoes: { "resolvia-20261101-100000000-auto.json": casa(1) } });
       assert.match(log.of("warn")[0], /Ele ficou guardado em resolvia\.json\.ilegivel-/);
-      assert.deepEqual([store.badAt, store.badKept], [false, true]);
-      assert.deepEqual(arquivos(dir), ["ilegivel", "resolvia.json"]);
-      // two bad files in the same millisecond: the second one gets -2
+      assert.deepEqual([store.arquivo.ruim, store.arquivo.guardado], [false, true]);
+      assert.deepEqual(arquivos(dir), ["ilegivel", "resolvia.json", "versoes", "voltou.json"]);
+      // two bad files in the same second: the second one gets -2
       fs.writeFileSync(path.join(dir, "resolvia.json"), "{ de novo");
       new Store(dir, fakeLog());
-      assert.ok(fs.existsSync(path.join(dir, "resolvia.json.ilegivel-20261102-090000000-2")));
+      assert.ok(fs.existsSync(path.join(dir, "resolvia.json.ilegivel-20261102-090000-2")));
     } finally {
       fs.copyFileSync = copia;
     }

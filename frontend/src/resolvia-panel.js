@@ -11,8 +11,9 @@ import {
 } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
 import { MemoriaIaMixin, memoriaIaStyles } from "./memoria-ia.js";
-import { BuscaMixin, buscaStyles } from "./busca.js";
+import { BUSCA_NADA, BuscaMixin, buscaStyles } from "./busca.js";
 import { GuardaMixin, guardaStyles } from "./guarda.js";
+import { DadosAvisoMixin, dadosAvisoStyles } from "./dados-aviso.js"; // os dados que não abriram ou não estão sendo guardados
 import { JanelaMixin } from "./janela.js"; // 2.126.0: a janela de cadastro sozinha, no Adicionar do CorrerIA
 import { CronoMixin, cronoStyles } from "./crono.js"; // 2.153.0: o Editar da CronologIA, num quadro
 import { ensureFonts } from "./fonts.js";
@@ -92,7 +93,7 @@ const icon = (name, cls = "") =>
   html`<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${unsafeSVG(ICONS[name] || ICONS["list-checks"])}</svg>`;
 
 // 2.65.0 (padrão da família): o título de cada tela com o ícone (o da aba de baixo ou o da linha do Mais), como as seções
-const PAGE_IC = { Agora: "clock", Tarefas: "square-check-big", Catálogo: "list-todo", Mais: "ellipsis", Listas: "list-checks", "Gráficos": "chart-bar", "Configurações": "sliders-horizontal", Sobre: "info", "Relatório": "clipboard-list" };
+const PAGE_IC = { Agora: "clock", Tarefas: "square-check-big", Catálogo: "list-todo", Mais: "ellipsis", Listas: "list-checks", "Gráficos": "chart-column", "Configurações": "settings-2", Sobre: "info", "Relatório": "clipboard-list" };
 const store = {
   get(key, fallback) {
     try {
@@ -183,7 +184,7 @@ const DEFAULT_TIME = "08:00";
  * <rel-corpo> tem o Shadow DOM só dele, sem o CSS do app: o estilo vai junto, como no relatório que vem do servidor. */
 const repAviso = (t) => `<style>p{margin:16px 0;color:var(--rv-text-2,#888)}</style><p>${t}</p>`;
 
-class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin(ExternalMixin(ChatMixin(RoomsMixin(SuggestMixin(PointsMixin(DataMixin(LitElement)))))))))))))) {
+class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin(ExternalMixin(ChatMixin(RoomsMixin(SuggestMixin(PointsMixin(DataMixin(LitElement))))))))))))))) {
   static properties = {
     _photoView: { state: true }, // 2.81.0: a photo of a task opened big
     _busca: { state: true }, // 2.108.0: a busca rápida aberta ({chave: texto})
@@ -223,7 +224,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
     env: { attribute: false },
   };
 
-  static styles = [styles, aboutStyles, unsafeCSS(usageStyles), unsafeCSS(lookStyles), unsafeCSS(equipPickerStyles), unsafeCSS(chatStyles), unsafeCSS(chartStyles), unsafeCSS(calendarStyles), unsafeCSS(memoriaIaStyles), unsafeCSS(buscaStyles), unsafeCSS(guardaStyles), unsafeCSS(cronoStyles)];
+  static styles = [styles, aboutStyles, unsafeCSS(usageStyles), unsafeCSS(lookStyles), unsafeCSS(equipPickerStyles), unsafeCSS(chatStyles), unsafeCSS(chartStyles), unsafeCSS(calendarStyles), unsafeCSS(memoriaIaStyles), unsafeCSS(buscaStyles), unsafeCSS(guardaStyles), unsafeCSS(dadosAvisoStyles), unsafeCSS(cronoStyles)];
 
   constructor() {
     super();
@@ -357,7 +358,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
     const old = changed.get("hass");
     if (!old || !this.hass) return true;
     // hass changes on every state change in the house; only re-render for ours.
-    if (old.themes !== this.hass.themes || old.entities !== this.hass.entities || old.devices !== this.hass.devices || old.user !== this.hass.user || old.connected !== this.hass.connected) return true;
+    if (old.themes !== this.hass.themes || old.entities !== this.hass.entities || old.devices !== this.hass.devices || old.user !== this.hass.user || old.connected !== this.hass.connected || old.ha !== this.hass.ha || old.dados !== this.hass.dados) return true;
     const ids = Object.keys(this.hass.states).filter((id) => id.startsWith("todo."));
     const oldIds = Object.keys(old.states).filter((id) => id.startsWith("todo."));
     if (ids.length !== oldIds.length) return true;
@@ -372,6 +373,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
     if (this._bsel && this._bsel.path !== this._path) this._bsel = null;
     if (this._sel && this._sel.path !== this._path) this._sel = null;
     if (changed.has("hass") && this.hass) {
+      this._dados = this.hass.dados;
       if (!this._prefsLoaded) {
         this._prefsLoaded = true;
         this._loadPrefs();
@@ -387,10 +389,20 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
         this._loadVoice();
       }
       this._syncSubscriptions();
-      this._refreshPolled(changed.get("hass"));
+      const antes = changed.get("hass");
+      this._refreshPolled(antes);
+      // Home Assistant is back: the AI and the Falar, read while it was away, said «Sem conexão»
+      if (antes && antes.ha === false && this.hass.ha) {
+        this._refreshAi();
+        this._loadVoice(true);
+      }
     }
     this._dark = this._isDark();
     this._L = this.hass ? this._computeLists() : [];
+  }
+
+  _dadosEntendido() {
+    return this._data().entendi();
   }
 
   /** 2.65.0 (padrão da família): quando as abas não cabem, a ponta de onde há mais some aos poucos, com uma seta. */
@@ -1129,7 +1141,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
           <option value="" ?selected=${!this._repLista}>Todas as listas marcadas</option>
           ${marked.map((l) => html`<option value=${l.id} ?selected=${this._repLista === l.id}>${l.name}</option>`)}
         </select>
-        <label class="btn outline rep-sw"><span class="rep-sw-l">${icon("list-checks")}<span>Mostrar itens</span></span><span class="switch"><input type="checkbox" switch role="switch" .checked=${this._repItens()} @change=${(e) => this._setRepItens(e.target.checked)} aria-label="Mostrar itens" /><span class="track"></span></span></label>
+        <label class="btn outline rep-sw"><span class="rep-sw-l">${icon("list")}<span>Mostrar itens</span></span><span class="switch"><input type="checkbox" switch role="switch" .checked=${this._repItens()} @change=${(e) => this._setRepItens(e.target.checked)} aria-label="Mostrar itens" /><span class="track"></span></span></label>
         <a class="btn primary" href=${pdf} download=${nomeDoDia("pendencias")} @click=${(e) => this._baixarPdf(e)}>${icon("download")}Baixar PDF</a>
       </div>
       <rel-corpo class="rep-corpo" .html=${this._repHtml || ""}></rel-corpo>
@@ -1233,9 +1245,9 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
   /** 2.108.0: a busca nas Configurações esconde os cartões que não casam (e diz quando nenhum casou). */
   _buscaConfig() {
     const raiz = this.renderRoot && this.renderRoot.querySelector(".config-page .config-tudo");
-    if (!raiz) return;
-    const algum = this._buscaCartoes(raiz, "config");
-    const nada = this.renderRoot.querySelector("#config-nada");
+    const nada = this.renderRoot && this.renderRoot.querySelector("#config-nada");
+    // sem nada escrito não há a caixa dos resultados: a frase do que não achou sai junto
+    const algum = !raiz || this._buscaCartoes(raiz, "config");
     if (nada) nada.hidden = algum || !this._buscando("config");
   }
 
@@ -2831,7 +2843,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
     else if (view.name === "relatorio") page = this._renderReport();
     else if (view.name === "sobre") page = this._renderMoreScreen("Sobre", null, aboutPage({ app: "ResolvIA", version: VERSION }));
     else if (view.name === "config") page = this._renderConfig();
-    else page = this._renderSuggest();
+    else page = this._dadosNaoAbriu() ? html`<section class="page">${this._renderPageHead("Agora", null)}</section>` : this._renderSuggest();
 
     return html`
       <div class="root" style=${style}>
@@ -2842,9 +2854,9 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
                 <div class="title">${(this.panel && this.panel.title) || "ResolvIA"}</div>
               </header>`
             : nothing}
-          ${this.hass.connected === false
-            ? html`<div class="offline">${icon("wifi-off")}<span>Sem conexão com o Home Assistant. Reconectando…</span></div>`
-            : nothing}
+          ${this.hass.connected === false || this.hass.ha === false
+            ? html`<div class="offline" role="status">${icon("wifi-off")}<span>Sem conexão com o Home Assistant. Reconectando…</span></div>`
+            : this._dadosFaixa()}
           ${this._renderSide(view)}
           <main @touchstart=${(e) => this._onSwipeStart(e)} @touchend=${(e) => this._onSwipeEnd(e)}>${page}</main>
           ${this._renderNav(view)}
@@ -2942,7 +2954,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
         ${item("home", "", "Agora", "clock", lateCount)} ${item("search", "/buscar", "Tarefas", "square-check-big", 0, "/")}
         ${item("lists", "/minhas-listas", "Catálogo", "list-checks")}
         ${'' /* 2.109.0 (o dono: "no caso do resolvia, mostrar os gráficos e o relatório"): na barra lateral também */}
-        ${item("graficos", "/graficos", "Gráficos", "chart-bar")}
+        ${item("graficos", "/graficos", "Gráficos", "chart-column")}
         ${item("relatorio", "/relatorio", "Relatório", "clipboard-list")}
         ${item("more", "/mais", "Mais", "ellipsis")}
       </div>
@@ -2953,7 +2965,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
                procurar vai ficar visivel? se não, pode alterar e deixar visivel"): à vista também com uma lista só */}
             <label class="side-busca">${icon("search")}<input type="search" placeholder="Procurar" aria-label="Procurar lista" .value=${this._sideQ || ""} @input=${(e) => (this._sideQ = e.target.value)} /></label>
             <div class="side-lists">
-              ${sideShown.length ? nothing : html`<p class="side-vazio">Nenhuma lista com isso.</p>`}
+              ${sideShown.length ? nothing : html`<p class="side-vazio">${BUSCA_NADA}</p>`}
               ${sideShown.map(
                 (l) => html`<button class="side-list" data-caminho=${`/lista/${l.id}`} aria-current=${view.name === "list" && view.id === l.id ? "page" : "false"} style=${colorVars(l.color, this._dark)} @click=${() => this._go(`/lista/${l.id}`)}>
                   ${l.icon ? html`<span class="side-tile">${icon(l.icon)}</span>` : html`<span class="side-tile sem"></span>`}<span class="sl-name">${l.name}</span><span class="sl-num">${l.pending || ""}</span>
@@ -2985,16 +2997,13 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
    *  mostra o mais, se ele não veio da sessão mais?") */
   _renderPageHead(title, status, up = false) {
     const name = ((this.hass.user && this.hass.user.name) || "").trim().split(/\s+/)[0];
-    const offline = this.hass.connected === false;
     // 2.110.0 (o dono: "pode eliminar para sempre essa linha de 47 pendentes… ocupa espaço desnecessário, em todos os
-    // apps"): embaixo do título, só o aviso de que a conexão caiu
-    const st = offline ? { text: "Reconectando ao Home Assistant…", tone: "off" } : null;
+    // apps"): nada embaixo do título; sem conexão, quem diz é a faixa do alto (a .offline)
     return html`<header class="brand-head">
       ${this._renderBrandRow(name)}
       ${up ? html`<button class="uplink ${up === "lateral" ? "na-lateral" : ""}" @click=${() => this._toMenu()}>${icon("chevron-left")}Mais</button>` : nothing}
       <h1 class="page-title">${PAGE_IC[title] ? html`<span class="mais-ic page-ic" aria-hidden="true">${icon(PAGE_IC[title])}</span>` : nothing}${title}</h1>
-      ${st ? html`<p class="status"><span class="dot ${st.tone || ""}" aria-hidden="true"></span><span>${st.text}</span></p>` : nothing}
-    </header>`;
+    </header>${title === "Agora" ? this._dadosCard() : nothing}`;
   }
 
   /**
@@ -3100,7 +3109,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
         ${this._renderPageHead("Catálogo", null)}
 
         ${/* 2.125.0: o resumo (Atrasados, Para hoje, Próximo prazo, Mais cheia) foi para o Agora, ao lado do caderno */ ""}
-        ${this._L.length ? this._buscaCampo("minhas", "Procurar nas listas", !lists.length, "Nenhuma lista com esse nome.", this._dobrarTudo(".panel.grp > .grp-head", false)) : nothing}
+        ${this._L.length ? this._buscaCampo("minhas", "Procurar nas listas", !lists.length, this._dobrarTudo(".panel.grp > .grp-head", false)) : nothing}
         ${this._L.length && ops.length > 1 ? html`<div class="panel alto-lista">${this._renderListasAgrupar(ops, how)}</div>` : nothing}
 
         ${this._L.length === 0
@@ -3245,7 +3254,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
              grupos e dos concluídos saem da linha da busca e vão para a linha da contagem, como no Buscar; já com um grupo */ ""}
         ${/* 2.136.0 (o dono: "Em todos os buscar e selecionar que tem padroniza o fechar e abrir ao lado do campo procurar"):
              com a busca, o Abrir tudo e o Fechar tudo ficam à direita dela; sem a busca (um item só), na linha da contagem */ ""}
-        ${l.items && l.items.length > 1 ? this._buscaCampo("itens", "Procurar item", !!items && !items.length, "Nenhum item com isso.", this._dobrarTudo(".grp-h, .done-toggle", false, 1)) : nothing}
+        ${l.items && l.items.length > 1 ? this._buscaCampo("itens", "Procurar item", !!items && !items.length, this._dobrarTudo(".grp-h, .done-toggle", false, 1)) : nothing}
         ${l.unavailable
           ? html`<div class="panel"><div class="empty"><div class="em-icon">${icon("circle-alert")}</div><h3>Lista indisponível</h3><p>O Home Assistant não está conseguindo falar com a integração desta lista agora. Confira a integração em Configurações › Dispositivos e serviços do Home Assistant.</p></div></div>`
           : !items
@@ -3255,7 +3264,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
                   <div class="res-head">
                     <p class="page-sub">${plural(pending.filter((i) => !isDone(i)).length, "pendente", "pendentes")}</p>
                     ${l.items && l.items.length > 1 ? nothing : this._dobrarTudo(".grp-h, .done-toggle", false, 1)}
-                    ${canDelete ? html`<button class="text-btn" @click=${() => this._startSelect(l)}>${icon("square-check-big")}Selecionar</button>` : nothing}
+                    ${canDelete ? html`<button class="text-btn" @click=${() => this._startSelect(l)}>${icon("list-checks")}Selecionar</button>` : nothing}
                   </div>${this._listGroupNow(pending)
                   ? this._renderListGroups(l, pending, { selectable: canDelete, drag: canMove && canUpdate && !this._buscando("itens") })
                   : html`<div class="panel items">
@@ -3452,7 +3461,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
             <div class="overline">${l.name}</div>
             <h1 class="display">${n ? `${n} ${n === 1 ? "selecionado" : "selecionados"}` : "Selecionar"}</h1>
           </div>
-          <button class="text-btn" @click=${() => (this._sel = { ...this._sel, keys: all ? new Set() : new Set(rows.map(keyOf)) })}>${icon(all ? "x" : "square-check-big")}${all ? "Nenhum" : "Todos"}</button>
+          <button class="text-btn" @click=${() => (this._sel = { ...this._sel, keys: all ? new Set() : new Set(rows.map(keyOf)) })}>${icon(all ? "x" : "list-checks")}${all ? "Nenhum" : "Todos"}</button>
         </div>
         <div class="panel items">${repeat(rows, keyOf, (i) => this._renderItem(l, i, { selecting: true, selected: this._sel.keys.has(keyOf(i)) }))}</div>
         <div class="sel-bar ${has(l.features, F.DELETE) ? "tres" : "dois"}">
@@ -3874,11 +3883,11 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
       ? html`<div class="res-head sel-head">
           <button class="icon-btn" @click=${() => this._endBulk()} aria-label="Cancelar seleção">${icon("x")}</button>
           <b class="res-n">${n ? `${n} ${n === 1 ? "selecionado" : "selecionados"}` : "Selecionar"}</b>
-          <button class="text-btn" ?disabled=${!shown.length} @click=${() => (this._bsel = { ...this._bsel, keys: all ? new Set() : new Set([...this._bsel.keys, ...shown]) })}>${icon(all ? "x" : "square-check-big")}${all ? "Nenhum" : "Todos"}</button>
+          <button class="text-btn" ?disabled=${!shown.length} @click=${() => (this._bsel = { ...this._bsel, keys: all ? new Set() : new Set([...this._bsel.keys, ...shown]) })}>${icon(all ? "x" : "list-checks")}${all ? "Nenhum" : "Todos"}</button>
         </div>`
       : html`<div class="res-head">
           <p class="page-sub">${needle ? plural(count, "resultado", "resultados") : this._searchDone ? plural(count, "item", "itens") : plural(count, "pendente", "pendentes")}</p>
-          ${count ? html`<button class="text-btn" @click=${() => this._startBulk()}>${icon("square-check-big")}Selecionar</button>` : nothing}
+          ${count ? html`<button class="text-btn" @click=${() => this._startBulk()}>${icon("list-checks")}Selecionar</button>` : nothing}
         </div>`;
     return html`
       <section class="page ${selecting ? "selecting-page" : ""}">
@@ -3947,7 +3956,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
                   </div>`
                 : nothing}`
           : needle
-            ? html`<div class="panel"><div class="empty"><div class="em-icon">${icon("search")}</div><h3>Nada encontrado</h3><p>Nenhum item com “${clip(q, 30)}”.</p></div></div>`
+            ? this._buscaNada("", "", () => (this._query = ""))
             : html`<div class="panel"><div class="empty"><div class="em-icon">${icon("circle-check")}</div><h3>Nada pendente</h3><p>Tudo resolvido nas listas.</p></div></div>`}
       </section>
     `;
@@ -4323,9 +4332,9 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
     const cfg = `${words.slice(0, -1).join(", ")} e ${words[words.length - 1]}.`;
     return [
       ["/listas", "list-checks", "Listas", "Nome, cor, ícone e quais aparecem."],
-      ["/graficos", "chart-bar", "Gráficos", this._chartsLine()],
+      ["/graficos", "chart-column", "Gráficos", this._chartsLine()],
       ["/relatorio", "clipboard-list", "Relatório", "O que falta fazer, para imprimir ou salvar em PDF."],
-      ["/config", "sliders-horizontal", "Configurações", cfg[0].toUpperCase() + cfg.slice(1)],
+      ["/config", "settings-2", "Configurações", cfg[0].toUpperCase() + cfg.slice(1)],
       ["/sobre", "info", "Sobre", "CorrerIA Code, os apps e o GitHub."],
     ];
   }
@@ -4406,7 +4415,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
     return html`
       <section class="page config-page">
         ${this._renderPageHead("Configurações", null, true)}
-        ${this._buscaCampo("config", "Procurar", false, "", this._dobrarTudo(".panel > .mais-head", false, 1, true))}<p class="busca-nada" id="config-nada" hidden>Nenhuma configuração com isso.</p>
+        ${this._buscaCampo("config", "Procurar", false, this._dobrarTudo(".panel > .mais-head", false, 1, true))}${this._buscaNada("config", "config-nada")}
         ${busca
           ? html`<div class="config-tudo cfg-pares">${body}</div>`
           : html`<div class="tabs-wrap"><div class="seg compact more-tabs" role="tablist" aria-label="Seções de Configurações" @scroll=${() => this._markTabs()}>
@@ -4447,7 +4456,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
     const cab = (ic, titulo, n) => html`<div class="mais-head"><span class="mais-ic" aria-hidden="true">${icon(ic)}</span><h2>${titulo}</h2><small class="mh-count">${n}</small></div>`;
     const dobrar = this._dobrarTudo(".lists-panel > .mais-head", this._L.length < 2);
     return html`
-        ${this._L.length > 1 ? this._buscaCampo("listas", "Procurar lista", !on.length && !off.length, "Nenhuma lista com esse nome.", dobrar) : dobrar}
+        ${this._L.length > 1 ? this._buscaCampo("listas", "Procurar lista", !on.length && !off.length, dobrar) : dobrar}
         ${on.length || !buscando
           ? html`<section class="panel lists-panel" id="listas-ativas">
               ${cab("list-checks", "Ativas", on.length)}
@@ -4494,7 +4503,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
                 ? nothing
                 : html`<div class="sub-op"><div class="sub-box rep-list ${on ? "" : "paused"}" id="repetem">
                     <div class="sub-tit">${icon("rotate-ccw", "lbl-ic")}<span>Tarefas que se repetem</span>${n ? html`<small>${n}</small>` : nothing}</div>
-                    ${n < 2 ? nothing : this._buscaCampo("repete", "Procurar tarefa", n > 0 && !this._rules.some((r) => this._casa("repete", r.summary || r.match, (this._list(r.entity_id) || {}).name || "")), "Nenhuma tarefa com esse nome.")}
+                    ${n < 2 ? nothing : this._buscaCampo("repete", "Procurar tarefa", n > 0 && !this._rules.some((r) => this._casa("repete", r.summary || r.match, (this._list(r.entity_id) || {}).name || "")))}
                     ${!on && n
                       ? html`<p class="panel-lead">Não voltam mais sozinhas. Apague para limpar.</p>
                           <div class="btn-row sec-actions"><button class="btn danger sm" @click=${() => this._confirmClearRules(false)}>${icon("trash")}Apagar ${plural(n, "repetição", "repetições")}</button></div>`
@@ -4872,7 +4881,6 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(GuardaMixin(BuscaMixin(Memori
     return html`
       <div class="scrim ${this._sheet === "chat" ? "chat-scrim" : ""}" @click=${() => this._fechar()}></div>
       <div class="sheet ${JANELAS_LARGAS.has(this._sheet) && !falar ? "larga" : ""} ${falar ? "falar" : ""} ${this._sheet === "chat" ? "sheet-chat" : ""} ${cr}" tabindex="-1" role="dialog" aria-modal="true" style=${this._cronoAltura()} @keydown=${(e) => e.key === "Escape" && this._fechar()}>
-        <div class="grab"></div>
         ${body}
       </div>
       ${this._renderSair()}

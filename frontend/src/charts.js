@@ -604,7 +604,7 @@ export const ChartsMixin = (Base) =>
           ? html`${this._dobrarTudo(".g-grid > .panel > .mais-head")}<div class="g-grid">${cards}</div>`
           : html`<div class="panel">
                 <div class="empty">
-                  <div class="em-icon">${icon("chart-bar")}</div>
+                  <div class="em-icon">${icon("chart-column")}</div>
                   <h3>Tudo resolvido</h3>
                 </div>
               </div>

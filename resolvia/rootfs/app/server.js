@@ -11,7 +11,7 @@ import path from "node:path";
 import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { acceptUpgrade } from "./lib/ws.js";
-import { HAClient } from "./lib/ha.js";
+import { HAClient, ESPERA_DA_TELA, pedidoDaTela } from "./lib/ha.js";
 import { Store, datesInfo, taskKey, PHOTO_RE, photoList } from "./lib/store.js";
 import { TaskSensors } from "./lib/sensors.js";
 import { pendencias, reportHtml, reportPdf, pdfName, listLooks, dueText, graficos } from "./lib/report.js";
@@ -73,6 +73,8 @@ const notebook = new Notebook({ shareRoot: SHARE_DIR, appDir: path.join(SHARE_DI
 /** The files that no task has any more: out. Ao iniciar, só os parados há 30 dias (uma versão anterior restaurada pode
  * querer a foto de volta); os que a pessoa tirou da tarefa, na hora. */
 function sweepPhotos(files = null) {
+  // os dados não abriram: a casa vazia não usa foto nenhuma, e a de verdade usa
+  if (!files && store.arquivo.naoAbriu) return;
   try {
     const used = store.photosInUse();
     for (const f of files || (fs.existsSync(PHOTO_DIR) ? fs.readdirSync(PHOTO_DIR) : [])) {
@@ -531,6 +533,7 @@ async function eraseItems(lists) {
 }
 
 async function makeBackup() {
+  store.arquivo.conferir(); // never an empty house in the place of the one that did not open
   await ha.whenReady();
   const snap = snapshot(store, await restore.lists(), VERSION);
   const out = backups.save(backupZip(snap, VERSION, photoFiles()));
@@ -1006,6 +1009,8 @@ class Session {
     };
     ws.on("message", (text) => this.onMessage(text));
     ws.on("close", () => this.dispose());
+    ha.avisar(ws); // without Home Assistant, the screen says so
+    store.arquivo.avisar(ws); // the data that did not open or is not being saved (a full disk), too
   }
 
   send(obj) {
@@ -1044,7 +1049,7 @@ class Session {
     const { id, type } = msg || {};
     if (!Number.isInteger(id)) return;
     try {
-      await this.handle(id, type, msg);
+      await pedidoDaTela(() => this.handle(id, type, msg));
     } catch (err) {
       this.error(id, err.code || "failed", err.message || String(err));
     }
@@ -1056,7 +1061,7 @@ class Session {
         return this.send({ id, type: "pong" });
 
       case "resolvia/bootstrap": {
-        await ha.whenReady();
+        await ha.whenReady(0); // for as long as it takes: the screen says what it waits for
         if (!todoStates.size) await loadStates().catch(() => {});
         const [reg, aiStatus] = await Promise.all([registry(), ai.status().catch((err) => ({ ready: false, images: false, entities: [], reason: err.message }))]);
         return this.result(id, {
@@ -1305,6 +1310,11 @@ class Session {
       }
 
       // ---- Dados: versions, backups in share/resolvia
+      // the card «Os dados não abriram» of Agora, read: it goes away for the whole house
+      case "resolvia/dados/entendi":
+        store.arquivo.entendi();
+        return this.result(id);
+
       case "resolvia/versions/list":
         return this.result(id, listVersions(store.versionsDir));
 
@@ -1470,6 +1480,7 @@ function download(res, body, type, name) {
 async function handleData(fmt, res) {
   const name = `resolvia-${fileStamp()}`;
   try {
+    store.arquivo.conferir();
     await ha.whenReady();
     const snap = snapshot(store, await restore.lists(), VERSION);
     if (fmt === "json") return download(res, Buffer.from(JSON.stringify(snap, null, 1)), "application/json; charset=utf-8", `${name}.json`);
@@ -1510,7 +1521,7 @@ function handleImport(req, res) {
     }
     try {
       const raw = parseImport(Buffer.concat(chunks), name);
-      await ha.whenReady();
+      await ha.whenReady(ESPERA_DA_TELA);
       sendJson(res, 200, await restoreAll(raw, "antes-de-importar"));
     } catch (err) {
       log.warn(`Importação falhou: ${err.message}`);
@@ -1797,16 +1808,16 @@ async function handleTools(req, res) {
   } catch (err) {
     if (err.status === 400 || err.status === 404) return sendJson(res, err.status, { erro: err.message });
     log.warn(`CorrerIA: ${nome}: ${err.message}`);
-    return sendJson(res, 502, { erro: `O Home Assistant não respondeu: ${err.message}` });
+    return sendJson(res, 502, { erro: ["ha_fora", "disconnected", "timeout"].includes(err.code) ? err.message : `O Home Assistant não respondeu: ${err.message}` });
   }
 }
 
 const server = http.createServer((req, res) => {
-  const safeAsync = (p) => Promise.resolve(p).catch((err) => { log.warn(`HTTP: ${err.message}`); if (!res.headersSent) sendJson(res, 500, { erro: "Erro interno." }); });
+  const safeAsync = (fn) => pedidoDaTela(fn).catch((err) => { log.warn(`HTTP: ${err.message}`); if (!res.headersSent) sendJson(res, 500, { erro: "Erro interno." }); });
   const url = parseUrl(req.url);
   if (!url) { res.writeHead(400, { "Content-Type": "text/plain; charset=utf-8" }).end("Endereço inválido."); return; }
   // the CorrerIA comes from another app (not the ingress): its key says who it is
-  if (url.pathname === ROTA_CORRERIA) return safeAsync(handleTools(req, res));
+  if (url.pathname === ROTA_CORRERIA) return safeAsync(() => handleTools(req, res));
   if (!allowed(req)) {
     res.writeHead(403).end("Forbidden");
     return;
@@ -1823,10 +1834,10 @@ const server = http.createServer((req, res) => {
   const foto = url.pathname.match(/^\/api\/photo\/([a-f0-9]{16}\.(?:jpg|png|pdf))$/);
   if (foto && (req.method === "GET" || req.method === "HEAD")) return handlePhotoGet(foto[1], req, res, url.searchParams.get("baixar") === "1");
   const exp = url.pathname.match(/^\/api\/export\/(json|csv|zip)$/);
-  if (exp && req.method === "GET") return safeAsync(handleData(exp[1], res));
+  if (exp && req.method === "GET") return safeAsync(() => handleData(exp[1], res));
   if (url.pathname === "/api/import" && req.method === "POST") return handleImport(req, res);
   if ((url.pathname === "/relatorio" || url.pathname === "/relatorio.pdf") && req.method === "GET") {
-    return handleReport(url, res, url.pathname.endsWith(".pdf")).catch((err) => {
+    return pedidoDaTela(() => handleReport(url, res, url.pathname.endsWith(".pdf"))).catch((err) => {
       log.warn(`Relatório: ${err.message}`);
       if (!res.headersSent) res.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" }).end("Não deu para montar o relatório.");
     });

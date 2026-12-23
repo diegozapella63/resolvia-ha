@@ -74,7 +74,7 @@ async def main():
         # done items only when asked
         await search("arroz")
         txt = await pg.locator(".page").inner_text()
-        check("Nada encontrado" in txt and "Nenhum item com “arroz”." in txt, "a done item is not found by default")
+        check("Nada com esse nome. Tente outra palavra." in txt, "a done item is not found by default")
         inc = pg.locator(".filters .pick", has_text="Concluídos")
         await inc.click(); await pg.wait_for_timeout(250)
         check("on" in await inc.get_attribute("class") and await hits() == ["Arroz"] and await pg.locator(".page .item.done").count() == 1, "Incluir concluídos: found, shown as done")
@@ -84,10 +84,10 @@ async def main():
         await inc.click(); await pg.wait_for_timeout(250)
         # nothing found; the × clears
         await search("xyzzy")
-        check("Nada encontrado" in await pg.locator(".page").inner_text(), "nothing found")
+        check("Nada com esse nome. Tente outra palavra." in await pg.locator(".page").inner_text(), "nothing found")
         await pg.screenshot(path=f"{SP}/shots/rvs-nada.png")
-        await pg.locator(".search-box .icon-btn[aria-label='Limpar']").click(); await pg.wait_for_timeout(250)
-        check(await box.input_value() == "" and await sub() == "9 pendentes", "× clears the search: everything pending again")
+        await pg.locator(".busca-nada .btn", has_text="Limpar").click(); await pg.wait_for_timeout(250)
+        check(await box.input_value() == "" and await sub() == "9 pendentes", "Limpar clears the search: everything pending again")
 
         # open an item from a result and edit it
         await search("filtro")
@@ -102,7 +102,7 @@ async def main():
         check((await item(CASA, "Trocar filtro do ar-condicionado"))["status"] == "completed", "completed from the result")
         check((await pg.locator(".toast span").inner_text()).startswith("Resolvido: Trocar filtro"), "with the toast")
         await pg.wait_for_timeout(1500)
-        check("Nada encontrado" in await pg.locator(".page").inner_text(), "done: it leaves the results (Incluir concluídos is off)")
+        check("Nada com esse nome. Tente outra palavra." in await pg.locator(".page").inner_text(), "done: it leaves the results (Incluir concluídos is off)")
         # an item changed elsewhere shows up in the results live
         await search("pilhas")
         await ws({"type": "call_service", "domain": "todo", "service": "add_item", "service_data": {"item": "Comprar pilhas"}, "target": {"entity_id": SHOP}})

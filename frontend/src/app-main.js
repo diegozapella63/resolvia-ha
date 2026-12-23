@@ -14,9 +14,13 @@ el.env = appEnv();
 el.narrow = window.innerWidth < 870;
 window.addEventListener("resize", () => (el.narrow = window.innerWidth < 870));
 
-createAppHass((hass) => {
-  el.hass = hass;
-})
+createAppHass(
+  (hass) => {
+    el.hass = hass;
+  },
+  // Home Assistant away before the screen is there: what it waits for
+  (up) => (document.getElementById("boot").textContent = up ? "Carregando ResolvIA…" : "Sem conexão com o Home Assistant. Reconectando…"),
+)
   .then((hass) => {
     el.hass = hass;
     root.replaceChildren(el);

@@ -49,7 +49,7 @@ async def main():
         check(nomes == ["Lista de compras"], f"COMPRAS finds the list without caring about case ({nomes})")
         check(await a.evaluate("el => el.renderRoot.activeElement && el.renderRoot.activeElement.id") == "busca-listas", "the cursor stays in the field")
         await pg.keyboard.press("Control+A"); await pg.keyboard.type("zzz"); await pg.wait_for_timeout(300)
-        check("Nenhuma lista com esse nome." in " ".join(await vis(".busca-nada")), "nothing found says so")
+        check("Nada com esse nome. Tente outra palavra." in " ".join(await vis(".busca-nada")), "nothing found says so")
         await a.locator(".busca-x").click(); await pg.wait_for_timeout(400)
         check(await campo.input_value() == "" and len(await vis(".lists-panel .row .label")) == n_todas, "the X clears and the list is whole again")
         await pg.screenshot(path=f"{SP}/rvb-listas.png")
@@ -83,6 +83,7 @@ async def main():
         await pg.screenshot(path=f"{SP}/rvb-config.png")
         await a.locator(".busca-x").click(); await pg.wait_for_timeout(500)
         check(await a.locator(".more-tabs").count() == 1, "the X clears: the tabs again")
+        check(await a.evaluate("el => el.renderRoot.querySelector('#config-nada').hidden"), "and the phrase of what was not found goes away")
 
         # a pergunta ao fechar com mudança: o Personalizar de uma lista
         await go("/listas")

@@ -54,13 +54,10 @@ async def main():
                 await asyncio.sleep(0.25)
             return False
         offline = pg.locator(".offline")
-        async def status_gone(n): return await n() == 0
-        status = lambda: pg.locator(".brand-head .status").inner_text()
         texts = lambda: pg.locator(".items .item .it-text").all_inner_texts()
 
         await pg.goto(LISTAS); await pg.wait_for_timeout(1300)
-        status_n = lambda: pg.locator(".brand-head .status").count()
-        check(await offline.count() == 0 and await status_n() == 0, "connected: no warning, and no status line under the title (2.108.2)")
+        check(await offline.count() == 0, "connected: no warning")
         await pg.locator(".list-card", has_text="Casa").click(); await pg.wait_for_timeout(500)
 
         # ---- the app restarts (an update, the watchdog): the screen loses its connection
@@ -72,15 +69,19 @@ async def main():
         await pg.locator(".items .item", has_text="Passar pano").locator(".check").click(); await pg.wait_for_timeout(300)
         check(await pg.locator(".items .item", has_text="Passar pano").locator(".check.on").count() == 1, "completing still works on the screen")
         await pg.locator(".tab", has_text="Catálogo").click(); await pg.wait_for_timeout(300)
-        check(await pg.locator(".page-title").inner_text() == "Catálogo" and "Reconectando ao Home Assistant" in await status(), "the home says 'Reconectando…' instead of 'ao vivo'")
-        check(await pg.locator(".brand-head .status .dot.off").count() == 1, "with the dot off")
+        check(await pg.locator(".page-title").inner_text() == "Catálogo" and await pg.evaluate("document.querySelector('resolvia-panel').renderRoot.textContent.split('Reconectando').length") == 2, "in the other screens too, said once")
         await pg.screenshot(path=f"{SP}/shots/rvc-offline-home.png")
         procs["app"] = start_app()
         check(await wait_until(lambda: offline_gone(offline)), "the app is back: the warning goes away by itself")
-        check(await wait_until(lambda: status_gone(status_n)), "connected again: the status line goes away")
-        check(await wait_until(lambda: status_is(item, "Passar pano na casa", "completed"), 8), "what was completed meanwhile reached Home Assistant")
-        # live again: a change made elsewhere shows up
+        # it goes when the connection comes back; a try that failed before that refuses it, and the screen undoes the mark
+        # (Windows takes 2 s to refuse a connection): never one thing on the screen and another in Home Assistant
         await pg.locator(".list-card", has_text="Casa").click(); await pg.wait_for_timeout(400)
+        row = pg.locator(".items .item", has_text="Passar pano")
+        async def agree():
+            pending = await row.count() == 1 and await row.locator(".check.on").count() == 0
+            return await status_is(item, "Passar pano na casa", "needs_action" if pending else "completed")
+        check(await wait_until(agree, 8), "what was completed meanwhile: the screen and Home Assistant say the same")
+        # live again: a change made elsewhere shows up
         await ws({"type": "call_service", "domain": "todo", "service": "add_item", "service_data": {"item": "Comprado pela Alexa"}, "target": {"entity_id": CASA}})
         check(await wait_until(lambda: has_text(texts, "Comprado pela Alexa"), 5), "changes made elsewhere show up again")
 
@@ -95,14 +96,28 @@ async def main():
         # the fake comes back with its first items: the screen follows Home Assistant again
         check(await wait_until(lambda: has_text(texts, "Feito sem o Home Assistant"), 20), "Home Assistant back: the item typed meanwhile is added")
         check(await wait_until(lambda: no_text(texts, "Comprado pela Alexa"), 5), "the list shows what Home Assistant has after its restart")
+        check(await offline.count() == 0, "a short restart: no warning")
         check(not (await pg.locator(".items .item", has_text="Passar pano").locator(".check").get_attribute("class")).endswith(" on"), "(the fake started over: Passar pano is pending)")
         await pg.screenshot(path=f"{SP}/shots/rvc-ha-back.png")
+
+        # ---- Home Assistant away for longer: the warning, and what the person does is refused with the reason (it was lost in silence)
+        stop("fake")
+        check(await wait_until(lambda: offline.count(), 8), "gone for more than 3 s: the warning")
+        check(await offline.inner_text() == "Sem conexão com o Home Assistant. Reconectando…", f"who is away ({await offline.inner_text()})")
+        await pg.locator("resolvia-panel").evaluate("(el) => { el._call('add_item', { item: 'Perdido' }, el._view().id); }")
+        check(await wait_until(lambda: has_text(pg.locator(".toast").all_inner_texts, "O Home Assistant não respondeu. Espere um pouco e tente de novo."), 14), "after 8 s the toast says it did not go")
+        await pg.screenshot(path=f"{SP}/shots/rvc-ha-fora.png")
+        procs["fake"] = start_fake()
+        check(await wait_until(lambda: offline_gone(offline), 40), "back: the warning goes away")
+        await pg.wait_for_timeout(1500)
+        check(not await has_text(texts, "Perdido"), "what was refused does not go later")
 
         # ---- opening the app while Home Assistant is down: it waits, then opens
         stop("fake")
         await pg.wait_for_timeout(500)
         await pg.goto(LISTAS); await pg.wait_for_timeout(1500)
         check(await pg.locator("#boot").inner_text() == "Carregando ResolvIA…" and await pg.locator(".list-card").count() == 0, "it shows 'Carregando ResolvIA…' while Home Assistant is down")
+        check(await wait_until(lambda: has_text(pg.locator("#boot").all_inner_texts, "Sem conexão com o Home Assistant. Reconectando…"), 6), "and after 3 s it says what it waits for")
         await pg.screenshot(path=f"{SP}/shots/rvc-loading.png")
         procs["fake"] = start_fake()
         check(await wait_until(lambda: count_is(pg.locator(".list-card"), 4), 25), "and opens with the lists when it is back")

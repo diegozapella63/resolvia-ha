@@ -10,6 +10,7 @@ import { USO_NOMES } from "../frontend/src/uso-nomes.js";
 import { themePicker, colorPicker, lookStyles, colorOfDay } from "../frontend/src/look.js";
 import { swipeStart, swipeEnd, slideIn } from "../frontend/src/swipe.js";
 import { DataMixin } from "../frontend/src/datapanel.js";
+import { DadosAvisoMixin } from "../frontend/src/dados-aviso.js";
 import { PALETTE } from "../frontend/src/util.js";
 import { local } from "./_helpers.mjs";
 
@@ -314,7 +315,7 @@ describe("swipe", () => {
 // ------------------------------------------------------------------ datapanel.js
 
 describe("data panel: Mais › Configurações › Dados", () => {
-  class Base extends hostOf(DataMixin) {
+  class Base extends DadosAvisoMixin(hostOf(DataMixin)) {
     constructor(api) {
       super(fakeHass());
       this.hass.resolvia = api === undefined ? {} : { data: api };
@@ -370,6 +371,16 @@ describe("data panel: Mais › Configurações › Dados", () => {
     assert.match(text(none._renderBackups()), /O app não consegue gravar na pasta do Home Assistant onde ficam os backups\./);
     assert.match(t, /Escolher arquivo.*Ver versões/);
     assert.deepEqual([...render(p._renderDataPanel()).html.matchAll(/href="([^"]+)"/g)].map((m) => m[1]), ["/api/export/csv", "/api/export/json", "/api/export/zip"]);
+  });
+  it("the data did not open: Exportar and Criar backup are off, with the reason on top; the rest works", () => {
+    const p = P();
+    p._dados = { voltou: "", nao_abriu: true, falha: "" };
+    const v = p._renderDataPanel();
+    assert.match(text(v), /^Os dados não abriram .*Até lá, o Exportar e o Criar backup ficam desligados, para não guardar uma casa vazia\. Exportar /);
+    assert.doesNotMatch(render(v).html, /href="/, "no file to download");
+    assert.equal((render(v).html.match(/<button class="btn outline sm" disabled>/g) || []).length, 3);
+    assert.match(controls(v).find((c) => c.text === "Criar backup").attrs, /disabled/);
+    for (const b of [/Ver backups/, /Escolher arquivo/, /Ver versões/]) assert.doesNotMatch(controls(v).find((c) => b.test(c.text)).attrs, /disabled/);
   });
   it("in the preview (no file urls) a download says so instead", () => {
     const p = P(api({ url: () => "" }));

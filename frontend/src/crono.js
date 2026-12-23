@@ -120,7 +120,6 @@ export const CronoMixin = (Base) =>
 /** A janela do quadro da CronologIA: a janela de lá tem o título e o X; até o pronto, o «Abrindo a CronologIA…». */
 export const cronoStyles = `
   .sheet.sheet-cr { height: min(860px, 94dvh); max-height: 94dvh; padding: 0; overflow: hidden; }
-  .sheet.sheet-cr > .grab { display: none; }
   .sheet-cr > iframe { display: block; width: 100%; height: 100%; border: 0; background: transparent; opacity: 0; }
   .sheet-cr.pronto > iframe { opacity: 1; }
   .sheet-cr > .cr-espera { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--rv-muted); }

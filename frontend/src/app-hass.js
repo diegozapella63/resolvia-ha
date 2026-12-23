@@ -2,10 +2,16 @@
 // so the same panel component runs inside the Home Assistant app (ingress).
 import { definir as definirFeriados } from "../../resolvia/rootfs/app/lib/feriados.js";
 
+/** Home Assistant away from the app for this long, the screen says so (a short drop is not noticed). */
+const HA_FORA_MS = 3000;
+
 class AppConnection {
-  constructor(url, onStatus) {
+  constructor(url, onStatus, onHa, onDados) {
     this.url = url;
     this.onStatus = onStatus;
+    this.onHa = onHa;
+    this.onDados = onDados; // the data that did not open or is not being saved (dados-aviso.js)
+    this.haUp = true; // the app has Home Assistant (the server says when it goes away and comes back)
     this.nextId = 1;
     this.pending = new Map();
     this.subs = new Set();
@@ -28,6 +34,9 @@ class AppConnection {
       this.everOpened = true;
       for (const sub of this.subs) this._startSub(sub);
       for (const q of this.queue.splice(0)) ws.send(q.text);
+      // the server says right away when Home Assistant is still away: a second without that, it is back
+      if (!this.haUp) this._haT = setTimeout(() => this._ha(true), 1000);
+      if (this.onDados) this.onDados(null); // the server says it again, if there still is something to say
       if (this.onStatus) this.onStatus(true);
       if (again) for (const f of this.reconnectHandlers) f();
     };
@@ -51,11 +60,13 @@ class AppConnection {
       } else if (msg.type === "event") {
         const sub = this.byId.get(msg.id);
         if (sub) sub.cb(msg.event);
-      }
+      } else if (msg.type === "ha") this._ha(msg.up !== false);
+      else if (msg.type === "dados" && this.onDados) this.onDados({ voltou: msg.voltou, nao_abriu: msg.nao_abriu, falha: msg.falha });
     };
     ws.onclose = () => {
       const was = this.open;
       this.open = false;
+      clearTimeout(this._haT);
       this.byId.clear();
       // o que esperava na fila e a tela já ouviu como falha («Sem conexão») nunca vai depois, quando a conexão volta
       // (concluir sem rede: a tela desfazia a marca e os pontos, e o update_item ia depois; o add_item ia em dobro)
@@ -74,6 +85,18 @@ class AppConnection {
 
   onReconnect(fn) {
     this.reconnectHandlers.push(fn);
+  }
+
+  /** {type: "ha", up}: back is told at once; away, only when it lasts. */
+  _ha(up) {
+    clearTimeout(this._haT);
+    if (up === this.haUp) return;
+    const dizer = () => {
+      this.haUp = up;
+      if (this.onHa) this.onHa(up);
+    };
+    if (up) dizer();
+    else this._haT = setTimeout(dizer, HA_FORA_MS);
   }
 
   _send(obj) {
@@ -174,15 +197,26 @@ export function appEnv() {
   };
 }
 
-export async function createAppHass(onChange) {
+/** onEspera(up): before the screen is there, the app without Home Assistant (false) and with it again (true). */
+export async function createAppHass(onChange, onEspera) {
   const url = new URL("ws", location.href);
   url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
   let hass = null;
+  let dados = null;
   const update = (patch) => {
     hass = { ...hass, ...patch };
     onChange(hass);
   };
-  const conn = new AppConnection(url.href, (up) => hass && update({ connected: up }));
+  const conn = new AppConnection(
+    url.href,
+    (up) => hass && update({ connected: up }),
+    (up) => (hass ? update({ ha: up }) : onEspera && onEspera(up)),
+    (d) => {
+      const mudou = d !== dados;
+      dados = d;
+      if (hass && mudou) update({ dados });
+    },
+  );
   const boot = await conn.sendMessagePromise({ type: "resolvia/bootstrap" });
   definirFeriados(boot.feriados); // 2.158.0: os da BrasilAPI (o ano que falta, a conta)
   const p = parentHass();
@@ -197,6 +231,8 @@ export async function createAppHass(onChange) {
     themes: { darkMode: detectDark() },
     language: "pt-BR",
     connected: true,
+    ha: true,
+    dados,
     version: boot.version,
     resolvia: {
       ai: boot.ai || { ready: false, images: false, entities: [] },
@@ -263,6 +299,7 @@ export async function createAppHass(onChange) {
       // Mais › Configurações › Dados
       data: {
         url: (fmt) => new URL(`api/export/${fmt}`, location.href).href,
+        entendi: () => conn.sendMessagePromise({ type: "resolvia/dados/entendi" }), // the card «Os dados não abriram», read
         async import(file) {
           const res = await fetch(new URL("api/import", location.href), {
             method: "POST",

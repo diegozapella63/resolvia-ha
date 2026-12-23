@@ -45,7 +45,7 @@ async def main():
         check(await a.locator("input[data-q='buscar']").count() == 0, "it stays in Minhas listas")
         check(cards and all(alvo[:5].lower() in c.lower() for c in cards), f"only the lists with the name ({alvo[:5]}: {cards})")
         await a.locator("#busca-minhas").fill("zzzz nada"); await pg.wait_for_timeout(300)
-        check("Nenhuma lista com esse nome." in await a.locator(".page").inner_text(), "nothing: says so")
+        check("Nada com esse nome. Tente outra palavra." in await a.locator(".page").inner_text(), "nothing: says so")
         await a.locator("#busca-minhas").fill(""); await pg.wait_for_timeout(300)
         # the box of the Agora still opens the Tarefas
         await a.locator(".side-link", has_text="Agora").click(); await pg.wait_for_timeout(1200)

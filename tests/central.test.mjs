@@ -307,10 +307,17 @@ describe("Central do CorrerIA: gerarDados, o caminho único", () => {
     const conv = { calls: [], send: async (msg) => (conv.calls.push(msg), fala("action_done", "Tome com água.")) };
     assert.deepEqual(await gerarDados({ ha: conv, entity: "conversation.perplexity", pedido: PEDIDO }), { data: "Tome com água.", uso: null });
     assert.deepEqual([conv.calls[0].domain, conv.calls[0].service, conv.calls[0].service_data], ["conversation", "process", { text: PEDIDO.instructions, agent_id: "conversation.perplexity" }]);
-    await assert.rejects(gerarDados({ ha: { send: async () => fala("error", "Sem   rede") }, entity: "conversation.perplexity", pedido: PEDIDO }), {
-      code: "ha_error",
-      message: "O assistente de conversa respondeu com erro: Sem rede",
-    });
+    // 4ª revisão: o erro dela (em inglês, com links) vai para o registro; a tela diz o que fazer
+    const avisos = [];
+    const log = { warn: (m) => avisos.push(m) };
+    await assert.rejects(gerarDados({ ha: { log, send: async () => fala("error", "Sem   rede") }, entity: "conversation.perplexity", pedido: PEDIDO }), { code: "ha_error", message: "A IA não respondeu. Tente de novo." });
+    const cota = { log, send: async () => { throw new Error("429 RESOURCE_EXHAUSTED. You exceeded your current quota"); } };
+    await assert.rejects(gerarDados({ ha: cota, entity: "ai_task.gemini", pedido: PEDIDO }), { code: "cota", message: "A IA chegou ao limite de uso por agora. Tente de novo mais tarde." });
+    assert.deepEqual(avisos.map((a) => a.replace(/^.*?: /, "")), ["Sem rede", "429 RESOURCE_EXHAUSTED. You exceeded your current quota"]);
+    // sem o Home Assistant, a frase é a dele: a IA nem foi chamada
+    const fora = Object.assign(new Error("O Home Assistant não respondeu. Espere um pouco e tente de novo."), { code: "ha_fora" });
+    await assert.rejects(gerarDados({ ha: { log, send: async () => { throw fora; } }, entity: "ai_task.gemini", pedido: PEDIDO }), { code: "ha_fora", message: fora.message });
+    assert.equal(avisos.length, 2);
     assert.deepEqual(await gerarDados({ ha: { send: async () => null }, entity: "conversation.perplexity", pedido: PEDIDO }), { data: "", uso: null });
   });
 });
@@ -351,7 +358,7 @@ describe("Central do CorrerIA: o Uso da IA", () => {
     assert.match(junto, /Gemini: veja o consumo e o limite no Google AI Studio.*Claude e Gemini pelo CorrerIA/);
     assert.equal(aiLabel("correria.gemini"), "Gemini pelo CorrerIA");
     assert.equal(aiLabel("ai_task.casa"), "ai_task.casa");
-    assert.deepEqual([0.0042, 0.25, 1.5].map(usd), ["US$ 0,0042", "US$ 0,25", "US$ 1,50"]);
+    assert.deepEqual([0.0042, 0.25, 1.5].map(usd), ["US$\u00a00,0042", "US$\u00a00,25", "US$\u00a01,50"]);
   });
 });
 

@@ -233,11 +233,15 @@ export const DataMixin = (Base) =>
       // Exportar like the InventarIA: one line per file, what it is and its button, a border between them
       // 2.102.0 (o PADROES.md, A aba Dados): cada formato com o ícone pequeno antes do nome
       const EXP_IC = { csv: "sheet", json: "braces", zip: "archive" };
+      const naoAbriu = this._dadosNaoAbriu();
       const exp = (fmt, title, text, label) => html`<li>
         <div class="ot"><b>${icon(EXP_IC[fmt], "lbl-ic")}${title}</b><span>${text}</span></div>
-        <a class="btn outline sm" href=${api.url(fmt) || "#"} download @click=${(e) => this._exportData(fmt, e)}>${icon("download")}${label}</a>
+        ${naoAbriu
+          ? html`<button class="btn outline sm" disabled>${icon("download")}${label}</button>`
+          : html`<a class="btn outline sm" href=${api.url(fmt) || "#"} download @click=${(e) => this._exportData(fmt, e)}>${icon("download")}${label}</a>`}
       </li>`;
       return html`<div id="dados" class="cfg-junto">
+        ${this._dadosCard(true)}
         <div class="panel">
           ${this._secHead("download", "Exportar")}
           <ul class="opts">
@@ -249,7 +253,7 @@ export const DataMixin = (Base) =>
         <div class="panel">
           ${this._secHead("archive", "Backup na pasta share", "Uma cópia completa do app, para restaurar quando precisar.")}
           <div class="btn-row sec-actions two">
-            <button class="btn primary sm" ?disabled=${this._dataBusy === "backup" || (b && b.available === false)} @click=${() => this._createBackup()}>${icon("archive")}${this._dataBusy === "backup" ? "Criando…" : "Criar backup"}</button>
+            <button class="btn primary sm" ?disabled=${naoAbriu || this._dataBusy === "backup" || (b && b.available === false)} @click=${() => this._createBackup()}>${icon("archive")}${this._dataBusy === "backup" ? "Criando…" : "Criar backup"}</button>
             <button class="btn outline sm" @click=${() => this._openBackups()}>${icon("archive-restore")}Ver backups</button>
           </div>
           ${b && b.available === false ? html`<p class="data-note">O app não consegue gravar na pasta do Home Assistant onde ficam os backups. Confira se há espaço livre e reinicie o ResolvIA em Configurações › Aplicativos do Home Assistant.</p>` : nothing}

@@ -233,6 +233,96 @@ describe("app-hass: reconnecting", () => {
   });
 });
 
+describe("app-hass: the app without Home Assistant", () => {
+  it("the panel hears it after 3 s (a short drop is not noticed) and right away when it is back", async () => {
+    const { hass, ws, changes, last } = await start();
+    assert.equal(hass.ha, true);
+    const n = changes.length;
+    ws.reply({ type: "ha", up: false });
+    mock.timers.tick(2999);
+    ws.reply({ type: "ha", up: true });
+    mock.timers.tick(10000);
+    assert.equal(changes.length, n, "a short one");
+    ws.reply({ type: "ha", up: false });
+    mock.timers.tick(3000);
+    assert.equal(last().ha, false);
+    assert.equal(last().connected, true, "the connection of the screen is fine");
+    ws.reply({ type: "ha", up: false }); // said again: nothing new
+    mock.timers.tick(3000);
+    assert.equal(changes.length, n + 1);
+    ws.reply({ type: "ha", up: true });
+    assert.equal(last().ha, true);
+  });
+  it("what happened to the data file (it did not open, a full disk): the panel hears it, and each connection starts clean", async () => {
+    const { hass, ws, changes, last } = await start();
+    assert.equal(hass.dados, null);
+    const recado = { voltou: "", nao_abriu: false, falha: "cheio" };
+    ws.reply({ type: "dados", ...recado });
+    assert.deepEqual(last().dados, recado);
+    const semResposta = assert.rejects(hass.resolvia.data.entendi()); // the connection drops before the answer
+    assert.ok(ws.last("resolvia/dados/entendi"));
+    ws.drop();
+    mock.timers.tick(1000);
+    const ws2 = FakeWS.all.at(-1);
+    ws2.open();
+    assert.equal(last().dados, null, "the server says it again, if it still is so");
+    await semResposta;
+    const n = changes.length;
+    ws2.drop();
+    mock.timers.tick(1000);
+    FakeWS.all.at(-1).open();
+    assert.equal(changes.slice(n).filter((h, i, l) => i && h.dados !== l[i - 1].dados).length, 0);
+    // said before the first answer: the panel opens with it
+    const pr = createAppHass(() => {});
+    const ws3 = FakeWS.all.at(-1);
+    ws3.open();
+    ws3.reply({ type: "dados", ...recado });
+    ws3.ok(ws3.last("resolvia/bootstrap").id, BOOT);
+    assert.deepEqual((await pr).dados, recado);
+  });
+  it("opening while it is away: the loading screen says what it waits for, and opens when it is back", async () => {
+    const espera = [];
+    const pr = createAppHass(() => {}, (up) => espera.push(up));
+    const ws = FakeWS.all.at(-1);
+    ws.open();
+    ws.reply({ type: "ha", up: false });
+    mock.timers.tick(3000);
+    assert.deepEqual(espera, [false]);
+    ws.reply({ type: "ha", up: true });
+    assert.deepEqual(espera, [false, true]);
+    ws.ok(ws.last("resolvia/bootstrap").id, BOOT);
+    assert.equal((await pr).ha, true);
+    // no one to tell (the preview): nothing breaks
+    const outro = createAppHass(() => {});
+    const ws2 = FakeWS.all.at(-1);
+    ws2.open();
+    ws2.reply({ type: "ha", up: false });
+    mock.timers.tick(3000);
+    ws2.reply({ type: "ha", up: true });
+    ws2.ok(ws2.last("resolvia/bootstrap").id, BOOT);
+    await outro;
+  });
+  it("the app came back too: still away, the warning stays; with Home Assistant, it goes away after a second", async () => {
+    const { ws, last } = await start();
+    ws.reply({ type: "ha", up: false });
+    mock.timers.tick(3000);
+    ws.drop();
+    mock.timers.tick(1000);
+    const ws2 = FakeWS.all.at(-1);
+    ws2.open();
+    ws2.reply({ type: "ha", up: false });
+    mock.timers.tick(5000);
+    assert.deepEqual([last().connected, last().ha], [true, false]);
+    ws2.drop();
+    mock.timers.tick(1000);
+    const ws3 = FakeWS.all.at(-1);
+    ws3.open();
+    assert.equal(last().ha, false);
+    mock.timers.tick(1000);
+    assert.equal(last().ha, true);
+  });
+});
+
 describe("app-hass: subscriptions", () => {
   it("unsubscribing stops the events and tells the server", async () => {
     const { hass, ws } = await start();

@@ -150,7 +150,7 @@ describe("renderEquipPicker", () => {
   });
 
   it("nothing found", () => {
-    assert.match(picker({ query: "xyz" }).t, /Nada com “xyz”\./);
+    assert.match(picker({ query: "xyz" }).t, /Nada com esse nome\. Tente outra palavra\./);
   });
 
   it("highlights the first search word, ignoring accents and case", () => {

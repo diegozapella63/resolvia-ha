@@ -27,7 +27,7 @@ describe("o Mostrar itens do Relatório", () => {
     const r = corpo("_renderReport");
     const i = r.indexOf("</select>"), j = r.indexOf('class="btn outline rep-sw"'), k = r.indexOf("Baixar PDF");
     assert.ok(i > 0 && j > i && k > j, "a lista, o Mostrar itens e o Baixar PDF");
-    assert.match(r, /<span class="rep-sw-l">\$\{icon\("list-checks"\)\}<span>Mostrar itens<\/span><\/span>/);
+    assert.match(r, /<span class="rep-sw-l">\$\{icon\("list"\)\}<span>Mostrar itens<\/span><\/span>/);
     assert.match(r, /role="switch" \.checked=\$\{this\._repItens\(\)\} @change=\$\{\(e\) => this\._setRepItens\(e\.target\.checked\)\} aria-label="Mostrar itens"/);
   });
   it("o CSS: o nome à esquerda e a chave à direita; no computador, os três do mesmo tamanho", () => {

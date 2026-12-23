@@ -226,7 +226,7 @@ describe("HAClient: commands", () => {
     const q = ha.send({ type: "slower" }, 120_000);
     await flushPromises();
     t.mock.timers.tick(30_000);
-    await assert.rejects(p, { code: "timeout", message: /did not answer in time/ });
+    await assert.rejects(p, { code: "timeout", message: /^O Home Assistant não respondeu\. / });
     t.mock.timers.tick(89_999);
     assert.equal(ha.pending.size, 1);
     t.mock.timers.tick(1);
