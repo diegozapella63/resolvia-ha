@@ -62,8 +62,8 @@ const dueMs = (due) => {
   return m ? new Date(+m[1], +m[2] - 1, +m[3]).getTime() : Date.parse(due);
 };
 
-/** "Atrasada há 3 dias", "Hoje", "Amanhã", "sex, 14 nov" (+ the time when it has one). */
-export function dueText(due, now) {
+/** "Atrasado há 3 dias", "Hoje", "Amanhã", "sex, 14 nov" (+ the time when it has one). tarefa: the words of the tools of the CorrerIA, that speak of tarefas ("Atrasada há 3 dias"). */
+export function dueText(due, now, tarefa = false) {
   const at = dueMs(due);
   if (!Number.isFinite(at)) return { text: "", late: false };
   const d = new Date(at);
@@ -71,7 +71,8 @@ export function dueText(due, now) {
   const timed = String(due).length > 10;
   const time = timed ? ` às ${pad(d.getHours())}:${pad(d.getMinutes())}` : "";
   const late = timed ? at < now : days < 0;
-  if (late) return { text: days < 0 ? (days === -1 ? "Atrasada desde ontem" : `Atrasada há ${-days} dias`) : `Atrasada (hoje${time})`, late: true, days };
+  const atrasado = tarefa ? "Atrasada" : "Atrasado";
+  if (late) return { text: days < 0 ? (days === -1 ? `${atrasado} desde ontem` : `${atrasado} há ${-days} dias`) : `${atrasado} (hoje${time})`, late: true, days };
   if (days === 0) return { text: `Hoje${time}`, late: false, days };
   if (days === 1) return { text: `Amanhã${time}`, late: false, days };
   return { text: `${WEEK[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}${d.getFullYear() !== new Date(now).getFullYear() ? ` ${d.getFullYear()}` : ""}${time}`, late: false, days };
@@ -121,7 +122,7 @@ export function pendencias({ lists = [], items = new Map(), pick = "", now = Dat
 
 /** The parts of Por prazo, in order (the groups of Prazos and of Mais › Gráficos). */
 export const DUE_PARTS = [
-  ["late", "Atrasadas"],
+  ["late", "Atrasados"],
   ["today", "Hoje"],
   ["week", "Próximos 7 dias"],
   ["later", "Mais adiante"],
@@ -225,8 +226,8 @@ export function graficos(rep) {
 export const AINDA = {
   linha: "Ainda juntando dados: o gráfico aparece com 1 semana de histórico.",
   semanas: "Ainda juntando dados: o gráfico aparece com 2 semanas de histórico.",
-  pessoas: "Ainda juntando dados: o gráfico aparece quando o app souber quem concluiu uma tarefa.",
-  repetidas: "Ainda juntando dados: o gráfico aparece quando uma tarefa que se repete for concluída.",
+  pessoas: "Ainda juntando dados: o gráfico aparece quando o app souber quem concluiu um item.",
+  repetidas: "Ainda juntando dados: o gráfico aparece quando um item que se repete for concluído.",
 };
 
 /**
@@ -240,27 +241,27 @@ function tendencia(rep) {
   const { atrasadas: a, semanas: w, idades: d, pessoas: p, repetidas: r } = t;
   const faixas = d.faixas.filter((f) => f.n).map((f) => ({ key: f.key, name: f.nome, n: f.n }));
   return {
-    atrasadas: rep.dueOn ? { kind: "linha", title: "Atrasadas ao longo do tempo", sinal: a.sinal, frase: a.frase, serie: a.serie, ainda: a.pronto ? "" : AINDA.linha } : null,
-    semanas: { kind: "colunas", title: "Criadas × concluídas por semana", sinal: w.sinal, frase: w.frase, serie: w.serie, ainda: w.pronto ? "" : AINDA.semanas, foot: "Criadas conta também as repetidas que voltaram." },
+    atrasadas: rep.dueOn ? { kind: "linha", title: "Atrasados ao longo do tempo", sinal: a.sinal, frase: a.frase, serie: a.serie, ainda: a.pronto ? "" : AINDA.linha } : null,
+    semanas: { kind: "colunas", title: "Criados × concluídos por semana", sinal: w.sinal, frase: w.frase, serie: w.serie, ainda: w.pronto ? "" : AINDA.semanas, foot: "Criados conta também os repetidos que voltaram." },
     idades: faixas.length
-      ? { title: "Idade das pendências", rows: faixas, max: Math.max(...faixas.map((f) => f.n)), total: d.total, pct: true, split: false, unit: ["faixa", "faixas"], sinal: d.sinal, frase: d.frase, foot: d.desde ? `Desde ${curto(d.desde.dia)}: ${d.desde.n} já estavam nas listas quando o app começou a contar.` : "" }
+      ? { title: "Idade dos itens pendentes", rows: faixas, max: Math.max(...faixas.map((f) => f.n)), total: d.total, pct: true, split: false, unit: ["faixa", "faixas"], sinal: d.sinal, frase: d.frase, foot: d.desde ? `Desde ${curto(d.desde.dia)}: ${d.desde.n} já estavam nas listas quando o app começou a contar.` : "" }
       : null,
     pessoas: p.linhas.length
-      ? { title: "Concluídas por pessoa", rows: p.linhas.map((x) => ({ name: x.nome, n: x.n, color: PALETTE[x.cor] || "" })), max: p.linhas[0].n, total: 0, pct: false, split: false, unit: ["pessoa", "pessoas"], lead: "Nas últimas 4 semanas.", none: p.sem, noneLabel: "Sem saber quem" }
-      : { title: "Concluídas por pessoa", ainda: AINDA.pessoas },
+      ? { title: "Concluídos por pessoa", rows: p.linhas.map((x) => ({ name: x.nome, n: x.n, color: PALETTE[x.cor] || "" })), max: p.linhas[0].n, total: 0, pct: false, split: false, unit: ["pessoa", "pessoas"], lead: "Nas últimas 4 semanas.", none: p.sem, noneLabel: "Sem saber quem" }
+      : { title: "Concluídos por pessoa", ainda: AINDA.pessoas },
     repetidas: !r
       ? null
       : r.linhas.length
         ? {
             kind: "duo",
-            title: "Repetidas: em dia × atrasadas",
-            rows: r.linhas.map((x) => ({ name: x.nome, n: x.ok + x.late + x.sem, ok: x.ok, late: x.late, sub: [x.ok ? `${x.ok} em dia` : "", x.late ? plural(x.late, "atrasada", "atrasadas") : "", x.sem ? `${x.sem} sem prazo` : ""].filter(Boolean).join(" · ") })),
-            unit: ["tarefa", "tarefas"],
+            title: "Repetidos: em dia × atrasados",
+            rows: r.linhas.map((x) => ({ name: x.nome, n: x.ok + x.late + x.sem, ok: x.ok, late: x.late, sub: [x.ok ? `${x.ok} em dia` : "", x.late ? plural(x.late, "atrasado", "atrasados") : "", x.sem ? `${x.sem} sem prazo` : ""].filter(Boolean).join(" · ") })),
+            unit: ["item", "itens"],
             sinal: r.sinal,
             frase: r.frase,
             foot: "Nos últimos 90 dias.",
           }
-        : { title: "Repetidas: em dia × atrasadas", ainda: AINDA.repetidas },
+        : { title: "Repetidos: em dia × atrasados", ainda: AINDA.repetidas },
   };
 }
 
@@ -288,13 +289,20 @@ export const mixWhite = (hex, k) => {
   const c = /^#[0-9a-f]{6}$/i.test(hex || "") ? hex : "#ff8a65";
   return `#${[1, 3, 5].map((i) => Math.round(255 - (255 - parseInt(c.slice(i, i + 2), 16)) * k).toString(16).padStart(2, "0")).join("")}`;
 };
+/**
+ * 2.175.0 (RE-T25; o --at da GerencIA): a cor do app como letra no papel claro, com 4,5:1 (a de encher, o laranja, tem 2,3).
+ */
+export const tintaDe = (hex) => {
+  const c = /^#[0-9a-f]{6}$/i.test(hex || "") ? hex : "#ff8a65";
+  return `#${[1, 3, 5].map((i) => Math.round(parseInt(c.slice(i, i + 2), 16) * 0.55).toString(16).padStart(2, "0")).join("")}`;
+};
 /** The icon of each chart, as in Mais › Gráficos. */
 const CHART_IC = {
-  "Atrasadas ao longo do tempo": "activity",
-  "Criadas × concluídas por semana": "chart-column",
-  "Idade das pendências": "hourglass",
-  "Concluídas por pessoa": "users",
-  "Repetidas: em dia × atrasadas": "repeat",
+  "Atrasados ao longo do tempo": "activity",
+  "Criados × concluídos por semana": "chart-column",
+  "Idade dos itens pendentes": "hourglass",
+  "Concluídos por pessoa": "users",
+  "Repetidos: em dia × atrasados": "repeat",
   "Por lista": "list-todo", "Por prazo": "calendar-clock", "Por cômodo": "door-open", "Por equipamento": "package", "Por bens": "car", "Quem faz": "hard-hat" };
 
 /** The charts in order (2.159.0: the ones of the history first, as in Mais › Gráficos). */
@@ -349,7 +357,7 @@ function chartHtml(c) {
   if (c.kind === "linha") {
     const { top, pts } = pontosLinha(c.serie, 300, 90);
     const line = pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
-    return `<section class="g">${head}${sinal}<div class="linha ${c.sinal}" role="img" aria-label="Atrasadas por dia: ${esc(c.serie.map((p) => `${curto(p.dia)} ${p.n}`).join(", "))}"><span class="max">${top}</span>` +
+    return `<section class="g">${head}${sinal}<div class="linha ${c.sinal}" role="img" aria-label="Atrasados por dia: ${esc(c.serie.map((p) => `${curto(p.dia)} ${p.n}`).join(", "))}"><span class="max">${top}</span>` +
       `<svg viewBox="0 0 300 90" preserveAspectRatio="none" aria-hidden="true"><polygon class="area" points="0,90 ${line} 300,90"/><polyline class="traco" points="${line}"/></svg></div>` +
       `<div class="eixo"><span>${curto(c.serie[0].dia)}</span><span>Hoje</span></div>${foot}</section>`;
   }
@@ -357,8 +365,8 @@ function chartHtml(c) {
     const top = Math.max(1, ...c.serie.map((x) => Math.max(x.criadas, x.feitas)));
     const cols = c.serie.map((x) => `<div class="col"><div class="cb"><i style="height:${altura(x.criadas, top)}%;background:var(--g2)"></i><i style="height:${altura(x.feitas, top)}%;background:var(--ok)"></i></div><small>${curto(x.de)}</small></div>`).join("");
     const soma = (k) => c.serie.reduce((n, x) => n + x[k], 0);
-    return `<section class="g">${head}${sinal}<div class="cols" role="img" aria-label="Por semana: ${esc(c.serie.map((x) => `até ${curto(x.ate)} ${x.criadas} criadas e ${x.feitas} concluídas`).join("; "))}">${cols}</div>` +
-      `<div class="leg"><span><i style="background:var(--g2)"></i>Criadas <b>${soma("criadas")}</b></span><span><i style="background:var(--ok)"></i>Concluídas <b>${soma("feitas")}</b></span></div>${foot}</section>`;
+    return `<section class="g">${head}${sinal}<div class="cols" role="img" aria-label="Por semana: ${esc(c.serie.map((x) => `até ${curto(x.ate)} ${x.criadas} criados e ${x.feitas} concluídos`).join("; "))}">${cols}</div>` +
+      `<div class="leg"><span><i style="background:var(--g2)"></i>Criados <b>${soma("criadas")}</b></span><span><i style="background:var(--ok)"></i>Concluídos <b>${soma("feitas")}</b></span></div>${foot}</section>`;
   }
   const f = foldTop(c.rows);
   const split = [...f.shown, ...(f.more ? [{ key: "rest", name: `+${plural(f.more, c.unit[0], c.unit[1])}`, n: f.moreN }] : [])];
@@ -384,22 +392,23 @@ const MARCA = `<footer class="marca"><span class="raio" aria-hidden="true"><svg 
  * the name of the page, the titles and the numbers came out in the wide letter of the system), and its text and its grays.
  */
 const letraDoApp = (css) => css.replaceAll('"Barlow Condensed",Barlow', '"RV Barlow Condensed","RV Barlow"').replaceAll(" Barlow,sans-serif", ' "RV Barlow",sans-serif');
-const DO_APP = "--bg:var(--rv-bg);--card:var(--rv-surface);--fg:var(--rv-text);--mut:var(--rv-muted);--linha:var(--rv-line);--linha2:var(--rv-surface-2);--borda:var(--rv-line-strong);--late:var(--rv-late)";
+const DO_APP = "--bg:var(--rv-bg);--card:var(--rv-surface);--fg:var(--rv-text);--mut:var(--rv-muted);--linha:var(--rv-line);--linha2:var(--rv-surface-2);--borda:var(--rv-line-strong);--late:var(--rv-late);--late-t:var(--rv-late-ink);--at:var(--rv-accent-ink)";
 
 /** The look of the report (the header, the counts, the charts, the lists and the mark), the same on the page and on the
  * screen of the app (2.124.0: the report is a screen of the app, the part of the page inside it). 2.138.0 (o dono, com o
  * print do Relatório: "Os espaçamentos não estão no padrão"): 18 px entre os blocos, como em toda tela (o PADROES.md,
- * «Espaçamentos»). */
+ * «Espaçamentos»). 2.175.0: os quatro números numa linha só ou dois e dois, nunca três e um sozinho (654 px = 4 × 150 +
+ * 3 × 18; abaixo disso, a coluna vale metade). */
 const CSS = `.cab{display:flex;gap:14px;align-items:center;background:var(--card);border:1px solid var(--linha);border-left:6px solid var(--a);border-radius:16px;padding:16px 18px;margin-bottom:18px}
 .cab .ic{width:52px;height:52px;flex:none;color:var(--fg)}
 .cab .app{font:600 13.5px/1.2 Barlow,sans-serif;color:var(--mut)}
 .cab .app .wm{font:700 19px/1 "Barlow Condensed",Barlow,sans-serif;color:var(--fg);letter-spacing:.01em}
-.cab .app .wm b{color:var(--a)}
-.cab h1{font:700 30px/1.05 "Barlow Condensed",Barlow,sans-serif;margin:4px 0 4px;letter-spacing:-.01em}
+.cab .app .wm b{color:var(--at)}
+.cab h1{font:700 34px/1.05 "Barlow Condensed",Barlow,sans-serif;margin:4px 0 4px;letter-spacing:-.01em}
 .cab p{margin:0;color:var(--mut);font-size:13.5px}
-.resumo{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:18px;margin-bottom:0}
+.resumo{display:grid;grid-template-columns:repeat(auto-fit,minmax(clamp(150px,(654px - 100%)*999,50% - 9px),1fr));gap:18px;margin-bottom:0}
 .resumo div{display:grid;grid-template-columns:30px minmax(0,1fr);gap:6px 10px;align-items:center;background:var(--card);border:1px solid var(--linha);border-radius:12px;padding:10px 12px}
-.resumo b{grid-column:1/-1;display:block;font:700 26px/1.1 "Barlow Condensed",Barlow,sans-serif}
+.resumo b{grid-column:1/-1;display:block;font:700 26px/1.1 "Barlow Condensed",Barlow,sans-serif;font-variant-numeric:tabular-nums}
 .resumo .late b{color:var(--late)}
 .resumo .late .hic{--c:var(--late)}
 .resumo .rt{min-width:0;font-size:14px;font-weight:600;line-height:1.2;color:var(--fg);overflow-wrap:anywhere}
@@ -407,10 +416,10 @@ section{background:var(--card);border:1px solid var(--linha);border-radius:16px;
 h2{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px;border-bottom:2px solid var(--a);padding:8px 0 6px;margin:0 0 4px}
 h2 span{font:700 20px/1.2 "Barlow Condensed",Barlow,sans-serif}
 h2 small{color:var(--mut);font-size:13px;font-weight:400}
-table{width:100%;border-collapse:collapse;font-size:14.5px}
+table{width:100%;border-collapse:collapse;font-size:15px}
 td{padding:9px 6px;border-bottom:1px solid var(--linha2);vertical-align:top}
 tr:last-child td{border-bottom:0}
-td small{display:block;color:var(--mut);font-size:12.5px}
+td small{display:block;color:var(--mut);font-size:13px}
 .ck{width:26px;padding-right:0}
 .ck::before{content:"";display:block;width:16px;height:16px;margin-top:2px;border:2px solid var(--borda);border-radius:5px}
 .n{text-align:right;white-space:nowrap;font-size:13.5px}
@@ -431,7 +440,7 @@ h2 > span:first-child{display:inline-flex;align-items:center;gap:10px}
 .gl{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;row-gap:6px;align-items:center;padding:7px 0}
 .nm{display:flex;align-items:baseline;gap:8px;min-width:0;overflow:hidden}
 .nm b{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.nm small{color:var(--mut);font-size:12.5px;white-space:nowrap}
+.nm small{color:var(--mut);font-size:13px;white-space:nowrap}
 .v{font:700 19px/1 "Barlow Condensed",Barlow,sans-serif;text-align:right;font-variant-numeric:tabular-nums}
 .bar{grid-column:1/-1;height:7px;border-radius:4px;background:var(--linha2);overflow:hidden}
 .gl.pct .bar{grid-column:1/2}
@@ -442,8 +451,8 @@ h2 > span:first-child{display:inline-flex;align-items:center;gap:10px}
 .gpe.lead{margin:0 0 4px}
 .gl.late small{color:var(--late)}
 .sinal{margin:0 0 10px;padding:7px 10px;border-radius:10px;font-size:13.5px;font-weight:600;line-height:1.35;background:var(--linha2);color:var(--mut)}
-.sinal.ruim{background:color-mix(in srgb,var(--late) 12%,transparent);color:var(--late)}
-.sinal.bom{background:color-mix(in srgb,var(--ok) 12%,transparent);color:var(--ok)}
+.sinal.ruim{background:color-mix(in srgb,var(--late) 12%,transparent);color:var(--late-t)}
+.sinal.bom{background:color-mix(in srgb,var(--ok) 12%,transparent);color:var(--ok-t)}
 .ainda{margin:4px 0 8px;color:var(--mut);font-size:14px}
 .bar.duo{display:flex}
 .bar.duo i{border-radius:0}
@@ -468,7 +477,7 @@ h2 > span:first-child{display:inline-flex;align-items:center;gap:10px}
 .raio{display:grid;place-items:center;width:34px;height:34px;flex:none;border-radius:11px;background:var(--a);transform:rotate(-8deg);box-shadow:0 8px 18px -10px var(--a)}
 .raio svg{width:19px;height:19px;fill:#1a1210}
 .marca .nome{display:block;font:700 20px/1 "Barlow Condensed",Barlow,sans-serif;color:var(--fg)}
-.marca .nome i{font-style:normal;color:var(--a)}
+.marca .nome i{font-style:normal;color:var(--at)}
 .marca small{display:block;margin-top:4px;color:var(--mut);font-size:10.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase}`;
 
 /**
@@ -493,7 +502,7 @@ export function reportHtml(rep, { tema = null, cor = "#ff8a65", parte = false, i
   // 2.151.0 (o dono: "o mesmo vale para resumos dos relatórios, para todos os apps"): o ícone de cada número
   const tiles = [
     ["Pendentes", rep.total, "", "list-todo"],
-    ...(rep.dueOn ? [["Atrasadas", rep.late, rep.late ? "late" : "", "triangle-alert"], ["Para hoje", rep.today, "", "calendar-clock"]] : []),
+    ...(rep.dueOn ? [["Atrasados", rep.late, rep.late ? "late" : "", "triangle-alert"], ["Para hoje", rep.today, "", "calendar-clock"]] : []),
     ["Sem prazo", rep.undated, "", "calendar-off"],
   ]
     .map(([t, n, c, ic]) => `<div class="${c}"><span class="hic">${svg(ic)}</span><span class="rt">${t}</span><b>${n}</b></div>`)
@@ -505,11 +514,11 @@ export function reportHtml(rep, { tema = null, cor = "#ff8a65", parte = false, i
           `<td class="n${r.due && r.due.late ? " late" : ""}">${r.due ? esc(r.due.text) : "<span class=mut>sem prazo</span>"}${r.points ? `<small class="pts">+${r.points} pontos</small>` : ""}</td></tr>`,
       )
       .join("");
-    const sub = [s.owner ? `de ${s.owner}` : "", plural(s.rows.length, "pendente", "pendentes"), s.late ? `${s.late} ${s.late === 1 ? "atrasada" : "atrasadas"}` : ""].filter(Boolean).join(" · ");
+    const sub = [s.owner ? `de ${s.owner}` : "", plural(s.rows.length, "pendente", "pendentes"), s.late ? `${s.late} ${s.late === 1 ? "atrasado" : "atrasados"}` : ""].filter(Boolean).join(" · ");
     return `<section><h2><span><span class="hic"${s.color ? ` style="--c:${esc(s.color)}"` : ""}>${svg("list-todo")}</span>${esc(s.name)}</span><small>${esc(sub)}</small></h2>${s.rows.length ? `<table><tbody>${rows}</tbody></table>` : `<p class="vazio">Nada pendente nesta lista.</p>`}</section>`;
   };
-  const claro = "--bg:var(--ha-bg-light,#fafafa);--card:var(--ha-card-light,#fff);--fg:#141a22;--mut:#5b6573;--linha:#e3e7ec;--linha2:#eef1f4;--borda:#d6dbe2;--late:#d92d20;--pts:#b7791f;--today:#f59e0b;--ext:#4f46e5;--g1:#7b8590;--g2:#aab3bd;--g3:#d5dbe2;--ok:#1a7f37";
-  const escuro = "--bg:var(--ha-bg-dark,#111111);--card:var(--ha-card-dark,#1c1c1c);--fg:#e8edf3;--mut:#9aa6b4;--linha:#2a3340;--linha2:#1f2732;--borda:#334051;--late:#ff6b5e;--pts:#f5c451;--today:#ffb547;--ext:#a5b4fc;--g1:#9aa6b4;--g2:#66727f;--g3:#3a4552;--ok:#4ac26b";
+  const claro = "--bg:var(--ha-bg-light,#fafafa);--card:var(--ha-card-light,#fff);--fg:#141a22;--mut:#5b6573;--linha:#e3e7ec;--linha2:#eef1f4;--borda:#d6dbe2;--late:#d92d20;--late-t:#b42318;--pts:#7d5600;--today:#f59e0b;--ext:#4f46e5;--g1:#7b8590;--g2:#aab3bd;--g3:#d5dbe2;--ok:#1a7f37;--ok-t:#166c2f;--at:" + tintaDe(accent);
+  const escuro = "--bg:var(--ha-bg-dark,#111111);--card:var(--ha-card-dark,#1c1c1c);--fg:#e8edf3;--mut:#9aa6b4;--linha:#2a3340;--linha2:#1f2732;--borda:#334051;--late:#ff6b5e;--late-t:#ff6b5e;--pts:#f5c451;--today:#ffb547;--ext:#a5b4fc;--g1:#9aa6b4;--g2:#66727f;--g3:#3a4552;--ok:#4ac26b;--ok-t:#4ac26b;--at:var(--a)";
   const charts = chartList(graficos(rep));
   const conteudo = `<header class="cab">${ICON(accent)}<div><div class="app"><span class="wm">Resolv<b>IA</b></span> · listas de tarefas</div><h1>Relatório</h1><p>O que falta fazer ${esc(which)} · ${when}</p></div></header>
 ${rep.total ? `<div class="resumo">${tiles}</div>` : ""}
@@ -588,11 +597,12 @@ function tiltedSquare(cx, cy, s, r, deg) {
  */
 export function reportPdf(rep, { cor = "#ff8a65", itens = true } = {}) {
   const A = /^#[0-9a-f]{6}$/i.test(cor || "") ? cor : "#ff8a65";
-  const C = { fg: "#141a22", mut: "#5b6573", line: "#e3e7ec", line2: "#eef1f4", box: "#d6dbe2", late: "#d92d20", pts: "#b7791f", card: "#f6f7f9" };
+  const C = { fg: "#141a22", mut: "#5b6573", line: "#e3e7ec", line2: "#eef1f4", box: "#d6dbe2", late: "#d92d20", pts: "#7d5600", card: "#f6f7f9" };
+  const AT = tintaDe(A);
   const OK = "#1a7f37";
   const PARTS = { late: C.late, today: "#f59e0b", week: "#7b8590", later: "#aab3bd", none: "#d5dbe2", house: "#aab3bd", ext: "#4f46e5", rest: "#aab3bd", novas: "#aab3bd", meio: "#f59e0b" };
   // the phrase of the signal: red what is bad, green what is good, grey the rest (as on the screen)
-  const SIN = { ruim: [C.late, mixWhite(C.late, 0.12)], bom: [OK, mixWhite(OK, 0.12)], neutro: [C.mut, C.line2] };
+  const SIN = { ruim: ["#b42318", mixWhite(C.late, 0.12)], bom: ["#166c2f", mixWhite(OK, 0.12)], neutro: [C.mut, C.line2] };
   const pdf = new Pdf({ title: "Relatório · ResolvIA", producer: "ResolvIA" });
   const M = 40;
   const W = pdf.W - 2 * M;
@@ -622,7 +632,7 @@ export function reportPdf(rep, { cor = "#ff8a65", itens = true } = {}) {
     const tx = M + 84;
     pdf.text(tx, y + 24, "Resolv", { size: 15, bold: true, color: C.fg });
     const w1 = textWidth("Resolv", 15, true);
-    pdf.text(tx + w1, y + 24, "IA", { size: 15, bold: true, color: A });
+    pdf.text(tx + w1, y + 24, "IA", { size: 15, bold: true, color: AT });
     const w2 = textWidth("IA", 15, true);
     pdf.text(tx + w1 + w2 + 6, y + 24, "· listas de tarefas", { size: 10, color: C.mut });
     pdf.text(tx, y + 52, "Relatório", { size: 22, bold: true, color: C.fg });
@@ -635,7 +645,7 @@ export function reportPdf(rep, { cor = "#ff8a65", itens = true } = {}) {
   if (rep.total) {
     // the owner: "nos relatórios pdf não tem os icones, igual da tela mesmo": each count with the icon in a square (the late
     // one in red) and the name above, as on the screen
-    const tiles = [["Pendentes", rep.total, C.fg, "list-todo"], ...(rep.dueOn ? [["Atrasadas", rep.late, rep.late ? C.late : C.fg, "triangle-alert"], ["Para hoje", rep.today, C.fg, "calendar-clock"]] : []), ["Sem prazo", rep.undated, C.fg, "calendar-off"]];
+    const tiles = [["Pendentes", rep.total, C.fg, "list-todo"], ...(rep.dueOn ? [["Atrasados", rep.late, rep.late ? C.late : C.fg, "triangle-alert"], ["Para hoje", rep.today, C.fg, "calendar-clock"]] : []), ["Sem prazo", rep.undated, C.fg, "calendar-off"]];
     const gap = 10;
     const tw = (W - gap * (tiles.length - 1)) / tiles.length;
     tiles.forEach(([label, num, color, ic], i) => {
@@ -704,7 +714,7 @@ export function reportPdf(rep, { cor = "#ff8a65", itens = true } = {}) {
     pdf.line(ix, cy + H, ix + iw, cy + H, { color: C.line });
     const ly = cy + H + 28;
     let lx = ix;
-    for (const [nome, k, cor] of [["Criadas", "criadas", "#aab3bd"], ["Concluídas", "feitas", OK]]) {
+    for (const [nome, k, cor] of [["Criados", "criadas", "#aab3bd"], ["Concluídos", "feitas", OK]]) {
       const t = `${nome} ${c.serie.reduce((s, x) => s + x[k], 0)}`;
       pdf.rect(lx, ly - 7, 8, 8, { fill: cor, r: 2 });
       pdf.text(lx + 12, ly, t, { size: 9, color: C.fg });
@@ -790,7 +800,7 @@ export function reportPdf(rep, { cor = "#ff8a65", itens = true } = {}) {
   }
   if (charts.length) y += 6;
   const sectionHead = (s, cont = false) => {
-    const meta = [s.owner ? `de ${s.owner}` : "", plural(s.rows.length, "pendente", "pendentes"), s.late ? `${s.late} ${s.late === 1 ? "atrasada" : "atrasadas"}` : ""].filter(Boolean).join(" · ");
+    const meta = [s.owner ? `de ${s.owner}` : "", plural(s.rows.length, "pendente", "pendentes"), s.late ? `${s.late} ${s.late === 1 ? "atrasado" : "atrasados"}` : ""].filter(Boolean).join(" · ");
     const cor = /^#[0-9a-f]{6}$/i.test(s.color || "") ? s.color : A;  // the icon of the list in its color, as on the screen
     pdf.iconBox(M, y + 1, 19, IC["list-todo"], { color: cor, fill: mixWhite(cor, 0.16) });
     pdf.text(M + 26, y + 14, `${s.name}${cont ? " (continuação)" : ""}`, { size: 14, bold: true, color: C.fg });
@@ -846,7 +856,7 @@ export function reportPdf(rep, { cor = "#ff8a65", itens = true } = {}) {
     }), { fill: "#1a1210", close: true });
     const tx = bx + 24;
     pdf.text(tx, fy, "Correr", { size: 10.5, bold: true, color: C.fg });
-    pdf.text(tx + textWidth("Correr", 10.5, true), fy, "IA", { size: 10.5, bold: true, color: A });
+    pdf.text(tx + textWidth("Correr", 10.5, true), fy, "IA", { size: 10.5, bold: true, color: AT });
     pdf.text(tx + textWidth("CorrerIA", 10.5, true), fy, " Code", { size: 10.5, bold: true, color: C.fg });
     pdf.text(tx, fy + 9, what, { size: 6, bold: true, color: C.mut, spacing: 0.9 });
     if (total > 1) pdf.text(M + W, fy + 4, `página ${i + 1} de ${total}`, { size: 8, color: C.mut, align: "right" });

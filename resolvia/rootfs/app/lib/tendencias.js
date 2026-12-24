@@ -93,14 +93,14 @@ export function tendencias({ hist, idades = {}, idadesInicio = 0, ids = [], now 
   // a frase do alto do gráfico (a mesma na tela, no relatório e no PDF)
   const fraseA =
     antes === null
-      ? `${umDois(agoraA, "atrasada", "atrasadas")} hoje`
+      ? `${umDois(agoraA, "atrasado", "atrasados")} hoje`
       : agoraA > antes
         ? `Crescendo: ${agoraA} hoje, ${antes} há 7 dias`
         : agoraA < antes
           ? `Diminuindo: ${agoraA} hoje, ${antes} há 7 dias`
           : agoraA
             ? `Iguais: ${agoraA} hoje e há 7 dias`
-            : "Nenhuma atrasada";
+            : "Nada atrasado";
   const atrasadas = { serie, agora: agoraA, antes, sinal: sinalA, frase: fraseA, pronto: serie.length >= MIN_LINHA, falta: MIN_LINHA };
 
   // criadas × concluídas, de 7 em 7 dias até hoje
@@ -142,7 +142,7 @@ export function tendencias({ hist, idades = {}, idadesInicio = 0, ids = [], now 
     paradas: velhas,
     desde: desde && idadesInicio ? { dia: ymd(idadesInicio), n: desde } : null,
     sinal: velhas ? "ruim" : faixas[0].n + faixas[1].n ? "bom" : "neutro",
-    frase: velhas ? `${umDois(velhas, "parada", "paradas")} há mais de 30 dias` : "Nenhuma parada há mais de 30 dias",
+    frase: velhas ? `${umDois(velhas, "parado", "parados")} há mais de 30 dias` : "Nada parado há mais de 30 dias",
   };
 
   // quem concluiu (4 semanas) e as repetidas (90 dias), das conclusões das listas
@@ -179,7 +179,7 @@ export function tendencias({ hist, idades = {}, idadesInicio = 0, ids = [], now 
     const por = new Map();
     for (const e of feitas) {
       if (!e.r || e.em < r90) continue;
-      const r = por.get(e.r) || { id: e.r, nome: e.n || "Tarefa", ok: 0, late: 0, sem: 0 };
+      const r = por.get(e.r) || { id: e.r, nome: e.n || "Item", ok: 0, late: 0, sem: 0 };
       r.nome = e.n || r.nome;
       if (e.ok === true) r.ok++;
       else if (e.ok === false) r.late++;
@@ -189,7 +189,7 @@ export function tendencias({ hist, idades = {}, idadesInicio = 0, ids = [], now 
     const linhas = [...por.values()].sort((a, b) => b.late - a.late || b.ok + b.late + b.sem - (a.ok + a.late + a.sem) || a.nome.localeCompare(b.nome, "pt-BR"));
     const late = linhas.reduce((n, r) => n + r.late, 0);
     const ok = linhas.reduce((n, r) => n + r.ok, 0);
-    const frase = late ? `${umDois(late, "atrasada", "atrasadas")} e ${ok} em dia` : ok ? `Todas em dia: ${ok}` : "Sem prazo para comparar";
+    const frase = late ? `${umDois(late, "atrasado", "atrasados")} e ${ok} em dia` : ok ? `Todos em dia: ${ok}` : "Sem prazo para comparar";
     repetidas = { linhas, ok, late, dias: REPETIDAS_DIAS, sinal: late ? "ruim" : ok ? "bom" : "neutro", frase };
   }
 

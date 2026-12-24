@@ -96,7 +96,7 @@ describe("2.165.0 Gráficos: a tela segue a ordem e os escondidos", () => {
   it("sem nenhuma pendência, com o histórico: os de tendência na ordem guardada, sem o Resumo", () => {
     const p = new Panel([list("todo.casa", [])], { charts_order: ["pessoas", "semanas"], charts_hidden: ["idades"] });
     p._hist = { atrasadas: { pronto: false }, semanas: { pronto: false }, pessoas: { linhas: [] }, repetidas: null };
-    assert.deepEqual(sections(p), ["Concluídas por pessoa", "Criadas × concluídas por semana", "Atrasadas ao longo do tempo"]);
+    assert.deepEqual(sections(p), ["Concluídos por pessoa", "Criados × concluídos por semana", "Atrasados ao longo do tempo"]);
   });
 });
 
@@ -134,7 +134,7 @@ describe("2.165.2 Gráficos › Ordem dos cartões (o botão no fim da aba, a ja
     assert.ok(!/Subir|Descer/.test(h), "arrastar, sem Subir e Descer");
     assert.match(h, /<button class="now-reset" disabled/, "2.165.3: na ordem de sempre, o Voltar desativado");
   });
-  it("sem o Controlar prazos: sem as Atrasadas ao longo do tempo e o Por prazo", () => {
+  it("sem o Controlar prazos: sem as Atrasados ao longo do tempo e o Por prazo", () => {
     assert.deepEqual(rows(new Panel(LISTS(), { due_off: true, ext_off: true })), ["resumo", "semanas", "idades", "listas", "pessoas", "repetidas"]);
   });
   it("com a repetição desligada (_repeatOn), sem as Repetidas", () => {
@@ -152,7 +152,7 @@ describe("2.165.2 Gráficos › Ordem dos cartões (o botão no fim da aba, a ja
   it("o escondido aparece apagado (.off), com a chave desligada", () => {
     const p = new Panel(LISTS(), { charts_hidden: ["pessoas"] });
     assert.match(sheet(p), /class="row nc-row off" data-card="pessoas"/);
-    assert.match(sheet(p), /checked="false"[^>]*aria-label="Mostrar Concluídas por pessoa"/);
+    assert.match(sheet(p), /checked="false"[^>]*aria-label="Mostrar Concluídos por pessoa"/);
     assert.match(sheet(p), /checked="true"[^>]*aria-label="Mostrar Por lista"/);
   });
   it("a chave Mostrar: desligar guarda o escondido; ligar de novo tira (e, sem nenhum, apaga o ajuste)", () => {
@@ -168,7 +168,7 @@ describe("2.165.2 Gráficos › Ordem dos cartões (o botão no fim da aba, a ja
   });
   it("a chave na janela chama o Mostrar do cartão", () => {
     const p = new Panel(LISTS());
-    fire(p._renderChartsSheet(), "Mostrar Idade das pendências", "change", { target: { checked: false } });
+    fire(p._renderChartsSheet(), "Mostrar Idade dos itens pendentes", "change", { target: { checked: false } });
     assert.deepEqual(p.prefs.at(-1), { charts_hidden: ["idades"] });
   });
   it("soltar um cartão no lugar de outro guarda a ordem inteira", () => {

@@ -186,7 +186,7 @@ describe("cômodos: o cartão do InventarIA", () => {
 
   it("antes de ler o InventarIA (sem nada guardado), e com só o Usar bens: quantos bens", () => {
     const p = painel(null);
-    assert.match(text(p._renderRoomsPanel()), /^InventarIA Para ligar uma tarefa/);
+    assert.match(text(p._renderRoomsPanel()), /^InventarIA Para ligar um item/);
     const q = painel({ ...QUARTOS(), bens: true, equips_on: false, bens_on: true });
     q._app_.bens_on = true;
     assert.match(text(q._renderRoomsPanel()), /1 bem/);

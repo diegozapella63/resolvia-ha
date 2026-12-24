@@ -1,4 +1,6 @@
 # ResolvIA 2.20.1: the choices of the item forms (Prazo, Repetir, Lista) are buttons of the same width, like the EconomIA.
+# 2.175.0 (RE-T21, o dono: "botões devem ocupar a largura inteira da tela"): the same width in each line, and every line ends at
+# the edge: the ones left over in the last line share it (it ended with a gap).
 import os as _os
 CRONOLOGIA = _os.environ.get("E2E_CRONOLOGIA", "")
 RESOLVIA = _os.environ.get("E2E_RESOLVIA", "")
@@ -36,9 +38,11 @@ async def wait_for(fn, label, tries=40):
         except Exception: pass
         await asyncio.sleep(0.25)
     check(False, label)
-async def widths(loc):
-    bs = [await loc.nth(i).bounding_box() for i in range(await loc.count())]
-    return [round(b["width"]) for b in bs], [round(b["x"]) for b in bs]
+async def lines(row, sel):
+    """The widths of the buttons of each line, and the ones that end far from the edge of the row."""
+    return await row.evaluate("""(g, sel) => { const dir = g.getBoundingClientRect().right, ls = new Map(); for (const e of g.querySelectorAll(sel)) { const r = e.getBoundingClientRect(), k = Math.round(r.top); ls.set(k, [...(ls.get(k) || []), r]); }
+      return [[...ls.values()].map((l) => l.map((r) => Math.round(r.width))), [...ls.values()].filter((l) => Math.abs(dir - l.at(-1).right) > 1.5).length]; }""", sel)
+def iguais(ls): return len(ls) > 0 and all(len(set(l)) == 1 for l in ls) and len({l[0] for l in ls[:-1]}) <= 1 and all(l[0] >= ls[0][0] for l in ls)
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
@@ -52,16 +56,16 @@ async def main():
         n = await rows.count()
         check(n >= 2, f"Adicionar: the choices are grids ({n})")
         for i in range(n):
-            w, x = await widths(rows.nth(i).locator(".pick"))
-            check(len(set(w)) == 1 and len(set(x)) <= 3, f"row {i}: buttons of the same width ({w})")
+            w, gaps = await lines(rows.nth(i), ".pick")
+            check(iguais(w) and max(len(l) for l in w) <= 3 and gaps == 0, f"row {i}: buttons of the same width in each line, up to the edge ({w}, {gaps})")
         await pg.screenshot(path=f"{SP}/shots/rvc-add.png", full_page=True)
         await sh.locator(".icon-btn[aria-label='Fechar']").first.click(); await pg.wait_for_timeout(400)
         # Editar item: Lista (2.69.0: sem o "(mover)")
         await pg.locator(".list-card", has_text="Casa").click(); await pg.wait_for_timeout(600)
         await pg.locator(".item .it-body").first.click(); await pg.wait_for_timeout(700)
         lst = sh.locator(".chip-row.grid").last
-        w, x = await widths(lst.locator(".pick.list"))
-        check(len(w) >= 2 and len(set(w)) == 1, f"Editar: Lista buttons of the same width ({w})")
+        w, gaps = await lines(lst, ".pick.list")
+        check(sum(map(len, w)) >= 2 and iguais(w) and gaps == 0, f"Editar: Lista buttons of the same width in each line, up to the edge ({w}, {gaps})")
         await pg.screenshot(path=f"{SP}/shots/rvc-edit.png")
         check(not errs, f"no page errors {errs}")
         await b.close()

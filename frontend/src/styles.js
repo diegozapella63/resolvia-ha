@@ -1,5 +1,6 @@
 import { css, unsafeCSS } from "../vendor/lit-all.min.js";
 import { FONT_BODY, FONT_DISPLAY } from "./fonts.js";
+import { ESCOLHAS_CSS } from "./util.js";
 
 export const styles = css`
   :host {
@@ -14,7 +15,7 @@ export const styles = css`
     --rv-line-strong: color-mix(in srgb, var(--rv-surface) 81%, var(--rv-text));
     --rv-text: #231a1b;
     --rv-text-2: #4a3f40;
-    --rv-muted: #7b6d6e;
+    --rv-muted: #766869; /* 2.175.0 (RE-T25): 4,8:1 também sobre o --rv-surface-2 (era 4,47) */
     --rv-faint: #ab9c9d;
     --rv-nav: var(--rv-surface);
     --rv-scrim: rgba(35, 20, 22, 0.42);
@@ -24,7 +25,7 @@ export const styles = css`
     --rv-on-late: #fff;
     --rv-late-ink: #b42318;
     --rv-late-soft: rgba(217, 45, 32, 0.1);
-    --rv-today: #b45309;
+    --rv-today: #a84d08; /* 4,6:1 também na etiqueta dentro de um quadro (era 4,1) */
     --rv-today-soft: rgba(245, 158, 11, 0.14);
     /* Serviço externo: a color of its own (not the late red, the today amber, the points gold) */
     --rv-ext: #4f46e5;
@@ -370,17 +371,6 @@ export const styles = css`
   }
 
   /* ---------- cards / panels ---------- */
-  .sec-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    margin: 0 2px 12px;
-  }
-  .sec-head h2 {
-    font-size: 25px;
-    font-weight: 600;
-    line-height: 1.1;
-  }
   /* 2.113.1 (o dono: "Apagar é vermelho"): o Limpar dos concluídos apaga, então é vermelho */
   .text-btn.perigo {
     color: var(--rv-late);
@@ -807,13 +797,6 @@ export const styles = css`
   .panel > .panel-lead:last-child {
     margin-bottom: 18px;
   }
-  .panel-title {
-    font-size: 25px;
-    padding: 18px 0 2px;
-    font-weight: 600;
-    line-height: 1.1;
-  }
-
   .list-card {
     width: 100%;
     display: flex;
@@ -950,7 +933,7 @@ export const styles = css`
   .tag.pts {
     border-color: transparent;
     background: color-mix(in srgb, #e0a100 18%, transparent);
-    color: #b07d00;
+    color: #7d5600;
     font-variant-numeric: tabular-nums;
   }
   :host([dark]) .tag.pts {
@@ -976,8 +959,12 @@ export const styles = css`
   :host([dark]) .item > .pts {
     color: #f2c14e;
   }
-  .item.done > .pts {
-    opacity: 0.55;
+  /* 2.175.0 (RE-T25: 4,5:1 em todo texto): o concluído e o que não dá para marcar no Selecionar, os pontos no cinza do app,
+     sem a transparência que apagava o número */
+  .item.done > .pts,
+  .item.selecting.locked > .pts {
+    background: var(--rv-surface-2);
+    color: var(--rv-muted);
   }
   /* 2.167.0 (a skill padroes-tela, «Proibido» 4: o vão vem da classe, não do style="…px"): o Ninguém do placar embaixo
      da grade de pessoas, na largura toda, 18 px abaixo (o vão antes do botão de baixo) */
@@ -1071,7 +1058,7 @@ export const styles = css`
     font-size: 15px;
     font-weight: 500;
     background: var(--rv-late-soft);
-    color: var(--rv-late);
+    color: var(--rv-late-ink);
   }
   .offline .i {
     width: 17px;
@@ -1089,7 +1076,7 @@ export const styles = css`
   }
   .chip-row.ext-row {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr)); /* 2.175.0 (RE-T19): em 320 px, o «Serviço externo» saía da margem */
   }
   .chip-row.ext-row .pick {
     justify-content: center;
@@ -1265,6 +1252,19 @@ export const styles = css`
     display: flex;
     padding-top: 12px;
   }
+  /* 2.175.0: embaixo do quadro recuado (o Verificar de novo da IA), o vão dos outros apps (o do quadro já conta) */
+  .sub-op + .ai-actions {
+    padding-top: 0;
+  }
+  /* 2.175.0 (RE-T19): em 320 px, o «US$ 0,43» do Uso da IA saía da caixinha */
+  @media (max-width: 360px) {
+    .uso-tiles > .uso-tile {
+      padding: 10px 8px;
+    }
+    .uso-tiles > .uso-tile.din .v {
+      font-size: 17px;
+    }
+  }
   .ai-actions .btn {
     flex: 1;
   }
@@ -1416,17 +1416,19 @@ export const styles = css`
   .res-head .res-n {
     flex: 1;
     min-width: 0;
-    font-size: 17px;
+    font-size: 15px; /* 2.175.0 (RE-T27): a medida de toda contagem */
   }
   .item.selecting.locked {
     cursor: default;
-    opacity: 0.55;
   }
-  .chip-row.ext-row.bulk-ext {
-    grid-template-columns: 1fr 1fr;
+  .item.selecting.locked .it-text {
+    color: var(--rv-muted);
   }
   .chip-row.ext-row.bulk-ext .keep {
     grid-column: 1 / -1;
+  }
+  .chip-row.ext-row.bulk-ext.sc-linha .keep {
+    grid-column: auto; /* 2.175.0 (RE-T21): no computador, os três numa linha só (o semcorte.js), sem sobrar um vão */
   }
   .it-body {
     flex: 1;
@@ -1444,7 +1446,7 @@ export const styles = css`
     transition: color 0.2s;
   }
   .item.done .it-text {
-    color: var(--rv-faint);
+    color: var(--rv-muted);
     text-decoration: line-through;
     text-decoration-thickness: 1.5px;
   }
@@ -1487,7 +1489,8 @@ export const styles = css`
     height: 14px;
   }
   .item.done .lnk {
-    opacity: 0.6;
+    color: var(--rv-muted);
+    background: var(--rv-surface-2);
   }
   mark {
     background: var(--rv-accent-soft);
@@ -1549,7 +1552,7 @@ export const styles = css`
     padding: 6px 16px 4px;
     font-family: var(--rv-display);
     font-weight: 700;
-    font-size: 28px;
+    font-size: 22px; /* a do carimbo do Agora (.stamp) */
     letter-spacing: 2px;
     margin-bottom: 16px;
     animation: rv-stamp2 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) both;
@@ -1841,6 +1844,14 @@ export const styles = css`
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  /* 2.175.0 (RE-T19): em 320 px, com três escolhas, o «Cômodo» perdia a última letra (o semcorte.js aceita 1 px) */
+  @media (max-width: 360px) {
+    .seg.agrupar-seg button {
+      gap: 4px;
+      padding-left: 3px;
+      padding-right: 3px;
+    }
+  }
   .panel.search-list > .grp-h {
     display: flex;
     align-items: center;
@@ -1965,13 +1976,13 @@ export const styles = css`
     justify-content: center;
     gap: 7px;
     min-width: 0;
-    min-height: 44px;
-    padding: 8px 12px;
-    border-radius: 14px;
+    min-height: 50px;
+    padding: 6px 12px;
+    border-radius: 12px;
     border: 1.5px solid var(--rv-line-strong);
     background: var(--rv-surface-2);
     color: var(--rv-text);
-    font-size: 15px;
+    font-size: 14px;
     text-align: center;
   }
   .due-who .dw .i {
@@ -2000,7 +2011,7 @@ export const styles = css`
     color: var(--rv-accent-ink);
   }
   .due-who .dw.off b {
-    opacity: 0.75;
+    color: var(--rv-muted);
   }
   /* 2.169.0: a pessoa com a cor da CronologIA: o ícone na cor; marcada, o fundo tingido e a borda */
   .due-who .dw.cor .i {
@@ -2031,8 +2042,8 @@ export const styles = css`
     text-overflow: ellipsis;
   }
   .pick .i {
-    width: 16px;
-    height: 16px;
+    width: 17px;
+    height: 17px;
   }
   .pick.on {
     background: var(--rv-accent);
@@ -2062,6 +2073,10 @@ export const styles = css`
   }
   /* the choices of a form (Prazo, Repetir, Lista): buttons of the same width, like the EconomIA */
   /* Cômodo locked by the equipment: the rooms of the items stay marked, the others fade */
+  .pick:disabled {
+    cursor: default;
+    opacity: 0.5; /* como o .btn:disabled */
+  }
   .chip-row.locked .pick:disabled {
     cursor: default;
     opacity: 0.4;
@@ -2073,6 +2088,20 @@ export const styles = css`
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5em), 1fr));
     gap: 8px;
+  }
+  /* 2.80.0: Pontos para quem concluir: os botões na mesma grade, três por linha no celular */
+  .chip-row.grid.pts-row {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.6em), 1fr));
+  }
+  /* 2.175.0 (RE-T21; o dono: "botões devem ocupar a largura inteira da tela"): as colunas saem da largura do campo, e nenhuma
+     linha termina com vão (o emColunas, no util.js). Sem as @container, ficam as regras de cima */
+  .field:has(> .chip-row.grid) {
+    container: escolhas / inline-size;
+  }
+  ${unsafeCSS(ESCOLHAS_CSS)}
+  /* no computador, a fileira que o semcorte.js pôs numa linha só */
+  .chip-row.grid.sc-linha > .pick {
+    grid-column: auto !important;
   }
   .chip-row.grid .pick {
     justify-content: center;
@@ -2515,12 +2544,17 @@ export const styles = css`
     align-items: center;
     justify-content: center;
     gap: 8px;
-    min-height: 48px;
+    min-height: 50px;
     border-radius: 15px;
     font-weight: 500;
     font-size: 15px;
     padding: 0 18px;
     transition: transform 0.12s;
+  }
+  .btn > .i {
+    width: 18px; /* 2.175.0 (RE-T27): eram 22 px, o ícone solto */
+    height: 18px;
+    flex: none;
   }
   .btn:active {
     transform: scale(0.97);
@@ -2647,68 +2681,16 @@ export const styles = css`
   }
 
   /* ---------- import ---------- */
-  .imp-btn {
-    width: 42px;
-    height: 42px;
-    border-radius: 13px;
-    display: grid;
-    place-items: center;
-    flex: none;
-    color: var(--rv-accent-ink);
-    background: var(--rv-accent-soft);
+  /* 2.175.0 (RE-T28; o PADROES.md, «O ícone ao lado do texto»): Colar mensagem, Escolher fotos ou PDF e Digitalizar com IA são
+     as escolhas de sempre (.chip-row.grid). Sem câmera (o http), o Digitalizar diz por quê embaixo do nome */
+  .pick.no-cam {
+    border-style: dashed;
   }
-  .imp-btn .i {
-    width: 20px;
-    height: 20px;
-  }
-  /* Colar mensagem / Escolher fotos / Digitalizar com IA: dashed tiles like the InventarIA */
-  .imp-field {
-    margin-bottom: 12px;
-  }
-  .imp-tiles {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    place-items: stretch; /* todos com a altura do maior, também em 320 px */
-    gap: 10px;
-  }
-  /* Digitalizar without camera (http): says so on the tile */
-  .imp-tile.no-cam {
-    border-style: dotted;
-    color: var(--rv-muted);
-  }
-  .imp-tile.no-cam small {
+  .pick.no-cam small {
+    display: block;
     font-size: 12px;
-    font-weight: 600;
-    color: var(--rv-late, var(--rv-muted));
-  }
-  .imp-tile {
-    aspect-ratio: 1;
-    border-radius: 12px;
-    border: 1.5px dashed var(--rv-line-strong);
-    background: transparent;
-    color: var(--rv-text);
-    display: grid;
-    place-items: center;
-    align-content: center;
-    gap: 8px;
-    padding: 8px;
-    font-size: 14px;
     font-weight: 500;
-    line-height: 1.3;
-    text-align: center;
-    text-wrap: balance;
-  }
-  .imp-tile .i {
-    width: 22px;
-    height: 22px;
-    color: var(--rv-text-2);
-  }
-  .imp-tile:focus-visible {
-    border-color: var(--rv-text-2);
-    background: var(--rv-surface-2);
-  }
-  .imp-tile[disabled] {
-    opacity: 0.45;
+    color: var(--rv-late-ink);
   }
   /* 2.165.9 (PADROES.md: Faixa de alerta e alerta retrátil) */
   .ai-box {
@@ -2781,88 +2763,14 @@ export const styles = css`
     line-height: 1.5;
     color: var(--rv-muted);
   }
-  .panel.paused .row:not(.switch-row) {
-    opacity: 0.55;
-  }
-  .imp-strip {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 8px;
-    margin: -4px 0 18px;
-  }
-  .imp-strip button {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 6px;
-    padding: 11px 6px;
-    border-radius: 14px;
-    background: var(--rv-surface-2);
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--rv-text-2);
-  }
-  .imp-strip span {
-    text-wrap: balance;
-    text-align: center;
-    line-height: 1.3;
-  }
-  .imp-strip .i {
-    width: 21px;
-    height: 21px;
-    color: var(--rv-accent-ink);
-  }
-  .imp-options {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    margin-bottom: 14px;
-  }
-  .imp-opt {
-    display: flex;
-    align-items: center;
-    gap: 13px;
-    padding: 13px 14px;
-    border-radius: 16px;
-    border: 1.5px solid var(--rv-line-strong);
-    text-align: left;
-  }
-  .imp-opt:disabled {
-    opacity: 0.45;
-  }
-  .imp-opt > .i {
-    color: var(--rv-faint);
-    width: 18px;
-    height: 18px;
-  }
-  .imp-ic {
-    width: 42px;
-    height: 42px;
-    border-radius: 13px;
-    display: grid;
-    place-items: center;
-    background: var(--rv-accent-soft);
-    color: var(--rv-accent-ink);
-    flex: none;
-  }
-  .imp-ic .i {
-    width: 21px;
-    height: 21px;
-  }
-  .imp-tx {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-  .imp-tx b {
-    font-size: 16px;
-    font-weight: 600;
-  }
-  .imp-tx small {
-    font-size: 13px;
+  /* 2.175.0 (RE-T25): parado, o texto no cinza do app (legível) e só o ícone apagado */
+  .panel.paused .row:not(.switch-row) :is(.label, .hint),
+  .sub-box.paused .row :is(.label, .hint) {
     color: var(--rv-muted);
+  }
+  .panel.paused .row:not(.switch-row) .tile,
+  .sub-box.paused .row .tile {
+    opacity: 0.55;
   }
   .imp-error {
     display: flex;
@@ -2871,7 +2779,7 @@ export const styles = css`
     padding: 11px 13px;
     border-radius: 13px;
     background: var(--rv-late-soft);
-    color: var(--rv-late);
+    color: var(--rv-late-ink);
     font-size: 13px;
     line-height: 1.45;
     margin-bottom: 14px;
@@ -2982,7 +2890,7 @@ export const styles = css`
     field-sizing: content;
   }
   .imp-row.off .imp-text {
-    color: var(--rv-faint);
+    color: var(--rv-muted);
     text-decoration: line-through;
   }
   /* the list of each item: a chip under the text, a native picker over it */
@@ -3091,11 +2999,11 @@ export const styles = css`
     max-width: 100%;
     order: 0;
   }
-  .imp-dest.imp-room.none {
-    opacity: 0.75;
-  }
+  .imp-dest.imp-room.none,
   .imp-row.off .imp-dest {
-    opacity: 0.5;
+    --c: var(--rv-muted);
+    --cs: var(--rv-surface-2);
+    --ci: var(--rv-muted);
   }
   .icon-btn.mini {
     width: 36px;
@@ -3642,6 +3550,7 @@ export const styles = css`
     .ai-actions:not(.start-acts) .btn {
       flex: none;
       width: 280px;
+      max-width: 100%; /* 2.175.0: com 1000 px, o cartão de meia largura é mais estreito, e o botão saía do quadro */
     }
   }
   .steps-box {
@@ -3746,10 +3655,6 @@ export const styles = css`
       grid-template-columns: repeat(4, minmax(0, 1fr));
     }
   }
-  /* 2.80.0: Pontos para quem concluir: os botões na mesma grade, três por linha no celular */
-  .chip-row.grid.pts-row {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.6em), 1fr));
-  }
   /* 2.119.0: Repetir: o jeito (Não, Depois de concluir, Dias da semana, Dia do mês) e, embaixo, o que vale dele; os dias da
      semana em bolinhas D S T Q Q S S, como na CronologIA */
   .chip-row.grid.rep-modos {
@@ -3806,28 +3711,6 @@ export const styles = css`
     font-size: 14px;
     font-weight: 500;
     color: var(--rv-text-2);
-  }
-  /* 2.83.0: Novo item › Fotos e mensagens: duas linhas no mesmo bloco, cada uma com o nome do que faz */
-  /* 2.167.0 (a skill padroes-tela, «Proibido» 1): os dois títulos de dentro do Fotos e mensagens com a medida do título de
-     campo (o ícone de 18 px e 500 14px na cor secundária), sem maiúsculas */
-  .imp-sub {
-    font-size: 14px;
-    font-weight: 500;
-    color: var(--rv-text-2);
-    margin: 2px 0 8px;
-  }
-  .imp-tiles + .imp-sub {
-    margin-top: 14px;
-  }
-  .imp-tiles.photo-tiles {
-    grid-template-columns: repeat(2, 1fr);
-  }
-  .imp-tiles.photo-tiles .imp-tile {
-    aspect-ratio: auto;
-    min-height: 56px;
-    grid-auto-flow: column;
-    justify-content: center;
-    gap: 8px;
   }
   /* 2.81.0: as fotos de uma tarefa: Tirar foto e Escolher fotos lado a lado, as fotos em quadrados embaixo */
   .photo-grid {
@@ -4073,6 +3956,7 @@ export const styles = css`
     #dados .sec-actions .btn {
       flex: none;
       width: 280px;
+      max-width: 100%;
     }
     #dados .sec-actions:not(.two) {
       display: flex;
@@ -4525,11 +4409,6 @@ export const styles = css`
     .sheet.larga {
       max-width: min(1280px, calc(100vw - var(--rv-side-w) - 48px));
     }
-    /* a wide sheet: the import tiles stop being squares */
-    .imp-tile {
-      aspect-ratio: auto;
-      min-height: 96px;
-    }
     .toast,
     .toast.has-sheet {
       left: calc(50% + var(--rv-side-w) / 2);
@@ -4783,10 +4662,10 @@ export const styles = css`
       flex: 1;
       min-width: 0;
       font-family: var(--rv-display);
-      font-size: 25px;
+      font-size: 20px;
       font-weight: 600;
-      line-height: 1.1;
-      letter-spacing: 0.005em;
+      line-height: 1.2;
+      letter-spacing: 0;
       text-transform: none;
       color: var(--rv-text);
     }
@@ -4912,7 +4791,7 @@ export const styles = css`
     }
     .fact-row .fv {
       font-family: var(--rv-display);
-      font-size: 18px;
+      font-size: 19px;
       font-weight: 600;
       text-align: right;
     }
@@ -5139,6 +5018,7 @@ export const styles = css`
     min-height: 50px;
   }
   .select,
+  .field textarea,
   .field input[type="text"],
   .field input.num,
   .search-box {
@@ -5179,7 +5059,7 @@ export const styles = css`
 
   /* 2.65.0 (padrão da família): toda linha com título tem o ícone antes dele; entre as opções de uma seção não há linha
      (o ícone marca onde cada uma começa); as listas de dados (com o quadradinho do ícone) continuam com a linha */
-  .label:has(> .lbl-ic), .flabel:has(> .lbl-ic), .imp-sub:has(> .lbl-ic) {
+  .label:has(> .lbl-ic), .flabel:has(> .lbl-ic) {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -5278,8 +5158,8 @@ export const styles = css`
     gap: 6px;
   }
   .text-btn > .i {
-    width: 16px;
-    height: 16px;
+    width: 18px;
+    height: 18px;
     flex: none;
   }
   .text-btn.inline:has(> .i) {
@@ -5330,9 +5210,6 @@ export const styles = css`
   }
   .sub-box.rep-list > .panel-lead {
     margin: 0 0 10px;
-  }
-  .sub-box.paused .row {
-    opacity: 0.55;
   }
   .sub-box.rep-list .row {
     gap: 12px;

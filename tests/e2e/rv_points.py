@@ -65,7 +65,7 @@ async def main():
         check(tabs == ["Integrações", "Dados", "Aparência", "Opções"], f"Integrações tab in place of IA, in Configurações ({tabs})")
         await A.get_by_role("tab", name="Integrações", exact=True).click(); await A.wait_for_timeout(600)
         rp = await A.locator("#recompensas").inner_text()
-        check("Usar recompensas" in rp and "Conectado" not in rp and "Cada tarefa pode valer pontos para quem concluir." in rp, "Recompensas starts off: only the switch (ResolvIA 2.13.0)")
+        check("Usar recompensas" in rp and "Conectado" not in rp and "Cada item pode valer pontos para quem concluir." in rp, "Recompensas starts off: only the switch (ResolvIA 2.13.0)")
         check(await A.locator("#leitura-ia").count() == 1, "IA in the same tab")
         sw = A.locator("#recompensas .switch input")
         check(not await sw.is_checked(), "points start off")
@@ -92,9 +92,12 @@ async def main():
         await A.locator(".list-card", has_text="Casa").click(); await A.wait_for_timeout(500)
         await A.locator(".items .item .it-body", has_text="Passar pano").click(); await A.wait_for_timeout(400)
         check(await A.locator(".sheet .flabel", has_text="Pontos para quem concluir").count() == 1, "points field in the item sheet")
-        # 2.80.0: the buttons lined up: the same width and height, in rows
+        # 2.80.0: the buttons lined up: the same width and height, in rows; 2.175.0 (RE-T21): Outro, alone in the last one, takes it
+        # whole (it ended with a gap)
         pk = await A.locator(".sheet .pts-row .pick").evaluate_all("(bs) => bs.map((b) => { const r = b.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), Math.round(r.left), b.scrollWidth > b.clientWidth + 1]; })")
-        check(len(pk) == 7 and max(x[0] for x in pk) - min(x[0] for x in pk) <= 1 and len({x[1] for x in pk}) == 1 and len({x[2] for x in pk}) <= 4 and not any(x[3] for x in pk), f"the point buttons: same size, lined up, nothing cut ({pk})")
+        seis, outro = pk[:6], pk[-1]
+        check(len(pk) == 7 and max(x[0] for x in seis) - min(x[0] for x in seis) <= 1 and len({x[1] for x in pk}) == 1 and len({x[2] for x in seis}) == 3 and not any(x[3] for x in pk), f"the point buttons: same size, lined up, nothing cut ({pk})")
+        check(outro[2] == seis[0][2] and abs(outro[2] + outro[0] - max(x[2] + x[0] for x in seis)) <= 1, f"and the last one, alone, takes its whole line ({outro})")
         await A.locator(".sheet .pick", has_text="+10").click(); await A.wait_for_timeout(150)
         await A.locator(".sheet .pts-row").scroll_into_view_if_needed()
         await A.screenshot(path=f"{SP}/shots/rvp-sheet.png")
@@ -113,7 +116,7 @@ async def main():
         await row.locator(".check").click()
         await wait_for(lambda: any(e["data"].get("acao") == "somar" and e["data"].get("quem") == "Davi" and e["data"].get("pontos") == 10 and e["data"]["chave"].startswith("resolvia|todo.casa|") and e["data"]["chave"].endswith(today) for e in events()), "completing sends +10 for Davi to the CronologIA")
         toast = await A.locator(".toast").inner_text()
-        check("Resolvido por Davi · +10" in toast and "Foi Aurora" in toast, f"toast ({toast.strip()})")
+        check("Concluído por Davi · +10" in toast and "Foi Aurora" in toast, f"toast ({toast.strip()})")
         await A.screenshot(path=f"{SP}/shots/rvp-toast.png")
         await A.locator(".toast button", has_text="Foi Aurora").click()
         await wait_for(lambda: any(e["data"].get("acao") == "trocar" and e["data"].get("quem") == "Aurora" for e in events()), "Foi Aurora moves the points")

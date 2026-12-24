@@ -133,7 +133,7 @@ async def main():
         row = a.locator(".items .item:not(.done)", has_text="Passar pano")
         await row.locator(".check").click(); await pg.wait_for_timeout(500)
         toast = await a.locator(".toast").inner_text()
-        check("Resolvido: Passar pano" in toast and "Desfazer" in toast, f"the toast says it, with Desfazer ({toast!r})")
+        check("Concluído: Passar pano" in toast and "Desfazer" in toast, f"the toast says it, with Desfazer ({toast!r})")
         await a.locator(".toast button", has_text="Desfazer").click(); await pg.wait_for_timeout(900)
         check(await a.locator(".items .item:not(.done)", has_text="Passar pano").count() == 1, "Desfazer brings it back")
 

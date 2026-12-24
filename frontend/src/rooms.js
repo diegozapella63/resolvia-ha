@@ -364,7 +364,7 @@ export const RoomsMixin = (Base) =>
       const lido = (on || eon || bon) && r.encontrado && !this._roomsBusy; // the InventarIA was read: r.bens says if it has the area
       const bens =
         !lido || r.bens
-          ? sw("Usar bens", bon, "Uma tarefa pode ser de um bem, como a casa ou o carro.", (v) => this._toggleBens(v))
+          ? sw("Usar bens", bon, "Cada item pode ser de um bem, como a casa ou o carro.", (v) => this._toggleBens(v))
           : sw("Usar bens", false, "", () => {}, "O InventarIA não usa bens.", true);
       const nb = bon ? (r.itens || []).filter((i) => i.comodo === this._bensId()).length : 0;
       let state = nothing;
@@ -381,9 +381,9 @@ export const RoomsMixin = (Base) =>
       // "a IA sugere qual" only with Usar IA on (off, it suggests nothing)
       const ai = this._aiOn() ? ", e a IA sugere qual" : "";
       return html`<div class="panel" id="comodos">
-        ${this._secHead("house", "InventarIA", "Para ligar uma tarefa a um cômodo ou a um equipamento da casa.")}
-        ${sw("Usar cômodos", on, `Cada tarefa pode ter um cômodo${ai}.`, (v) => this._toggleRooms(v))}
-        ${sw("Usar equipamentos", eon, `Cada tarefa pode ser de um equipamento ou móvel${ai}.`, (v) => this._toggleEquips(v))}
+        ${this._secHead("house", "InventarIA", "Para ligar um item a um cômodo ou a um equipamento da casa.")}
+        ${sw("Usar cômodos", on, `Cada item pode ter um cômodo${ai}.`, (v) => this._toggleRooms(v))}
+        ${sw("Usar equipamentos", eon, `Cada item pode ser de um equipamento ou móvel${ai}.`, (v) => this._toggleEquips(v))}
         ${bens}
         ${state}
       </div>`;

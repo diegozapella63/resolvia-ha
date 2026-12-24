@@ -103,14 +103,14 @@ async def main():
         card = a.locator("#comodos")
         await card.scroll_into_view_if_needed()
         rows = [" ".join(t.split()) for t in await card.locator(".row.switch-row .grow").all_inner_texts()]
-        check(len(rows) == 3 and rows[2] == "Usar bens Uma tarefa pode ser de um bem, como a casa ou o carro.", f"Usar bens after Usar equipamentos ({rows})")
+        check(len(rows) == 3 and rows[2] == "Usar bens Cada item pode ser de um bem, como a casa ou o carro.", f"Usar bens after Usar equipamentos ({rows})")
         sw = card.locator("input[aria-label='Usar bens']")
         check(await sw.is_checked() and await sw.is_enabled() and await card.locator(".row.switch-row").nth(2).locator(".label svg").count() == 1, "on, with the icon")
         await card.screenshot(path=f"{SP}/shots/rvb-usar-bens.png")
         await card.locator(".row.switch-row").nth(2).locator(".switch").click(); await pg.wait_for_timeout(1800)
         check(stored()["prefs"]["app"].get("bens_on") is None and [c["id"] for c in presence()["comodos"]["lista"]] == ["cozinha", "sala"]
               and [e["id"] for e in presence()["equipamentos"]["lista"]] == ["coz-001", "sal-001"], f"off: kept, and the area and its items leave the file of the CronologIA ({presence()['comodos']['lista']})")
-        check(" ".join((await card.locator(".row.switch-row").nth(2).locator(".grow").inner_text()).split()) == "Usar bens Uma tarefa pode ser de um bem, como a casa ou o carro." and "Bens" not in await card.locator(".ai-state").inner_text(), "off: Desligado, and Bens out of the rooms read")
+        check(" ".join((await card.locator(".row.switch-row").nth(2).locator(".grow").inner_text()).split()) == "Usar bens Cada item pode ser de um bem, como a casa ou o carro." and "Bens" not in await card.locator(".ai-state").inner_text(), "off: Desligado, and Bens out of the rooms read")
         await a.evaluate("(el) => el._openAdd('todo.casa')"); await pg.wait_for_timeout(500)
         labels = [t.strip() for t in await sheet.locator(".flabel").all_inner_texts()]
         check(await sheet.locator(".chip-row.where").count() == 0 and "Cômodo" in labels and "Equipamento" in labels and await a.evaluate(PICKS) == ["Todos", "Cozinha", "Sala"], f"off: no Nenhum | Casa | Bens; the rooms and the equipment as before ({labels})")

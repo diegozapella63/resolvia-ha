@@ -103,7 +103,7 @@ describe("2.82.0: the photos of the tasks in the .zip", () => {
     const files = readZip(zip);
     assert.deepEqual(files.map((f) => f.name).slice(-2), [`fotos/${A}`, "LEIA-ME.txt"], "only the files of the app");
     assert.ok(files.find((f) => f.name === `fotos/${A}`).data.equals(JPG));
-    assert.match(files.at(-1).data.toString(), /a pasta fotos tem os anexos das tarefas \(as fotos e os PDFs\)/);
+    assert.match(files.at(-1).data.toString(), /a pasta fotos tem os anexos dos itens \(as fotos e os PDFs\)/);
     const raw = parseImport(zip, "resolvia.zip");
     assert.deepEqual(raw, snap, "the data as before");
     assert.deepEqual(raw.fotos_do_zip.map((f) => [f.name, f.data.equals(JPG)]), [[A, true]]);

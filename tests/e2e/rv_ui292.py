@@ -111,7 +111,7 @@ async def main():
         await pg.locator(".more-row", has_text="Configurações").click(); await pg.wait_for_timeout(300); await pg.get_by_role("tab", name="Opções", exact=True).click(); await pg.wait_for_timeout(300)
         await sw.click(); await pg.wait_for_timeout(500)
         sheet = await pg.locator(".sheet").inner_text()
-        check("Desligar a repetição?" in sheet and "1 tarefa se repete" in sheet and "apaga as repetições" in sheet, "turning off warns that the repetitions will be deleted")
+        check("Desligar a repetição?" in sheet and "1 item se repete" in sheet and "apaga as repetições" in sheet, "turning off warns that the repetitions will be deleted")
         check(await sw.is_checked(), "the switch stays on until confirmed")
         await pg.screenshot(path=f"{SP}/shots/rvu-confirm-off.png")
         await pg.locator(".sheet .btn", has_text="Cancelar").click(); await pg.wait_for_timeout(400)
@@ -128,18 +128,18 @@ async def main():
         await pg.locator(".tab", has_text="Mais").click(); await pg.wait_for_timeout(300)
         await pg.locator(".more-row", has_text="Configurações").click(); await pg.wait_for_timeout(300); await pg.get_by_role("tab", name="Opções", exact=True).click(); await pg.wait_for_timeout(300)
         await sw.check(); await pg.wait_for_timeout(500)
-        # Novo item: InventarIA-like tiles
+        # Novo item: Fotos e mensagens (2.175.0, RE-T28: the same buttons as the other choices; they were dashed tiles)
         await pg.locator(".tab.fab").click(); await pg.wait_for_timeout(500)
-        check(await pg.locator(".sheet .imp-tiles:not(.photo-tiles) .imp-tile").count() == 3 and await pg.locator(".sheet .ai-box").count() == 0, "Novo item: three dashed tiles (no AI box when the AI is ready)")
-        labels = [t.replace(" ", " ").strip() for t in await pg.locator(".sheet .imp-tiles:not(.photo-tiles) .imp-tile").all_inner_texts()]
-        check(labels == ["Colar mensagem", "Escolher fotos ou PDF", "Digitalizar com IA"], f"tiles ({labels})")
+        check(await pg.locator(".sheet .imp-acts .pick").count() == 3 and await pg.locator(".sheet .ai-box").count() == 0, "Novo item: three buttons (no AI box when the AI is ready)")
+        labels = [t.replace(" ", " ").strip() for t in await pg.locator(".sheet .imp-acts .pick").all_inner_texts()]
+        check(labels == ["Colar mensagem", "Escolher fotos ou PDF", "Digitalizar com IA"], f"the buttons ({labels})")
         await pg.screenshot(path=f"{SP}/shots/rvu-novo.png")
-        await pg.locator(".sheet .imp-tile", has_text="Colar mensagem").click(); await pg.wait_for_timeout(400)
+        await pg.locator(".sheet .imp-acts .pick", has_text="Colar mensagem").click(); await pg.wait_for_timeout(400)
         check("Colar mensagem" in await pg.locator(".sheet h3").inner_text(), "Colar mensagem opens the paste step")
         await pg.locator(".sheet .icon-btn.back").click(); await pg.wait_for_timeout(300)
         # 2.114.0: aberto do Novo item, o Colar mensagem é uma janela por cima dele, e a seta volta para o Novo item
         h3 = (await pg.locator(".sheet h3").last.inner_text()).strip()
-        check("Novo item" in h3 and await pg.locator(".sheet .imp-tiles:not(.photo-tiles) .imp-tile").count() == 3, f"the arrow goes back to Novo item, with the same tiles ({h3})")
+        check("Novo item" in h3 and await pg.locator(".sheet .imp-acts .pick").count() == 3, f"the arrow goes back to Novo item, with the same buttons ({h3})")
         await pg.screenshot(path=f"{SP}/shots/rvu-import.png")
         check(not errs, f"no page errors {errs}")
         await b.close()

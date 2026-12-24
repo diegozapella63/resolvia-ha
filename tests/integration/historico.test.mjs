@@ -69,11 +69,11 @@ describe("the history (2.159.0)", () => {
   it("the Relatório has the same charts", async () => {
     const res = await fetch(`${stack.appUrl}/relatorio?itens=0`);
     const page = await res.text();
-    assert.match(page, /Atrasadas ao longo do tempo/);
+    assert.match(page, /Atrasados ao longo do tempo/);
     assert.match(page, /<b>Beto<\/b>[\s\S]{0,120}background:#8F9BFF/, "2.175.0 (FA-X09): Beto in his color");
     assert.match(page, /<b>Ana<\/b>[\s\S]{0,120}background:#FF5A4F/, "Ana, who has none: the first free");
     assert.match(page, /Ainda juntando dados: o gráfico aparece com 1 semana de histórico\./);
-    assert.match(page, /Concluídas por pessoa/);
+    assert.match(page, /Concluídos por pessoa/);
     assert.match(page, /<b>Beto<\/b>/);
   });
 

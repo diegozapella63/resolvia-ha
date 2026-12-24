@@ -88,9 +88,9 @@ async def main():
 
         # complete it: the toast says when it comes back
         await row.locator(".check").click()
-        await pg.locator(".toast span", has_text="Resolvido:").wait_for(timeout=3000)
+        await pg.locator(".toast span", has_text="Concluído:").wait_for(timeout=3000)
         toast = await pg.locator(".toast span").inner_text()
-        check(toast == "Resolvido: Passar pano na casa · volta amanhã", f"toast ({toast})")
+        check(toast == "Concluído: Passar pano na casa · volta amanhã", f"toast ({toast})")
         await pg.wait_for_timeout(1200)
         # the toast (4.5 s, with Desfazer) sits over the Concluídos line: the click goes straight to it
         await pg.locator(".feitos > .grp-h").dispatch_event("click"); await pg.wait_for_timeout(300)

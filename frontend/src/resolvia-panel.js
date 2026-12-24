@@ -540,7 +540,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
       const lab = field.querySelector(":scope > .flabel");
       // 2.76.0: a Cor e o Ícone do Personalizar também
       // 2.78.0: as Notas também (o textarea marcado com data-fold); 2.93.0: e o Onde (Nenhum, Casa ou Bens: o .seg)
-      if (!lab || !field.querySelector(":scope > .chip-row, :scope > .imp-tiles, :scope > .eq-pick, :scope > .tag-swatches, :scope > .icon-grid, :scope > .opt-rows, :scope > .seg, :scope > textarea[data-fold]")) continue;
+      if (!lab || !field.querySelector(":scope > .chip-row, :scope > .eq-pick, :scope > .tag-swatches, :scope > .icon-grid, :scope > .opt-rows, :scope > .seg, :scope > textarea[data-fold]")) continue;
       const key = fieldKeyOf(field);
       if (!key) continue;
       const off = shut.has(key);
@@ -1599,8 +1599,8 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
           if (points || mirrored) this._takePoints(list, item);
         },
       };
-      if (points) this._givePoints(list, item, `Resolvido: ${clip(item.summary, 18)}`, undo);
-      else this._showToast(`Resolvido: ${clip(item.summary, rule ? 22 : 30)}${back}${mirrored ? " · volta com a próxima data" : ""}`, undo);
+      if (points) this._givePoints(list, item, `Concluído: ${clip(item.summary, 18)}`, undo);
+      else this._showToast(`Concluído: ${clip(item.summary, rule ? 22 : 30)}${back}${mirrored ? " · volta com a próxima data" : ""}`, undo);
     } else if (points || mirrored) this._takePoints(list, item);
   }
 
@@ -2854,12 +2854,12 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
 
   /** Listas (the tab): every list, with what is pending in each. */
   /** 2.115.0 (o dono: "no resolvia TER OPÇÃO DE AGRUPAR por de quem é, igual os outros apps"; o modelo é o dos Blocos do
-   *  MemorIA): Minhas listas › Agrupar por De quem é (com o De quem é ligado), Dispositivo (com o Agrupar por aparelho
+   *  MemorIA): Minhas listas › Agrupar por De quem é (com o De quem é ligado), De onde vem (com o De onde vem
    *  das Opções) e, por último, Nenhum. */
   _listasAgruparOps() {
     return [
       ...(this._ownersOn() ? [["quem", "De quem é", "user-round"]] : []),
-      ...(this._app("group_by_device", true) ? [["dispositivo", "Dispositivo", "layout-list"]] : []),
+      ...(this._app("group_by_device", true) ? [["dispositivo", "De onde vem", "layers"]] : []),
       ["nenhum", "Nenhum", "layout-grid"],
     ];
   }
@@ -2960,7 +2960,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
   /** What the list card says, in words (the red and the yellow tags are only a number): «Casa: 33 pendentes, 2 atrasados, 3 vencem hoje». */
   _listCardLabel(l, showGroup) {
     if (l.unavailable || !l.items) return `${l.name}: ${l.unavailable ? "indisponível" : "carregando"}`;
-    const parts = [showGroup && l.group ? l.group : "", l.pending ? plural(l.pending, "pendente", "pendentes") : "tudo resolvido", l.done ? `${l.done} ${l.done === 1 ? "feito" : "feitos"}` : ""];
+    const parts = [showGroup && l.group ? l.group : "", l.pending ? plural(l.pending, "pendente", "pendentes") : "nada pendente", l.done ? plural(l.done, "concluído", "concluídos") : ""];
     if (l.late) parts.push(`${l.late} ${l.late === 1 ? "atrasado" : "atrasados"}`);
     if (l.today) parts.push(`${l.today} ${l.today === 1 ? "vence" : "vencem"} hoje`);
     return `${l.name}: ${parts.filter(Boolean).join(", ")}`;
@@ -2975,7 +2975,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
     if (l.unavailable) textos.push("Indisponível");
     else if (!l.items) textos.push("Carregando…");
     else {
-      textos.push(l.pending ? "" : "Tudo resolvido", l.done ? `${l.done} ${l.done === 1 ? "feito" : "feitos"}` : "");
+      textos.push(l.pending ? "" : "Nada pendente", l.done ? plural(l.done, "concluído", "concluídos") : "");
       if (l.late) meta.push(html`<span class="tag late">${icon("circle-alert")}${plural(l.late, "atrasado", "atrasados")}</span>`);
       // 2.163.4 (o dono: «ele mostra o 2 ali de vencido, coloca também em amarelo o que vence hoje a quantidade»): o de hoje
       // também quando há atrasados, ao lado do vermelho
@@ -3047,7 +3047,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
         </div>
         ${/* 2.138.0 (o dono: "Gostei dessa linha abaixo do título principal lá em cima, só pode tirar aquele texto onde 4
              resolvidos, coloca esse divisor do título em todos os apps"): só a linha, que aqui é a barra do que já foi resolvido */ ""}
-        <div class="progress" role="img" style=${cor} aria-label=${total ? `${l.done} de ${total} resolvidos` : "Nenhum item"}>
+        <div class="progress" role="img" style=${cor} aria-label=${total ? `${l.done} de ${total} concluídos` : "Nenhum item"}>
           <span class="bar"><i style="width:${total ? Math.round((l.done / total) * 100) : 0}%"></i></span>
         </div>
         ${/* 2.108.1 (o dono: "procurar item deixar abaixo do 0 de 18 resolvidos"; "tirar o adicionar item lá de cima, já tem o
@@ -3297,7 +3297,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
         <button class="icon-btn" tabindex="-1" @click=${() => this._fechar()} aria-label="Fechar">${icon("x")}</button>
       </div>
       ${targets.length
-        ? html`<div class="chip-row grid">${targets.map((t) => html`<button class="pick list" style=${colorVars(t.color, this._dark)} @click=${() => this._moveSelected(t.id)}><span class="dot"></span><span>${t.name}</span></button>`)}</div>`
+        ? html`<div class="field"><div class="chip-row grid">${targets.map((t) => html`<button class="pick list" style=${colorVars(t.color, this._dark)} @click=${() => this._moveSelected(t.id)}><span class="dot"></span><span>${t.name}</span></button>`)}</div></div>`
         : html`<p class="page-sub">Nenhuma outra lista aceita itens novos.</p>`}
     `;
   }
@@ -3384,7 +3384,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
     const link = !!abre && splitLinks(item.summary || "").some((s) => s.url);
     return html`
       <div class="item ${done ? "done" : ""}" data-resultado data-key=${keyOf(item)} ?data-drag=${opts.draggable} style=${opts.showList ? colorVars(l.color, this._dark) : ""} @contextmenu=${opts.onHold ? (e) => (e.preventDefault(), opts.onHold()) : opts.selectable ? (e) => (e.preventDefault(), this._startSelect(l, item)) : null}>
-        <button class="check ${done ? "on" : ""}" role="checkbox" aria-checked=${done ? "true" : "false"} aria-label=${done ? "Marcar como pendente" : "Marcar como resolvido"} ?disabled=${!canUpdate} @click=${() => this._toggle(l, item)}>
+        <button class="check ${done ? "on" : ""}" role="checkbox" aria-checked=${done ? "true" : "false"} aria-label=${done ? "Marcar como pendente" : "Marcar como concluído"} ?disabled=${!canUpdate} @click=${() => this._toggle(l, item)}>
           ${icon("check")}
         </button>
         <div class="it-body" @click=${() => abre && abre()}>
@@ -3731,7 +3731,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
                 : nothing}`
           : needle
             ? this._buscaNada("", "", () => (this._query = ""))
-            : html`<div class="panel"><div class="empty"><div class="em-icon">${icon("circle-check")}</div><h3>Nada pendente</h3><p>Tudo resolvido nas listas.</p></div></div>`}
+            : html`<div class="panel"><div class="empty"><div class="em-icon">${icon("circle-check")}</div><h3>Nada pendente</h3><p>Tudo concluído nas listas.</p></div></div>`}
       </section>
     `;
   }
@@ -4166,7 +4166,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
               <div class="row switch-row">
                 <div class="grow">
                   <div class="label">${icon("repeat", "lbl-ic")}Repetir tarefas</div>
-                  <div class="hint" style="white-space:normal">Depois de feito, o item volta sozinho: alguns dias depois, em dias da semana ou num dia do mês.</div>
+                  <div class="hint" style="white-space:normal">Depois de concluído, o item volta sozinho: alguns dias depois, em dias da semana ou num dia do mês.</div>
                 </div>
                 <label class="switch"><input type="checkbox" switch role="switch" .checked=${on} @change=${(e) => this._toggleRepeat(e)} aria-label="Repetir tarefas" /><span class="track"></span></label>
               </div>
@@ -4209,7 +4209,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
     const n = this._rules.length;
     this._openSheet("confirm", {
       title: turnOff ? "Desligar a repetição?" : "Apagar as repetições?",
-      text: `${plural(n, "tarefa se repete", "tarefas se repetem")}. ${turnOff ? "Ao desligar, o app apaga as repetições" : "O app apaga as repetições"}. Os itens continuam nas listas, mas não voltam mais sozinhos depois de concluídos.`,
+      text: `${plural(n, "item se repete", "itens se repetem")}. ${turnOff ? "Ao desligar, o app apaga as repetições" : "O app apaga as repetições"}. Os itens continuam nas listas, mas não voltam mais sozinhos depois de concluídos.`,
       label: turnOff ? `Apagar e desligar` : `Apagar ${plural(n, "repetição", "repetições")}`,
       run: async () => {
         this._closeSheet();
@@ -4241,11 +4241,11 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
         <div class="panel">
           ${this._secHead("layout-list", "Exibição")}
           <div class="row">
-            <div class="grow"><div class="label">${icon("layers", "lbl-ic")}Agrupar por aparelho</div><div class="hint">As listas de cada aparelho juntas, como as da Alexa.</div></div>
-            ${sw(this._app("group_by_device", true), "Agrupar por aparelho", (e) => this._saveAppPrefs({ group_by_device: e.target.checked }))}
+            <div class="grow"><div class="label">${icon("layers", "lbl-ic")}De onde vem</div><div class="hint" style="white-space:normal">Junta as listas que vêm do mesmo lugar, como as da Alexa.</div></div>
+            ${sw(this._app("group_by_device", true), "De onde vem", (e) => this._saveAppPrefs({ group_by_device: e.target.checked }))}
           </div>
           <div class="row">
-            <div class="grow"><div class="label">${icon("list-checks", "lbl-ic")}Mostrar os concluídos</div><div class="hint">Os itens feitos ficam à vista no fim da lista.</div></div>
+            <div class="grow"><div class="label">${icon("list-checks", "lbl-ic")}Mostrar os concluídos</div><div class="hint">Ficam à vista no fim da lista.</div></div>
             ${sw(this._app("show_done", false), "Mostrar os concluídos", (e) => this._saveAppPrefs({ show_done: e.target.checked }))}
           </div>
           <div class="row">
@@ -4428,9 +4428,9 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
       ${on
         ? html`<div class="sub-op"><div class="sub-box sensor-list">
             ${[
-              ["sensor.resolvia_atrasados", "tarefas atrasadas"],
+              ["sensor.resolvia_atrasados", "itens atrasados"],
               ["sensor.resolvia_vence_hoje", "o que vence hoje"],
-              ["sensor.resolvia_paradas", "tarefas paradas há mais de 30 dias"],
+              ["sensor.resolvia_paradas", "itens parados há mais de 30 dias"],
               ["binary_sensor.resolvia_compras", "ligado com algo para comprar"],
               ...(this._aiOn() ? [["sensor.resolvia_ia_hoje", "pedidos à IA hoje"]] : []),
             ].map(([id, what]) => html`<div class="sensor-row"><code>${id}</code><span>${what}</span></div>`)}
@@ -4514,8 +4514,8 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
     // 2.128.0: a Nova lista sem quem administra o Home Assistant
     const lista = this._janela.tipo === "lista";
     const editar = !!this._janela.editar; // 2.140.0: a tarefa que não está mais aberta
-    const titulo = editar ? "Tarefa" : lista ? "Nova lista" : "Novo item";
-    const porque = editar ? "Essa tarefa não está mais aberta nessa lista." : lista ? "Só quem administra o Home Assistant cria listas." : "Nenhuma lista aceita itens novos.";
+    const titulo = editar ? "Editar item" : lista ? "Nova lista" : "Novo item";
+    const porque = editar ? "Esse item não está mais aberto nessa lista." : lista ? "Só quem administra o Home Assistant cria listas." : "Nenhuma lista aceita itens novos.";
     return html`<div class="janela-vazia">
       <div class="sheet-head"><h3 class="display">${icon(editar ? "pencil" : lista ? "list-plus" : "plus", "sh-ic")}${titulo}</h3></div>
       <p class="sheet-note with-icon">${icon("circle-alert")}<span>${porque}</span></p>
@@ -4711,18 +4711,16 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
       ${/* 2.173.0 (o dono, com o Novo item do InventarIA: "deixar o nome por primeiro ,fazer isso no resolvia também"): o Item é
         o primeiro campo da janela, e as fotos vêm logo abaixo dele, no Novo item e no Editar item */ ""}
       ${f.mode === "add" && this._canImport()
-        ? // 2.83.0: as fotos da tarefa ficam no mesmo bloco: ler com a IA numa linha, anexar na outra
-          this._renderImportTiles(
-            {
-              // 2.114.2 (o dono: "o PDF e o tirar foto não"): as fotos e a câmera abrem daqui; o Ler com IA só abre por cima
-              // com a foto escolhida (desistiu: fica o Novo item, sem a tela do meio)
-              text: () => this._openImport(f.target, "text", true),
-              photos: () => this._pickFiles("photos"),
-              scan: () => this._openCamera(),
-            },
-            { anexar: this._renderPhotosField(f, { inline: true }) },
-          )
-        : this._renderPhotosField(f)}
+        ? this._renderImportTiles({
+            // 2.114.2 (o dono: "o PDF e o tirar foto não"): as fotos e a câmera abrem daqui; o Ler com IA só abre por cima
+            // com a foto escolhida (desistiu: fica o Novo item, sem a tela do meio)
+            text: () => this._openImport(f.target, "text", true),
+            photos: () => this._pickFiles("photos"),
+            scan: () => this._openCamera(),
+          })
+        : nothing}
+      ${/* 2.175.0 (RE-T28): os Anexos são o mesmo campo no Novo item, com e sem a IA, e no Editar item */ ""}
+      ${this._renderPhotosField(f)}
       ${this._renderWhere(f)}
       ${/* 2.163.4 (o dono: "repetir coloca acima do prazo"): o Repetir antes do Prazo; o Horário, que só aparece com um prazo, logo depois do Prazo */ ""}
       ${this._rulesOk && this._repeatOn() && !f.mirrored && (has(feat, F.UPDATE) || has(feat, F.CREATE))
@@ -4830,23 +4828,20 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
   }
 
   /**
-   * Colar mensagem / Escolher fotos / Digitalizar com IA as dashed tiles (like the InventarIA),
-   * (without notes that only take room, 2.61.0: the gallery of the Home Assistant app sends one photo at a time).
+   * Fotos e mensagens: Colar mensagem, Escolher fotos ou PDF and Digitalizar com IA (what the app reads to make the items),
+   * without notes that only take room (2.61.0). 2.175.0 (RE-T28; o PADROES.md, «O ícone ao lado do texto»): one title, and the
+   * same buttons as the other choices (they were dashed tiles with the icon on top and a second title).
    */
-  _renderImportTiles(run, { label = true, anexar = null } = {}) {
-    const junto = anexar && anexar !== nothing;
+  _renderImportTiles(run, { label = true } = {}) {
     const ai = this._aiInfo();
-    const camOk = this._camOk();
-    const tile = (key, ic, text, off = false, note = "") => html`<button type="button" class="imp-tile ${note ? "no-cam" : ""}" ?disabled=${off} @click=${run[key]}>${icon(ic)}<span>${text}</span>${note ? html`<small>${note}</small>` : nothing}</button>`;
+    const bt = (key, ic, text, off = false, note = "") => html`<button type="button" class="pick ${note ? "no-cam" : ""}" ?disabled=${off} @click=${run[key]}>${icon(ic)}<span>${text}${note ? html`<small>${note}</small>` : nothing}</span></button>`;
     return html`<div class="field imp-field">
-        ${label ? html`<span class="flabel">${icon("sparkles", "lbl-ic")}${junto ? "Fotos e mensagens" : "Trazer de mensagem ou foto"}</span>` : nothing}
-        ${junto ? html`<div class="imp-sub">${icon("scan-text", "lbl-ic")}Ler com a IA</div>` : nothing}
-        <div class="imp-tiles">
-          ${tile("text", "clipboard-paste", "Colar mensagem")}
-          ${tile("photos", "images", "Escolher fotos ou PDF", !ai.images)}
-          ${tile("scan", "scan-text", "Digitalizar com\u00a0IA", !ai.images, camOk ? "" : "Precisa de endereço seguro")}
+        ${label ? html`<span class="flabel">${icon("sparkles", "lbl-ic")}Fotos e mensagens</span>` : nothing}
+        <div class="chip-row grid imp-acts">
+          ${bt("text", "clipboard-paste", "Colar mensagem")}
+          ${bt("photos", "images", "Escolher fotos ou PDF", !ai.images)}
+          ${bt("scan", "scan-text", "Digitalizar com\u00a0IA", !ai.images, this._camOk() ? "" : "Precisa de endereço seguro")}
         </div>
-        ${junto ? anexar : nothing}
       </div>
       ${ai.ready ? nothing : html`<div class="ai-box">${icon("scan-text")}<span>Cada linha ou vírgula vira um item.${label ? " Para ler fotos, configure a IA em Mais › Configurações › Integrações." : ""}</span></div>`}`;
   }

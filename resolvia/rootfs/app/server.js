@@ -1402,7 +1402,7 @@ class Session {
       case "resolvia/notebook/mandar": {
         if (!nbOn()) return this.error(id, "notebook_off", "O Gemini Notebook não está conectado no CorrerIA.");
         const file = String(msg.file || "");
-        if (!PHOTO_RE.test(file) || !store.photosInUse().has(file)) return this.error(id, "not_found", "Salve a tarefa com o anexo antes de mandar.");
+        if (!PHOTO_RE.test(file) || !store.photosInUse().has(file)) return this.error(id, "not_found", "Salve o item com o anexo antes de mandar.");
         let data;
         try {
           data = fs.readFileSync(path.join(PHOTO_DIR, file));
@@ -1444,7 +1444,7 @@ class Session {
        * -> {points: 0} | {ask: true, points, participantes} | {key, who, points, participantes}
        */
       case "resolvia/points/done":
-        if (!isTodo(msg.entity_id) || typeof msg.uid !== "string" || !msg.uid) return this.error(id, "invalid_format", "Tarefa inválida");
+        if (!isTodo(msg.entity_id) || typeof msg.uid !== "string" || !msg.uid) return this.error(id, "invalid_format", "Item inválido");
         return this.result(id, await pointsDone({ ...msg, userId: this.user.id }));
 
       case "resolvia/points/reassign": {

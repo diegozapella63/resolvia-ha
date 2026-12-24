@@ -1067,7 +1067,7 @@ export class Ferramentas {
         continue;
       }
       for (const i of pending) {
-        const d = i.due ? dueText(i.due, now.getTime()) : null;
+        const d = i.due ? dueText(i.due, now.getTime(), true) : null;
         if (!d || !(d.late || d.days === 0)) continue;
         const quando = d.text.charAt(0).toLowerCase() + d.text.slice(1);
         itens.push({ o: d.late ? 0 : 1, at: Date.parse(i.due.length > 10 ? i.due : `${i.due}T00:00:00`), l: { texto: line(i.summary, 90), detalhe: `${quando} · ${line(l.name, 40)}`, tom: d.late ? "atrasado" : "hoje", tipo: "tarefa" } });

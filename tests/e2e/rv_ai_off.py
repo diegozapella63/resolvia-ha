@@ -66,7 +66,7 @@ async def main():
         await pg.screenshot(path=f"{SP}/shots/rva-off.png")
         check(extract() == (409, "ai_off"), "off: the server refuses to read with AI")
         await pg.locator(".tab.fab").click(); await pg.wait_for_timeout(500)
-        check(await pg.locator(".sheet .imp-tile").count() == 0 and await pg.locator(".sheet .ai-box").count() == 0, "off: Novo item without the import tiles")
+        check(await pg.locator(".sheet .imp-field").count() == 0 and await pg.locator(".sheet .ai-box").count() == 0 and await pg.locator(".sheet .photos-field .pick").count() == 2, "off: Novo item without the Fotos e mensagens; the Anexos stay")
         await pg.locator(".sheet .icon-btn[aria-label='Fechar']").click(); await pg.wait_for_timeout(300)
         for _ in range(3):
             if await pg.locator(".list-card", has_text="Casa").count(): break

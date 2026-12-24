@@ -65,7 +65,7 @@ describe("anexos: Apagar, confirmed", () => {
     const p = painel({ "resolvia/photos/set": (m) => ({ photos: { [m.entity_id]: { "pagar a luz": m.photos } }, info: {}, notebook: { conectado: false, anexos: {} } }) });
     click(row(p, P), "Apagar o anexo 1");
     assert.equal(p._form.anexoApagar, P);
-    assert.match(text(row(p, P)), /Apagar conta-de-luz\.pdf\? O anexo sai da tarefa agora\. Cancelar Apagar$/);
+    assert.match(text(row(p, P)), /Apagar conta-de-luz\.pdf\? O anexo sai do item agora\. Cancelar Apagar$/);
     click(row(p, P), "Cancelar");
     assert.equal(p._form.anexoApagar, null);
     p._form.anexoApagar = P;

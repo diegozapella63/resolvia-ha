@@ -876,7 +876,7 @@ describe("ferramentas: 2.100.0, relatorio (os números do Relatório)", () => {
     const casa = r.por_lista.find((l) => l.lista === "Casa");
     assert.ok(casa.pendentes >= 5 && casa.atrasadas >= 1);
     assert.ok(r.atrasadas >= 1 && r.para_hoje >= 1 && r.sem_prazo >= 1);
-    assert.ok(r.por_prazo.some((p) => p.nome === "Atrasadas"));
+    assert.ok(r.por_prazo.some((p) => p.nome === "Atrasados"));
     assert.deepEqual(r.por_comodo[0], { nome: "Cozinha", pendentes: 1 });
     const uma = await s.read("relatorio", { lista: "Casa" });
     assert.deepEqual(uma.por_lista.map((l) => l.lista), ["Casa"]);

@@ -93,11 +93,11 @@ async def main():
             check(d.suggested_filename.startswith("pendencias-") and d.suggested_filename.endswith(".pdf") and head.startswith(b"%PDF-"), f"{scheme}: the PDF downloads ({d.suggested_filename}, {head})")
             # 2.47: the charts of Mais › Gráficos and, at the end, the mark of CorrerIA Code (as in Mais › Sobre)
             titles = [t.strip() for t in await pg.locator("rel-corpo .graficos .g h3").all_inner_texts()]
-            check(titles == ["Atrasadas ao longo do tempo", "Criadas × concluídas por semana", "Idade das pendências", "Por lista", "Por prazo", "Concluídas por pessoa", "Quem faz"][:len(titles)] and len(titles) >= 6, f"{scheme}: the trend first, then by list and by deadline, as in Gráficos ({titles})")
+            check(titles == ["Atrasados ao longo do tempo", "Criados × concluídos por semana", "Idade dos itens pendentes", "Por lista", "Por prazo", "Concluídos por pessoa", "Quem faz"][:len(titles)] and len(titles) >= 6, f"{scheme}: the trend first, then by list and by deadline, as in Gráficos ({titles})")
             sinal = pg.locator("rel-corpo .graficos .sinal").first
             check((await sinal.inner_text()).strip() == "Diminuindo: 1 hoje, 2 há 7 dias" and "bom" in await sinal.get_attribute("class"), f"{scheme}: the late ones going down, in green ({await sinal.inner_text()!r})")
             check(await pg.locator("rel-corpo .graficos .linha polyline").count() == 1 and await pg.locator("rel-corpo .graficos .cols .col").count() >= 5, f"{scheme}: the line and the columns")
-            quem = [t.strip() for t in await pg.locator("rel-corpo .graficos .g", has_text="Concluídas por pessoa").locator(".nm b").all_inner_texts()]
+            quem = [t.strip() for t in await pg.locator("rel-corpo .graficos .g", has_text="Concluídos por pessoa").locator(".nm b").all_inner_texts()]
             check(quem == ["Ana", "Beto", "Carla"], f"{scheme}: who did them ({quem})")
             await pg.locator("rel-corpo .graficos .g").first.screenshot(path=f"{SP}/shots/rvrp-atrasadas-{scheme}.png")
             lista = pg.locator("rel-corpo .graficos .g", has_text="Por lista")
@@ -108,7 +108,7 @@ async def main():
             # 2.162.0: Por prazo with its signal, as in Gráficos
             ps = pg.locator("rel-corpo .graficos .g", has_text="Por prazo").locator(".sinal")
             pst = (await ps.inner_text()).strip() if await ps.count() else ""
-            check(pst.endswith("das que têm prazo") and "ruim" in (await ps.get_attribute("class") or ""), f"{scheme}: Por prazo says the late ones, in red ({pst!r})")
+            check(pst.endswith("dos que têm prazo") and "ruim" in (await ps.get_attribute("class") or ""), f"{scheme}: Por prazo says the late ones, in red ({pst!r})")
             box = await pg.locator("rel-corpo .graficos").bounding_box()
             check(box["width"] <= 360, f"{scheme}: the charts one under the other on the phone ({box['width']:.0f} px)")
             marca = pg.locator("rel-corpo footer.marca")

@@ -264,7 +264,7 @@ async def main():
 
         # ---- complete, Desfazer, uncheck
         await row("Comprar pilhas AAA").locator(".check").click(); await pg.wait_for_timeout(250)
-        check(await pg.locator(".toast span").inner_text() == "Resolvido: Comprar pilhas AAA" and await pg.locator(".toast button").inner_text() == "Desfazer", "toast with Desfazer")
+        check(await pg.locator(".toast span").inner_text() == "Concluído: Comprar pilhas AAA" and await pg.locator(".toast button").inner_text() == "Desfazer", "toast with Desfazer")
         check(await wait_until(lambda: status_is("Comprar pilhas AAA", "completed")), "completed in Home Assistant")
         await pg.screenshot(path=f"{SP}/shots/rvit-toast.png")
         await pg.locator(".toast button", has_text="Desfazer").click()

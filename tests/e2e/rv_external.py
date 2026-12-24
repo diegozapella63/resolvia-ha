@@ -107,7 +107,7 @@ async def main():
             return before, after, heads
         before, after, heads = await ext_switch()
         check(heads[:3] == ["Prazos", "Exibição", "Quem faz"], f"Opções: Quem faz after Exibição ({heads})")
-        check(before == after == "Quem faz em cada tarefa: vocês ou alguém de fora.", f"Serviços externos: the same sentence on and off ({before} / {after})")
+        check(before == after == "Quem faz cada item: vocês ou alguém de fora.", f"Serviços externos: the same sentence on and off ({before} / {after})")
         await wait_for(lambda: stored()["prefs"]["app"].get("ext_off") is True, "off: saved")
         await a.evaluate("(el) => el._go('/lista/todo.casa')"); await pg.wait_for_timeout(700)
         portao = lambda: a.locator(".page .item", has_text="Consertar o portão").first
@@ -127,7 +127,7 @@ async def main():
         await a.evaluate("(el) => el._go('/graficos')"); await pg.wait_for_timeout(500)
         check(await a.locator("#g-quem").count() == 0 and await a.locator("#g-listas").count() == 1, "off: no Quem faz in Gráficos")
         before, after, heads = await ext_switch()
-        check(after == "Quem faz em cada tarefa: vocês ou alguém de fora.", "back on")
+        check(after == "Quem faz cada item: vocês ou alguém de fora.", "back on")
         await wait_for(lambda: "ext_off" not in stored()["prefs"]["app"], "on: saved")
         await a.evaluate("(el) => el._go('/lista/todo.casa')"); await pg.wait_for_timeout(700)
         tag = a.locator(".page .item", has_text="Consertar o portão da frente").first.locator(".tag.ext")

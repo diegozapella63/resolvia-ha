@@ -56,7 +56,7 @@ async def main():
         # and works: complete an item, the list counts it
         await a.locator(".list-card", has_text="Casa").first.click(); await pg.wait_for_timeout(500)
         await a.locator(".items .item:not(.done)", has_text="Passar pano").locator(".check").click(); await pg.wait_for_timeout(900)
-        check("Resolvido: Passar pano" in await a.locator(".toast").inner_text(), "an action after reconnecting works")
+        check("Concluído: Passar pano" in await a.locator(".toast").inner_text(), "an action after reconnecting works")
         st = await pg.evaluate("""() => new Promise(r => { const ws = new WebSocket(location.origin.replace('http','ws') + '/ws'); ws.onopen = () => ws.send(JSON.stringify({id: 1, type: 'resolvia/bootstrap'})); ws.onmessage = e => { r(JSON.parse(e.data).result.states['todo.casa'].state); ws.close(); }; })""")
         check(st == "2", f"and reaches the Home Assistant (Casa now has {st} pending)")
         check(not errs, f"no page errors {errs[:2]}")

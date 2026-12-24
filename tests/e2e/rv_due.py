@@ -87,7 +87,7 @@ async def main():
 
         # complete from Prazos
         await late.locator(".check").click(); await pg.wait_for_timeout(300)
-        check((await item("Pagar conta de luz"))["status"] == "completed" and (await pg.locator(".toast span").inner_text()).startswith("Resolvido: Pagar conta de luz"), "completed from Prazos")
+        check((await item("Pagar conta de luz"))["status"] == "completed" and (await pg.locator(".toast span").inner_text()).startswith("Concluído: Pagar conta de luz"), "completed from Prazos")
         await pg.wait_for_timeout(1300)
         check("Atrasados · 1" not in await groups() and await badge.inner_text() == "1" and (await status()).endswith("· 1 pra hoje"), "it leaves Prazos; badge and status follow")
         # change a deadline from Prazos: it moves to its group

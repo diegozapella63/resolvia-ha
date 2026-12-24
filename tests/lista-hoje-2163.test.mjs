@@ -21,8 +21,8 @@ test("o amarelo do que vence hoje também quando há atrasados, cada um com o se
 
 test("o nome do botão em palavras: pendentes, feitos, atrasados e os que vencem hoje", () => {
   assert.equal(label({ name: "Casa", items: [], pending: 33, done: 0, late: 2, today: 3 }, false), "Casa: 33 pendentes, 2 atrasados, 3 vencem hoje");
-  assert.equal(label({ name: "Casa", items: [], pending: 1, done: 1, late: 1, today: 1, group: "Alexa" }, true), "Casa: Alexa, 1 pendente, 1 feito, 1 atrasado, 1 vence hoje");
-  assert.equal(label({ name: "Compras", items: [], pending: 0, done: 4, late: 0, today: 0 }, false), "Compras: tudo resolvido, 4 feitos");
+  assert.equal(label({ name: "Casa", items: [], pending: 1, done: 1, late: 1, today: 1, group: "Alexa" }, true), "Casa: Alexa, 1 pendente, 1 concluído, 1 atrasado, 1 vence hoje");
+  assert.equal(label({ name: "Compras", items: [], pending: 0, done: 4, late: 0, today: 0 }, false), "Compras: nada pendente, 4 concluídos");
   assert.equal(label({ name: "Trabalho", items: [], pending: 5, done: 0, late: 0, today: 0 }, false), "Trabalho: 5 pendentes");
   assert.equal(label({ name: "Ana", unavailable: true }, false), "Ana: indisponível");
   assert.equal(label({ name: "Beto" }, false), "Beto: carregando");

@@ -33,18 +33,18 @@ async def main():
         await pg.goto("http://127.0.0.1:8099/?aba=listas"); await pg.wait_for_timeout(1800)
         a = pg.locator("resolvia-panel")
         await a.evaluate("(el) => el._openImport(null, 'pick')"); await pg.wait_for_timeout(400)
-        tile = a.locator(".sheet .imp-tile", has_text="Digitalizar")
-        # the AI status can take a moment on a slow machine (GitHub): the tiles turn on with it
+        tile = a.locator(".sheet .imp-acts .pick", has_text="Digitalizar")
+        # the AI status can take a moment on a slow machine (GitHub): the buttons turn on with it
         for _ in range(60):
             if await tile.count() and await tile.is_enabled(): break
             await pg.wait_for_timeout(250)
-        check("Precisa de endereço seguro" in await tile.inner_text() and "no-cam" in (await tile.get_attribute("class")), "the tile says it needs https before the tap")
+        check("Precisa de endereço seguro" in await tile.inner_text() and "no-cam" in (await tile.get_attribute("class")), "the button says it needs https before the tap")
         # 2.152.2 (o dono: "pode tirar fora todos esses comentários do app, pq já aparece no botão a informação")
-        check("Em http a câmera não abre aqui" not in await a.locator(".sheet").inner_text() and await a.locator(".sheet .imp-help").count() == 0, "no help line: the tile says it")
+        check("Em http a câmera não abre aqui" not in await a.locator(".sheet").inner_text() and await a.locator(".sheet .imp-help").count() == 0, "no help line: the button says it")
         await a.locator(".sheet").screenshot(path=f"{SP}/shots/rvc-tiles.png")
         chooser = []
         pg.on("filechooser", lambda fc: chooser.append(fc))
-        await a.locator(".sheet .imp-tile", has_text="Digitalizar").click(); await pg.wait_for_timeout(700)
+        await a.locator(".sheet .imp-acts .pick", has_text="Digitalizar").click(); await pg.wait_for_timeout(700)
         check(not chooser, "the gallery does not open by itself")
         msg = await a.locator(".cam .cam-msg").inner_text() if await a.locator(".cam .cam-msg").count() else ""
         check("endereço seguro (https)" in msg and "Escolher foto" in msg, f"says why, with Escolher foto ({msg[:90]!r})")

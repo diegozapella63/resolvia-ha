@@ -5,9 +5,9 @@
 
 const umDois = (n, um, muitos) => `${n} ${n === 1 ? um : muitos}`;
 
-/** "Cozinha · 2 atrasadas · 3 a mais em 7 dias" (ao lado do nome, em Por lista e nos lugares; antes: o cômodo do equipamento). */
+/** "Cozinha · 2 atrasados · 3 a mais em 7 dias" (ao lado do nome, em Por lista e nos lugares; antes: o cômodo do equipamento). */
 export const subLugar = (late, d7, antes = "") =>
-  [antes, late ? umDois(late, "atrasada", "atrasadas") : "", d7 ? `${Math.abs(d7)} a ${d7 > 0 ? "mais" : "menos"} em 7 dias` : ""].filter(Boolean).join(" · ");
+  [antes, late ? umDois(late, "atrasado", "atrasados") : "", d7 ? `${Math.abs(d7)} a ${d7 > 0 ? "mais" : "menos"} em 7 dias` : ""].filter(Boolean).join(" · ");
 
 /** Quanto o todo mudou em 7 dias: a soma de um mapa {id: d7}; null sem o retrato de lá (sem tendência). */
 export const somaD7 = (mapa) => (mapa && Object.keys(mapa).length ? Object.values(mapa).reduce((n, d) => n + (Number(d) || 0), 0) : null);
@@ -41,7 +41,7 @@ export function sinalPrazo(parts) {
   const late = n("late");
   if (late) {
     const comPrazo = parts.reduce((s, p) => s + (p.key === "none" ? 0 : p.n), 0);
-    return { sinal: "ruim", frase: `${umDois(late, "atrasada", "atrasadas")}: ${Math.max(1, Math.round((late / comPrazo) * 100))}% das que têm prazo` };
+    return { sinal: "ruim", frase: `${umDois(late, "atrasado", "atrasados")}: ${Math.max(1, Math.round((late / comPrazo) * 100))}% dos que têm prazo` };
   }
   const logo = n("today") + n("week");
   return { sinal: "bom", frase: logo ? `Nada atrasado; ${logo} ${logo === 1 ? "vence" : "vencem"} nos próximos 7 dias` : "Nada atrasado" };

@@ -6,9 +6,9 @@ Um App do Home Assistant que mostra suas **listas de tarefas nativas** (`todo.*`
 
 <p align="center">
   <img src="docs/agora.png" width="19%" alt="Agora: o que está atrasado, o que vence hoje e por onde começar">
-  <img src="docs/inicio.png" width="19%" alt="Catálogo: o caderno, o Buscar e as listas">
+  <img src="docs/inicio.png" width="19%" alt="Catálogo: a busca e as listas">
   <img src="docs/lista.png" width="19%" alt="Lista aberta com cômodos, equipamentos, prazos, repetição e pontos">
-  <img src="docs/item.png" width="19%" alt="Editar item: repetição, cômodo, equipamento e quem faz">
+  <img src="docs/item.png" width="19%" alt="Editar item: cômodo, equipamento e quem faz">
   <img src="docs/importar.png" width="19%" alt="Itens lidos pela IA, cada um com a sua lista, cômodo e equipamento">
 </p>
 
@@ -29,7 +29,7 @@ A primeira instalação leva alguns minutos, porque o app é montado no próprio
 
 ## O que tem
 
-- **Listas** com um "caderno" (pendentes, para hoje, atrasados), o Buscar e as listas, as com mais pendências primeiro, **agrupadas por pessoa** (De quem é) ou **por dispositivo**: "Notas e Rotinas do Alexa To-do list" vira **To-do list** no grupo *Notas e Rotinas do Alexa*. As ocultas ficam no fim, recolhidas em **Inativas (n)**.
+- **Catálogo**: as listas, as com mais itens pendentes primeiro, **agrupadas por pessoa** (De quem é) ou **por onde vêm** (De onde vem): "Notas e Rotinas do Alexa To-do list" vira **To-do list** no grupo *Notas e Rotinas do Alexa*. As desligadas ficam em **Mais › Listas**, no cartão **Inativas**.
 - **Lista aberta**: concluir com **Desfazer**, arrastar para reordenar, **Procurar item**, **Agrupar por** prazo, cômodo ou quem faz, concluídos recolhidos e **Selecionar** para mover ou alterar vários de uma vez. O **Adicionar** já vem com a lista aberta escolhida.
 - **Links bonitos**: `Ver sobre: https://github.com/fulano/projeto` vira a etiqueta `fulano/projeto`.
 - **Editar item**: notas, prazo (**Outra data** abre um mês no visual do app) e horário (de meia em meia hora, sem AM/PM), repetição, onde (**Nenhum**, **Casa** ou **Bens**), cômodos, equipamentos, quem faz, pontos, **anexos** (fotos e PDFs, até 6, com Baixar, Apagar, Ler com a IA e Mandar ao Gemini Notebook) e mover para outra lista. Cada campo fecha num toque no título e, fechado, mostra o que foi escolhido.
@@ -45,11 +45,11 @@ A primeira instalação leva alguns minutos, porque o app é montado no próprio
 - **Ler com IA**: cole uma mensagem do WhatsApp, escolha fotos ou digitalize uma lista em papel; a IA do Home Assistant (Claude, OpenAI, Gemini ou Ollama), ou o Claude e o Gemini pelo CorrerIA, separa os itens e sugere a lista, o cômodo e o equipamento de cada um, e você revisa antes de adicionar.
 - **Falar** e **Conversa com a IA**: fale os itens (o Home Assistant transcreve e a IA separa) ou pergunte sobre as listas ("o que está atrasado?") e peça para adicionar ou concluir; nada é feito sem o seu toque. A **Memória da IA** é uma só, da casa, compartilhada por todos os apps da família.
 - **Agora**, a tela inicial: o que está atrasado e vence hoje, por onde começar (com o motivo, ou escolhido pela IA) e o resto dos **prazos** de todas as listas, incluindo o que vai voltar sozinho, cada card com o seu ícone e na **ordem** que cada pessoa escolher.
-- **Buscar** em todas as listas, sem ligar para acentos, também por cômodo, equipamento e quem faz, **agrupado por lista, prazo ou cômodo**, com o **Selecionar** para mudar vários de uma vez.
+- **Tarefas**: os itens de todas as listas numa busca só, sem ligar para acentos, também por cômodo, equipamento e quem faz, **agrupado por lista, prazo ou cômodo**, com o **Selecionar** para mudar vários de uma vez.
 - **Cômodos e equipamentos** do InventarIA nas tarefas, sugeridos pela IA (ligue em **Mais › Configurações › Integrações**).
 - **Quem faz**: nós mesmos ou um **serviço externo**, quando alguém de fora vai fazer a tarefa (eletricista, assistência técnica). Quem não usa desliga em **Mais › Configurações › Opções**, como as **Notas**.
 - **CorrerIA**: pelo WhatsApp e por qualquer IA com MCP, ver o que vence e criar, editar, concluir ou apagar tarefas e listas, e as tarefas do cômodo em cada **Ronda da casa** (ligue em **Mais › Configurações › Integrações › CorrerIA**; precisa do app CorrerIA).
-- **Mais** é um menu, como nos outros apps da família: **Listas** (nome, cor, ícone e quais aparecem), **Gráficos** (se as atrasadas crescem, criadas × concluídas por semana, a idade das pendências, quem concluiu, as repetidas em dia × atrasadas e onde estão as pendências: por lista, cômodo, equipamento, prazo e quem faz, cada um dizendo se melhorou ou piorou em 7 dias), **Relatório** (página e PDF), **Configurações** (Integrações, Dados, Aparência e Opções) e **Sobre**.
+- **Mais** é um menu, como nos outros apps da família: **Listas** (nome, cor, ícone e quais aparecem), **Gráficos** (se os atrasados crescem, criados × concluídos por semana, a idade dos itens pendentes, quem concluiu, os repetidos em dia × atrasados e onde estão os itens pendentes: por lista, cômodo, equipamento, prazo e quem faz, cada um dizendo se melhorou ou piorou em 7 dias), **Relatório** (página e PDF), **Configurações** (Integrações, Dados, Aparência e Opções) e **Sobre**.
 - **Dados**: exportar em ZIP, CSV ou JSON, backup em `share/resolvia`, importar (repõe os itens que faltarem, sem duplicar), versões anteriores automáticas e **Começar do zero**.
 - **Tema claro e escuro** seguindo o Home Assistant e a **Cor do dia** (a cor do app muda todo dia, a mesma dos outros apps da família, ou fica na que você escolher, numa paleta de 12 cores).
 - **Sensores** no Home Assistant, se quiser: tarefas atrasadas, as que vencem hoje e se há compras na lista do mercado, para avisos e painéis.

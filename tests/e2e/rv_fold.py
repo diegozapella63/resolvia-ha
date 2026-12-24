@@ -90,7 +90,7 @@ async def main():
             trazer = a.locator(".sheet .field.imp-field")
             if await trazer.count():
                 await trazer.locator(":scope > .flabel").click(); await pg.wait_for_timeout(250)
-                check(not await trazer.locator(".imp-tiles").first.is_visible() and not await trazer.locator(".photo-tiles").is_visible(), f"{scheme}: Fotos e mensagens closed")
+                check(not await trazer.locator(".imp-acts").is_visible() and await a.locator(".sheet .photos-field .photo-acts").is_visible(), f"{scheme}: Fotos e mensagens closed; the Anexos have their own title")
             kept = await pg.evaluate("() => JSON.parse(localStorage.getItem('resolvia-campos') || '[]')")
             check("Prazo" in kept, f"{scheme}: kept on the device ({kept})")
             # 2.108.0: o Amanhã é uma mudança: o X pergunta «Salvar as mudanças?», e o Descartar fecha

@@ -6,8 +6,8 @@ import { subLugar, somaD7, sinalLugares, sinalPrazo, sinalQuemFaz } from "../res
 
 describe("sinal-graficos (2.162.0)", () => {
   it("beside the name: the room, the late ones and the change in 7 days", () => {
-    assert.equal(subLugar(2, 3, "Cozinha"), "Cozinha · 2 atrasadas · 3 a mais em 7 dias");
-    assert.equal(subLugar(1, -1), "1 atrasada · 1 a menos em 7 dias");
+    assert.equal(subLugar(2, 3, "Cozinha"), "Cozinha · 2 atrasados · 3 a mais em 7 dias");
+    assert.equal(subLugar(1, -1), "1 atrasado · 1 a menos em 7 dias");
     assert.equal(subLugar(0, 0), "");
     assert.deepEqual([somaD7(null), somaD7({}), somaD7({ a: 2, b: -5, c: "x" })], [null, null, -3]);
   });
@@ -23,8 +23,8 @@ describe("sinal-graficos (2.162.0)", () => {
   });
 
   it("Por prazo: late ones and their share of the ones with a deadline; none late, good", () => {
-    assert.deepEqual(sinalPrazo([{ key: "late", n: 1 }, { key: "week", n: 300 }, { key: "none", n: 9 }]), { sinal: "ruim", frase: "1 atrasada: 1% das que têm prazo" });
-    assert.deepEqual(sinalPrazo([{ key: "late", n: 2 }, { key: "today", n: 2 }]), { sinal: "ruim", frase: "2 atrasadas: 50% das que têm prazo" });
+    assert.deepEqual(sinalPrazo([{ key: "late", n: 1 }, { key: "week", n: 300 }, { key: "none", n: 9 }]), { sinal: "ruim", frase: "1 atrasado: 1% dos que têm prazo" });
+    assert.deepEqual(sinalPrazo([{ key: "late", n: 2 }, { key: "today", n: 2 }]), { sinal: "ruim", frase: "2 atrasados: 50% dos que têm prazo" });
     assert.deepEqual(sinalPrazo([{ key: "today", n: 1 }, { key: "week", n: 2 }, { key: "none", n: 4 }]), { sinal: "bom", frase: "Nada atrasado; 3 vencem nos próximos 7 dias" });
     assert.deepEqual(sinalPrazo([{ key: "later", n: 1 }, { key: "none", n: 4 }]), { sinal: "bom", frase: "Nada atrasado" });
   });

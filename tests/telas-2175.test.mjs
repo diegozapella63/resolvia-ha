@@ -158,12 +158,12 @@ describe("RE-T16: o cartão da lista no Catálogo", () => {
     assert.deepEqual([cartao({ itens: null }).num, /Carregando/.test(cartao({ itens: null }).t)], ["–", true]);
     const pronta = cartao({ itens: [feito("a")] });
     assert.match(pronta.h, /lc-num zero[\s\S]*data-i="circle-check"/);
-    assert.match(pronta.t, /Tudo resolvido/);
+    assert.match(pronta.t, /Nada pendente/);
   });
   it("o ponto entre as palavras não fica sozinho no fim da linha", () => {
     const p = casa();
     const l = { ...p._L.find((x) => x.id === "todo.casa"), group: "Notas da Alexa", pending: 0, late: 0, today: 0 };
-    assert.match(html(p._renderListCard(l, true)), /Notas da Alexa\u00a0·\u00a0Tudo resolvido\u00a0·\u00a02 /);
+    assert.match(html(p._renderListCard(l, true)), /Notas da Alexa\u00a0·\u00a0Nada pendente\u00a0·\u00a02 /);
   });
 });
 

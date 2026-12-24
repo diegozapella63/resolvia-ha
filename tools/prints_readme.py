@@ -274,16 +274,16 @@ def main():
             # a lista Casa
             a.locator(".list-card", has_text="Casa").first.click()
             shot("lista.png")
-            # Editar item, da repetição para baixo: cômodo, equipamento, quem faz e pontos
+            # Editar item, do cômodo para baixo (equipamento, quem faz e pontos), logo abaixo do alto da janela, que não rola
             a.locator(".items .item .it-body", has_text=ITEM).click()
             pg.wait_for_timeout(600)
-            sheet.evaluate("(s) => { const f = [...s.querySelectorAll('.field')].find((x) => /Repetir/.test(x.textContent)); s.scrollTop = f ? f.offsetTop - 6 : 0; }")
+            sheet.evaluate("(s) => { const f = [...s.querySelectorAll('.field')].find((x) => /^\\s*Cômodo/.test(x.textContent)), h = s.querySelector('.sheet-head'); if (f) s.scrollTop += f.getBoundingClientRect().top - (h ? h.getBoundingClientRect().bottom : s.getBoundingClientRect().top) - 14; }")
             shot("item.png")
             close_sheet()
             # Adicionar › Colar mensagem: a IA separa e põe cada item na sua lista, cômodo e equipamento
             a.locator(".tab.fab").click()
             pg.wait_for_timeout(600)
-            sheet.locator(".imp-tile", has_text="Colar mensagem").click()
+            sheet.locator(".imp-acts .pick", has_text="Colar mensagem").click()
             pg.wait_for_timeout(500)
             sheet.locator("textarea").fill(MESSAGE)
             sheet.locator(".btn.primary", has_text="Separar itens").click()

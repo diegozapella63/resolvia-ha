@@ -170,7 +170,8 @@ async def main():
         # 2.135.0 (o dono: "tirar fora essa o aviso de prazos vai só para xxxx, isso já está definido na config"): sem a frase
         check(await sheet.locator(".field:has(.owner-pick) .field-hint").count() == 0, "no hint about the alert")
         bb = [await x.bounding_box() for x in await sheet.locator(".owner-pick .pick").all()]
-        check(len({round(x["width"]) for x in bb}) == 1 and len({round(x["height"]) for x in bb}) == 1, f"the choices the same size ({[(round(x['width']), round(x['height'])) for x in bb]})")
+        # 2.175.0 (RE-T21): Todos and Ana side by side; Beto, alone in the last line, takes it whole (it ended with a gap)
+        check(len({round(x["height"]) for x in bb}) == 1 and round(bb[0]["width"]) == round(bb[1]["width"]) and round(bb[2]["x"]) == round(bb[0]["x"]) and round(bb[2]["x"] + bb[2]["width"]) == round(bb[1]["x"] + bb[1]["width"]), f"the choices the same height, both lines up to the edge ({[(round(x['x']), round(x['width']), round(x['height'])) for x in bb]})")
         await pg.screenshot(path=f"{SP}/shots/rvda-owner.png")
         await sheet.locator(".btn.primary", has_text="Salvar").click(); await pg.wait_for_timeout(900)
         lp = json.load(open(f"{DATA}/resolvia.json"))["prefs"]["lists"].get("todo.casa", {})

@@ -266,7 +266,7 @@ describe("suggest: the AI", () => {
 
 describe("suggest: the page", () => {
   it("nothing pending: the notebook page says it (2.97.0), with the summary beside it (2.125.0), without Ordem dos cartões", () => {
-    assert.equal(text(new Panel([list("todo.a", [])])._renderSuggest()), `Agora Folha 0 Resumo ${SEM_PRAZOS} Mais cheia Tudo resolvido`);
+    assert.equal(text(new Panel([list("todo.a", [])])._renderSuggest()), `Agora Folha 0 Resumo ${SEM_PRAZOS} Mais cheia Nada pendente`);
   });
   it("2.175.0 (RE-T04): the house without lists: the first step is to create one (it said Tudo em dia); the numbers say when they come", () => {
     const p = new Panel([]);
@@ -318,7 +318,7 @@ describe("suggest: the page", () => {
   it("2.48.0: nothing pending but a task that comes back by itself: it shows", () => {
     const p = new Panel([list("todo.a", [])]);
     p.due = { cards: {}, coming: html`<div>Voltam sozinhas 1</div>`, comingN: 1, rows: [], late: 0, today: 0 };
-    assert.equal(text(p._renderSuggest()), `Agora Folha 0 Resumo ${SEM_PRAZOS} Mais cheia Tudo resolvido Voltam sozinhas 1 Ordem dos cartões`);
+    assert.equal(text(p._renderSuggest()), `Agora Folha 0 Resumo ${SEM_PRAZOS} Mais cheia Nada pendente Voltam sozinhas 1 Ordem dos cartões`);
   });
   it("2.125.0: the summary of the lists beside the notebook page (the owner: \"essas infos devem aparecer do lado do card bonitão ali no agora, igual o inventaria faz\")", () => {
     const p = dated();
@@ -375,7 +375,7 @@ describe("suggest: the page", () => {
     fire(facts, "Para hoje Nada para hoje", "keydown", { key: "Enter" });
     assert.equal(p.went, undefined);
     p._app_.due_off = true;
-    assert.equal(text(p._renderHomeFacts(p._visible())), "Resumo Mais cheia casa 1 pendente Resolvidos 2 itens feitos");
+    assert.equal(text(p._renderHomeFacts(p._visible())), "Resumo Mais cheia casa 1 pendente Concluídos 2 itens");
   });
   it("2.60.0: nowOrder: every card, without repeats or unknowns; one missing goes after the one before it by default", () => {
     assert.deepEqual(nowOrder(null), NOW_CARDS);
@@ -596,7 +596,7 @@ describe("suggest: the page", () => {
     const p = new Panel([list("todo.casa", ["Varrer"])]);
     p.aiOn = true;
     p._aiPick = { picks: [{ key: "todo.casa|sumiu" }] };
-    assert.match(text(p._renderStart(p._suggestions())), /Varrer \(É o último da lista\) Tudo o que a IA sugeriu foi resolvido\./);
+    assert.match(text(p._renderStart(p._suggestions())), /Varrer \(É o último da lista\) Tudo o que a IA sugeriu foi concluído\./);
   });
   it("thinking: Pensando… (disabled); an error shows under the list", () => {
     const p = new Panel([list("todo.casa", ["Varrer"])]);

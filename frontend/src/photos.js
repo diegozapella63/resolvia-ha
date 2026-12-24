@@ -138,7 +138,7 @@ export const PhotosMixin = (Base) =>
       const f = this._form;
       if (!f || !files.length) return;
       const room = MAX_PHOTOS - clean(f.photos).length;
-      if (room <= 0) return this._showToast(`No máximo ${MAX_PHOTOS} anexos por tarefa`);
+      if (room <= 0) return this._showToast(`No máximo ${MAX_PHOTOS} anexos por item`);
       const api = this.hass && this.hass.resolvia;
       // 2.175.0: só no formulário de onde partiram (também com outra janela por cima): com outro item aberto no meio do
       // envio, a foto ia para ele
@@ -163,7 +163,7 @@ export const PhotosMixin = (Base) =>
         }
         muda((x) => ({ photosBusy: Math.max(0, (x.photosBusy || 1) - 1) }));
       }
-      if (files.length > room) this._showToast(`No máximo ${MAX_PHOTOS} anexos por tarefa`);
+      if (files.length > room) this._showToast(`No máximo ${MAX_PHOTOS} anexos por item`);
     }
 
     /**
@@ -313,7 +313,7 @@ export const PhotosMixin = (Base) =>
         </div>
         ${f.anexoApagar === file
           ? html`<div class="anexo-confirma" role="alert">
-              <span>Apagar ${nome}? ${saved ? "O anexo sai da tarefa agora." : "O anexo ainda não foi salvo."}</span>
+              <span>Apagar ${nome}? ${saved ? "O anexo sai do item agora." : "O anexo ainda não foi salvo."}</span>
               <button class="btn outline sm" @click=${() => this._setForm({ anexoApagar: null })}>${icon("x")}Cancelar</button>
               <button class="btn danger sm" @click=${() => this._apagarAnexo(file)}>${icon("trash")}Apagar</button>
             </div>`
@@ -330,7 +330,7 @@ export const PhotosMixin = (Base) =>
     }
 
     /** Item sheet: Anexos, with Tirar foto and Escolher arquivo; each attachment in a row. */
-    _renderPhotosField(f, { inline = false } = {}) {
+    _renderPhotosField(f) {
       if (f.mirrored) return nothing;
       const list = clean(f.photos);
       const full = list.length + (f.photosBusy || 0) >= MAX_PHOTOS;
@@ -341,16 +341,6 @@ export const PhotosMixin = (Base) =>
               ${Array.from({ length: f.photosBusy || 0 }, () => html`<div class="anexo busy" aria-label="Enviando">${icon("loader-circle", "ai-spin")}<span>Enviando…</span></div>`)}
             </div>`
           : nothing;
-      // 2.83.0: in Novo item, inside the block under the name (Fotos e mensagens), as a second row of tiles: only to keep the
-      // file with the task, without the AI reading it
-      if (inline) {
-        return html`<div class="imp-sub photos-sub">${icon("paperclip", "lbl-ic")}Anexar na tarefa${list.length ? html` <span class="count">(${list.length})</span>` : nothing}</div>
-          <div class="imp-tiles photo-tiles">
-            <button type="button" class="imp-tile" ?disabled=${full} @click=${() => this._taskPhotoCamera()}>${icon("camera")}<span>Tirar foto</span></button>
-            <button type="button" class="imp-tile" ?disabled=${full} @click=${() => this._taskPhotoInput()}>${icon("upload")}<span>Escolher arquivo</span></button>
-          </div>
-          ${rows}`;
-      }
       return html`<div class="field photos-field">
         <span class="flabel">${icon("paperclip", "lbl-ic")}Anexos${list.length ? html` <span class="count">(${list.length})</span>` : nothing}</span>
         <div class="chip-row photo-acts">
@@ -426,7 +416,7 @@ export const PhotosMixin = (Base) =>
         close();
       };
       return html`<div class="photo-view" role="dialog" aria-modal="true" aria-label="Foto" tabindex="-1" @click=${close} @keydown=${tecla}>
-        <img src=${this._photoUrl(file)} alt="Foto da tarefa" decoding="async" fetchpriority="high" />
+        <img src=${this._photoUrl(file)} alt="Foto do item" decoding="async" fetchpriority="high" />
         <button class="icon-btn photo-close" @click=${close} aria-label="Fechar">${icon("x")}</button>
       </div>`;
     }

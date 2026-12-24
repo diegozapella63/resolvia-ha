@@ -97,13 +97,13 @@ describe("external: Mais › Configurações › Opções › Quem faz › Servi
   it("on by default: Quem faz in each task", () => {
     const p = panel();
     assert.equal(p._extOn(), true);
-    assert.equal(text(p._renderExternalOption(sw)), "Quem faz Serviços externos Quem faz em cada tarefa: vocês ou alguém de fora.");
+    assert.equal(text(p._renderExternalOption(sw)), "Quem faz Serviços externos Quem faz cada item: vocês ou alguém de fora.");
   });
   it("off: no Quem faz, no tag, nothing for Buscar or the AI; what is kept stays (and comes back on)", () => {
     const p = panel();
     p._app_ = { ext_off: true };
     assert.equal(p._extOn(), false);
-    assert.equal(text(p._renderExternalOption(sw)), "Quem faz Serviços externos Quem faz em cada tarefa: vocês ou alguém de fora.");
+    assert.equal(text(p._renderExternalOption(sw)), "Quem faz Serviços externos Quem faz cada item: vocês ou alguém de fora.");
     assert.equal(p._externalOf("todo.casa", "Trocar resistência"), null);
     assert.equal(p._externalText("todo.casa", "Trocar resistência"), "");
     assert.equal(text(p._renderExternalTag("todo.casa", { summary: "Trocar resistência" })), "");

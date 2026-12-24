@@ -33,16 +33,16 @@ describe("tendencias: the late ones over time", () => {
 
   it("fewer than 7 days: not ready; without one of 7 days ago, neutral; less is good, none is good, the same is neutral", () => {
     const pouco = tendencias({ hist: historia(3, () => ({ l: { "todo.casa": { p: 2, a: 2 } }, q: {} })), ids: IDS, now: NOW });
-    assert.deepEqual([pouco.atrasadas.pronto, pouco.atrasadas.antes, pouco.atrasadas.sinal, pouco.atrasadas.frase], [false, null, "neutro", "2 atrasadas hoje"]);
+    assert.deepEqual([pouco.atrasadas.pronto, pouco.atrasadas.antes, pouco.atrasadas.sinal, pouco.atrasadas.frase], [false, null, "neutro", "2 atrasados hoje"]);
     assert.equal(MIN_LINHA, 7);
     const um = tendencias({ hist: historia(1, () => ({ l: { "todo.casa": { p: 1, a: 1 } }, q: {} })), ids: IDS, now: NOW });
-    assert.equal(um.atrasadas.frase, "1 atrasada hoje");
+    assert.equal(um.atrasadas.frase, "1 atrasado hoje");
     const caindo = tendencias({ hist: historia(10, (k) => ({ l: { "todo.casa": { p: 9, a: k } }, q: {} })), ids: IDS, now: NOW });
     assert.deepEqual([caindo.atrasadas.sinal, caindo.atrasadas.frase], ["bom", "Diminuindo: 0 hoje, 7 há 7 dias"]);
     const igual = tendencias({ hist: historia(10, () => ({ l: { "todo.casa": { p: 9, a: 3 } }, q: {} })), ids: IDS, now: NOW });
     assert.deepEqual([igual.atrasadas.sinal, igual.atrasadas.frase], ["neutro", "Iguais: 3 hoje e há 7 dias"]);
     const zero = tendencias({ hist: historia(10, () => ({ l: { "todo.casa": { p: 9, a: 0 } }, q: {} })), ids: IDS, now: NOW });
-    assert.deepEqual([zero.atrasadas.sinal, zero.atrasadas.frase], ["bom", "Nenhuma atrasada"]);
+    assert.deepEqual([zero.atrasadas.sinal, zero.atrasadas.frase], ["bom", "Nada atrasado"]);
     const nada = tendencias({ hist: null, now: NOW });
     assert.deepEqual([nada.atrasadas.serie, nada.inicio, nada.historico, nada.hojeTem], [[], dia(0), 1, null]);
   });
@@ -76,13 +76,13 @@ describe("tendencias: the age of the pending ones", () => {
     };
     const t = tendencias({ hist: null, idades, idadesInicio: ini, ids: IDS, now: NOW });
     assert.deepEqual(t.idades.faixas.map((x) => [x.key, x.nome, x.n]), [["novas", "Até 7 dias", 3], ["meio", "De 8 a 30 dias", 2], ["late", "Mais de 30 dias", 2]]);
-    assert.deepEqual([t.idades.total, t.idades.paradas, t.idades.sinal, t.idades.frase], [7, 2, "ruim", "2 paradas há mais de 30 dias"]);
+    assert.deepEqual([t.idades.total, t.idades.paradas, t.idades.sinal, t.idades.frase], [7, 2, "ruim", "2 parados há mais de 30 dias"]);
     assert.deepEqual(t.idades.desde, { dia: ymd(ini), n: 2 });
     assert.equal(FAIXAS.length, 3);
     const ok = tendencias({ hist: null, idades: { "todo.casa": { a: NOW } }, ids: IDS, now: NOW });
-    assert.deepEqual([ok.idades.sinal, ok.idades.frase, ok.idades.desde], ["bom", "Nenhuma parada há mais de 30 dias", null]);
+    assert.deepEqual([ok.idades.sinal, ok.idades.frase, ok.idades.desde], ["bom", "Nada parado há mais de 30 dias", null]);
     const uma = tendencias({ hist: null, idades: { "todo.casa": { a: NOW - 31 * DIA } }, ids: IDS, now: NOW });
-    assert.equal(uma.idades.frase, "1 parada há mais de 30 dias");
+    assert.equal(uma.idades.frase, "1 parado há mais de 30 dias");
     assert.equal(tendencias({ hist: null, now: NOW }).idades.sinal, "neutro");
   });
 });
@@ -127,11 +127,11 @@ describe("tendencias: who did them and the repeated ones", () => {
       { id: "rg2", nome: "Lixo", ok: 2, late: 0, sem: 0 },
       { id: "rg3", nome: "Aspirar", ok: 0, late: 0, sem: 1 },
     ]);
-    assert.deepEqual([t.repetidas.ok, t.repetidas.late, t.repetidas.sinal, t.repetidas.frase], [3, 1, "ruim", "1 atrasada e 3 em dia"]);
+    assert.deepEqual([t.repetidas.ok, t.repetidas.late, t.repetidas.sinal, t.repetidas.frase], [3, 1, "ruim", "1 atrasado e 3 em dia"]);
     const so = tendencias({ hist: { feitas: feitas.filter((e) => e.r === "rg2") }, ids: IDS, now: NOW });
-    assert.deepEqual([so.repetidas.sinal, so.repetidas.frase], ["bom", "Todas em dia: 2"]);
+    assert.deepEqual([so.repetidas.sinal, so.repetidas.frase], ["bom", "Todos em dia: 2"]);
     const sem = tendencias({ hist: { feitas: [{ em: NOW, l: "todo.casa", u: "t", r: "rg3" }] }, ids: IDS, now: NOW });
-    assert.deepEqual([sem.repetidas.sinal, sem.repetidas.frase, sem.repetidas.linhas[0].nome], ["neutro", "Sem prazo para comparar", "Tarefa"]);
+    assert.deepEqual([sem.repetidas.sinal, sem.repetidas.frase, sem.repetidas.linhas[0].nome], ["neutro", "Sem prazo para comparar", "Item"]);
     assert.equal(tendencias({ hist: { feitas }, ids: IDS, now: NOW, repete: false }).repetidas, null, "Repetir off: no chart");
     const empate = tendencias({ hist: { feitas: [{ em: NOW, l: "todo.casa", u: "1", r: "b", n: "B", ok: true }, { em: NOW, l: "todo.casa", u: "2", r: "a", n: "A", ok: true }] }, ids: IDS, now: NOW });
     assert.deepEqual(empate.repetidas.linhas.map((x) => x.nome), ["A", "B"]);

@@ -87,7 +87,7 @@ async def main():
         await row.locator(".check").click()
         await wait_for(lambda: any(e["data"].get("acao") == "somar" and e["data"].get("chave") == KEY and e["data"].get("quem") == "Davi" and e["data"].get("pontos") == 10 for e in events()), "completing tells the CronologIA who did it (espelho key)")
         toast = await pg.locator(".toast").inner_text()
-        check("Resolvido por Davi · +10" in toast and "Foi Aurora" in toast, f"toast ({toast.strip()})")
+        check("Concluído por Davi · +10" in toast and "Foi Aurora" in toast, f"toast ({toast.strip()})")
         await pg.locator(".toast button", has_text="Foi Aurora").click()
         await wait_for(lambda: any(e["data"].get("acao") == "trocar" and e["data"].get("chave") == KEY and e["data"].get("quem") == "Aurora" for e in events()), "Foi Aurora goes to the CronologIA")
         # reopen: the CronologIA undoes

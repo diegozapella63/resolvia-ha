@@ -316,7 +316,7 @@ describe("rooms: Casa ou Bens (2.62.0)", () => {
     // the switch and the count of bens in the state
     q._app_ = { bens_on: true };
     q._rooms = { ...r, at: "2026-11-28T10:00:00Z", bens: true };
-    assert.match(text(q._renderRoomsPanel()), /Usar bens Uma tarefa pode ser de um bem[^.]*\..*2 bens/);
+    assert.match(text(q._renderRoomsPanel()), /Usar bens Cada item pode ser de um bem[^.]*\..*2 bens/);
     q._rooms = { ...r, at: "2026-11-28T10:00:00Z", bens: undefined, comodos: r.comodos.filter((c) => c.id !== "bens"), itens: [] };
     assert.match(text(q._renderRoomsPanel()), /Usar bens O InventarIA não usa bens\./);
   });
@@ -338,10 +338,10 @@ describe("rooms: Mais › Configurações › Integrações › InventarIA", () 
   });
   it("both off: two switches saying what each does (2.107.0: never Desligado), no state", () => {
     const t = text(panel()._renderRoomsPanel());
-    assert.match(t, /Usar cômodos Cada tarefa pode ter um cômodo, e a IA sugere qual\. Usar equipamentos Cada tarefa pode ser de um equipamento ou móvel, e a IA sugere qual\./);
+    assert.match(t, /Usar cômodos Cada item pode ter um cômodo, e a IA sugere qual\. Usar equipamentos Cada item pode ser de um equipamento ou móvel, e a IA sugere qual\./);
     assert.doesNotMatch(t, /Desligado/);
     assert.doesNotMatch(t, /Verificar de novo/);
-    assert.match(t, /Usar bens Uma tarefa pode ser de um bem, como a casa ou o carro\./, "2.102.0: Usar bens also alone, without the rooms and the equipment");
+    assert.match(t, /Usar bens Cada item pode ser de um bem, como a casa ou o carro\./, "2.102.0: Usar bens also alone, without the rooms and the equipment");
   });
   it("2.79.0: Usar bens, respecting the InventarIA: off from the start (2.80.0); locked, saying why, when it does not", async () => {
     const p0 = panel();
@@ -359,12 +359,12 @@ describe("rooms: Mais › Configurações › Integrações › InventarIA", () 
     // 2.80.0: off at first
     let p = com({ rooms_on: true, equips_on: true }, { ...ROOMS(), bens: true });
     let f = p._renderRoomsPanel();
-    assert.match(text(f), /Usar bens Uma tarefa pode ser de um bem, como a casa ou o carro\./);
+    assert.match(text(f), /Usar bens Cada item pode ser de um bem, como a casa ou o carro\./);
     await fire(f, "Usar bens", "change", { target: { checked: true } });
     assert.deepEqual(calls.splice(0), [{ bens_on: true }, "refresh"], "on: kept as true");
     p = com({ rooms_on: true, equips_on: true, bens_on: true }, r);
     f = p._renderRoomsPanel();
-    assert.match(text(f), /Usar equipamentos Cada tarefa pode ser de um equipamento ou móvel[^.]*\. Usar bens Uma tarefa pode ser de um bem, como a casa ou o carro\./);
+    assert.match(text(f), /Usar equipamentos Cada item pode ser de um equipamento ou móvel[^.]*\. Usar bens Cada item pode ser de um bem, como a casa ou o carro\./);
     const st = (v) => {
       const c = controls(v).find((x) => x.aria === "Usar bens");
       return [/checked="true"/.test(c.attrs), /\bdisabled\b/.test(c.attrs)];
@@ -375,7 +375,7 @@ describe("rooms: Mais › Configurações › Integrações › InventarIA", () 
     // off: the server leaves the area out (r.bens still says the InventarIA has it)
     p = com({ rooms_on: true, bens_on: false }, { ...ROOMS(), bens: true });
     f = p._renderRoomsPanel();
-    assert.match(text(f), /Usar bens Uma tarefa pode ser de um bem, como a casa ou o carro\./);
+    assert.match(text(f), /Usar bens Cada item pode ser de um bem, como a casa ou o carro\./);
     assert.deepEqual(st(f), [false, false]);
     await fire(f, "Usar bens", "change", { target: { checked: true } });
     assert.deepEqual(calls.splice(0), [{ bens_on: true }, "refresh"], "on again");
@@ -385,7 +385,7 @@ describe("rooms: Mais › Configurações › Integrações › InventarIA", () 
     f = p._renderRoomsPanel();
     assert.match(text(f), /Usar bens O InventarIA não usa bens\./);
     assert.deepEqual(st(f), [false, true]);
-    assert.match(text(com({ rooms_on: true }, { ...ROOMS(), encontrado: false, comodos: [], itens: [] })._renderRoomsPanel()), /Usar bens Uma tarefa pode ser de um bem, como a casa ou o carro\./, "no InventarIA: just off");
+    assert.match(text(com({ rooms_on: true }, { ...ROOMS(), encontrado: false, comodos: [], itens: [] })._renderRoomsPanel()), /Usar bens Cada item pode ser de um bem, como a casa ou o carro\./, "no InventarIA: just off");
   });
   it("on: what came from the InventarIA, or why nothing came", () => {
     const p = panel();
@@ -408,10 +408,10 @@ describe("rooms: Mais › Configurações › Integrações › InventarIA", () 
   it("on: the AI suggests the room and the equipment only with Usar IA on", () => {
     const p = panel();
     p._app_ = { rooms_on: true, equips_on: true };
-    assert.match(text(p._renderRoomsPanel()), /Usar cômodos Cada tarefa pode ter um cômodo, e a IA sugere qual\. Usar equipamentos Cada tarefa pode ser de um equipamento ou móvel, e a IA sugere qual\./);
+    assert.match(text(p._renderRoomsPanel()), /Usar cômodos Cada item pode ter um cômodo, e a IA sugere qual\. Usar equipamentos Cada item pode ser de um equipamento ou móvel, e a IA sugere qual\./);
     p._app_.ai_off = true;
     const t = text(p._renderRoomsPanel());
-    assert.match(t, /Usar cômodos Cada tarefa pode ter um cômodo\. Usar equipamentos Cada tarefa pode ser de um equipamento ou móvel\./);
+    assert.match(t, /Usar cômodos Cada item pode ter um cômodo\. Usar equipamentos Cada item pode ser de um equipamento ou móvel\./);
     assert.doesNotMatch(t, /a IA sugere/);
   });
   it("the switches save the choice (null when off) and check the InventarIA again", async () => {

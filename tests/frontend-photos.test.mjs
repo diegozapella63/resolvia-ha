@@ -66,13 +66,12 @@ describe("photos: the field of the item sheet", () => {
     assert.match(text(p._renderPhotosField({})), /^Anexos Tirar foto Escolher arquivo$/);
     const full = controls(p._renderPhotosField({ photos: Array.from({ length: MAX_PHOTOS }, (_, i) => `${String(i).repeat(16)}.jpg`) })).filter((c) => /disabled/.test(c.attrs));
     assert.equal(full.length, 2, "with six, no more");
-    // 2.83.0: in Novo item, inside the block at the top: a row of its own, with its name and the count
-    const inl = p._renderPhotosField({ photos: [A] }, { inline: true });
-    assert.match(text(inl), /^Anexar na tarefa \(1\) Tirar foto Escolher arquivo Foto 1/);
-    assert.doesNotMatch(text(inl), /^Anexos/);
-    assert.deepEqual(controls(inl).map((c) => c.aria).filter(Boolean), ["Abrir a foto 1", "Apagar o anexo 1"]);
-    assert.match(text(p._renderPhotosField({}, { inline: true })), /^Anexar na tarefa Tirar foto Escolher arquivo$/);
-    assert.equal(text(p._renderPhotosField({ mirrored: true }, { inline: true })), "");
+    // 2.175.0 (RE-T28): um campo só, o mesmo no Novo item e no Editar item, com os botões de sempre (da 2.83.0 até aqui, o Novo
+    // item com a IA punha os dois botões como quadros tracejados, com outro nome, dentro do Fotos e mensagens)
+    const add = p._renderPhotosField({ mode: "add", photos: [A] });
+    assert.match(text(add), /^Anexos \(1\) Tirar foto Escolher arquivo Foto 1/);
+    assert.deepEqual(controls(add).slice(0, 2).map((c) => /class="pick"/.test(c.attrs)), [true, true]);
+    assert.deepEqual(controls(add).map((c) => c.aria).filter(Boolean), ["Abrir a foto 1", "Apagar o anexo 1"]);
   });
   it("saves when they changed or the task was renamed", async () => {
     const p = panel({}, { "resolvia/photos/set": (m) => ({ photos: { [m.entity_id]: { x: m.photos } } }) });
@@ -100,7 +99,7 @@ describe("photos: the field of the item sheet", () => {
     assert.deepEqual(p._form.photos, []);
     p._form = { photos: Array.from({ length: MAX_PHOTOS }, (_, i) => `${String(i).repeat(16)}.jpg`) };
     await p._addPhotos({ target: { files: [{ type: "image/jpeg" }], value: "" } });
-    assert.deepEqual(p.toasts, [`No máximo ${MAX_PHOTOS} anexos por tarefa`]);
+    assert.deepEqual(p.toasts, [`No máximo ${MAX_PHOTOS} anexos por item`]);
     // outside a browser there is no URL.createObjectURL of a file: the error is said, and the form is left as it was
     p._form = { photos: [] };
     p.toasts.length = 0;
@@ -153,7 +152,7 @@ describe("photos: sending (the browser parts imitated)", () => {
       p.hass.resolvia.uploadPhoto = async () => B;
       await p._addPhotos({ target: { files: [{ type: "image/jpeg" }, { type: "image/jpeg" }], value: "" } });
       assert.equal(p._form.photos.length, MAX_PHOTOS);
-      assert.deepEqual(p.toasts, [`No máximo ${MAX_PHOTOS} anexos por tarefa`]);
+      assert.deepEqual(p.toasts, [`No máximo ${MAX_PHOTOS} anexos por item`]);
       // the preview (no server): the photo stays on the screen
       const q = panel();
       q.hass.resolvia = {};

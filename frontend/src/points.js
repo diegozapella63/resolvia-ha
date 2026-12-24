@@ -118,7 +118,7 @@ export const PointsMixin = (Base) =>
         this._showToast(text, undo);
         return;
       }
-      const msg = `Resolvido por ${r.who} · +${r.points}`;
+      const msg = `Concluído por ${r.who} · +${r.points}`;
       const others = (r.participantes || []).filter((p) => p !== r.who);
       if (others.length === 1) {
         const other = others[0];
@@ -203,7 +203,7 @@ export const PointsMixin = (Base) =>
             <div class="label">${icon("trophy", "lbl-ic")}Usar recompensas</div>
             <div class="hint" style="white-space:normal">${on
               ? n
-                ? `${plural(n, "tarefa vale", "tarefas valem")} pontos.`
+                ? `${plural(n, "item vale", "itens valem")} pontos.`
                 : "Abra um item e escolha “Pontos para quem concluir”."
               : !this._ptsPode()
                 ? !pl
@@ -211,7 +211,7 @@ export const PointsMixin = (Base) =>
                   : pl.desligado
                     ? "Ligue antes em CronologIA › Mais › Configurações › Integrações › Tarefas do ResolvIA."
                     : "Ligue antes o placar em CronologIA › Recompensas."
-                : "Cada tarefa pode valer pontos para quem concluir."}</div>
+                : "Cada item pode valer pontos para quem concluir."}</div>
           </div>
           <label class="switch"><input type="checkbox" switch role="switch" .checked=${on} ?disabled=${!on && !this._ptsPode()} @change=${(e) => this._setPointsOn(e.target.checked)} aria-label="Usar recompensas" /><span class="track"></span></label>
         </div>`;
@@ -222,11 +222,11 @@ export const PointsMixin = (Base) =>
         </div>`;
       }
       const state = !pl
-        ? { tone: "off", title: "CronologIA não encontrado", text: "Com o CronologIA no mesmo Home Assistant, as tarefas daqui podem valer pontos no placar das Recompensas." }
+        ? { tone: "off", title: "CronologIA não encontrado", text: "Com o CronologIA no mesmo Home Assistant, os itens daqui podem valer pontos no placar das Recompensas." }
         : pl.desligado
-          ? { tone: "warn", title: `Integração desligada no CronologIA ${pl.versao}`.trim(), text: "Ligue em CronologIA › Mais › Configurações › Integrações › Tarefas do ResolvIA › Usar a integração para as tarefas daqui valerem pontos." }
+          ? { tone: "warn", title: `Integração desligada no CronologIA ${pl.versao}`.trim(), text: "Ligue em CronologIA › Mais › Configurações › Integrações › Tarefas do ResolvIA › Usar a integração para os itens daqui valerem pontos." }
           : !pl.ativo
-          ? { tone: "warn", title: `Placar desligado no CronologIA ${pl.versao}`.trim(), text: "Ligue o placar em CronologIA › Recompensas para as tarefas daqui valerem pontos." }
+          ? { tone: "warn", title: `Placar desligado no CronologIA ${pl.versao}`.trim(), text: "Ligue o placar em CronologIA › Recompensas para os itens daqui valerem pontos." }
           : {
               tone: "ok",
               title: `Conectado ao placar do CronologIA ${pl.versao}`.trim(),

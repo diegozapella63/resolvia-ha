@@ -100,7 +100,7 @@ async def main():
         await pg.screenshot(path=f"{SHOTS}/rv_janela_celular.png")
         h_quadro, h_alto = await fr.evaluate(HIST), await pg.evaluate(HIST)
         # a janela de dentro (Colar mensagem) abre e volta pelo botão dela
-        await fr.locator(".sheet .imp-tile", has_text="Colar mensagem").click(); await pg.wait_for_timeout(400)
+        await fr.locator(".sheet .imp-acts .pick", has_text="Colar mensagem").click(); await pg.wait_for_timeout(400)
         check("Colar mensagem" in await fr.locator(".sheet h3").first.inner_text(), "o Colar mensagem por cima do Novo item")
         await fr.locator(".sheet .icon-btn.back").click(); await pg.wait_for_timeout(400)
         check("Novo item" in await fr.locator(".sheet h3").first.inner_text(), "a seta volta para o Novo item")

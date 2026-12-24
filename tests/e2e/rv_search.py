@@ -102,7 +102,7 @@ async def main():
         # complete from a result
         await pg.locator(".page .item", has_text="Trocar filtro").locator(".check").click(); await pg.wait_for_timeout(500)
         check((await item(CASA, "Trocar filtro do ar-condicionado"))["status"] == "completed", "completed from the result")
-        check((await pg.locator(".toast span").inner_text()).startswith("Resolvido: Trocar filtro"), "with the toast")
+        check((await pg.locator(".toast span").inner_text()).startswith("Concluído: Trocar filtro"), "with the toast")
         await pg.wait_for_timeout(1500)
         check("Nada com esse nome. Tente outra palavra." in await pg.locator(".page").inner_text(), "done: it leaves the results (Incluir concluídos is off)")
         # an item changed elsewhere shows up in the results live

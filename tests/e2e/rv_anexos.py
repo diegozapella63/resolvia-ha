@@ -151,7 +151,7 @@ async def main():
             # Apagar: pergunta antes; Cancelar deixa; Apagar tira da tarefa e o arquivo sai
             await linha.locator(".anexo-acts .perigo").click(); await pg.wait_for_timeout(200)
             conf = (await linha.locator(".anexo-confirma").inner_text()).replace("\n", " ")
-            check(conf.startswith("Apagar conta-de-luz.pdf? O anexo sai da tarefa agora."), f"{tag}: a pergunta ({conf})")
+            check(conf.startswith("Apagar conta-de-luz.pdf? O anexo sai do item agora."), f"{tag}: a pergunta ({conf})")
             sem = await linha.locator(".anexo-confirma button").evaluate_all("(bs) => bs.filter(b => !b.querySelector('svg')).map(b => b.textContent.trim())")
             check(sem == [], f"{tag}: o Cancelar e o Apagar com o ícone ({sem})")
             cf = await linha.locator(".anexo-confirma").evaluate("""(c) => { const s = c.querySelector('span'); const b = c.getBoundingClientRect();

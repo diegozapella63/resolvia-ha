@@ -62,24 +62,23 @@ async def main():
         await pg.goto("http://127.0.0.1:8099/?aba=listas"); await pg.wait_for_timeout(1800)
         a = pg.locator("resolvia-panel"); sheet = a.locator(".sheet")
         await a.evaluate("(el) => el._openAdd('todo.casa')"); await pg.wait_for_timeout(500)
-        # 2.83.0: no Novo item, as fotos ficam num bloco (Fotos e mensagens): ler com a IA numa linha, anexar na outra; 2.173.0
-        # (o dono: "deixar o nome por primeiro ,fazer isso no resolvia também"): logo abaixo do Item
-        campo = sheet.locator(".field.imp-field")
-        check(await sheet.locator(".photos-field").count() == 0 and (await campo.locator(":scope > .flabel").inner_text()).strip() == "Fotos e mensagens", "Novo item: um bloco só, Fotos e mensagens (sem outro campo Fotos embaixo)")
-        subs = [t.strip() for t in await campo.locator(".imp-sub").all_inner_texts()]
-        check(subs == ["Ler com a IA", "Anexar na tarefa"], f"as duas linhas com o nome do que cada uma faz, sem maiúsculas ({subs})")
+        # 2.175.0 (RE-T28): no Novo item, um título por campo: Fotos e mensagens (o que a IA lê) e, embaixo, os Anexos, o mesmo
+        # campo do Editar item; 2.173.0 (o dono: "deixar o nome por primeiro ,fazer isso no resolvia também"): logo abaixo do Item
+        ler, campo = sheet.locator(".field.imp-field"), sheet.locator(".field.photos-field")
+        check(await ler.locator(".flabel").all_inner_texts() == ["Fotos e mensagens"] and await campo.locator(".flabel").all_inner_texts() == ["Anexos"] and await sheet.locator(".imp-sub, .imp-tile").count() == 0, "Novo item: um título em cada campo, sem os quadros tracejados")
         # 2.167.0 (a skill padroes-tela): cada um com o ícone e a medida do título de campo
-        for s in (".field.imp-field > .imp-sub", ".field.imp-field > .imp-sub.photos-sub"):
-            r = await pg.evaluate(REGUA + "(%r, %r)" % (s, ".field.imp-field > .flabel"))
-            check(r == [], f"{s}: a régua contra o título do campo ({r})")
+        r = await pg.evaluate(REGUA + "(%r, %r)" % (".field.photos-field > .flabel", ".field.imp-field > .flabel"))
+        check(r == [], f"os Anexos: a régua contra o título do campo de cima ({r})")
         ordem = await sheet.evaluate("(s) => [...s.querySelectorAll(':scope .field > .flabel, :scope label.field > .flabel')].map((l) => l.textContent.trim())")
-        check(ordem[:2] == ["Item", "Fotos e mensagens"], f"o Item primeiro, e as fotos logo abaixo ({ordem[:3]})")
-        bts = campo.locator(".photo-tiles .imp-tile")
+        check(ordem[:3] == ["Item", "Fotos e mensagens", "Anexos"], f"o Item primeiro, e as fotos logo abaixo ({ordem[:4]})")
+        bts = campo.locator(".photo-acts .pick")
         check([t.strip() for t in await bts.all_inner_texts()] == ["Tirar foto", "Escolher arquivo"], "Tirar foto e Escolher arquivo")
         cx = await bts.evaluate_all("(bs) => bs.map((b) => { const r = b.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), Math.round(r.top), !!b.querySelector('svg'), b.scrollWidth > b.clientWidth + 1]; })")
         check(abs(cx[0][0] - cx[1][0]) <= 1 and cx[0][1] == cx[1][1] and cx[0][2] == cx[1][2] and all(c[3] for c in cx) and not any(c[4] for c in cx), f"os dois do mesmo tamanho, lado a lado, com ícone ({cx})")
-        ia = await campo.locator(".imp-tiles").first.locator(".imp-tile").evaluate_all("(bs) => bs.map((b) => Math.round(b.getBoundingClientRect().height))")
-        check(cx[0][1] < min(ia), f"os de anexar mais baixos que os de ler com a IA ({cx[0][1]} < {ia})")
+        # 2.175.0 (RE-T28; o PADROES.md, «O ícone ao lado do texto»): os de ler com a IA com a mesma altura e o mesmo desenho, o ícone ao lado
+        JEITO = "(bs) => bs.map((b) => { const c = getComputedStyle(b), i = b.querySelector('svg').getBoundingClientRect(), t = b.querySelector('span').getBoundingClientRect(); return [Math.round(b.getBoundingClientRect().height), c.borderTopStyle, c.borderTopLeftRadius, Math.round(i.width), i.right <= t.left && Math.abs(i.top + i.height / 2 - t.top - t.height / 2) < 2]; })"
+        cada = await ler.locator(".pick").evaluate_all(JEITO) + await bts.evaluate_all(JEITO)
+        check(len(cada) == 5 and all(c == [50, "solid", "12px", 17, True] for c in cada), f"os cinco botões iguais: 50 px, a borda cheia, o ícone de 17 ao lado do texto ({cada})")
         # 2.94.0: Tirar foto abre a câmera do app (a do Digitalizar com IA): o app do Home Assistant no Android ignora o capture
         await bts.nth(0).click(); await pg.wait_for_timeout(500)
         check(await a.locator(".cam .cam-title").inner_text() == "Tirar foto", "Tirar foto: a câmera do app, com o título dela")
@@ -92,7 +91,7 @@ async def main():
         ch = await fc.value
         check(ch.is_multiple(), "Escolher arquivo aceita várias (fora do app do Android)")
         await ch.set_files([FOTO1, FOTO2]); await pg.wait_for_timeout(1500)
-        check(await campo.locator(".anexo img").count() == 2 and (await campo.locator(".photos-sub").inner_text()).upper().split() == ["ANEXAR", "NA", "TAREFA", "(2)"], "as duas fotos no bloco, e a contagem na linha")
+        check(await campo.locator(".anexo img").count() == 2 and (await campo.locator(".flabel").inner_text()).split() == ["Anexos", "(2)"], "as duas fotos no campo, e a contagem no título")
         ok = await campo.locator(".anexo img").evaluate_all("(is) => is.map((i) => i.complete && i.naturalWidth > 0)")
         check(ok == [True, True], f"as fotos carregam do servidor ({ok})")
         fs = arquivos()
@@ -101,7 +100,7 @@ async def main():
         check(dims == [(600, 900), (1600, 800)], f"a grande diminuída para 1600 px; a pequena como veio ({dims})")
         await campo.scroll_into_view_if_needed()
         await pg.screenshot(path=f"{SP}/shots/rvf-novo.png")
-        over = await a.evaluate("(el) => [...el.renderRoot.querySelectorAll('.sheet .imp-field *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.right > innerWidth + 1; }).length")
+        over = await a.evaluate("(el) => [...el.renderRoot.querySelectorAll('.sheet :is(.imp-field, .photos-field) *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.right > innerWidth + 1; }).length")
         check(over == 0, "nada passa da largura")
         await sheet.locator(".sheet-actions .btn.primary, .btn.primary").last.click(); await pg.wait_for_timeout(1500)
         ph = stored().get("photos", {})

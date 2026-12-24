@@ -90,7 +90,7 @@ async def main():
         titles = [t.strip() for t in await rows.locator("b").all_inner_texts()]
         check(titles == ["Listas", "Gráficos", "Relatório", "Configurações", "Sobre"], f"the rows: Listas, Gráficos, Relatório (2.45), Configurações and, last, Sobre ({titles})")
         lines = [t.strip() for t in await rows.locator(".mb > span").all_inner_texts()]
-        check(lines == ["Nome, cor, ícone e quais aparecem.", "Pendências por lista e prazo.", "O que falta fazer, para imprimir ou salvar em PDF.", "Integrações, dados e backup, aparência e opções.", "CorrerIA Code, os apps e o GitHub."], f"one short line each ({lines})")
+        check(lines == ["Nome, cor, ícone e quais aparecem.", "Itens pendentes por lista e prazo.", "O que falta fazer, para imprimir ou salvar em PDF.", "Integrações, dados e backup, aparência e opções.", "CorrerIA Code, os apps e o GitHub."], f"one short line each ({lines})")
         check(await rows.locator(".mais-ic svg").count() == 5 and await rows.locator("svg.chev").count() == 5, "each row: the icon in the soft square and the arrow")
         check(await a.locator(".more-tabs").count() == 0 and await a.locator(".uplink").count() == 0 and await a.locator(".mais-head").count() == 0, "the menu: no tabs, no settings, no ‹ Mais")
         xs = {round((await rows.nth(i).locator(".mb").bounding_box())["x"]) for i in range(5)}

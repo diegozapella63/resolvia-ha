@@ -267,7 +267,7 @@ export const SuggestMixin = (Base) =>
           ? html`<p class="start-by">${icon("sparkles")}<span>Escolhidos pela IA.</span></p>`
           : nothing}
         ${repeat(rows, (r) => r.l.id + (r.i.uid || r.i.summary), (r) => this._renderItem(r.l, r.i, { showList: true, why: r.why, whyIcon: r.ai ? "sparkles" : null }))}
-        ${pick && !byAi ? html`<p class="ai-note">Tudo o que a IA sugeriu foi resolvido.</p>` : nothing}
+        ${pick && !byAi ? html`<p class="ai-note">Tudo o que a IA sugeriu foi concluído.</p>` : nothing}
         ${aiOn && !ai.ready && ai.reason ? html`<p class="ai-note">${ai.reason}</p>` : nothing}
         ${this._aiErr ? html`<p class="ai-note err">${this._aiErr}</p>` : nothing}
         ${aiOn
@@ -446,8 +446,8 @@ export const SuggestMixin = (Base) =>
         fact("clock", today.length ? "today" : "", "Para hoje", today.length ? today[0].i.summary : "Nada para hoje", today.length ? String(today.length) : "", today.length && !hidden.has("today") ? () => this._toCard("today") : null);
         fact("calendar-clock", "", "Próximo prazo", next ? next.i.summary : "Sem prazos marcados", next ? next.d.text : "", next ? () => this._go(`/lista/${next.l.id}`) : null);
       }
-      fact("list-checks", "", "Mais cheia", full ? full.name : "Tudo resolvido", full ? plural(full.pending, "pendente", "pendentes") : "", full ? () => this._go(`/lista/${full.id}`) : null);
-      if (!this._dueOn()) fact("circle-check", "", "Resolvidos", plural(done, "item feito", "itens feitos"), "", null);
+      fact("list-checks", "", "Mais cheia", full ? full.name : "Nada pendente", full ? plural(full.pending, "pendente", "pendentes") : "", full ? () => this._go(`/lista/${full.id}`) : null);
+      if (!this._dueOn()) fact("circle-check", "", "Concluídos", plural(done, "item", "itens"), "", null);
       // 2.152.0 (o dono: "colocar dentro de uma sessão resumo este cara do agora, igual fizemos no inventaria"): num cartão,
       // o Resumo (o #home-resumo do InventarIA), que fecha pelo título como os outros e entra no Abrir tudo
       return html`<section class="panel home-resumo" id="home-resumo">

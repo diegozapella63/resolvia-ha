@@ -475,3 +475,28 @@ export function alturaDentro(quadro) {
   }
   return Math.ceil(fundo - r.top + (parseFloat(cs.paddingBottom) || 0) + (parseFloat(cs.borderBottomWidth) || 0));
 }
+
+// ---------- as escolhas em colunas (o CSS)
+/**
+ * 2.175.0 (RE-T21; o dono: "botões devem ocupar a largura inteira da tela"): as escolhas de `sel` em n colunas, sem vão no fim.
+ * As que sobram na última linha dividem a linha toda, e a que sobra sozinha fica com ela, como o .sc-duas do semcorte.js. As
+ * trilhas são o número que se divide certo por todas as sobras: 2 para duas colunas, 6 para três, 12 para quatro e 60 para
+ * cinco e para seis.
+ */
+export function emColunas(sel, n) {
+  const trilhas = { 1: 1, 2: 2, 3: 6, 4: 12, 5: 60, 6: 60 }[n];
+  const regras = [`${sel} { grid-template-columns: repeat(${trilhas}, minmax(0, 1fr)); }`, `${sel} > .pick { grid-column: span ${trilhas / n}; }`];
+  for (let k = n - 1; k > 0; k--) {
+    const sobram = Array.from({ length: k }, (_, j) => `${sel} > .pick:nth-child(${n}n + ${j + 1}):nth-last-child(${k - j})`);
+    regras.push(`${sobram.join(", ")} { grid-column: span ${trilhas / k}; }`);
+  }
+  return regras.join(" ");
+}
+/** A partir de que largura do campo (em px) cabe cada número de colunas: [largura, colunas]. */
+const faixas = (sel, de) =>
+  de.map(([px, n], i) => `@container escolhas (min-width: ${px}px)${de[i + 1] ? ` and (max-width: ${de[i + 1][0] - 0.02}px)` : ""} { ${emColunas(sel, n)} }`).join("\n");
+/** 152 px por escolha (106 nos pontos), com 8 px entre elas. Com menos de 312 px, uma embaixo da outra. */
+export const ESCOLHAS_CSS = [
+  faixas(".chip-row.grid:not(.rep-modos, .pts-row)", [[312, 2], [472, 3], [632, 4], [792, 5], [952, 6]]),
+  faixas(".chip-row.grid.pts-row", [[0, 2], [333, 3], [446, 4]]),
+].join("\n");

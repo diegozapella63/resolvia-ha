@@ -1,6 +1,6 @@
 """One height, the same in every app of the family (50 px): the buttons, the fields, the boxes of choice and the choices
 in buttons (the tabs of Configurações, Tema, the Prazo) in the four tabs of Configurações and in the Novo item, on the
-phone (390 and 320 px) and on the computer. Out of it: the buttons with only an icon, the tiles of the AI, the rows of
+phone (390 and 320 px) and on the computer. Out of it: the buttons with only an icon, the rows of
 the lists, the switches and the colors. On the preview (no server), with its invented house."""
 import os as _os
 import asyncio
@@ -13,7 +13,7 @@ H = 50
 CONTROLS = ".btn, .select, .seg, .pick, .field input[type=text], .search-box, .busca-rapida input"
 MEASURE = """(sel) => { const out = [];
   const walk = (root) => { root.querySelectorAll(sel).forEach((e) => { const r = e.getBoundingClientRect();
-      if (r.width > 4 && e.offsetHeight && getComputedStyle(e).visibility !== 'hidden' && !e.closest('.imp-tiles')) out.push([e.offsetHeight, e.className + ' ' + (e.textContent || e.placeholder || '').replace(/\\s+/g, ' ').trim().slice(0, 30)]); });
+      if (r.width > 4 && e.offsetHeight && getComputedStyle(e).visibility !== 'hidden' ) out.push([e.offsetHeight, e.className + ' ' + (e.textContent || e.placeholder || '').replace(/\\s+/g, ' ').trim().slice(0, 30)]); });
     root.querySelectorAll('*').forEach((e) => e.shadowRoot && walk(e.shadowRoot)); };
   walk(document); return out; }"""
 

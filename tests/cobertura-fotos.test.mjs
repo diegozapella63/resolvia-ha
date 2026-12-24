@@ -39,8 +39,8 @@ describe("fotos: os botões do campo", () => {
     const v = p._renderPhotosField({ photos: [A], photosBusy: 5 });
     assert.equal((render(v).html.match(/aria-label="Enviando"/g) || []).length, 5);
     assert.match(render(v).html, /class="pick" disabled/, "cheio: os botões param");
-    assert.match(text(p._renderPhotosField({ photos: [A] }, { inline: true })), /^Anexar na tarefa \(1\) Tirar foto Escolher arquivo/);
-    assert.match(text(p._renderPhotosField({ photos: [] }, { inline: true })), /^Anexar na tarefa Tirar foto/);
+    assert.match(text(p._renderPhotosField({ photos: [A] })), /^Anexos \(1\) Tirar foto Escolher arquivo/);
+    assert.match(text(p._renderPhotosField({ photos: [] })), /^Anexos Tirar foto/);
   });
 
   it("a tarefa com um anexo diz 1 anexo", () => {
