@@ -69,7 +69,7 @@ def presence(): return json.load(open(f"{SHARE}/resolvia/integracao.json"))
 LARANJA, AZUL, ROSA, MENTA = (255, 162, 62), (98, 181, 255), (255, 119, 169), (78, 211, 166)
 INK_LARANJA = (180, 83, 9)
 rgb = lambda c: f"rgb({c[0]}, {c[1]}, {c[2]})"
-def tinto(c, dark): return f"rgba({c[0]}, {c[1]}, {c[2]}, {0.17 if dark else 0.15})"
+def tinto(c, dark): return f"rgba({c[0]}, {c[1]}, {c[2]}, 0.15)"  # 2.177.0: também no escuro (o contraste)
 CSS = "(e, p) => getComputedStyle(e).getPropertyValue(p)"
 # a cor de uma variável do tema, resolvida dentro do elemento
 VAR = "(e, v) => { const t = document.createElement('span'); t.style.color = `var(${v})`; e.appendChild(t); const c = getComputedStyle(t).color; t.remove(); return c; }"

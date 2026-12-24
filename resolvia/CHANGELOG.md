@@ -14,6 +14,7 @@
 - **Gráficos** e **Relatório**: as porcentagens de um cartão somam 100%, e cada cômodo tem a cor dele.
 - **Mais fácil de ler**: o texto claro dos campos vazios e das etiquetas ficou mais forte.
 - **Uso da IA**: a IA que saiu do Home Assistant aparece com um nome, e não com o código.
+- **Aparência**: os cantos dos quadros, dos botões e dos campos e a chave de ligar têm a mesma medida nos 8 apps.
 
 ## 2.176.0
 

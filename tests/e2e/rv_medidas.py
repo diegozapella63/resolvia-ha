@@ -214,6 +214,16 @@ async def main():
             await go("/config/opcoes"); await a.evaluate("(el) => el._saveAppPrefs({ due_off: true })"); await pg.wait_for_timeout(400)
             x = await a.evaluate(CONTRASTE, "main .panel .row .label, main .panel .row .hint")
             check(x[0][0] >= 4.5, f"{cor}: the Opções ({x[:2]})"); await a.evaluate("(el) => el._saveAppPrefs({ due_off: null })"); await pg.wait_for_timeout(300)
+        # ---- FA-V05 (o dono: "Igualar nos 8"): the card 20 px, the button, the choice and the field 12 px, the switch 50x30
+        CANTO = "(el, s) => [...new Set([...el.renderRoot.querySelectorAll(s)].filter((e) => e.getClientRects().length).map((e) => getComputedStyle(e).borderTopLeftRadius))]"
+        CHAVE = "(el) => { const t = el.renderRoot.querySelector('main .switch .track'), b = t.getBoundingClientRect(), k = getComputedStyle(t, '::after'); return [b.width, b.height, k.width, k.height, k.backgroundColor, k.top, k.left]; }"
+        for cor in ("light", "dark"):
+            await pg.emulate_media(color_scheme=cor); await go("/config/opcoes")
+            x = [await a.evaluate(CANTO, "main .panel"), await a.evaluate(CHAVE)]
+            check(x == [["20px"], [50, 30, "24px", "24px", "rgb(255, 255, 255)", "3px", "3px"]], f"{cor}: the card and the switch ({x})")
+            await novo(); await pg.wait_for_timeout(400)
+            x = [await a.evaluate(CANTO, s) for s in (".sheet .btn", ".sheet .pick", ".sheet .field textarea, .sheet .field input[type=text]")]
+            check(x == [["12px"]] * 3, f"{cor}: the button, the choice and the field ({x})"); await fecha()
         await pg.emulate_media(color_scheme="light")
 
         # ---- RE-T29: one name for each thing, in every screen
@@ -227,7 +237,7 @@ async def main():
 
         # ---- 2.177.0, RE-T26: what a finger touches: 44 px. The circle and the handle of an item, and Revisar itens: 6 px above
         # or below a tag still opens its list, and the keyboard does not come (the text of the item is right above)
-        ALVO = """(el, s) => { const e = el.renderRoot.querySelector(s); e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
+        ALVO = """async (el, s) => { const e = el.renderRoot.querySelector(s); e.scrollIntoView({ block: 'center', behavior: 'instant' }); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); const b = e.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
           const anda = (dx, dy) => { let k = 0; for (; k < 60; k++) { const h = el.renderRoot.elementFromPoint(x + dx * (k + 1), y + dy * (k + 1)); if (h !== e && !e.contains(h)) break; } return k; };
           return [anda(-1, 0) + anda(1, 0) + 1, anda(0, -1) + anda(0, 1) + 1]; }"""
         await tam(390); await go("/lista/todo.shopping_list")

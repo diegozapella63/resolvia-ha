@@ -116,6 +116,7 @@ async def main():
         check(await linhas.count() == 5 and await a.locator(".item.selecting.locked", has_text="Passar pano").count() == 1, f"five pending, the routine of the CronologIA locked ({await linhas.count()})")
         await a.locator(".sel-head .text-btn", has_text="Todos").click(); await pg.wait_for_timeout(200)
         check((await a.locator(".sel-head .res-n").inner_text()).strip() == "4 selecionados" and await a.locator(".item.selecting.locked.picked").count() == 0, f"Todos: four ({await a.locator('.sel-head .res-n').inner_text()})")
+        await a.locator(".item.selecting.locked").evaluate("(e) => e.scrollIntoView({ block: 'center', behavior: 'instant' })")  # fora de baixo da barra
         await a.locator(".item.selecting.locked").click(force=True); await pg.wait_for_timeout(200)  # aria-disabled
         check("Vem do CronologIA" in await a.locator(".toast").inner_text() and await a.locator(".item.selecting.locked.picked").count() == 0, "a tap on it says why")
         barra = await a.locator(".sel-bar .btn").evaluate_all("(els) => els.map((e) => { const r = e.getBoundingClientRect(); return [e.textContent.trim(), Math.round(r.width), Math.round(r.height), Math.round(r.top)]; })")
