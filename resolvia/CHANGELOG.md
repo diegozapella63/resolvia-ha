@@ -1,5 +1,19 @@
 # Mudanças
 
+## 2.177.0
+
+- **Sem conexão com o Home Assistant**: o app avisa na hora e nada entra em dobro. Antes, dois toques em **Salvar** durante a espera criavam dois itens quando ele voltava.
+- **Nomes inteiros**: o item, a lista, a pessoa e o equipamento aparecem inteiros, em mais de uma linha quando precisa, também no **Relatório** e no PDF. Antes, o nome comprido acabava em «…» ou partia no meio da palavra.
+- **Observações** e **Repete**: são os novos nomes dos campos **Notas** e **Repetir**, iguais aos do CronologIA. O **Dia do mês** virou **Todo mês**.
+- **Falar**: quando o Home Assistant não responde, o app diz isso e mostra o **Tentar de novo**. Antes, mostrava os passos para instalar.
+- **IA fora do ar**: o aviso diz que ela está fora do ar ou sobrecarregada.
+- **Agora, no computador**: o **Procurar** e o **Abrir tudo** ficam numa linha no alto, e a folha do caderno tem a altura do **Resumo**. As janelas, as escolhas e as perguntas abrem no mesmo lugar.
+- **Mais fácil de tocar**: o círculo de concluir e, ao revisar os itens, a lista e o cômodo de cada um.
+- **Foto aberta**: cabe inteira na tela, também a que está em pé. Se ela não está mais guardada, o app avisa.
+- **Gráficos** e **Relatório**: as porcentagens de um cartão somam 100%, e cada cômodo tem a cor dele.
+- **Mais fácil de ler**: o texto claro dos campos vazios e das etiquetas ficou mais forte.
+- **Uso da IA**: a IA que saiu do Home Assistant aparece com um nome, e não com o código.
+
 ## 2.176.0
 
 - **Dados**: **Importar**, **Versões anteriores**, **Ver backups** e **Começar do zero** aparecem só para quem administra o Home Assistant. Exportar e criar backup continuam para todos.

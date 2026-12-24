@@ -241,9 +241,11 @@ describe("renderEquipPicker with several (2.31)", () => {
 });
 
 describe("equipPickerStyles", () => {
-  it("a long name of the chosen one stays inside the width (2.72.2): the column can shrink, the name ends in …", () => {
+  it("a long name of the chosen one stays inside the width (2.72.2): the column can shrink; 2.177.0: the name goes to the next line, whole", () => {
     assert.match(equipPickerStyles, /\.eq-pick \{ display: grid; grid-template-columns: minmax\(0, 1fr\);/);
     assert.match(equipPickerStyles, /\.eq-sel \{[^}]*min-width: 0;/);
-    assert.match(equipPickerStyles, /\.eq-tx b \{[^}]*text-overflow: ellipsis; white-space: nowrap;/);
+    const nome = /\.eq-tx b \{([^}]*)\}/.exec(equipPickerStyles)[1];
+    assert.match(nome, /overflow-wrap: break-word;/);
+    assert.doesNotMatch(nome, /ellipsis|nowrap|overflow: hidden/);
   });
 });

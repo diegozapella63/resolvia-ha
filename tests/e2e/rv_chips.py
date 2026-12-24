@@ -1,4 +1,4 @@
-# ResolvIA 2.20.1: the choices of the item forms (Prazo, Repetir, Lista) are buttons of the same width, like the EconomIA.
+# ResolvIA 2.20.1: the choices of the item forms (Prazo, Repete, Lista) are buttons of the same width, like the EconomIA.
 # 2.175.0 (RE-T21, o dono: "botões devem ocupar a largura inteira da tela"): the same width in each line, and every line ends at
 # the edge: the ones left over in the last line share it (it ended with a gap).
 import os as _os

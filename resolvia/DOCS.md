@@ -18,7 +18,7 @@ O **Mais** (os três pontos na barra) é um menu, como no InventarIA. Cada linha
 - **Configurações**, em abas: **Integrações** (recompensas do CronologIA, InventarIA, CorrerIA, **IA**, Falar, uso da IA e sensores), **Dados** (exportar, backup na pasta share, importar, versões anteriores, onde ficam os dados e começar do zero), **Aparência** (o tema vale só neste aparelho e começa em **Automático**; o fundo e os cartões são os do tema do Home Assistant, no claro e no escuro, os mesmos dos outros apps; a cor do app vale para a casa toda, numa paleta de 12 cores, a mesma dos outros apps; com **Cor do dia**, ligada no começo, a cor muda todo dia sozinha, igual em todos os apps, e escolher uma cor deixa fixa nela) e **Opções** (**Prazos**: controlar prazos; **Exibição**: de onde vem, de quem é, concluídos abertos, notas; **Quem faz**: serviços externos; **Repetição**: ligar ou desligar e as tarefas que voltam sozinhas; **Gráficos**: a ordem dos cartões e quais aparecem). Um toque no cabeçalho de uma seção (aqui, em Gráficos e nos cards do Agora) fecha ou abre; o aparelho lembra as que ficaram fechadas. Nas janelas (Novo item, Editar item, Alterar em lote, Personalizar), o mesmo vale para cada campo de escolhas, como Prazo, Cômodo, Cor e Ícone. Em **Tarefas**, o **Filtros** fecha e o aparelho lembra; cada lista dos resultados também fecha, mas volta aberta toda vez.
 - **Sobre**, por último: quem faz o app (**CorrerIA Code**), os outros apps da família, cada um com uma linha e o link para o GitHub, e **Meu GitHub**.
 
-**Busca rápida**: dentro de cada lista, em **Mais › Listas**, nas **Tarefas que se repetem**, na **Memória da IA** e nas **Configurações**, um campo no alto da lista filtra enquanto você escreve, sem diferenciar acento e maiúscula. Numa lista, procura no nome e nas notas dos itens; nas Configurações, nos cartões de todas as abas. O X limpa o campo e a lista volta inteira.
+**Busca rápida**: dentro de cada lista, em **Mais › Listas**, nas **Tarefas que se repetem**, na **Memória da IA** e nas **Configurações**, um campo no alto da lista filtra enquanto você escreve, sem diferenciar acento e maiúscula. Numa lista, procura no nome e nas observações dos itens; nas Configurações, nos cartões de todas as abas. O X limpa o campo e a lista volta inteira.
 
 **Abrir tudo e Fechar tudo**: na linha do campo de busca das Configurações, à direita, um toque fecha todos os cartões abertos, de todas as abas (**Fechar tudo**), ou abre todos (**Abrir tudo**); o aparelho lembra, como no toque em cada um. Nas janelas com dois campos que fecham ou mais, o mesmo fica logo abaixo do título, à direita. Nos Gráficos e no Agora, o mesmo fica no fim de uma linha fina (no Agora, já com um cartão); numa lista e em Tarefas, ao lado da busca, para os grupos e os Concluídos.
 
@@ -40,17 +40,17 @@ As caixas de seleção (como **Fala para texto**, o horário do aviso ou a lista
 
 ### No computador
 
-Com a tela larga (1000 pixels ou mais, como no InventarIA), as abas de baixo viram uma **barra lateral**, com as telas (Agora, Tarefas, Catálogo, Gráficos, Relatório, Mais) e as **listas**, cada uma com o que falta, com o **Procurar** acima delas. No alto, à direita, ficam a **Conversa**, o **Falar** e **Adicionar item** (o Ler com IA está dentro dele); no **Agora**, ao lado da folha do caderno, **Atrasados**, **Para hoje**, **Próximo prazo** e **Mais cheia** (Atrasados e Para hoje levam ao cartão deles, logo abaixo; Próximo prazo e Mais cheia abrem a lista). Os itens de uma lista, o **Comece por aqui** (sozinho na linha) e as listas de cada grupo ficam em duas colunas. As janelas (Novo item, editar) abrem no meio da tela. A aba **Tarefas** já abre com o cursor no campo de busca, e a tecla **/** a abre de qualquer tela (como no InventarIA). No celular e no tablet nada muda; lá o teclado não abre sozinho.
+Com a tela larga (1000 pixels ou mais, como no InventarIA), as abas de baixo viram uma **barra lateral**, com as telas (Agora, Tarefas, Catálogo, Gráficos, Relatório, Mais) e as **listas**, cada uma com o que falta, com o **Procurar** acima delas. No alto, à direita, ficam a **Conversa**, o **Falar** e **Adicionar item** (o Ler com IA está dentro dele); no **Agora**, o **Procurar** e o **Abrir tudo** (ou **Fechar tudo**) ficam numa linha no alto e, ao lado da folha do caderno, **Atrasados**, **Para hoje**, **Próximo prazo** e **Mais cheia** (Atrasados e Para hoje levam ao cartão deles, logo abaixo; Próximo prazo e Mais cheia abrem a lista). Os itens de uma lista, o **Comece por aqui** (sozinho na linha) e as listas de cada grupo ficam em duas colunas. As janelas (Novo item, editar) abrem no meio da tela. A aba **Tarefas** já abre com o cursor no campo de busca, e a tecla **/** a abre de qualquer tela (como no InventarIA). No celular e no tablet nada muda; lá o teclado não abre sozinho.
 
 ## Listas e itens
 
 - Na aba **Catálogo**, as listas com mais itens pendentes vêm primeiro. O **Agrupar por**, embaixo da busca, junta as listas por **De quem é** (com a opção ligada: cada pessoa, depois **De todos**), por **De onde vem** (com o **De onde vem** ligado nas Opções, que junta as listas que vêm do mesmo lugar: "Notas e Rotinas do Alexa To-do list" vira **To-do list** no grupo *Notas e Rotinas do Alexa*, e as outras ficam em **Listas locais**) ou **Nenhum** (um cartão só); a escolha fica no aparelho. Cada grupo fecha e abre pelo título, e o **Abrir tudo** e o **Fechar tudo** ficam ao lado da busca. As desligadas ficam só em **Mais › Listas**, no cartão **Inativas**.
 - Numa lista, o **+** da barra de baixo adiciona um item nela; o campo do alto, embaixo do «0 de 18 concluídos», procura nos itens. Tocar no quadrado conclui, com **Desfazer** no aviso de baixo; a alça à direita arrasta para reordenar; os concluídos ficam no último grupo, **Concluídos**, que começa fechado e tem o **Limpar** no fim.
-- Tocar num item abre **Editar item**: texto, **Repetir**, **Prazo** (Hoje, Amanhã, Sábado, Próx. semana ou **Outra data**, que abre o mês logo abaixo: **‹** e **›** trocam o mês, tocar no nome do mês mostra os meses do ano e um toque no dia escolhe) e, quando a lista aceita, **Horário** (**Dia todo**, **08:00** ou **Outro horário**, de meia em meia hora), **Cômodo** e **Equipamento** (com o InventarIA), **Quem faz** (com **Serviços externos** ligado), **Pontos para quem concluir** (com as Recompensas) e **Lista**, para mover. Só aparece o que a lista e as opções ligadas permitem.
-- Os campos de texto (o item, as **Notas**, o **Colar mensagem**) aumentam puxando o canto de baixo, e o tamanho fica guardado no aparelho: abertos de novo, voltam como você deixou (como nos outros apps da família). A caixa da Conversa cresce sozinha e fica de fora.
-- As **Notas** ficam logo acima de **Lista**, no fim da janela, e fecham e abrem num toque no título, como os campos de escolha. Fechado, um campo mostra ao lado do título o que está escolhido ou escrito (**Lista · Casa**, **Prazo · Amanhã**, **Onde · Casa**, **Notas ·** o começo do texto).
+- Tocar num item abre **Editar item**: texto, **Repete**, **Prazo** (Hoje, Amanhã, Sábado, Próx. semana ou **Outra data**, que abre o mês logo abaixo: **‹** e **›** trocam o mês, tocar no nome do mês mostra os meses do ano e um toque no dia escolhe) e, quando a lista aceita, **Horário** (**Dia todo**, **08:00** ou **Outro horário**, de meia em meia hora), **Cômodo** e **Equipamento** (com o InventarIA), **Quem faz** (com **Serviços externos** ligado), **Pontos para quem concluir** (com as Recompensas) e **Lista**, para mover. Só aparece o que a lista e as opções ligadas permitem.
+- Os campos de texto (o item, as **Observações**, o **Colar mensagem**) aumentam puxando o canto de baixo, e o tamanho fica guardado no aparelho: abertos de novo, voltam como você deixou (como nos outros apps da família). A caixa da Conversa cresce sozinha e fica de fora.
+- As **Observações** ficam logo acima de **Lista**, no fim da janela, e fecham e abrem num toque no título, como os campos de escolha. Fechado, um campo mostra ao lado do título o que está escolhido ou escrito (**Lista · Casa**, **Prazo · Amanhã**, **Onde · Casa**, **Observações ·** o começo do texto).
 - Nas linhas dos itens, as etiquetas ficam duas por linha, do mesmo tamanho; um nome comprido termina em reticências.
-- **Notas** pode ser desligado em **Mais › Configurações › Opções › Exibição**: o campo some do **Novo item** e do **Editar item**, a não ser num item que já tem notas (para ver ou apagar). As notas que já existem continuam aparecendo nas listas.
+- **Observações** pode ser desligado em **Mais › Configurações › Opções › Exibição**: o campo some do **Novo item** e do **Editar item**, a não ser num item que já tem observações (para ver ou apagar). As observações que já existem continuam aparecendo nas listas.
 - Um link vira uma etiqueta curta: `Ver sobre: https://github.com/fulano/projeto` mostra `fulano/projeto`.
 - Para mudar o nome, a cor, o ícone, de quem é e os prazos de uma lista, use **Mais › Listas** e toque na lista (**Personalizar**). Ali também fica a chave que esconde a lista do início. O **Limpar** dos concluídos fica no fim da lista.
 - **Cor** e **Ícone** (em Personalizar): cada cor é um botão com o nome dela. A primeira escolha de cada um é **Sem cor** (a lista nas cores do tema) e **Sem ícone** (sem o quadrinho); **Padrão** volta à cor e ao ícone automáticos.
@@ -64,7 +64,7 @@ Segure um item (ou toque em **Selecionar**, ao lado da contagem) para selecionar
 
 ### Tarefas
 
-A aba **Tarefas** abre com todos os pendentes das listas que aparecem (as ocultas ficam fora), separados por lista, como no InventarIA. Digitar procura no texto e nas notas, sem ligar para acentos nem para a ordem das palavras. Em **Filtros** ficam **Concluídos**, **Serviços externos** (acha por quem faz; só com **Serviços externos** ligado em Opções) e, com o InventarIA, **Cômodos** e **Equipamentos** (acha pelo nome ou pela zona; só aparecem com **Usar cômodos** e **Usar equipamentos** ligados). Quando alguma lista é de uma pessoa (**Personalizar › De quem é**), o **Filtros** ganha **De quem é**: **Todos** mostra todas as listas; uma pessoa mostra as listas dela junto com as de todos (as sem dono), sem as das outras pessoas. Abre sempre em quem está usando o app (as listas dela e as de todos); outra escolha vale até fechar o app.
+A aba **Tarefas** abre com todos os pendentes das listas que aparecem (as ocultas ficam fora), separados por lista, como no InventarIA. Digitar procura no texto e nas observações, sem ligar para acentos nem para a ordem das palavras. Em **Filtros** ficam **Concluídos**, **Serviços externos** (acha por quem faz; só com **Serviços externos** ligado em Opções) e, com o InventarIA, **Cômodos** e **Equipamentos** (acha pelo nome ou pela zona; só aparecem com **Usar cômodos** e **Usar equipamentos** ligados). Quando alguma lista é de uma pessoa (**Personalizar › De quem é**), o **Filtros** ganha **De quem é**: **Todos** mostra todas as listas; uma pessoa mostra as listas dela junto com as de todos (as sem dono), sem as das outras pessoas. Abre sempre em quem está usando o app (as listas dela e as de todos); outra escolha vale até fechar o app.
 
 **Selecionar** (ao lado da contagem, ou segurando um item) escolhe vários pendentes, de listas diferentes (o Voltar do celular ou sair da tela desfaz a seleção); **Todos** pega os que estão à vista (com o que foi digitado). **Alterar N itens** abre uma janela com **Prazo** (e o **Horário**), **Cômodo**, **Equipamento**, **Quem faz** e **Lista** (mover), cada um começando em **Manter**: só muda o que você escolher, e cada campo só aparece com a opção dele ligada (**Controlar prazos**, **Usar cômodos**, **Usar equipamentos**, **Serviços externos**). O que uma lista não aceita fica como estava: prazo numa lista sem datas, mover de uma lista que não apaga e, numa tarefa com equipamento, o cômodo (que vem dele). O aviso no fim diz quantos mudaram. Ao lado do Alterar, o **Apagar** apaga os marcados de uma vez, de todas as listas que apagam, depois de perguntar; o **Desfazer** põe de volta. Manutenções e rotinas do CronologIA não entram (mude por lá).
 
@@ -84,7 +84,7 @@ O **clipe**, à esquerda da caixa, manda junto fotos e PDFs, até 6 por mensagem
 
 **Perguntas prontas**: na conversa vazia aparecem 6 perguntas para tocar (só as do que está ligado); o botão ✨ ao lado da caixa abre as mesmas a qualquer momento. Em **Editar perguntas**, toque numa pergunta para mudar o texto, o ✕ tira uma pergunta e **Adicionar** põe outra; **Padrão** volta às de exemplo. Embaixo, **Mais perguntas (20)**: um toque põe a pergunta na lista. **Perguntas prontas** e **Mais perguntas** fecham e abrem num toque no título. Fica tudo guardado no aparelho.
 
-A IA sabe quem está usando o app e de quem é cada lista, e vê as tarefas pendentes (com o prazo, os pontos, o cômodo, o equipamento, as notas e a repetição) e as concluídas.
+A IA sabe quem está usando o app e de quem é cada lista, e vê as tarefas pendentes (com o prazo, os pontos, o cômodo, o equipamento, as observações e a repetição) e as concluídas.
 
 ## Importar de mensagem ou foto
 
@@ -155,11 +155,11 @@ Sem IA configurada, a mensagem colada é separada por linhas, vírgulas e "e"; s
 
 ## Tarefas que voltam sozinhas
 
-Ligue em **Mais › Configurações › Opções › Repetição › Repetir tarefas** (numa instalação nova começa desligado; quem já tinha repetições continua com ela ligada). Depois, abra um item e escolha em **Repetir** um destes jeitos:
+Ligue em **Mais › Configurações › Opções › Repetição › Repetir tarefas** (numa instalação nova começa desligado; quem já tinha repetições continua com ela ligada). Depois, abra um item e escolha em **Repete** um destes jeitos:
 
 - **Depois de concluir**: volta N dias depois de feita (todo dia, 2 ou 3 dias, 1 ou 2 semanas, 1 mês ou outro número de dias).
 - **Dias da semana**: volta no próximo dia marcado (D S T Q Q S S), como o lixo reciclável toda segunda.
-- **Dia do mês**: volta todo mês naquele dia, como uma conta no dia 5. O dia 31 vira o último dia num mês mais curto.
+- **Todo mês**: volta todo mês naquele dia, como uma conta no dia 5. O dia 31 vira o último dia num mês mais curto.
 
 Com qualquer um dos três, a chave **Somente dias úteis** (2.158.0) leva a volta que cairia num sábado, num domingo ou num feriado nacional para o dia útil seguinte: **Todo dia** vira todo dia útil, e a conta do dia 2 que cai em Finados volta no dia 3. Os feriados vêm da BrasilAPI uma vez por ano, guardados em `/data/feriados.json`, só com **Controlar prazos** ligado e alguma tarefa em **Somente dias úteis** (2.160.0); sem isso ou sem internet, o app calcula as datas fixas e, pela Páscoa, o Carnaval, a Sexta-feira Santa e o Corpus Christi. O prazo que cai num feriado mostra o nome dele ao lado da data.
 
@@ -180,9 +180,9 @@ Exemplo: "Passar pano" com **3 dias**. Você conclui no domingo e ele volta como
 
 ## O que dá para fazer em cada lista
 
-Depende da integração da lista. A Lista de tarefas local aceita tudo (prazo, horário, notas, reordenar). A Shopping list aceita reordenar mas não prazos. As listas da Alexa aceitam adicionar, editar e apagar. O ResolvIA mostra só o que cada lista suporta, com duas exceções: o prazo (veja **Prazo nas listas sem data**, em Prazos) e as notas.
+Depende da integração da lista. A Lista de tarefas local aceita tudo (prazo, horário, observações, reordenar). A Shopping list aceita reordenar mas não prazos. As listas da Alexa aceitam adicionar, editar e apagar. O ResolvIA mostra só o que cada lista suporta, com duas exceções: o prazo (veja **Prazo nas listas sem data**, em Prazos) e as observações.
 
-**Notas nas listas sem notas**: nas listas cuja integração não aceita notas (a Shopping list, as da Alexa), as **Notas** ficam guardadas no próprio ResolvIA, pelo nome da tarefa, como o prazo. Elas aparecem na tarefa, no **Editar**, em **Tarefas** e no CorrerIA, e a IA lê e escreve nelas. Ficam fora do app da Alexa e da tela de listas do Home Assistant. A tarefa concluída fica com as notas; apagada, em qualquer lugar, perde as notas. Renomeada aqui, leva as notas junto. Movida para uma lista que aceita notas, as notas vão para o Home Assistant. Entram no exportar e no backup, e saem no **Começar do zero**.
+**Observações nas listas sem observações**: nas listas cuja integração não aceita observações (a Shopping list, as da Alexa), as **Observações** ficam guardadas no próprio ResolvIA, pelo nome da tarefa, como o prazo. Elas aparecem na tarefa, no **Editar**, em **Tarefas** e no CorrerIA, e a IA lê e escreve nelas. Ficam fora do app da Alexa e da tela de listas do Home Assistant. A tarefa concluída fica com as observações; apagada, em qualquer lugar, perde as observações. Renomeada aqui, leva as observações junto. Movida para uma lista que aceita observações, as observações vão para o Home Assistant. Entram no exportar e no backup, e saem no **Começar do zero**.
 
 ## Recompensas (pontos)
 
@@ -243,8 +243,8 @@ No CronologIA 1.10.0 ou mais novo, **Mais › Integrações › Tarefas do Resol
 
 - **Concluir** aqui vale como Feito no CronologIA: os pontos vão para quem concluiu (ou para quem você escolher em **Quem fez?**), com o **Foi…** do aviso para trocar. Logo depois a tarefa volta pendente com a data seguinte.
 - **Desmarcar** (ou **Desfazer**) desfaz no CronologIA também.
-- Tocar na tarefa abre o **Editar** do próprio CronologIA, numa janela por cima daqui (com o CronologIA 1.183.0 ou mais novo); o X, o toque fora e o Voltar fecham, e com uma mudança a janela pergunta se salva. Sem o CronologIA aberto no Home Assistant, a janela só mostra o nome, a data, os pontos e as notas. **Apagar** tira da lista até a próxima data.
-- Nas notas vai uma marcação técnica, `[cr:…]`, que liga a tarefa à do CronologIA. O app a esconde.
+- Tocar na tarefa abre o **Editar** do próprio CronologIA, numa janela por cima daqui (com o CronologIA 1.183.0 ou mais novo); o X, o toque fora e o Voltar fecham, e com uma mudança a janela pergunta se salva. Sem o CronologIA aberto no Home Assistant, a janela só mostra o nome, a data, os pontos e as observações. **Apagar** tira da lista até a próxima data.
+- Nas observações vai uma marcação técnica, `[cr:…]`, que liga a tarefa à do CronologIA. O app a esconde.
 
 ## CorrerIA (WhatsApp e qualquer IA com MCP)
 
@@ -257,13 +257,13 @@ Pelo CorrerIA dá para:
 
 - ver o resumo do dia (o que está atrasado, vence hoje e nos próximos 7 dias) e buscar tarefas por lista, texto, prazo ou cômodo;
 - ver as tarefas que se repetem e quanto vale cada tarefa no placar (com **Repetir tarefas** e **Usar recompensas** ligados);
-- criar tarefas (várias de uma vez, uma por linha) com prazo, horário, notas, repetição (também **Somente dias úteis**), pontos, cômodos, equipamentos e quem faz, conforme o que a lista aceita e o que está ligado no app;
+- criar tarefas (várias de uma vez, uma por linha) com prazo, horário, observações, repetição (também **Somente dias úteis**), pontos, cômodos, equipamentos e quem faz, conforme o que a lista aceita e o que está ligado no app;
 - editar, mover para outra lista, concluir e desfazer, e apagar (apagar tira também a repetição, os pontos, o cômodo e o resto que o app guarda da tarefa);
 - mudar várias tarefas de uma vez (o prazo, os cômodos, os equipamentos, quem faz ou a lista), como o Alterar do Selecionar;
 - apagar várias tarefas de uma vez, como o Apagar do Selecionar;
 - ver quantas tarefas abertas **cada pessoa** tem (pelo De quem é das listas; as de todos contam como da casa), com as atrasadas e as de hoje;
 - ver o **Comece por aqui** do Agora (as tarefas que a IA escolheu, com o porquê) ou pedir para a IA escolher de novo;
-- ver e mudar as **opções** (controlar prazos, pontos, repetição, cômodos, equipamentos, bens, de quem é, serviços externos, notas, a exibição, os sensores e o aviso do que vence hoje, com o horário e quem recebe);
+- ver e mudar as **opções** (controlar prazos, pontos, repetição, cômodos, equipamentos, bens, de quem é, serviços externos, observações, a exibição, os sensores e o aviso do que vence hoje, com o horário e quem recebe);
 - tirar fotos de uma tarefa, ver os nomes dos **anexos** de uma tarefa (2.161.0; só os nomes, nunca o que está dentro), apagar todas as repetições e **fazer um backup** na pasta share;
 - criar uma **lista** nova (uma Lista de tarefas local no Home Assistant, com a cor) e **personalizar** uma lista (o nome no app, a cor, de quem é e se fica ativa).
 
@@ -363,7 +363,7 @@ Em **Mais › Configurações › Dados**. O **Importar**, as **Versões anterio
 - **Backup na pasta share**: grava o ZIP em `share/resolvia`, que você acessa pela rede (Samba) ou pelo File editor. **Ver backups** abre a janela com os últimos 10, cada um com **Restaurar**.
 - **Importar backup ou JSON**: escolha um .zip ou .json exportado pelo ResolvIA, até 500 MB. O arquivo de outro programa é recusado, sem mudar nada.
   - Os ajustes do app (nomes, cores, ícones, listas ocultas, tarefas que se repetem, pontos, cômodos, equipamentos e quem faz) passam a ser os do arquivo. O histórico dos **Gráficos** também, até o dia do arquivo; dali em diante, vale o que já estava aqui.
-  - Os itens **pendentes** que não estiverem nas listas voltam, com prazo, notas e o tempo que já estavam na lista, sem duplicar o que já existe: compara o nome e o prazo e conta quantos há de cada (duas «Ligar para a mãe» continuam duas). Os concluídos ficam só no arquivo.
+  - Os itens **pendentes** que não estiverem nas listas voltam, com prazo, observações e o tempo que já estavam na lista, sem duplicar o que já existe: compara o nome e o prazo e conta quantos há de cada (duas «Ligar para a mãe» continuam duas). Os concluídos ficam só no arquivo.
   - Num Home Assistant novo, as listas são encontradas pelo nome. Lista que não existir aparece no aviso ("Lista não encontrada"); crie a lista e importe de novo.
   - Lista que não aceita itens novos (ou só aceita prazo sem horário) recebe o que for possível.
 - **Versões anteriores**: uma cópia dos ajustes e das repetições a cada 10 minutos de uso e antes de importar, restaurar ou começar do zero. Ficam as 3 automáticas e as 3 de antes mais recentes (uma automática nunca tira a de antes). **Restaurar** volta os ajustes e as repetições; os itens das listas não mudam.

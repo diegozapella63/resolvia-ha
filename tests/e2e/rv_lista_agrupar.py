@@ -41,6 +41,9 @@ async def main():
             a = pg.locator("resolvia-panel")
             # a lista com mais itens pendentes
             lid = await a.evaluate("(el) => el._visible().filter((l) => l.items).map((l) => [l.id, l.items.filter((i) => i.status !== 'completed').length]).sort((x, y) => y[1] - x[1])[0][0]")
+            if w == 390:
+                # 2.177.0 (RE-T33): a alça só aparece com dois itens ou mais no grupo; o Sem prazo ganha o segundo
+                await a.evaluate("(el, id) => el.hass.callService('todo', 'add_item', { item: 'Varrer a calçada' }, { entity_id: id })", lid); await pg.wait_for_timeout(500)
             await a.evaluate("(el, p) => el._go(p)", "/lista/" + lid); await pg.wait_for_timeout(600)
             pend = await a.locator(".panel.items .item").count()
             # 2.173.0: na primeira vez, no celular, começa fechado, com o escolhido ao lado

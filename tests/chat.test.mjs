@@ -59,7 +59,7 @@ describe("chatInstructions", () => {
     const t = chatInstructions(cleanChat({ messages: [{ role: "user", text: "x" }], context: { ...c, eu: "Beto" } }), NOW);
     assert.match(t, /Quem está usando o app agora: Beto\. "Você" é essa pessoa/);
     assert.match(t, /• Casa \(de Ana\): 3 pendentes/);
-    assert.match(t, /volta 7 dias depois de concluída; notas: usar o balde azul\)/);
+    assert.match(t, /volta 7 dias depois de concluída; observações: usar o balde azul\)/);
     assert.match(t, /Concluídas: 4 \(as últimas: Lavar a louça; Varrer\)/);
     assert.doesNotMatch(chatInstructions(cleanChat({ messages: [{ role: "user", text: "x" }], context: ctx() }), NOW), /Quem está usando/);
     // 2.79.1: the context of the family (the same sentence in every app): the other apps and that it only sees this one

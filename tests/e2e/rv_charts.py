@@ -206,7 +206,7 @@ async def main():
         # ---- Por prazo: every pending item (2.175.0, RE-T06: the sum is the one of the Resumo, as in the Relatório; the items of
         # the lists without deadlines, as the Problem List, whose dates are information, are in Sem prazo; before, out)
         dr = await rows("g-prazos")
-        check([r[:3] for r in dr] == [["Atrasados", 1, "5%"], ["Hoje", 1, "5%"], ["Próximos 7 dias", 2, "9%"], ["Mais adiante", 1, "5%"], ["Sem prazo", 17, "77%"]], f"Por prazo: late, today, 7 days, later, none, with the share ({dr})")
+        check([r[:3] for r in dr] == [["Atrasados", 1, "5%"], ["Hoje", 1, "5%"], ["Próximos 7 dias", 2, "9%"], ["Mais adiante", 1, "4%"], ["Sem prazo", 17, "77%"]], f"Por prazo: late, today, 7 days, later, none, with the share, and the shares make 100 (2.177.0, RE-T37) ({dr})")
         pend = await a.evaluate("(el) => el._visible().reduce((n, l) => n + l.pending, 0)")
         check(sum(r[1] for r in dr) == pend, f"the sum: every pending item ({sum(r[1] for r in dr)}, {pend})")
         late = await a.evaluate("(el) => [getComputedStyle(el.renderRoot.querySelector('#g-prazos .g-row.k-late .g-bar i')).backgroundColor, getComputedStyle(el.renderRoot.querySelector('#g-prazos .g-row.k-today .g-bar i')).backgroundColor]")
@@ -355,7 +355,7 @@ async def main():
                 check(not over, f"{scheme} {w} px: nothing past the edge {over}")
                 geo = await a.evaluate(GEO, "g-equips")
                 check(len({g[1] for g in geo}) == 1 and len({g[2] for g in geo}) == 1 and len({g[3] for g in geo}) == 1, f"{scheme} {w} px: the bars and the numbers lined up ({geo})")
-                # the word beside a name (the room of an equipment, who does it): whole, or not shown
+                # the word beside a name (the room of an equipment, who does it): whole, below the name when it does not fit (2.177.0)
                 cut = await a.evaluate("(el) => [...el.renderRoot.querySelectorAll('.g-name small')].filter((s) => { const n = s.parentElement.getBoundingClientRect(), r = s.getBoundingClientRect(); return r.top < n.bottom - 1 && (r.right > n.right + 1 || s.scrollWidth > s.clientWidth + 1); }).map((s) => s.textContent)")
                 check(not cut, f"{scheme} {w} px: the word beside a name never cut {cut}")
                 if w >= 1000:

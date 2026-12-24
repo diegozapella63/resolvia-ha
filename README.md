@@ -32,11 +32,11 @@ A primeira instalação leva alguns minutos, porque o app é montado no próprio
 - **Catálogo**: as listas, as com mais itens pendentes primeiro, **agrupadas por pessoa** (De quem é) ou **por onde vêm** (De onde vem): "Notas e Rotinas do Alexa To-do list" vira **To-do list** no grupo *Notas e Rotinas do Alexa*. As desligadas ficam em **Mais › Listas**, no cartão **Inativas**.
 - **Lista aberta**: concluir com **Desfazer**, arrastar para reordenar, **Procurar item**, **Agrupar por** prazo, cômodo ou quem faz, concluídos recolhidos e **Selecionar** para mover ou alterar vários de uma vez. O **Adicionar** já vem com a lista aberta escolhida.
 - **Links bonitos**: `Ver sobre: https://github.com/fulano/projeto` vira a etiqueta `fulano/projeto`.
-- **Editar item**: notas, prazo (**Outra data** abre um mês no visual do app) e horário (de meia em meia hora, sem AM/PM), repetição, onde (**Nenhum**, **Casa** ou **Bens**), cômodos, equipamentos, quem faz, pontos, **anexos** (fotos e PDFs, até 6, com Baixar, Apagar, Ler com a IA e Mandar ao Gemini Notebook) e mover para outra lista. Cada campo fecha num toque no título e, fechado, mostra o que foi escolhido.
+- **Editar item**: observações, prazo (**Outra data** abre um mês no visual do app) e horário (de meia em meia hora, sem AM/PM), repetição, onde (**Nenhum**, **Casa** ou **Bens**), cômodos, equipamentos, quem faz, pontos, **anexos** (fotos e PDFs, até 6, com Baixar, Apagar, Ler com a IA e Mandar ao Gemini Notebook) e mover para outra lista. Cada campo fecha num toque no título e, fechado, mostra o que foi escolhido.
 - **Tarefas que voltam sozinhas**, de três jeitos:
   - **Depois de concluir**: "Passar pano" a cada 3 dias volta 3 dias depois de feito.
   - **Dias da semana**: o lixo reciclável volta toda segunda.
-  - **Dia do mês**: a conta de luz volta todo dia 10, com o prazo já marcado.
+  - **Todo mês**: a conta de luz volta todo dia 10, com o prazo já marcado.
 
   Vale também se você concluir pela Alexa. Ligue em **Mais › Configurações › Opções › Repetição**.
 - **Aviso no celular**: uma vez por dia, no horário que você escolher, cada pessoa recebe o que vence hoje e quantas tarefas estão atrasadas. Não precisa montar automação: ligue em **Mais › Configurações › Opções › Prazos › Avisar o que vence hoje**. Tocar no aviso abre o app.
@@ -47,7 +47,7 @@ A primeira instalação leva alguns minutos, porque o app é montado no próprio
 - **Agora**, a tela inicial: o que está atrasado e vence hoje, por onde começar (com o motivo, ou escolhido pela IA) e o resto dos **prazos** de todas as listas, incluindo o que vai voltar sozinho, cada card com o seu ícone e na **ordem** que cada pessoa escolher.
 - **Tarefas**: os itens de todas as listas numa busca só, sem ligar para acentos, também por cômodo, equipamento e quem faz, **agrupado por lista, prazo ou cômodo**, com o **Selecionar** para mudar vários de uma vez.
 - **Cômodos e equipamentos** do InventarIA nas tarefas, sugeridos pela IA (ligue em **Mais › Configurações › Integrações**).
-- **Quem faz**: nós mesmos ou um **serviço externo**, quando alguém de fora vai fazer a tarefa (eletricista, assistência técnica). Quem não usa desliga em **Mais › Configurações › Opções**, como as **Notas**.
+- **Quem faz**: nós mesmos ou um **serviço externo**, quando alguém de fora vai fazer a tarefa (eletricista, assistência técnica). Quem não usa desliga em **Mais › Configurações › Opções**, como as **Observações**.
 - **CorrerIA**: pelo WhatsApp e por qualquer IA com MCP, ver o que vence e criar, editar, concluir ou apagar tarefas e listas, e as tarefas do cômodo em cada **Ronda da casa** (ligue em **Mais › Configurações › Integrações › CorrerIA**; precisa do app CorrerIA).
 - **Mais** é um menu, como nos outros apps da família: **Listas** (nome, cor, ícone e quais aparecem), **Gráficos** (se os atrasados crescem, criados × concluídos por semana, a idade dos itens pendentes, quem concluiu, os repetidos em dia × atrasados e onde estão os itens pendentes: por lista, cômodo, equipamento, prazo e quem faz, cada um dizendo se melhorou ou piorou em 7 dias), **Relatório** (página e PDF), **Configurações** (Integrações, Dados, Aparência e Opções) e **Sobre**.
 - **Dados**: exportar em ZIP, CSV ou JSON, backup em `share/resolvia`, importar (repõe os itens que faltarem, sem duplicar), versões anteriores automáticas e **Começar do zero**.

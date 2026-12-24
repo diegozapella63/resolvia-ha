@@ -136,6 +136,54 @@ describe("2.177.0 (RE-T32, RE-T33, RE-T34 e RE-T38): o que estava fora do lugar"
   });
 });
 
+describe("2.177.0: o conserto no arquivo certo, o que é igual nos três apps", () => {
+  it("o cartão do que não chegou, com 18 px dos quatro lados; dentro de uma janela, sem outra moldura", () => {
+    const r = regras(/buscaStyles = (?:css)?`([\s\S]*?)`/.exec(ler("frontend/src/busca.js"))[1]).filter(([s]) => /nao-veio/.test(s));
+    const diz = (sel) => r.filter(([s]) => s === sel).map(([, c]) => c).join(" ");
+    assert.match(diz(".panel.nao-veio"), /padding-bottom: 18px;/);
+    assert.match(diz(".panel.nao-veio > p:first-child"), /margin-top: 12px;/, "com os 6 px do cartão, 18");
+    assert.match(diz(".sheet .panel.nao-veio"), /background: none; border: 0; padding: 0;/);
+    assert.doesNotMatch(CSS, /\.nao-veio/, "e não por fora dele");
+  });
+});
+
+describe("2.177.0: o nome principal de uma linha sai inteiro", () => {
+  it("«…» e limite de linhas só no texto de apoio, nas etiquetas, no valor de um campo e nos botões (o semcorte.js cuida deles)", () => {
+    const corta = [];
+    for (const f of [...FONTES.map((x) => `frontend/src/${x}`), "resolvia/rootfs/app/lib/report.js"])
+      for (const [sel, corpo] of regras(ler(f))) if (/text-overflow: ?ellipsis|line-clamp: ?\d/.test(corpo)) corta.push(`${f.split("/").at(-1)} ${sel.split(" ").slice(-2).join(" ")}`);
+    assert.deepEqual(corta.sort(), [
+      "busca.js .busca-linha input",
+      "chat.js .chat-file-n",
+      "chat.js .chat-input textarea::placeholder",
+      "equip-picker.js .eq-tx small",
+      "memoria-ia.js .mem-ia textarea::placeholder",
+      "report.js .barra select",
+      "selectsheet.js .ss-head b",
+      "styles.js .anexo-nome",
+      "styles.js .data-item span",
+      "styles.js .filters-label .filters-val",
+      "styles.js .it-desc",
+      "styles.js .lnk span",
+      "styles.js .row .hint",
+      "styles.js .select",
+      "styles.js .toast span",
+      "styles.js .topbar .title",
+      "styles.js > .flabel[data-val]::before",
+      "styles.js > .tag",
+      "styles.js > span",
+      "styles.js > span",
+    ]);
+  });
+
+  it("o valor ao lado (os pontos, a contagem, os botões do título) desce quando a palavra mais comprida do nome não cabe com ele", () => {
+    for (const sel of [".item", ".grp-t", ".detail-head"]) assert.equal(valor(sel, "flex-wrap"), "wrap", sel);
+    for (const sel of [".it-body", ".grp-t > b", ".grp-t > h2", ".detail-head .dh-text"]) assert.equal(valor(sel, "flex-basis"), "min-content", sel);
+    for (const sel of [".it-text", ".grp-t > b", ".detail-head h1", ".sl-name", ".lnk span"]) assert.equal(valor(sel, "overflow-wrap"), "break-word", sel);
+    assert.equal(valor(".filters .pick", "padding-left"), "10px", "«Equipamentos» inteiro nos Filtros, em 360 px");
+  });
+});
+
 describe("2.177.0 (FA-V06): nenhuma letra com menos de 12 px", () => {
   it("fora a marca do rodapé (Sobre e Relatório) e as datas embaixo das colunas do Relatório", () => {
     const miudas = [];

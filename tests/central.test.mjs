@@ -361,7 +361,8 @@ describe("Central do CorrerIA: o Uso da IA", () => {
     const junto = text(usagePanel({ u: { ...u, semana: { chamadas: 0, ias: { "ai_task.google": 1, "correria.claude": 1 } } }, head: "" }));
     assert.match(junto, /Gemini: veja o consumo e o limite no Google AI Studio.*Claude e Gemini pelo CorrerIA/);
     assert.equal(aiLabel("correria.gemini"), "Gemini pelo CorrerIA");
-    assert.equal(aiLabel("ai_task.casa"), "ai_task.casa");
+    // a que saiu do Home Assistant: o código dela, escrito como um nome
+    assert.deepEqual(["ai_task.casa", "ai_task.google_ai_task", "conversation.perplexity", "", undefined].map(aiLabel), ["Casa", "Google AI Task", "Perplexity", "", ""]);
     assert.deepEqual([0.0042, 0.25, 1.5].map(usd), ["US$\u00a00,0042", "US$\u00a00,25", "US$\u00a01,50"]);
   });
 });

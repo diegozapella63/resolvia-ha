@@ -46,7 +46,11 @@ export const buscaStyles = `
   .sel-bar.tres { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .sel-bar .btn { width: 100%; min-width: 0; padding: 0 8px; }
   .sel-bar .btn.outline { background: var(--rv-surface); }
+  /* o que não chegou (deNovo), com 18 px dos quatro lados; dentro de uma janela, sem outra moldura */
+  .panel.nao-veio { padding-bottom: 18px; }
   .nao-veio > p { color: var(--rv-muted); margin: 0 0 12px; }
+  .panel.nao-veio > p:first-child { margin-top: 12px; }
+  .sheet .panel.nao-veio { background: none; border: 0; padding: 0; margin: 0; }
   .nao-veio > .btn { width: 100%; }
   @media (min-width: 700px) { .nao-veio > .btn { width: 280px; } }
   .busca-linha { display: flex; align-items: center; gap: 12px; margin: 0 0 18px; }

@@ -138,8 +138,8 @@ async def main():
         await open_edit("Comprar pilhas")
         check(await sheet_title() == "Editar item", "tapping an item opens Editar item")
         labels = [t.strip() for t in await pg.locator(".sheet .flabel").all_inner_texts()]
-        # 2.78.0: Notas logo acima de Lista
-        check(labels[:3] == ["Item", "Anexos", "Prazo"] and "Notas" in labels and labels.index("Notas") == labels.index("Lista") - 1, f"Casa: item, deadline, notes just above Lista ({labels})")
+        # 2.78.0: Observações logo acima de Lista
+        check(labels[:3] == ["Item", "Anexos", "Prazo"] and "Observações" in labels and labels.index("Observações") == labels.index("Lista") - 1, f"Casa: item, deadline, notes just above Lista ({labels})")
         tas = pg.locator(".sheet textarea")
         check(await tas.nth(0).input_value() == "Comprar pilhas", "the text is there")
         await tas.nth(0).fill("Comprar pilhas AA")
@@ -178,11 +178,11 @@ async def main():
         check(due and due.date() == tomorrow and due.strftime("%H:%M") == "14:30", f"due tomorrow at 14:30 ({it and it.get('due')})")
         r = row("Comprar pilhas AA")
         check(await r.locator(".it-desc").inner_text() == "Duracell, 4 unidades" and sem_feriado(await r.locator(".tag").inner_text()) == "Amanhã, 14:30", f"the row shows the notes and 'Amanhã, 14:30' ({await r.locator('.tag').all_inner_texts()})")
-        # ---- 2.44.0: Mais › Configurações › Opções › Exibição › Notas off: no Notas field, unless the item already has notes
+        # ---- 2.44.0: Mais › Configurações › Opções › Exibição › Observações off: no Observações field, unless the item already has notes
         flabels = lambda: pg.locator(".sheet .flabel").all_inner_texts()
         async def notes_switch():
             await pg.locator("resolvia-panel").evaluate("(el) => el._go('/config/opcoes')"); await pg.wait_for_timeout(600)
-            sw = pg.locator("input[role=switch][aria-label='Notas']")
+            sw = pg.locator("input[role=switch][aria-label='Observações']")
             hint = await pg.locator(".panel .row").filter(has=sw).locator(".hint").inner_text()
             on = await sw.is_checked()
             await sw.evaluate("(x) => x.click()"); await pg.wait_for_timeout(800)
@@ -191,24 +191,24 @@ async def main():
             await pg.go_back(); await pg.wait_for_timeout(600)
             return on, hint, after
         on, hint, after = await notes_switch()
-        check(on and hint == after == "Cada item ganha um campo de notas.", f"Opções › Exibição › Notas: on by default, then off, the same sentence ({hint} / {after})")
-        check(json.load(open(f"{DATA}/resolvia.json"))["prefs"]["app"].get("notes_off") is True, "Notas off: saved")
+        check(on and hint == after == "Cada item ganha um campo para os detalhes.", f"Opções › Exibição › Observações: on by default, then off, the same sentence ({hint} / {after})")
+        check(json.load(open(f"{DATA}/resolvia.json"))["prefs"]["app"].get("notes_off") is True, "Observações off: saved")
         check(await pg.locator(".detail-head h1").inner_text() == "Casa", "back in Casa")
         await pg.locator(".tab.fab").click(); await pg.wait_for_timeout(400)
-        check("Notas" not in [t.strip() for t in await flabels()], f"Notas off: Novo item without Notas ({await flabels()})")
+        check("Observações" not in [t.strip() for t in await flabels()], f"Observações off: Novo item without Observações ({await flabels()})")
         await pg.locator(".sheet .icon-btn[aria-label='Fechar']").click(); await pg.wait_for_timeout(300)
         await open_edit("Leite")
-        check("Notas" not in [t.strip() for t in await flabels()], f"Notas off: Editar item without notes, no Notas ({await flabels()})")
+        check("Observações" not in [t.strip() for t in await flabels()], f"Observações off: Editar item without notes, no Observações ({await flabels()})")
         await pg.locator(".sheet .icon-btn[aria-label='Fechar']").click(); await pg.wait_for_timeout(300)
         await open_edit("Comprar pilhas AA")
         fl = [t.strip() for t in await flabels()]
-        check(fl[0] == "Item" and "Notas" in fl and await tas.nth(1).input_value() == "Duracell, 4 unidades", f"Notas off: an item with notes keeps its field (to see or clear them) ({fl})")
+        check(fl[0] == "Item" and "Observações" in fl and await tas.nth(1).input_value() == "Duracell, 4 unidades", f"Observações off: an item with notes keeps its field (to see or clear them) ({fl})")
         await pg.locator(".sheet .icon-btn[aria-label='Fechar']").click(); await pg.wait_for_timeout(300)
-        check(await row("Comprar pilhas AA").locator(".it-desc").inner_text() == "Duracell, 4 unidades", "Notas off: the notes still show in the list")
+        check(await row("Comprar pilhas AA").locator(".it-desc").inner_text() == "Duracell, 4 unidades", "Observações off: the notes still show in the list")
         on, hint, after = await notes_switch()
-        check(not on and after == "Cada item ganha um campo de notas." and "notes_off" not in json.load(open(f"{DATA}/resolvia.json"))["prefs"]["app"], "Notas on again: saved")
+        check(not on and after == "Cada item ganha um campo para os detalhes." and "notes_off" not in json.load(open(f"{DATA}/resolvia.json"))["prefs"]["app"], "Observações on again: saved")
         await pg.locator(".tab.fab").click(); await pg.wait_for_timeout(400)
-        check("Notas" in [t.strip() for t in await flabels()], f"Notas on: Novo item has Notas again ({await flabels()})")
+        check("Observações" in [t.strip() for t in await flabels()], f"Observações on: Novo item has Observações again ({await flabels()})")
         await pg.locator(".sheet .icon-btn[aria-label='Fechar']").click(); await pg.wait_for_timeout(300)
         # Dia todo: only the date
         await open_edit("Comprar pilhas AA")
@@ -329,7 +329,7 @@ async def main():
         await open_edit("Pão de forma")
         await pg.locator(".sheet .pick.list", has_text="To-do list").click(); await pg.wait_for_timeout(150)
         check(await pg.locator(".sheet .btn.primary").inner_text() == "Mover", "choosing another list turns Salvar into Mover")
-        check(await pg.locator(".sheet .flabel", has_text="Notas").count() == 1 and await pg.locator(".sheet .flabel", has_text="Prazo").count() == 1,
+        check(await pg.locator(".sheet .flabel", has_text="Observações").count() == 1 and await pg.locator(".sheet .flabel", has_text="Prazo").count() == 1,
               "the fields follow the list it goes to (2.58.0 and 2.166.0: the deadline and the notes kept by the app)")
         await pg.locator(".sheet .btn.primary").click(); await pg.wait_for_timeout(900)
         check(await item("Pão de forma") is None and await item("Pão de forma", TODO), "moved: out of Casa, into To-do list")
@@ -343,7 +343,7 @@ async def main():
         check(await pg.locator(".sheet .pick.list.on").inner_text() == "Casa", "the last list used comes chosen")
         await pg.locator(".sheet .pick.list", has_text="Shopping list").click(); await pg.wait_for_timeout(200)
         labels = [t.strip() for t in await pg.locator(".sheet .flabel").all_inner_texts()]
-        check("Notas" in labels and "Prazo" in labels, f"Shopping list: notes and a deadline of the app ({labels})")
+        check("Observações" in labels and "Prazo" in labels, f"Shopping list: notes and a deadline of the app ({labels})")
         await pg.locator(".sheet textarea").first.fill("Detergente")
         await pg.screenshot(path=f"{SP}/shots/rvit-add-home.png")
         await pg.locator(".sheet .btn.primary").click(); await pg.wait_for_timeout(800)

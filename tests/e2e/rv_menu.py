@@ -130,7 +130,7 @@ async def main():
         await a.get_by_role("tab", name="Opções", exact=True).click(); await pg.wait_for_timeout(400)
         heads = [h.strip() for h in await a.locator("[role=tabpanel] .mais-head h2").all_inner_texts()]
         check(heads == ["Prazos", "Exibição", "Quem faz", "Repetição"], f"Opções: Prazos, Exibição, Quem faz and Repetição; the order of the Gráficos is in the Gráficos (2.165.2) ({heads})")
-        check(await a.locator("input[aria-label='Notas']").count() == 1 and await a.locator("#quem-faz input[aria-label='Serviços externos']").count() == 1, "Opções: the switches Notas and Serviços externos")
+        check(await a.locator("input[aria-label='Observações']").count() == 1 and await a.locator("#quem-faz input[aria-label='Serviços externos']").count() == 1, "Opções: the switches Observações and Serviços externos")
         check(await a.locator("#repeticao input[aria-label='Repetir tarefas']").count() == 1, "Repetição: the switch")
         await pg.screenshot(path=f"{SP}/shots/rvmn-opcoes-dark.png")
         await pg.go_back(); await pg.wait_for_timeout(400)

@@ -75,7 +75,7 @@ async def main():
         await row.locator(".it-body").click(); await pg.wait_for_timeout(400)
         sheet = await pg.locator(".sheet").inner_text()
         check("Vem do CronologIA" in sheet and "(10 pontos)" in sheet and "ROTINA DA CASA" in sheet.upper(), "read-only sheet explains it comes from the CronologIA")
-        check(await pg.locator(".sheet textarea").count() == 0 and await pg.locator(".sheet .flabel", has_text="Repetir").count() == 0 and await pg.locator(".sheet .flabel", has_text="Pontos para quem concluir").count() == 0, "nothing to edit there (name, notes, date, repeat, points)")
+        check(await pg.locator(".sheet textarea").count() == 0 and await pg.locator(".sheet .flabel", has_text="Repete").count() == 0 and await pg.locator(".sheet .flabel", has_text="Pontos para quem concluir").count() == 0, "nothing to edit there (name, notes, date, repeat, points)")
         ro = await pg.locator(".sheet .ro-item").inner_text()
         check("Passar pano na casa" in ro and "+10" in ro and "[cr:" not in ro and "Rotina da casa do CronologIA" in ro, f"shows name, points and notes without the marker")
         check(await pg.locator(".sheet .btn.danger").count() == 1, "can still be deleted")

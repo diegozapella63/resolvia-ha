@@ -84,8 +84,9 @@ describe("RE-T19: o que cabe num celular de 320 px", () => {
     for (const [s, c] of kpi) assert.doesNotMatch(c, /text-overflow: ellipsis/, s);
   });
   it("Uso da IA: em 320 px, menos respiro e a letra do dinheiro menor", () => {
-    const m = /@media \(max-width: 360px\) \{\s*\.uso-tiles > \.uso-tile \{\s*padding: 10px 8px;\s*\}\s*\.uso-tiles > \.uso-tile\.din \.v \{\s*font-size: 17px;/;
-    assert.match(css, m);
+    // 2.177.0: no arquivo do Uso da IA, igual nos três apps
+    assert.match(ler("frontend/src/usage-panel.js"), /@media \(max-width: 360px\) \{\s*\.uso-tile \{ padding: 10px 8px; \}\s*\.uso-tile\.din \.v \{ font-size: 17px; \}/);
+    assert.doesNotMatch(css, /\.uso-tile/, "e não por fora dele");
   });
 });
 

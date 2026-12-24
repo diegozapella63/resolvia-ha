@@ -240,7 +240,7 @@ export const SalvarMixin = (Base) =>
       if (!list.appDue && !list.appNotas) return false;
       const k = taskKey(summary);
       const outro = (list.items || []).find((i) => !isDone(i) && taskKey(i.summary) === k && keyOf(i) !== chave);
-      const divide = !outro ? [] : [list.appDue && (f.date || outro.due) && "o prazo", list.appNotas && ((f.description || "").trim() || stripMark(outro.description).trim()) && "as notas"].filter(Boolean);
+      const divide = !outro ? [] : [list.appDue && (f.date || outro.due) && "o prazo", list.appNotas && ((f.description || "").trim() || stripMark(outro.description).trim()) && "as observações"].filter(Boolean);
       const sinal = `${list.id}|${k}`;
       if (!divide.length || f.passouNome === sinal) return false;
       this._salvaDiz({ passouNome: sinal, aviso: `Já há “${clip(outro.summary, 40)}” em ${clip(list.name, 28)}, e dois com o mesmo nome dividem ${junta(divide)}. Mude o nome ou toque em ${botao} de novo.` });
@@ -321,9 +321,9 @@ export const SalvarMixin = (Base) =>
       const photos = [...meus.filter((x) => !eram.includes(x) || agora.photos.includes(x)), ...agora.photos.filter((x) => !eram.includes(x) && !meus.includes(x))];
       return {
         nome: campo("Item", de.summary, summary, item.summary, `“${clip(item.summary || "", 60)}”`),
-        notas: campo("Notas", (de.description || "").trim(), (f.description || "").trim(), notas, notas ? `“${clip(notas, 120)}”` : "nenhuma"),
+        notas: campo("Observações", (de.description || "").trim(), (f.description || "").trim(), notas, notas ? `“${clip(notas, 120)}”` : "nenhuma"),
         prazo: campo("Prazo", dia(de.date, de.time), dia(f.date, f.time), due ? dia(due.date, due.time) : "", due ? dueInfo(item.due).text : "sem prazo"),
-        repetir: campo("Repetir", f.repeatOrig || "null", this._repKey(f), rule ? this._repKey(this._repForm(rule)) : "null", rule ? rotulo(rule) : "não"),
+        repetir: campo("Repete", f.repeatOrig || "null", this._repKey(f), rule ? this._repKey(this._repForm(rule)) : "null", rule ? rotulo(rule) : "não"),
         pontos: campo("Pontos", f.pointsOrig || 0, f.points || 0, agora.points, String(agora.points || "nenhum")),
         lugar: campo(porEquip ? "Equipamento" : "Cômodo", { rooms: f.roomsOrig || [], equips: f.equipsOrig || [] }, meuLugar, lugar, (porEquip ? nomes(lugar.equips, (id) => (this._equipOf(id) || {}).nome) : nomes(lugar.rooms, (id) => this._roomName(id))) || "nenhum"),
         quem: campo("Quem faz", f.extOrig, f.ext, agora.ext, agora.ext ? (agora.ext === true ? "Serviço externo" : agora.ext) : "Nós mesmos"),

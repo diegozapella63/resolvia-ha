@@ -80,7 +80,7 @@ async def main():
         await open_casa(pg)
         row = pg.locator(".items .item", has_text="Passar pano")
         await row.locator(".it-body").click(); await pg.wait_for_timeout(400)
-        check(await pg.locator(".sheet .flabel", has_text="Repetir").count() == 0, "off: the item has no repeat field")
+        check(await pg.locator(".sheet .flabel", has_text="Repete").count() == 0, "off: the item has no repeat field")
         await pg.locator(".sheet .icon-btn[aria-label='Fechar']").click(); await pg.wait_for_timeout(300)
         # on
         await pg.locator(".tab", has_text="Mais").click(); await pg.wait_for_timeout(300)
@@ -89,7 +89,7 @@ async def main():
         await wait_for(lambda: stored()["prefs"]["app"].get("repeat_on") is True, "switch saved on")
         await open_casa(pg)
         await row.locator(".it-body").click(); await pg.wait_for_timeout(400)
-        check(await pg.locator(".sheet .flabel", has_text="Repetir").count() == 1, "on: the field is back")
+        check(await pg.locator(".sheet .flabel", has_text="Repete").count() == 1, "on: the field is back")
         await pg.locator(".sheet .pick", has_text="Depois de concluir").click()
         # 2.167.0 (a skill padroes-tela, «Proibido» 5): o Outro abre um campo de texto com inputmode="numeric", sem as setas do
         # navegador; o que não é número sai ao digitar; a medida do campo (o Item), só mais estreito

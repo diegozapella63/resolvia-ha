@@ -26,7 +26,11 @@ export function doPainel(nome) {
 const METODOS = `_list _setForm _openAdd _openEdit _listaPraNovo _ultimaLista _setRule _ruleFor _ruleSpec _repForm _repKey _repSpec _setItems _patchItem
   _corMenosUsada _computeLists _loadPrefs _saveListPrefs _saveAppPrefs _bulkRows _bulkLocked _bkey _endBulk _endSelect _toggle _voltaTexto _todoIds _visible
   _repeatOn _dueOn _ownersOn _app _importListOf _importTargets _apagaveis`.split(/\s+/);
-const PICKS = /\nconst REPEAT_PICKS = \[[\s\S]*?\n\];/.exec(src)[0];
+/** O que o painel guarda fora dos métodos e eles usam, tirado do código como eles. */
+const SOLTAS = "REPEAT_PICKS REPEAT_MODOS SEMANA_LETRA CAMPO_ERA DEFAULT_TIME quickIc"
+  .split(" ")
+  .map((nome) => (new RegExp(String.raw`\nconst ${nome} = (?:[^\n]*;|[[{]\n[\s\S]*?\n[\]}];)`).exec(src) || [""])[0])
+  .join("");
 // 2.175.0: as telas (o Catálogo, Tarefas e uma lista), para o teste que as desenha
 const TELAS = `_renderList _renderListCard _listCardLabel _renderItem _renderText _highlight _voltaDe _listGroupNow _listGroupOps _renderListAgrupar _listGroups
   _renderListGroups _selOn _startSelect _toggleSel _selEntry _renderMoveSheet _renderSearch _searchLists _searchWhoNow _searchPeople _searchGroupNow _renderSearchWho
@@ -122,7 +126,7 @@ export function painel(store = new Map(), { telas = [] } = {}) {
     store: { get: (k, d) => (store.has(k) ? store.get(k) : d), set: (k, v) => store.set(k, v) },
   };
   const Mixins = SalvarMixin(PhotosMixin(ExternalMixin(RoomsMixin(PointsMixin(SuggestMixin(BuscaMixin(Base)))))));
-  const Classe = new Function("Mixins", ...Object.keys(fora), `${PICKS}\nreturn class extends Mixins {\n${[...METODOS, ...telas].map(doPainel).join("\n\n")}\n};`)(Mixins, ...Object.values(fora));
+  const Classe = new Function("Mixins", ...Object.keys(fora), `${SOLTAS}\nreturn class extends Mixins {\n${[...METODOS, ...telas].map(doPainel).join("\n\n")}\n};`)(Mixins, ...Object.values(fora));
   return new Classe();
 }
 

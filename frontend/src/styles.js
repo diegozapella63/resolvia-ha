@@ -798,19 +798,6 @@ export const styles = css`
   .panel > .panel-lead:last-child {
     margin-bottom: 18px;
   }
-  /* 2.176.0: o que não chegou (deNovo, no busca.js), com 18 px dos quatro lados; dentro de uma janela, sem outra moldura */
-  .panel.nao-veio {
-    padding-bottom: 18px;
-  }
-  .panel.nao-veio > p:first-child {
-    margin-top: 12px;
-  }
-  .sheet .panel.nao-veio {
-    background: none;
-    border: 0;
-    padding: 0;
-    margin: 0;
-  }
   .list-card {
     width: 100%;
     display: flex;
@@ -1113,20 +1100,28 @@ export const styles = css`
   }
 
   /* ---------- list detail ---------- */
+  /* 2.177.0 (o nome principal sai inteiro): no celular estreito, quando uma palavra do nome não cabe ao lado da seta e do
+     ícone, o nome vai para a linha de baixo, na largura toda; ela não parte no meio */
   .detail-head {
     display: flex;
+    flex-wrap: wrap;
     align-items: flex-start;
     gap: 6px;
-    margin: -6px -8px 6px -12px;
+    margin: -6px -8px 6px 0;
+  }
+  .detail-head > .icon-btn:first-child {
+    margin-left: -12px;
   }
   .detail-head .dh-text {
     flex: 1;
+    flex-basis: min-content;
     min-width: 0;
+    max-width: 100%;
     padding-top: 6px;
   }
   .detail-head h1 {
     font-size: 34px;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
     font-weight: 700;
     line-height: 1;
   }
@@ -1271,15 +1266,6 @@ export const styles = css`
   .sub-op + .ai-actions {
     padding-top: 0;
   }
-  /* 2.175.0 (RE-T19): em 320 px, o «US$ 0,43» do Uso da IA saía da caixinha */
-  @media (max-width: 360px) {
-    .uso-tiles > .uso-tile {
-      padding: 10px 8px;
-    }
-    .uso-tiles > .uso-tile.din .v {
-      font-size: 17px;
-    }
-  }
   .ai-actions .btn {
     flex: 1;
   }
@@ -1303,8 +1289,10 @@ export const styles = css`
   .item {
     position: relative;
     display: flex;
+    flex-wrap: wrap;
     align-items: flex-start;
-    gap: 12px;
+    justify-content: flex-end;
+    gap: 4px 12px;
     padding: 13px 0;
     border-top: 1px solid var(--rv-line);
   }
@@ -1445,19 +1433,29 @@ export const styles = css`
   .chip-row.ext-row.bulk-ext.sc-linha .keep {
     grid-column: auto; /* 2.175.0 (RE-T21): no computador, os três numa linha só (o semcorte.js), sem sobrar um vão */
   }
+  /* 2.177.0 (o nome principal sai inteiro): quando uma palavra do nome não cabe ao lado dos pontos e da alça (no celular
+     estreito), são eles que descem, à direita; ela não parte no meio. Só o nome conta: a nota e as etiquetas, não */
   .it-body {
     flex: 1;
+    flex-basis: min-content;
     min-width: 0;
+    max-width: calc(100% - 36px);
     cursor: pointer;
     display: flex;
     flex-direction: column;
     gap: 6px;
   }
+  .item.selecting > .it-body {
+    max-width: calc(100% - 38px);
+  }
+  .it-body > :not(.it-text) {
+    contain: inline-size;
+  }
   .it-text {
     font-size: 16px;
     font-weight: 500;
     line-height: 1.4;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
     transition: color 0.2s;
   }
   .item.done .it-text {
@@ -1499,6 +1497,10 @@ export const styles = css`
     margin: -1px 0;
   }
   .lnk span {
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+  .it-desc .lnk span {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1820,6 +1822,8 @@ export const styles = css`
     justify-content: center;
     min-width: 0;
     min-height: 42px;
+    padding-left: 10px; /* 2.177.0: o respiro das escolhas das janelas; com 13, em 360 px o «Equipamentos» perdia o fim */
+    padding-right: 10px;
     white-space: normal;
     text-align: center;
     line-height: 1.2;
@@ -1884,18 +1888,31 @@ export const styles = css`
     width: 18px;
     height: 18px;
   }
-  .panel.search-list > .grp-h > b {
+  /* 2.177.0 (o nome principal sai inteiro): o nome do grupo e quantos, ao lado. O nome comprido passa para a linha de baixo;
+     quantos só desce para baixo dele quando uma palavra não cabe ao lado (o celular estreito) */
+  .grp-t {
     flex: 1;
     min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 12px;
+  }
+  .grp-t > b,
+  .grp-t > h2 {
+    flex: 1;
+    flex-basis: min-content;
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: break-word;
+  }
+  .grp-h .grp-t > b {
     font-family: var(--rv-display);
     font-size: 20px;
     font-weight: 600;
     line-height: 1.2;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
-  .panel.search-list > .grp-h > .grp-n {
+  .grp-h .grp-n {
     flex: none;
     color: var(--rv-muted);
     font-size: 14px;
@@ -1991,9 +2008,8 @@ export const styles = css`
   }
   .due-who .dw b {
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    line-height: 1.2;
+    overflow-wrap: break-word;
     font-weight: 600;
   }
   .due-who .dw span {
@@ -2069,7 +2085,7 @@ export const styles = css`
     flex-wrap: wrap;
     gap: 8px;
   }
-  /* the choices of a form (Prazo, Repetir, Lista): buttons of the same width, like the EconomIA */
+  /* the choices of a form (Prazo, Repete, Lista): buttons of the same width, like the EconomIA */
   /* Cômodo locked by the equipment: the rooms of the items stay marked, the others fade */
   .pick:disabled {
     cursor: default;
@@ -2916,7 +2932,7 @@ export const styles = css`
     max-width: 100%;
     min-height: 28px;
     padding: 4px 10px;
-    border-radius: 999px;
+    border-radius: 14px;
     background: var(--cs);
     color: var(--ci);
     font-size: 13px;
@@ -2932,9 +2948,10 @@ export const styles = css`
     flex: none;
   }
   .imp-dest .dname {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    min-width: 0;
+    line-height: 1.25;
+    text-align: left;
+    overflow-wrap: break-word;
   }
   .imp-dest .i {
     width: 14px;
@@ -3658,7 +3675,7 @@ export const styles = css`
       grid-template-columns: repeat(4, minmax(0, 1fr));
     }
   }
-  /* 2.119.0: Repetir: o jeito (Não, Depois de concluir, Dias da semana, Dia do mês) e, embaixo, o que vale dele; os dias da
+  /* 2.119.0: Repete: o jeito (Não, Depois de concluir, Dias da semana, Todo mês) e, embaixo, o que vale dele; os dias da
      semana em bolinhas D S T Q Q S S, como na CronologIA */
   .chip-row.grid.rep-modos {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -4354,9 +4371,8 @@ export const styles = css`
   .sl-name {
     flex: 1;
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    line-height: 1.25;
+    overflow-wrap: break-word;
   }
   .sl-num {
     font-family: var(--rv-display);
@@ -4810,9 +4826,7 @@ export const styles = css`
     .fact-row dd {
       margin: 0;
       min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      overflow-wrap: break-word;
       font-weight: 500;
     }
     .fact-row .fv {
@@ -4820,6 +4834,7 @@ export const styles = css`
       font-size: 19px;
       font-weight: 600;
       text-align: right;
+      white-space: nowrap;
     }
     .fact-row .fv.late {
       color: var(--rv-late);
@@ -5454,9 +5469,6 @@ export const styles = css`
     letter-spacing: 0;
     text-transform: none;
     color: var(--rv-text);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   .panel.grp > .grp-head small {
     display: block;

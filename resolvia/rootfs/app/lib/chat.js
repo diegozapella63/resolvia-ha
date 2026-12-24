@@ -107,7 +107,7 @@ export function chatInstructions({ messages, context, arquivos = 0 }, now = new 
     ? context.listas
         .map((l) => {
           const rows = l.itens.map((i) => {
-            const extra = [i.prazo ? `prazo ${i.prazo}${i.atrasado ? " (atrasado)" : ""}` : "", i.pontos ? `${i.pontos} pontos` : "", i.comodo ? `cômodo: ${i.comodo}` : "", i.equipamento ? `equipamento: ${i.equipamento}` : "", i.externo ? `serviço externo: ${i.externo}` : "", i.repete || "", i.notas ? `notas: ${i.notas}` : ""].filter(Boolean);
+            const extra = [i.prazo ? `prazo ${i.prazo}${i.atrasado ? " (atrasado)" : ""}` : "", i.pontos ? `${i.pontos} pontos` : "", i.comodo ? `cômodo: ${i.comodo}` : "", i.equipamento ? `equipamento: ${i.equipamento}` : "", i.externo ? `serviço externo: ${i.externo}` : "", i.repete || "", i.notas ? `observações: ${i.notas}` : ""].filter(Boolean);
             return `  - ${i.texto}${extra.length ? ` (${extra.join("; ")})` : ""}`;
           });
           const more = l.pendentes > l.itens.length ? `  - … e mais ${l.pendentes - l.itens.length} que não couberam aqui` : "";

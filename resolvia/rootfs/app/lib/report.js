@@ -420,7 +420,7 @@ h2{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-betwee
 h2 span{font:700 20px/1.2 "Barlow Condensed",Barlow,sans-serif}
 h2 small{color:var(--mut);font-size:13px;font-weight:400}
 table{width:100%;border-collapse:collapse;font-size:15px}
-td{padding:9px 6px;border-bottom:1px solid var(--linha2);vertical-align:top}
+td{padding:9px 6px;border-bottom:1px solid var(--linha2);vertical-align:top;overflow-wrap:anywhere}
 tr:last-child td{border-bottom:0}
 td small{display:block;color:var(--mut);font-size:13px}
 .ck{width:26px;padding-right:0}
@@ -428,6 +428,8 @@ td small{display:block;color:var(--mut);font-size:13px}
 .n{text-align:right;white-space:nowrap;font-size:13.5px}
 .n.late{color:var(--late);font-weight:600}
 .pts{color:var(--pts)!important;font-weight:600}
+/* 2.177.0 (o nome principal sai inteiro): no celular, o prazo fica ao lado do nome quando cabe; senão, desce, à direita (um link no nome punha os prazos para fora da tela) */
+@media (max-width:480px){table,tbody{display:block}tr{display:flex;flex-wrap:wrap;justify-content:flex-end;row-gap:2px;padding:9px 0;border-bottom:1px solid var(--linha2)}tr:last-child{border-bottom:0}td{display:block;padding:0 6px;border-bottom:0}.ck{flex:none}td:nth-child(2){flex:1;flex-basis:min-content;min-width:0;max-width:calc(100% - 26px);overflow-wrap:break-word}td:nth-child(2) small{contain:inline-size}}
 .mut,.vazio{color:var(--mut)}
 .vazio{margin:10px 0}
 .graficos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:18px;margin-top:18px;align-items:stretch}
@@ -441,9 +443,10 @@ h2 > span:first-child{display:inline-flex;align-items:center;gap:10px}
 .split i:first-child{border-radius:5px 0 0 5px}
 .split i:last-child{border-radius:0 5px 5px 0}
 .gl{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;row-gap:6px;align-items:center;padding:7px 0}
-.nm{display:flex;align-items:baseline;gap:8px;min-width:0;overflow:hidden}
-.nm b{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.nm small{color:var(--mut);font-size:13px;white-space:nowrap}
+/* 2.177.0 (o nome principal sai inteiro): o nome comprido passa para a linha de baixo, e o que vem ao lado desce inteiro */
+.nm{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;min-width:0}
+.nm b{max-width:100%;min-width:0;font-size:15px;font-weight:600;overflow-wrap:break-word}
+.nm small{max-width:100%;min-width:0;color:var(--mut);font-size:13px}
 .v{font:700 19px/1 "Barlow Condensed",Barlow,sans-serif;text-align:right;font-variant-numeric:tabular-nums}
 .bar{grid-column:1/-1;height:7px;border-radius:4px;background:var(--linha2);overflow:hidden}
 .gl.pct .bar{grid-column:1/2}
@@ -674,6 +677,17 @@ export function reportPdf(rep, { cor = "#ff8a65", itens = true } = {}) {
   const ROW = 24;
   const fraseL = (c, iw) => (c.frase ? wrap(c.frase, iw - 16, 9.5, true) : []);
   const footL = (c, iw) => (c.foot ? wrap(c.foot, iw, 9) : []);
+  // 2.177.0 (o nome principal sai inteiro): o nome comprido de uma linha passa para a linha de baixo (antes, só o começo dele ia
+  // para o papel); o que vem ao lado (os números de um cômodo) fica na última linha do nome quando cabe, senão desce inteiro
+  const NOME = 12;
+  const nomeDe = (p, iw) => {
+    const largo = iw - textWidth(String(p.n), 11, true) - 10;
+    const nome = wrap(p.name, largo, 10);
+    const resto = p.sub ? wrap(p.sub, largo, 8.5) : [];
+    const x = textWidth(nome.at(-1), 10) + 6;
+    const junto = resto.length === 1 && x + textWidth(resto[0], 8.5) <= largo;
+    return { nome, resto, x: junto ? x : 0, desce: nome.length - (junto ? 1 : 0), mais: (nome.length - 1 + (junto ? 0 : resto.length)) * NOME };
+  };
   const chartH = (c, w) => {
     const iw = w - 24;
     if (c.ainda) return 34 + wrap(c.ainda, iw, 10).length * 13 + 8;
@@ -682,7 +696,7 @@ export function reportPdf(rep, { cor = "#ff8a65", itens = true } = {}) {
     if (c.kind === "linha") return h + 114;
     if (c.kind === "colunas") return h + 132;
     const f = foldTop(c.rows);
-    h += (c.lead ? 14 : 0) + (c.split && f.shown.length + (f.more ? 1 : 0) > 1 ? 16 : 0) + f.shown.length * ROW + (f.more ? 15 : 0) + (c.none ? 15 : 0);
+    h += (c.lead ? 14 : 0) + (c.split && f.shown.length + (f.more ? 1 : 0) > 1 ? 16 : 0) + f.shown.reduce((n, p) => n + ROW + nomeDe(p, iw).mais, 0) + (f.more ? 15 : 0) + (c.none ? 15 : 0);
     return h;
   };
   const drawLinha = (c, ix, cy, iw) => {
@@ -770,10 +784,11 @@ export function reportPdf(rep, { cor = "#ff8a65", itens = true } = {}) {
     const pct = c.pct ? porcentos(f.shown.map((p) => p.n)) : [];
     for (const [i, p] of f.shown.entries()) {
       const pctW = c.pct ? 30 : 0;
-      const label = wrap(p.name, iw - 40, 10)[0] || "";
-      pdf.text(ix, cy + 10, label, { size: 10, color: C.fg });
-      if (p.sub) pdf.text(ix + textWidth(label, 10) + 6, cy + 10, p.sub, { size: 8.5, color: p.late && c.kind !== "duo" ? C.late : C.mut });
+      const l = nomeDe(p, iw);
+      l.nome.forEach((t, k) => pdf.text(ix, cy + 10 + k * NOME, t, { size: 10, color: C.fg }));
+      l.resto.forEach((t, k) => pdf.text(ix + l.x, cy + 10 + (l.desce + k) * NOME, t, { size: 8.5, color: p.late && c.kind !== "duo" ? C.late : C.mut }));
       pdf.text(ix + iw, cy + 10, String(p.n), { size: 11, bold: true, color: C.fg, align: "right" });
+      cy += l.mais;
       pdf.rect(ix, cy + 15, iw - pctW, 4, { fill: C.line2, r: 2 });
       if (c.kind === "duo") {
         const wo = ((iw - pctW) * share(p.ok, p.n)) / 100;
@@ -803,19 +818,22 @@ export function reportPdf(rep, { cor = "#ff8a65", itens = true } = {}) {
     y += h + 12;
   }
   if (charts.length) y += 6;
+  const metaDe = (s) => [s.owner ? `de ${s.owner}` : "", plural(s.rows.length, "pendente", "pendentes"), s.late ? `${s.late} ${s.late === 1 ? "atrasado" : "atrasados"}` : ""].filter(Boolean).join(" · ");
+  const tituloDe = (s, cont) => wrap(`${s.name}${cont ? " (continuação)" : ""}`, W - 26 - 14 - textWidth(metaDe(s), 9), 14, true); // inteiro, também em mais linhas
   const sectionHead = (s, cont = false) => {
-    const meta = [s.owner ? `de ${s.owner}` : "", plural(s.rows.length, "pendente", "pendentes"), s.late ? `${s.late} ${s.late === 1 ? "atrasado" : "atrasados"}` : ""].filter(Boolean).join(" · ");
     const cor = /^#[0-9a-f]{6}$/i.test(s.color || "") ? s.color : A;  // the icon of the list in its color, as on the screen
+    const nome = tituloDe(s, cont);
     pdf.iconBox(M, y + 1, 19, IC["list-todo"], { color: cor, fill: mixWhite(cor, 0.16) });
-    pdf.text(M + 26, y + 14, `${s.name}${cont ? " (continuação)" : ""}`, { size: 14, bold: true, color: C.fg });
-    pdf.text(M + W, y + 14, meta, { size: 9, color: C.mut, align: "right" });
+    nome.forEach((t, k) => pdf.text(M + 26, y + 14 + k * 17, t, { size: 14, bold: true, color: C.fg }));
+    pdf.text(M + W, y + 14, metaDe(s), { size: 9, color: C.mut, align: "right" });
+    y += (nome.length - 1) * 17;
     pdf.line(M, y + 21, M + W, y + 21, { color: A, width: 1.5 });
     y += 30;
   };
 
   const DUE_W = 120;
   for (const s of itens ? rep.sections : []) {
-    if (y + 60 > BOTTOM) newPage();
+    if (y + 60 + (tituloDe(s).length - 1) * 17 > BOTTOM) newPage();
     sectionHead(s);
     if (!s.rows.length) {
       pdf.text(M, y + 10, "Nada pendente nesta lista.", { size: 10, color: C.mut });

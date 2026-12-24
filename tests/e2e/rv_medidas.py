@@ -290,6 +290,25 @@ async def main():
         await go("/config/opcoes"); await fotos("opcoes", alto=True)
         await go("/lista/todo.casa"); await fotos("lista", alto=True)
         await go("/relatorio"); await pg.wait_for_timeout(700); await fotos("relatorio", alto=True)
+
+        # ---- 2.177.0: the main name of a row is whole (no …, no word broken by the value beside it), also with the wider letters of Linux; an address has no words, it only stays inside
+        LONGO = ("Impermeabilizar a churrasqueira da cobertura", "Otorrinolaringologista: remarcar a consulta", "https://exemplo.com/ideias/um-painel-para-a-churrasqueira")
+        await ws({"type": "resolvia/prefs/set_list", "entity_id": "todo.casa", "prefs": {"name": "Churrasqueira e impermeabilização da cobertura"}}, *[por(n) for n in LONGO]); await pg.wait_for_timeout(700)
+        await ws(*[{"type": "resolvia/points/set", "entity_id": "todo.casa", "summary": n, "points": 150} for n in LONGO])
+        await go("/"); await pg.reload(); await a.locator(".page-title").wait_for(); await pg.wait_for_timeout(1000)
+        NOMES = r"""([v, sel]) => { const p = document.querySelector('resolvia-panel'), r = p ? p.renderRoot : document.body, ruim = [];
+          let s = r.querySelector('style[data-esp]'); if (!s) { s = document.createElement('style'); s.dataset.esp = 1; r.appendChild(s); } s.textContent = v ? `* { letter-spacing: ${v}px !important }` : '';
+          const nomes = [...r.querySelectorAll(sel)].filter((e) => e.getClientRects().length);
+          for (const e of nomes) { const c = e.getBoundingClientRect(), t = e.textContent.trim().slice(0, 40); if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline') ruim.push('cut: ' + t); if (c.right > innerWidth + 1) ruim.push('outside: ' + t);
+            const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); for (let n; (n = w.nextNode()); ) for (const m of n.data.replace(/https?:\S+/g, (x) => ' '.repeat(x.length)).matchAll(/[^\s\-\/.:?&=_]+/g)) { const g = document.createRange(); g.setStart(n, m.index); g.setEnd(n, m.index + m[0].length); const y = [...g.getClientRects()].filter((x) => x.width > 0.5).map((x) => x.top); if (y.length && Math.max(...y) - Math.min(...y) > 4) ruim.push('broken: ' + m[0]); } }
+          if (document.documentElement.scrollWidth > innerWidth) ruim.push('the page is wider than the screen'); return [nomes.length, [...new Set(ruim)]]; }"""
+        rel = await ctx.new_page(); await rel.goto(URL + "relatorio?tema=claro")
+        for w, v in ((360, 0), (360, 0.3), (320, 0), (320, 0.3)):
+            await tam(w); await rel.set_viewport_size({"width": w, "height": 844})
+            for path, sel in (("/", ".it-text, .lc-title, .due-who .dw b"), ("/lista/todo.casa", ".detail-head h1, .it-text"), ("/buscar", ".grp-t > b, .it-text"), ("/minhas-listas", ".grp-t > h2, .lc-title"), ("/graficos", ".g-name b")):
+                await go(path); n, ruim = await pg.evaluate(NOMES, [v, sel]); check(n > 0 and not ruim, f"{path} {w} px{' with wider letters' if v else ''}: the {n} names whole ({ruim[:4]})")
+            n, ruim = await rel.evaluate(NOMES, [v, "h2 span:last-of-type, .nm b, td:nth-child(2)"]); check(n > 0 and not ruim, f"Relatório {w} px{' with wider letters' if v else ''}: the {n} names whole, nothing past the edge ({ruim[:4]})")
+        await rel.close()
         check(not errs, f"no page errors {errs[:3]}")
         await b.close()
 try:

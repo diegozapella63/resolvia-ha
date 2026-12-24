@@ -110,7 +110,7 @@ describe("2.175.0: a mesma tarefa aberta em dois celulares (RE-F01)", () => {
     limpa(beto);
     await beto._saveItem();
     assert.equal(beto._sheet, "item", "a janela continua aberta");
-    assert.equal(beto.aviso, "Também mudou em outro aparelho. Notas: “Só de noite”. Para ficar com o seu, salve de novo.");
+    assert.equal(beto.aviso, "Também mudou em outro aparelho. Observações: “Só de noite”. Para ficar com o seu, salve de novo.");
     assert.equal(beto._form.description, "Dia sim, dia não");
     assert.deepEqual(mandou(beto), [], "nada foi gravado");
     await beto._saveItem();
@@ -130,7 +130,7 @@ describe("2.175.0: a mesma tarefa aberta em dois celulares (RE-F01)", () => {
     beto._setForm({ date: data(5), rmodo: "mes", rdia: 5, points: 20, rooms: ["quarto"], ext: true, description: "Com calma" });
     await beto._saveItem();
     const diz = beto.aviso;
-    assert.match(diz, /^Também mudou em outro aparelho\. Prazo: Amanhã[^;]*; Repetir: toda segunda; Pontos: 10; Cômodo: Cozinha; Quem faz: Eletricista\. Para ficar com o seu, salve de novo\.$/);
+    assert.match(diz, /^Também mudou em outro aparelho\. Prazo: Amanhã[^;]*; Repete: toda segunda; Pontos: 10; Cômodo: Cozinha; Quem faz: Eletricista\. Para ficar com o seu, salve de novo\.$/);
     await beto._saveItem();
     assert.equal(beto._sheet, null, beto.aviso);
     await veem(CASA, t, (i) => i.due === data(5));
@@ -144,7 +144,7 @@ describe("2.175.0: a mesma tarefa aberta em dois celulares (RE-F01)", () => {
     await veem(CASA, `${t} toda`, (i) => !i.due);
     beto._setForm({ summary: `${t} e a sala`, date: data(2), rmodo: "depois", repeat: 7, points: 5, ext: "Ana", rooms: ["sala"] });
     await beto._saveItem();
-    assert.equal(beto.aviso, `Também mudou em outro aparelho. Item: “${t} toda”; Prazo: sem prazo; Repetir: não; Pontos: nenhum; Equipamento: Pia; Quem faz: Nós mesmos. Para ficar com o seu, salve de novo.`);
+    assert.equal(beto.aviso, `Também mudou em outro aparelho. Item: “${t} toda”; Prazo: sem prazo; Repete: não; Pontos: nenhum; Equipamento: Pia; Quem faz: Nós mesmos. Para ficar com o seu, salve de novo.`);
     // mudou de novo enquanto ele lia: é dito de novo
     ana.edita(CASA, `${t} toda`);
     ana._setForm({ points: 30 });
@@ -300,14 +300,14 @@ describe("2.175.0: o Desfazer do Apagar devolve tudo (RE-F04 e RE-F08)", () => {
 });
 
 describe("2.175.0: dois com o mesmo nome numa lista sem data (RE-F09)", () => {
-  it("o Adicionar diz que os dois dividem o prazo e as notas, e o outro toque adiciona assim mesmo", async () => {
+  it("o Adicionar diz que os dois dividem o prazo e as observações, e o outro toque adiciona assim mesmo", async () => {
     const t = nome("Pão integral");
     await nova(ana, COMPRAS, t, { description: "um", date: data(1) });
     beto._openAdd(COMPRAS);
     beto._setForm({ summary: t.toUpperCase(), description: "dois", date: data(7) });
     limpa(beto);
     await beto._saveItem();
-    assert.equal(beto.aviso, `Já há “${t}” em Lista de compras, e dois com o mesmo nome dividem o prazo e as notas. Mude o nome ou toque em Adicionar de novo.`);
+    assert.equal(beto.aviso, `Já há “${t}” em Lista de compras, e dois com o mesmo nome dividem o prazo e as observações. Mude o nome ou toque em Adicionar de novo.`);
     assert.deepEqual([beto._sheet, mandou(beto)], ["item", []]);
     await beto._saveItem();
     assert.equal(beto._sheet, null, beto.aviso);
@@ -337,7 +337,7 @@ describe("2.175.0: dois com o mesmo nome numa lista sem data (RE-F09)", () => {
     beto.edita(CASA, a);
     beto._setForm({ target: COMPRAS });
     await beto._saveItem();
-    assert.match(beto.aviso, /dividem o prazo e as notas\. Mude o nome ou toque em Mover de novo\.$/);
+    assert.match(beto.aviso, /dividem o prazo e as observações\. Mude o nome ou toque em Mover de novo\.$/);
     await beto._saveItem();
     assert.equal(beto._sheet, null, beto.aviso);
     assert.equal(beto.toasts.at(-1), "Movido para Lista de compras");

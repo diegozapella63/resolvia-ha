@@ -68,10 +68,10 @@ async def main():
         # Casa › Passar pano: repeat every day (a "day" is 4 s in dev)
         await pg.locator(".list-card", has_text="Casa").click(); await pg.wait_for_timeout(500)
         await pg.locator(".items .item .it-body", has_text="Passar pano").click(); await pg.wait_for_timeout(300)
-        check(await pg.locator(".sheet .flabel", has_text="Repetir").count() == 1, "the item has the Repetir field")
-        # 2.163.4 (o dono: "repetir coloca acima do prazo"): o Repetir logo antes do Prazo
+        check(await pg.locator(".sheet .flabel", has_text="Repete").count() == 1, "the item has the Repete field")
+        # 2.163.4 (o dono: "repetir coloca acima do prazo"): o Repete logo antes do Prazo
         fl = [t.strip() for t in await pg.locator(".sheet .flabel").all_inner_texts()]
-        check("Repetir" in fl and "Prazo" in fl and fl.index("Repetir") == fl.index("Prazo") - 1, f"Repetir right above Prazo ({fl})")
+        check("Repete" in fl and "Prazo" in fl and fl.index("Repete") == fl.index("Prazo") - 1, f"Repete right above Prazo ({fl})")
         await pg.locator(".sheet .pick", has_text="Depois de concluir").click(); await pg.locator(".sheet .pick", has_text="Todo dia").click(); await pg.wait_for_timeout(150)
         check(await pg.locator(".sheet .pick.on", has_text="Todo dia").count() == 1 and await pg.locator(".sheet .field-hint").count() == 0, "Todo dia chosen, without the obvious hint (2.155.2)")
         await pg.screenshot(path=f"{SP}/shots/rve-repeat-sheet.png")

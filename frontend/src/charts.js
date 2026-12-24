@@ -669,10 +669,11 @@ export const chartStyles = `
   .g-row.bare { grid-template-columns: minmax(0, 1fr) auto; }
   .g-tile { grid-row: 1 / 3; width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; background: var(--cs, var(--rv-surface-2)); color: var(--ci, var(--rv-text-2)); }
   .g-tile .i { width: 18px; height: 18px; }
-  /* the word beside the name (the room of an equipment, who does it) shows whole or not at all: it wraps to a hidden line */
-  .g-name { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; min-width: 0; height: 20px; overflow: hidden; }
-  .g-name b { flex: 0 1 auto; max-width: 100%; min-width: 0; font-size: 15px; font-weight: 600; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .g-name small { flex: none; font-size: 13px; line-height: 20px; color: var(--rv-muted); white-space: nowrap; }
+  /* 2.177.0 (o nome principal sai inteiro): o nome comprido passa para a linha de baixo, e o que vem ao lado dele (o cômodo de
+     um equipamento, os números de um cômodo) desce inteiro quando não cabe */
+  .g-name { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; min-width: 0; }
+  .g-name b { max-width: 100%; min-width: 0; font-size: 15px; font-weight: 600; line-height: 20px; overflow-wrap: break-word; }
+  .g-name small { max-width: 100%; min-width: 0; font-size: 13px; line-height: 18px; color: var(--rv-muted); }
   .g-n { font-family: var(--rv-display); font-size: 20px; font-weight: 600; line-height: 1; text-align: right; font-variant-numeric: tabular-nums; }
   .g-bar { grid-column: 2 / -1; height: 8px; border-radius: 4px; background: var(--rv-surface-2); overflow: hidden; }
   .g-row.bare .g-bar { grid-column: 1 / -1; }

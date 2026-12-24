@@ -105,6 +105,9 @@ async def main():
         check(stored()["points"] == {"todo.casa": {"passar pano na casa": 10}}, f"points saved ({stored().get('points')})")
         check(presence()["pontos"] == {"todo.casa": {"passar pano na casa": 10}}, "and published for the CronologIA")
         row = A.locator(".items .item", has_text="Passar pano")
+        # 2.177.0 (RE-T33): the handle is only there with another item to change places with
+        check(await row.locator(".grip").count() == 0, "alone in its group: no handle")
+        await A.locator("resolvia-panel").evaluate("(el) => el._call('add_item', { item: 'Regar as plantas' }, 'todo.casa')"); await A.wait_for_timeout(800)
         # 2.125.1 (o dono: "se eu coloco os pontos, deve mostrar do lado +5 +150, etc... igual o cronologia e o correria
         # mostram"): the golden +N to the right of the name, before the handle, on the line of the name; not among the tags
         check((await row.locator(":scope > .pts").inner_text()).strip() == "+10" and await row.locator(".chips .pts").count() == 0, "+10 beside the name of the task (2.125.1)")

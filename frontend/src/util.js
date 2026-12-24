@@ -239,14 +239,6 @@ export function naoSalvou(host, err, oque = "", texto = "") {
   else host._showToast(texto || porque(err));
 }
 
-/** 2.176.0 (RE-T35): o nome de uma IA que o Home Assistant não tem mais: o código dela, escrito como um nome. */
-export const nomeDoCodigo = (id) =>
-  id
-    .replace(/^[^.]*\./, "")
-    .split("_")
-    .map((p) => (p === "ai" ? "AI" : p.charAt(0).toUpperCase() + p.slice(1)))
-    .join(" ");
-
 // ---------- lists ----------
 
 export function listMeta(hass, entityId) {

@@ -77,7 +77,7 @@ describe("usage panel", () => {
   it("the last calls: kind, AI (friendly name or from the id), result, seconds, tokens, images, when", () => {
     const t = text(usagePanel({ u: U(), head: "", names: { "ai_task.google_ai_task": "Google AI Task" } }));
     assert.match(t, /Fotos Google AI Task 3,3 s · ≈ 1,5 mil tokens · 2 imagens · hoje 14:05/);
-    assert.match(t, /Mensagens meu ollama recusado pelo limite 0,4 s · ≈ 0 tokens · 30\/10 09:07/);
+    assert.match(t, /Mensagens Meu Ollama recusado pelo limite 0,4 s · ≈ 0 tokens · 30\/10 09:07/);
     assert.match(t, /Sugestões padrão do Home Assistant resposta fora do formato 1 s · ≈ 800 tokens · 1 imagem ·/);
     assert.match(text(usagePanel({ u: U({ ultimas: [] }), head: "" })), /Nenhum pedido\./);
   });

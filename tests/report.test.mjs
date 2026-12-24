@@ -443,6 +443,34 @@ describe("Gráficos do histórico no relatório (2.159.0)", () => {
   });
 });
 
+describe("2.177.0: o nome principal sai inteiro no Relatório", () => {
+  const nome = "Churrasqueira coberta, garagem dos fundos, varanda gourmet e quintal da casa da praia";
+  const rep = pendencias({
+    lists: [{ id: "todo.l", name: nome, owner: "", hidden: false, due: true }, { id: "todo.m", name: "Mercado", owner: "", hidden: false, due: true }],
+    items: new Map([["todo.l", [{ uid: "a", summary: "Lavar o piso", status: "needs_action" }, { uid: "b", summary: "Podar", status: "needs_action" }]], ["todo.m", [{ uid: "m", summary: "Leite", status: "needs_action" }]]]),
+    now: NOW,
+  });
+  it("no PDF: em mais linhas, sem cobrir a contagem, e o que vem depois desce", () => {
+    const s = reportPdf(rep).toString("latin1");
+    const textos = (fonte, letra) => [...s.matchAll(new RegExp(`/${fonte} ${letra} Tf [\\d. ]+ rg ([\\d.]+) ([\\d.]+) Td \\(([^()]*)\\) Tj`, "g"))].map((m) => ({ x: +m[1], y: +m[2], t: m[3] }));
+    const titulo = textos("F2", 14).filter((x) => nome.includes(x.t));
+    assert.equal(titulo.map((x) => x.t).join(" "), nome, "o nome da lista, em cima dos itens dela");
+    assert.ok(titulo.length > 1 && titulo[1].y < titulo[0].y);
+    const conta = textos("F1", 9).find((x) => x.t === "2 pendentes");
+    assert.ok(titulo[0].x + textWidth(titulo[0].t, 14, true) < conta.x, "a contagem ao lado, livre");
+    const linha = textos("F1", 10);
+    const barra = linha.filter((x) => x.t.length > 5 && nome.includes(x.t));
+    assert.equal(barra.map((x) => x.t).join(" "), nome, "e no gráfico Por lista");
+    assert.ok(linha.find((x) => x.t === "Mercado").y < barra.at(-1).y - 12, "a linha seguinte embaixo dele");
+  });
+  it("na página: sem «…», e no celular o prazo desce quando não cabe ao lado do nome", () => {
+    const h = reportHtml(rep);
+    assert.doesNotMatch(/\.nm b\{[^}]*\}/.exec(h)[0], /ellipsis|nowrap|hidden/);
+    assert.match(h, /@media \(max-width:480px\)\{table,tbody\{display:block\}tr\{display:flex;flex-wrap:wrap;justify-content:flex-end;/);
+    assert.match(h, /td:nth-child\(2\)\{flex:1;flex-basis:min-content;/);
+  });
+});
+
 describe("the PDF writer: pictures in the text", () => {
   it("a character with a picture is drawn as the picture, one em wide; without one it is left out", () => {
   const S = 48;

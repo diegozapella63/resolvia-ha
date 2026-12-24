@@ -148,7 +148,8 @@ async def main():
         await pg.mouse.click(bx["x"] + bx["width"] / 2, bx["y"] + bx["height"] / 2); await pg.wait_for_timeout(400)
         sheet = pg.locator(".ss-wrap.in .ss-sheet")
         sb = await sheet.bounding_box() if await sheet.count() else None
-        check(sb and abs(sb["x"] + sb["width"] / 2 - 600) < 2 and abs(sb["y"] + sb["height"] / 2 - 400) < 2 and sb["width"] <= 440, f"computer: a card in the middle ({sb})")
+        # 2.177.0 (RE-T32): o meio é o do conteúdo, à direita da barra lateral de 272 px, como o da janela e o da pergunta
+        check(sb and abs(sb["x"] + sb["width"] / 2 - (272 + (1200 - 272) / 2)) < 2 and abs(sb["y"] + sb["height"] / 2 - 400) < 2 and sb["width"] <= 440, f"computer: a card in the middle ({sb})")
         await pg.keyboard.press("Escape"); await pg.wait_for_timeout(500)
         check(await pg.locator(".ss-wrap").count() == 0, "computer: Esc closes it")
         check(await sel.evaluate("(s) => s.getRootNode().activeElement === s"), "computer: the focus back on the box")

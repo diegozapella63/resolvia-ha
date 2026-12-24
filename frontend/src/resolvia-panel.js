@@ -70,7 +70,6 @@ import {
   shortDate,
   timeSlots,
   greeting,
-  nomeDoCodigo,
   splitLinks,
   ymd,
   parseListText,
@@ -141,11 +140,9 @@ const REPEAT_MODOS = [
   { id: "nao", label: "Não", ic: "x" },
   { id: "depois", label: "Depois de concluir", ic: "repeat" },
   { id: "semana", label: "Dias da semana", ic: "calendar-days" },
-  { id: "mes", label: "Dia do mês", ic: "calendar" },
+  { id: "mes", label: "Todo mês", ic: "calendar" }, // 2.177.0: o nome do CronologIA
 ];
 const SEMANA_LETRA = ["D", "S", "T", "Q", "Q", "S", "S"];
-/** O nome de uma IA que não está mais na lista (as do CorrerIA têm o seu). */
-const nomeDaIa = (id) => (aiLabel(id) === id ? nomeDoCodigo(id) : aiLabel(id));
 /** O que o número em vermelho do Agora diz a quem ouve a tela. */
 const precisam = (n) => `${plural(n, "item precisa", "itens precisam")} de atenção`;
 // 2.65.0 (padrão da família): toda escolha com texto tem o ícone: Hoje, Amanhã, os dias da semana, Próx. semana, Ontem
@@ -159,10 +156,12 @@ export const foldKeyOf = (card) => {
 
 /**
  * 2.67.0: in a window, each field of choices (Trazer de mensagem ou foto, Prazo, Horário, Cômodo, Equipamento, Quem faz,
- * Pontos, Repetir, Lista…) folds with a tap on its title: closed, only what is chosen shows. The device keeps the
+ * Pontos, Repete, Lista…) folds with a tap on its title: closed, only what is chosen shows. The device keeps the
  * closed ones (resolvia-campos), by the title (Cômodos is Cômodo).
  */
 const FIELD_KEY = "resolvia-campos";
+// 2.177.0 (um nome para cada coisa, como no CronologIA): o que o aparelho guardou fechado com o nome de antes continua fechado
+const CAMPO_ERA = { Nota: "Observaçõe", Repetir: "Repete" };
 // Buscar › Incluir: closed or open, and De quem é (the person whose lists are shown), kept on the device (2.68.0)
 const INCLUIR_KEY = "resolvia-incluir-fechado";
 const AGRUPAR_KEY = "resolvia-buscar-agrupar"; // 2.85.0: Buscar › Agrupar por (lista ou comodo), kept on the device
@@ -532,7 +531,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
   _closedFields() {
     if (!this._camposFechados) {
       try {
-        this._camposFechados = new Set(JSON.parse(localStorage.getItem(FIELD_KEY) || "[]"));
+        this._camposFechados = new Set(JSON.parse(localStorage.getItem(FIELD_KEY) || "[]").map((k) => CAMPO_ERA[k] || k));
       } catch (e) {
         this._camposFechados = new Set();
       }
@@ -548,7 +547,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
     for (const field of root.querySelectorAll(".sheet .field")) {
       const lab = field.querySelector(":scope > .flabel");
       // 2.76.0: a Cor e o Ícone do Personalizar também
-      // 2.78.0: as Notas também (o textarea marcado com data-fold); 2.93.0: e o Onde (Nenhum, Casa ou Bens: o .seg)
+      // 2.78.0: as Observações também (o textarea marcado com data-fold); 2.93.0: e o Onde (Nenhum, Casa ou Bens: o .seg)
       if (!lab || !field.querySelector(":scope > .chip-row, :scope > .eq-pick, :scope > .tag-swatches, :scope > .icon-grid, :scope > .opt-rows, :scope > .seg, :scope > textarea[data-fold]")) continue;
       const key = fieldKeyOf(field);
       if (!key) continue;
@@ -1714,7 +1713,6 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
 
   _renderUsage() {
     const ai = this._aiInfo();
-    const usadas = ((this._usage && this._usage.ultimas) || []).map((c) => c.ia).filter(Boolean);
     const head = this._secHead("chart-column", "Uso da IA", "Quantas vezes o app usou a IA, dia a dia.");
     // 2.176.0 (RE-T36): sem a resposta do app, o «Carregando…» não acabava
     if (this._usageErro && !this._usage) {
@@ -1727,7 +1725,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
       head,
       app: "ResolvIA",
       using: [ai.using && ai.using.id, ai.photos && ai.photos.id], // a de conversar e a de ler fotos: o consumo de cada uma
-      names: Object.fromEntries([...usadas.map((id) => [id, nomeDaIa(id)]), ...(ai.entities || []).map((e) => [e.id, e.name])]),
+      names: Object.fromEntries((ai.entities || []).map((e) => [e.id, e.name])),
       kinds: USO_NOMES,
     });
   }
@@ -1737,7 +1735,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
     return !this._app("due_off", false);
   }
 
-  /** Mais › Configurações › Opções › Exibição › Notas: off hides the Notas field (unless the item already has notes). */
+  /** Mais › Configurações › Opções › Exibição › Observações: off hides that field (unless the item already has notes). */
   _notesOn() {
     return !this._app("notes_off", false);
   }
@@ -2327,7 +2325,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
       target: list.id,
       summary: item.summary || "",
       description: stripMark(item.description),
-      // Notas off: the field stays for an item that already has notes (to see or clear them)
+      // Observações off: the field stays for an item that already has notes (to see or clear them)
       hadNotes: !!stripMark(item.description).trim(),
       mirrored: this._mirrored(list.id, item.uid),
       due: item.due || null,
@@ -2972,7 +2970,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
                 fechado ? shutGrps.delete(id) : shutGrps.add(id);
                 store.set(LISTAS_GRUPOS_KEY, [...shutGrps]);
                 this.requestUpdate();
-              }}><span class="sec-ic" aria-hidden="true">${icon(g.icon)}</span><h2>${g.name}</h2><small>${plural(g.lists.length, "lista", "listas")}</small></button>
+              }}><span class="sec-ic" aria-hidden="true">${icon(g.icon)}</span><span class="grp-t"><h2>${g.name}</h2><small>${plural(g.lists.length, "lista", "listas")}</small></span></button>
               ${fechado
                 ? nothing
                 : html`${g.lists.map((l) => this._renderListCard(l, how !== "dispositivo"))}`}
@@ -3145,7 +3143,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
               <button type="button" class="grp-h" tabindex="-1" aria-expanded=${doneOpen ? "true" : "false"} @click=${() => {
                 this._haptic("light");
                 this._doneOpen = { ...this._doneOpen, [id]: !doneOpen };
-              }}><span class="tile">${icon("circle-check")}</span><b>Concluídos</b><span class="grp-n">${plural(done.length, "item", "itens")}</span></button>
+              }}><span class="tile">${icon("circle-check")}</span><span class="grp-t"><b>Concluídos</b><span class="grp-n">${plural(done.length, "item", "itens")}</span></span></button>
               ${doneOpen
                 ? html`${repeat(done, keyOf, (i) => this._renderItem(l, i))}
                     ${canDelete ? html`<button class="btn outline danger limpar" @click=${() => this._confirmClearDone(l)}>${icon("trash")}Limpar</button>` : nothing}`
@@ -3254,7 +3252,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
           off ? shut.delete(id) : shut.add(id);
           store.set(LISTA_GRUPOS_KEY, [...shut]);
           this.requestUpdate();
-        }}><span class="tile" style=${g.tile || ""}>${icon(g.icon)}</span><b>${g.name}</b><span class="grp-n">${plural(g.rows.length, "item", "itens")}</span></button>
+        }}><span class="tile" style=${g.tile || ""}>${icon(g.icon)}</span><span class="grp-t"><b>${g.name}</b><span class="grp-n">${plural(g.rows.length, "item", "itens")}</span></span></button>
         ${off ? nothing : repeat(g.rows, keyOf, (i) => linha(i, inOrder))}
       </div>`;
     });
@@ -3764,7 +3762,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
                       if (shut) this._searchShut.delete(g.id);
                       else this._searchShut.add(g.id);
                       this.requestUpdate();
-                    }}><span class="tile" style=${g.tile || ""}>${icon(g.icon)}</span><b>${g.name}</b><span class="grp-n">${plural(g.rows.length, "item", "itens")}</span></button>
+                    }}><span class="tile" style=${g.tile || ""}>${icon(g.icon)}</span><span class="grp-t"><b>${g.name}</b><span class="grp-n">${plural(g.rows.length, "item", "itens")}</span></span></button>
                     ${shut ? nothing : repeat(g.rows, ({ l, i }) => this._bkey(l, i), ({ l, i }) =>
                       selecting
                         ? this._renderItem(l, i, { showList, selecting: true, selected: this._bsel.keys.has(this._bkey(l, i)), locked: this._bulkLocked(l, i), onToggle: () => this._toggleBulk(l, i) })
@@ -4240,7 +4238,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
                             <button class="icon-btn" style="color:var(--rv-muted)" aria-label="Parar de repetir" @click=${() => this._setRule(r.entity_id, { uid: r.uid, summary: r.match || r.summary, days: null })}>${icon("x")}</button>
                           </div>`;
                         })}</div>`
-                      : html`<div class="row"><div class="hint" style="white-space:normal">Nenhum item se repete. Abra um item e escolha em Repetir.</div></div>`}
+                      : html`<div class="row"><div class="hint" style="white-space:normal">Nenhum item se repete. Abra um item e escolha em Repete.</div></div>`}
                   </div></div>`}
             </div>`;
   }
@@ -4273,7 +4271,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
     });
   }
 
-  /** Mais › Configurações › Opções: the deadlines, how the lists show (and the Notas field), Quem faz and the repetition. */
+  /** Mais › Configurações › Opções: the deadlines, how the lists show (and the Observações field), Quem faz and the repetition. */
   _renderOptionsTab() {
     const sw = (on, label, ev) => html`<label class="switch"><input type="checkbox" switch role="switch" .checked=${on} @change=${ev} aria-label=${label} /><span class="track"></span></label>`;
     const dueOn = this._dueOn();
@@ -4297,8 +4295,8 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
             ${sw(this._app("show_done", false), "Mostrar os concluídos", (e) => this._saveAppPrefs({ show_done: e.target.checked }))}
           </div>
           <div class="row">
-            <div class="grow"><div class="label">${icon("notebook-pen", "lbl-ic")}Notas</div><div class="hint" style="white-space:normal">Cada item ganha um campo de notas.</div></div>
-            ${sw(this._notesOn(), "Notas", (e) => this._saveAppPrefs({ notes_off: e.target.checked ? null : true }))}
+            <div class="grow"><div class="label">${icon("notebook-pen", "lbl-ic")}Observações</div><div class="hint" style="white-space:normal">Cada item ganha um campo para os detalhes.</div></div>
+            ${sw(this._notesOn(), "Observações", (e) => this._saveAppPrefs({ notes_off: e.target.checked ? null : true }))}
           </div>
           <div class="row">
             <div class="grow"><div class="label">${icon("user-round", "lbl-ic")}De quem é</div><div class="hint" style="white-space:normal">Cada lista pode ser de uma pessoa.</div></div>
@@ -4527,7 +4525,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
                 <option value="" ?selected=${!sel}>Padrão do Home Assistant</option>
                 ${ents.map((e) => html`<option value=${e.id} ?selected=${e.id === sel}>${e.name}${e.available ? "" : " (indisponível)"}</option>`)}
                 ${/* a escolhida que saiu (do Home Assistant ou do CorrerIA): só o nome, que cabe na caixa no celular; o porquê vai no alto do cartão */ ""}
-                ${sel && !ents.some((e) => e.id === sel) ? html`<option value=${sel} selected>${nomeDaIa(sel)}</option>` : nothing}
+                ${sel && !ents.some((e) => e.id === sel) ? html`<option value=${sel} selected>${aiLabel(sel)}</option>` : nothing}
               </select>
             </label>
             <label class="field">
@@ -4535,7 +4533,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
               <select class="select" aria-label="IA para ler fotos e PDFs" @change=${(e) => this._chooseAi(e.target.value, "ai_photos")}>
                 <option value="" ?selected=${!selPhotos}>Igual à de conversar</option>
                 ${ents.filter((e) => e.images || e.id === selPhotos).map((e) => html`<option value=${e.id} ?selected=${e.id === selPhotos}>${e.name}${e.available ? "" : " (indisponível)"}</option>`)}
-                ${selPhotos && !ents.some((e) => e.id === selPhotos) ? html`<option value=${selPhotos} selected>${nomeDaIa(selPhotos)}</option>` : nothing}
+                ${selPhotos && !ents.some((e) => e.id === selPhotos) ? html`<option value=${selPhotos} selected>${aiLabel(selPhotos)}</option>` : nothing}
               </select>
             </label>`
         : nothing}
@@ -4778,7 +4776,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
       ${/* 2.163.4 (o dono: "repetir coloca acima do prazo"): o Repetir antes do Prazo; o Horário, que só aparece com um prazo, logo depois do Prazo */ ""}
       ${this._rulesOk && this._repeatOn() && !f.mirrored && (has(feat, F.UPDATE) || has(feat, F.CREATE))
         ? html`<div class="field">
-            <span class="flabel">${icon("repeat", "lbl-ic")}Repetir</span>
+            <span class="flabel">${icon("repeat", "lbl-ic")}Repete</span>
             <div class="chip-row grid rep-modos">
               ${REPEAT_MODOS.map(
                 (m) => html`<button class="pick ${(f.rmodo || "nao") === m.id ? "on" : ""}" @click=${() => this._setRepModo(m.id, feat)}>${icon(m.ic)}<span>${m.label}</span></button>`,
@@ -4857,8 +4855,8 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
         ? // 2.78.0: logo acima de Lista, e fecha e abre pelo título como os outros campos; fechado, mostra o começo do que há
           // ao lado do título (2.92.0, o campovalor.js)
           html`<div class="field notes-field">
-            <span class="flabel">${icon("notebook-pen", "lbl-ic")}Notas</span>
-            <textarea rows="3" data-fold aria-label="Notas" .value=${f.description} @input=${(e) => this._setForm({ description: e.target.value })} placeholder="Detalhes, links…"></textarea>
+            <span class="flabel">${icon("notebook-pen", "lbl-ic")}Observações</span>
+            <textarea rows="3" data-fold aria-label="Observações" .value=${f.description} @input=${(e) => this._setForm({ description: e.target.value })} placeholder="Detalhes, links…"></textarea>
           </div>`
         : nothing}
       ${targets.length > 1
