@@ -70,6 +70,7 @@ import {
   shortDate,
   timeSlots,
   greeting,
+  nomeDoCodigo,
   splitLinks,
   ymd,
   parseListText,
@@ -78,7 +79,9 @@ import {
   keyOf,
   isDone,
   naoSalvou,
+  naoDeu,
   porque,
+  semFrase,
   marcas,
   semConexao,
   SEM_CONEXAO,
@@ -140,6 +143,8 @@ const REPEAT_MODOS = [
   { id: "mes", label: "Dia do mês", ic: "calendar" },
 ];
 const SEMANA_LETRA = ["D", "S", "T", "Q", "Q", "S", "S"];
+/** O nome de uma IA que não está mais na lista (as do CorrerIA têm o seu). */
+const nomeDaIa = (id) => (aiLabel(id) === id ? nomeDoCodigo(id) : aiLabel(id));
 /** O que o número em vermelho do Agora diz a quem ouve a tela. */
 const precisam = (n) => `${plural(n, "item precisa", "itens precisam")} de atenção`;
 // 2.65.0 (padrão da família): toda escolha com texto tem o ícone: Hoje, Amanhã, os dias da semana, Próx. semana, Ontem
@@ -1093,7 +1098,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
     this._repChave = key;
     if (!this._repHtml) this._repHtml = repAviso("Abrindo o relatório…");
     fetch(r.report(key))
-      .then((res) => (res.ok ? res.text() : Promise.reject(new Error(String(res.status)))))
+      .then((res) => (res.ok ? res.text() : Promise.reject(semFrase(res))))
       .then((t) => {
         if (this._repChave !== key) return;
         this._repErro = "";
@@ -1103,7 +1108,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
       .catch((e) => {
         if (this._repChave !== key) return;
         // 2.174.0: a chave fica (sem ela, cada desenho da tela pedia o relatório outra vez, sem parar)
-        this._repErro = naoVeio(e, "ResolvIA");
+        this._repErro = e.code === "sessao" ? e.message : naoVeio(e, "ResolvIA");
         this.requestUpdate();
       });
   }
@@ -1679,7 +1684,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
     try {
       this._aiState = await r.aiStatus();
     } catch (err) {
-      this._aiState = { ...this._aiInfo(), ready: false, images: false, reason: err.message };
+      this._aiState = { ...this._aiInfo(), ready: false, images: false, reason: porque(err) };
     }
     this._aiAt = Date.now();
     this._aiChecking = false;
@@ -1698,22 +1703,29 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
     if (!this.hass || !this.hass.resolvia) return;
     try {
       this._usage = await this.hass.callWS({ type: "resolvia/ai/usage" });
+      this._usageErro = "";
     } catch (err) {
-      this._usage = null;
+      this._usageErro = naoVeio(err, "ResolvIA"); // o que já tinha chegado continua na tela
     }
     this.requestUpdate();
   }
 
   _renderUsage() {
     const ai = this._aiInfo();
+    const usadas = ((this._usage && this._usage.ultimas) || []).map((c) => c.ia).filter(Boolean);
+    const head = this._secHead("chart-column", "Uso da IA", "Quantas vezes o app usou a IA, dia a dia.");
+    // 2.176.0 (RE-T36): sem a resposta do app, o «Carregando…» não acabava
+    if (this._usageErro && !this._usage) {
+      return html`<div class="panel uso-panel nao-veio" id="uso-ia">${head}<p>${this._usageErro}</p><button type="button" class="btn outline" @click=${() => { this._usageErro = ""; this.requestUpdate(); this._loadUsage(); }}>${icon("rotate-ccw")}Tentar de novo</button></div>`;
+    }
     return usagePanel({
       u: this._usage,
       day: this._usageDay,
       onDay: (d) => ((this._usageDay = d), this.requestUpdate()),
-      head: this._secHead("chart-column", "Uso da IA", "Quantas vezes o app usou a IA, dia a dia."),
+      head,
       app: "ResolvIA",
       using: [ai.using && ai.using.id, ai.photos && ai.photos.id], // a de conversar e a de ler fotos: o consumo de cada uma
-      names: Object.fromEntries((ai.entities || []).map((e) => [e.id, e.name])),
+      names: Object.fromEntries([...usadas.map((id) => [id, nomeDaIa(id)]), ...(ai.entities || []).map((e) => [e.id, e.name])]),
       kinds: USO_NOMES,
     });
   }
@@ -1894,7 +1906,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
       this._readText();
     } catch (err) {
       if (this._importToken !== token || !this._form) return;
-      this._setForm({ step: "voice", rec: "off", error: err.message || "Não consegui transcrever." });
+      this._setForm({ step: "voice", rec: "off", error: porque(err, "Não consegui transcrever. Tente de novo.") });
     }
   }
 
@@ -2034,8 +2046,9 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
           return;
         }
       }
-      if (appending) this._setForm({ step: "review", note: err.message || "Algo deu errado" });
-      else this._setForm({ step: text ? "text" : "pick", error: err.message || "Algo deu errado" });
+      const nao = porque(err, "A IA não respondeu. Tente de novo.");
+      if (appending) this._setForm({ step: "review", note: nao });
+      else this._setForm({ step: text ? "text" : "pick", error: nao });
     }
   }
 
@@ -2350,6 +2363,11 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
     this._falta = campo;
     await this.updateComplete;
     campoRecusado(this.renderRoot && this.renderRoot.querySelector(`.sheet [data-obrigatorio="${campo}"]`));
+  }
+
+  /** 2.176.0 (RE-T24): embaixo do campo recusado, o que falta; some quando a pessoa escreve. */
+  _oQueFalta(campo, texto) {
+    return this._falta === campo ? html`<span class="field-hint" id="falta-${campo}" role="alert">${texto}</span>` : nothing;
   }
 
   _setForm(changes) {
@@ -2816,9 +2834,10 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
 
   /** up: a screen of Mais, with "‹ Mais" above the title, like the InventarIA; "lateral": one that is also a line of the
    *  sidebar (the Gráficos, the Relatório), whose ‹ Mais hides with the sidebar on screen (2.139.1; o dono: "pq o gráfico
-   *  mostra o mais, se ele não veio da sessão mais?") */
-  _renderPageHead(title, status, up = false) {
-    const name = ((this.hass.user && this.hass.user.name) || "").trim().split(/\s+/)[0];
+   *  mostra o mais, se ele não veio da sessão mais?"). ola: sem o «Olá, Ana» no Agora, onde a folha do caderno já diz
+   *  «Bom dia, Ana» (2.176.0, RE-T35) */
+  _renderPageHead(title, status, up = false, ola = true) {
+    const name = ola ? ((this.hass.user && this.hass.user.name) || "").trim().split(/\s+/)[0] : "";
     // 2.110.0 (o dono: "pode eliminar para sempre essa linha de 47 pendentes… ocupa espaço desnecessário, em todos os
     // apps"): nada embaixo do título; sem conexão, quem diz é a faixa do alto (a .offline)
     return html`<header class="brand-head">
@@ -2853,7 +2872,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
     const withPending = lists.filter((l) => l.pending > 0).length;
     const subBits = [];
     if (pending) subBits.push(`em ${plural(withPending, "lista", "listas")}`);
-    if (today) subBits.push(`${today} pra hoje`);
+    if (today) subBits.push(`${today} para hoje`);
     if (late) subBits.push(`${plural(late, "atrasado", "atrasados")}`);
     return html`<div class="hero now-hero">
       <div class="rings">${Array.from({ length: 9 }, () => html`<span class="ring"></span>`)}</div>
@@ -4138,7 +4157,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
         <button class="tile ${l.icon ? "" : "sem"}" @click=${() => this._openCustomize(l)} aria-label="Personalizar ${l.name}">${l.icon ? icon(l.icon) : nothing}</button>
         <button class="grow" data-abre style="text-align:left" @click=${() => this._openCustomize(l)}>
           <div class="label">${l.name}</div>
-          <div class="hint">${l.group || l.id}</div>
+          ${l.group ? html`<div class="hint">${l.group}</div>` : nothing}
         </button>
         <span class="abre-sep" aria-hidden="true"></span>${sw(!l.hidden, `Mostrar ${l.name}`, (e) => this._saveListPrefs(l.id, { hidden: e.target.checked ? null : true }))}
       </div>
@@ -4243,7 +4262,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
           this._haptic("warning");
           this._showToast(`${plural(n, "repetição apagada", "repetições apagadas")}${turnOff ? " · repetição desligada" : ""}`);
         } catch (err) {
-          this._showToast(`Não consegui: ${err.message}`);
+          this._showToast(naoDeu("Não consegui apagar as repetições.", err));
         }
       },
     });
@@ -4362,8 +4381,10 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
             </div>
             <div class="field">
               <span class="flabel">${icon("users", "lbl-ic")}Quem recebe</span>
-              ${people === undefined || people === null
-                ? html`<p class="field-hint">${people === null ? "Não consegui ver as pessoas da casa." : "Procurando as pessoas da casa…"}</p>`
+              ${people === null
+                ? html`<p class="field-hint">Não consegui ver as pessoas da casa.</p><button type="button" class="btn outline" @click=${() => { this._alertPeople = undefined; }}>${icon("rotate-ccw")}Tentar de novo</button>`
+                : people === undefined
+                ? html`<p class="field-hint">Procurando as pessoas da casa…</p>`
                 : people.length
                   ? html`<div class="due-who" role="group" aria-label="Quem recebe">${people.map(
                       (p) => html`<button type="button" class="dw ${isOn(p) ? "on" : ""} ${p.phone ? "" : "off"} ${this._pessoaCor(p.name) ? "cor" : ""}" style=${this._pessoaCor(p.name)} aria-pressed=${isOn(p) ? "true" : "false"} @click=${() => this._toggleAlertPerson(p)}>${icon("user-round")}<b>${p.name}</b>${p.phone ? nothing : html`<span>sem celular</span>`}</button>`,
@@ -4414,7 +4435,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
       const res = await this.hass.callWS({ type: "resolvia/due_alert/test" });
       this._showToast(res && res.today ? "Aviso enviado para o seu celular. Toque no aviso para abrir o Agora." : "Aviso enviado para o seu celular (nada vence hoje).");
     } catch (err) {
-      this._showToast(`Não consegui enviar o aviso: ${err.message}`);
+      this._showToast(naoDeu("Não consegui enviar o aviso.", err));
     }
   }
 
@@ -4501,7 +4522,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
                 <option value="" ?selected=${!sel}>Padrão do Home Assistant</option>
                 ${ents.map((e) => html`<option value=${e.id} ?selected=${e.id === sel}>${e.name}${e.available ? "" : " (indisponível)"}</option>`)}
                 ${/* a escolhida que saiu (do Home Assistant ou do CorrerIA): só o nome, que cabe na caixa no celular; o porquê vai no alto do cartão */ ""}
-                ${sel && !ents.some((e) => e.id === sel) ? html`<option value=${sel} selected>${aiLabel(sel)}</option>` : nothing}
+                ${sel && !ents.some((e) => e.id === sel) ? html`<option value=${sel} selected>${nomeDaIa(sel)}</option>` : nothing}
               </select>
             </label>
             <label class="field">
@@ -4509,7 +4530,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
               <select class="select" aria-label="IA para ler fotos e PDFs" @change=${(e) => this._chooseAi(e.target.value, "ai_photos")}>
                 <option value="" ?selected=${!selPhotos}>Igual à de conversar</option>
                 ${ents.filter((e) => e.images || e.id === selPhotos).map((e) => html`<option value=${e.id} ?selected=${e.id === selPhotos}>${e.name}${e.available ? "" : " (indisponível)"}</option>`)}
-                ${selPhotos && !ents.some((e) => e.id === selPhotos) ? html`<option value=${selPhotos} selected>${aiLabel(selPhotos)}</option>` : nothing}
+                ${selPhotos && !ents.some((e) => e.id === selPhotos) ? html`<option value=${selPhotos} selected>${nomeDaIa(selPhotos)}</option>` : nothing}
               </select>
             </label>`
         : nothing}
@@ -4599,7 +4620,8 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
       </div>
       <label class="field">
         <span class="flabel">${icon("pencil", "lbl-ic")}Nome</span>
-        <textarea rows="1" data-obrigatorio="name" aria-required="true" aria-invalid=${this._falta === "name" ? "true" : "false"} .value=${f.name} @input=${(e) => ((this._falta = ""), this._setForm({ name: e.target.value }))} @keydown=${(e) => e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && (e.preventDefault(), this._saveNovaLista())} placeholder="Nome da lista"></textarea>
+        <textarea rows="1" data-obrigatorio="name" aria-required="true" aria-invalid=${this._falta === "name" ? "true" : "false"} aria-describedby="falta-name" .value=${f.name} @input=${(e) => ((this._falta = ""), this._setForm({ name: e.target.value }))} @keydown=${(e) => e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && (e.preventDefault(), this._saveNovaLista())} placeholder="Nome da lista"></textarea>
+        ${this._oQueFalta("name", "Escreva o nome da lista.")}
       </label>
       <div class="field">
         <span class="flabel">${icon("palette", "lbl-ic")}Cor</span>
@@ -4731,7 +4753,8 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
       </div>
       <label class="field">
         <span class="flabel">${icon("pencil", "lbl-ic")}Item</span>
-        <textarea rows="2" data-obrigatorio="summary" aria-required="true" aria-invalid=${this._falta === "summary" ? "true" : "false"} .value=${f.summary} @input=${(e) => ((this._falta = ""), this._setForm({ summary: e.target.value }))} @keydown=${(e) => e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && (e.preventDefault(), this._saveItem())} placeholder="O que precisa ser resolvido?"></textarea>
+        <textarea rows="2" data-obrigatorio="summary" aria-required="true" aria-invalid=${this._falta === "summary" ? "true" : "false"} aria-describedby="falta-summary" .value=${f.summary} @input=${(e) => ((this._falta = ""), this._setForm({ summary: e.target.value }))} @keydown=${(e) => e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && (e.preventDefault(), this._saveItem())} placeholder="O que precisa ser resolvido?"></textarea>
+        ${this._oQueFalta("summary", "Escreva o nome do item.")}
       </label>
       ${/* 2.173.0 (o dono, com o Novo item do InventarIA: "deixar o nome por primeiro ,fazer isso no resolvia também"): o Item é
         o primeiro campo da janela, e as fotos vêm logo abaixo dele, no Novo item e no Editar item */ ""}
@@ -4936,7 +4959,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
               const dest = this._list(this._importListOf(it));
               return html`<div class="imp-row ${it.on ? "" : "off"} ${many || this._roomsOn() || this._equipsOn() ? "has-dest" : ""}">
               <button class="check ${it.on ? "on" : ""}" role="checkbox" aria-checked=${it.on ? "true" : "false"} aria-label="Incluir" @click=${() => this._setImportItem(i, { on: !it.on })}>${icon("check")}</button>
-              <textarea class="imp-text" rows="1" data-size="off" .value=${it.text} aria-label="Item" @keydown=${(e) => e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && e.preventDefault()} @input=${(e) => this._setImportItem(i, { text: e.target.value })}></textarea>
+              <textarea class="imp-text" rows="1" data-size="off" .value=${it.text} placeholder="Novo item" aria-label="Item" @keydown=${(e) => e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && e.preventDefault()} @input=${(e) => this._setImportItem(i, { text: e.target.value })}></textarea>
               <button class="icon-btn mini" aria-label="Tirar item" @click=${() => this._setForm({ items: f.items.filter((_, j) => j !== i) })}>${icon("x")}</button>
               ${many || this._roomsOn() || this._equipsOn()
                 ? html`<div class="imp-chips">
@@ -4993,10 +5016,8 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
           )}
           <button class="pick ghost add-row" @click=${() => {
             this._setForm({ items: [...f.items, { text: "", on: true }] });
-            this.updateComplete.then(() => {
-              const rows = this.renderRoot.querySelectorAll(".imp-row .imp-text");
-              if (rows.length) rows[rows.length - 1].focus();
-            });
+            // 2.176.0 (RE-T31): no computador, o foco vai para ela; no celular, nunca (abriria o teclado)
+            this.updateComplete.then(() => campoRecusado([...this.renderRoot.querySelectorAll(".imp-row .imp-text")].at(-1)));
           }}>${icon("plus")}<span>Adicionar linha</span></button>
         </div>
         ${ai.images

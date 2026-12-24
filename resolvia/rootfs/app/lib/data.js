@@ -170,6 +170,14 @@ export const erroDoDisco = (err) => (["ENOSPC", "EDQUOT"].includes(err.code) ? O
  * the .zip (fotos_do_zip) are only read one at a time, when the server puts each one back (data).
  */
 export function parseImport(x, fileName = "") {
+  try {
+    return abrirCopia(x, fileName);
+  } catch (err) {
+    // 2.176.0: o que o lib/zip.js diz do arquivo (com senha, incompleto) é para a pessoa: ganha um code (lib/frase.js)
+    throw err.code || err.name !== "Error" ? err : Object.assign(err, { code: "invalid_format" });
+  }
+}
+function abrirCopia(x, fileName) {
   let text;
   let fotos = [];
   const f = fonte(x);

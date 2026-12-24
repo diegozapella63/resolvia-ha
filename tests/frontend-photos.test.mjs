@@ -88,9 +88,9 @@ describe("photos: the field of the item sheet", () => {
     assert.deepEqual(p.hass.calls.pop(), { type: "resolvia/photos/set", entity_id: "todo.casa", summary: "novo", photos: [], previous_summary: "x", antes: [] });
     await p._setTaskPhotos("todo.casa", "x", [A]);
     assert.deepEqual(p.hass.calls.pop(), { type: "resolvia/photos/set", entity_id: "todo.casa", summary: "x", photos: [A] }, "without antes: as before");
-    const q = panel({}, { "resolvia/photos/set": new Error("sem espaço") });
+    const q = panel({}, { "resolvia/photos/set": new Error("O disco está cheio.") });
     await q._setTaskPhotos("todo.casa", "x", [A]);
-    assert.deepEqual(q.toasts, ["sem espaço"]);
+    assert.deepEqual(q.toasts, ["Não consegui guardar os anexos. O disco está cheio."]);
   });
   it("adding: no file, the limit, and a photo that doesn't open", async () => {
     const p = panel();
@@ -162,9 +162,9 @@ describe("photos: sending (the browser parts imitated)", () => {
       assert.equal(q._photoUrl("x"), "");
       // a photo that doesn't open, and one the browser can't turn into JPEG
       fail = true;
-      await assert.rejects(shrinkPhoto({}), /Não consegui abrir a foto/);
+      await assert.rejects(shrinkPhoto({}), /^Error: Essa foto não abriu\. Use uma foto JPG ou PNG, ou um PDF\.$/);
       fail = "blob";
-      await assert.rejects(shrinkPhoto({}), /Não consegui preparar a foto/);
+      await assert.rejects(shrinkPhoto({}), /^Error: Essa foto não abriu\. Tente outra\.$/);
       // 2.94.0: Escolher fotos: a chooser made on the spot in the document (one at a time in the Home Assistant app on
       // Android, which loses what is chosen with multiple); Tirar foto: the camera of the app, or (http) the chooser with it
       const made = [];

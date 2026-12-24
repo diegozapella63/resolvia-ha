@@ -11,7 +11,8 @@ import path from "node:path";
 import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { acceptUpgrade } from "./lib/ws.js";
-import { HAClient, ESPERA_DA_TELA, pedidoDaTela } from "./lib/ha.js";
+import { ESPERA_DA_TELA, pedidoDaTela } from "./lib/ha.js";
+import { HomeAssistant, paraTela, NAO_DEU } from "./lib/frase.js";
 import { Store, datesInfo, taskKey, PHOTO_RE, photoList } from "./lib/store.js";
 import { TaskSensors } from "./lib/sensors.js";
 import { pendencias, reportHtml, reportPdf, pdfName, listLooks, dueText, graficos } from "./lib/report.js";
@@ -137,7 +138,7 @@ async function putPhotos(raw) {
   }
 }
 store.trimVersions(); // Versões anteriores: the 3 newest of each kind (older installs kept up to 60)
-const ha = new HAClient(HA_URL, TOKEN, log);
+const ha = new HomeAssistant(HA_URL, TOKEN, log);
 const todoStates = new Map();
 
 // ---- Prazo no ResolvIA (2.58.0): the lists whose integration takes no date (the Alexa, the Shopping list) get a
@@ -417,7 +418,7 @@ async function sendPoints(data) {
  */
 function pointsPlan(msg) {
   const uid = String(msg.uid).slice(0, 300).replace(/\|/g, "");
-  const wrong = () => Object.assign(new Error("Essa pessoa não está no placar"), { code: "invalid_format" });
+  const wrong = () => Object.assign(new Error("Essa pessoa não está no placar."), { code: "invalid_format" });
   // a maintenance or routine of the CronologIA: it marks it done itself; we only say who (or undo)
   const esp = placar.mirrored(msg.entity_id, msg.uid);
   if (esp) {
@@ -553,6 +554,14 @@ async function toolLists() {
  * the config flow of local_todo, by the REST API. Returns the id of the new to-do entity (or "" when it is not there yet).
  */
 async function createList(name) {
+  try {
+    return await criarLista(name);
+  } catch (err) {
+    log.warn(`Nova lista: ${err.message}`); // the screen and the CorrerIA say how to make it in Home Assistant
+    throw err;
+  }
+}
+async function criarLista(name) {
   const post = async (url, body) => {
     const res = await fetch(`${HA_REST}${url}`, { method: "POST", headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(15000) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -1181,6 +1190,11 @@ class Session {
   error(id, code, message) {
     this.send({ id, type: "result", success: false, error: { code, message } });
   }
+  /** 2.176.0: a request no screen makes (or the one of a page from before an update): why goes to the log. */
+  recusar(id, code, porque, frase = NAO_DEU) {
+    log.warn(`Pedido recusado: ${porque}`);
+    this.error(id, code, frase);
+  }
   event(id, event) {
     this.send({ id, type: "event", event });
   }
@@ -1209,7 +1223,9 @@ class Session {
     try {
       await pedidoDaTela(() => this.handle(id, type, msg));
     } catch (err) {
-      this.error(id, err.code || "failed", err.message || String(err));
+      const f = paraTela(err);
+      if (f.crua) log.warn(`${err && err.doHA ? "O Home Assistant recusou" : "Não deu certo:"} ${String(type).slice(0, 60)}: ${f.crua}`);
+      this.error(id, f.code, f.message);
     }
   }
 
@@ -1224,7 +1240,7 @@ class Session {
       case "resolvia/bootstrap": {
         await ha.whenReady(0); // for as long as it takes: the screen says what it waits for
         if (!todoStates.size) await loadStates().catch(() => {});
-        const [reg, aiStatus] = await Promise.all([registry(), ai.status().catch((err) => ({ ready: false, images: false, entities: [], reason: err.message }))]);
+        const [reg, aiStatus] = await Promise.all([registry(), ai.status().catch((err) => ({ ready: false, images: false, entities: [], reason: paraTela(err).message }))]);
         return this.result(id, {
           version: VERSION,
           ai: aiStatus,
@@ -1464,12 +1480,12 @@ class Session {
        * -> {points: 0} | {ask: true, points, participantes} | {key, who, points, participantes}
        */
       case "resolvia/points/done":
-        if (!isTodo(msg.entity_id) || typeof msg.uid !== "string" || !msg.uid) return this.error(id, "invalid_format", "Item inválido");
+        if (!isTodo(msg.entity_id) || typeof msg.uid !== "string" || !msg.uid) return this.recusar(id, "invalid_format", "item inválido");
         return this.result(id, await pointsDone({ ...msg, userId: this.user.id }));
 
       case "resolvia/points/reassign": {
         const who = placar.participant(String(msg.quem || ""));
-        if (!who || !/^(resolvia|espelho)\|todo\.[a-z0-9_]+\|/.test(String(msg.key || ""))) return this.error(id, "invalid_format", "Essa pessoa não está no placar");
+        if (!who || !/^(resolvia|espelho)\|todo\.[a-z0-9_]+\|/.test(String(msg.key || ""))) return this.error(id, "invalid_format", "Essa pessoa não está no placar.");
         await sendPoints({ acao: "trocar", chave: String(msg.key), quem: who });
         const k = /^(?:resolvia|espelho)\|(todo\.[a-z0-9_]+)\|([^|]+)/.exec(String(msg.key));
         historico.quem(k[1], k[2], who); // 2.159.0: o Foi Beto também no Concluídas por pessoa
@@ -1525,7 +1541,7 @@ class Session {
       }
 
       case "todo/item/subscribe": {
-        if (!isTodo(msg.entity_id)) return this.error(id, "invalid_format", "Not a to-do entity");
+        if (!isTodo(msg.entity_id)) return this.recusar(id, "invalid_format", "not a to-do entity");
         const entity = msg.entity_id;
         const w = { session: this, id, entity };
         const sub = ha.subscribe(
@@ -1550,18 +1566,18 @@ class Session {
 
       case "unsubscribe_events": {
         const sub = this.subs.get(msg.subscription);
-        if (!sub) return this.error(id, "not_found", "Subscription not found.");
+        if (!sub) return this.recusar(id, "not_found", "subscription not found");
         sub.unsubscribe();
         this.subs.delete(msg.subscription);
         return this.result(id);
       }
 
       case "todo/item/list":
-        if (!isTodo(msg.entity_id)) return this.error(id, "invalid_format", "Not a to-do entity");
+        if (!isTodo(msg.entity_id)) return this.recusar(id, "invalid_format", "not a to-do entity");
         return this.result(id, await appSend({ type, entity_id: msg.entity_id }));
 
       case "todo/item/move": {
-        if (!isTodo(msg.entity_id)) return this.error(id, "invalid_format", "Not a to-do entity");
+        if (!isTodo(msg.entity_id)) return this.recusar(id, "invalid_format", "not a to-do entity");
         const out = { type, entity_id: msg.entity_id, uid: String(msg.uid) };
         if (msg.previous_uid) out.previous_uid = String(msg.previous_uid);
         return this.result(id, await ha.send(out));
@@ -1571,7 +1587,7 @@ class Session {
         const target = msg.target || {};
         const ids = [].concat(target.entity_id || []);
         if (msg.domain !== "todo" || !SERVICES.has(msg.service) || !ids.length || !ids.every(isTodo)) {
-          return this.error(id, "unauthorized", "ResolvIA only manages to-do lists");
+          return this.recusar(id, "unauthorized", "only to-do lists");
         }
         // 2.159.0: quem concluiu pela tela do app (o usuário do Home Assistant que abriu o painel), para o Concluídas por pessoa
         const sd = msg.service_data || {};
@@ -1590,7 +1606,7 @@ class Session {
       }
 
       default:
-        return this.error(id, "unknown_command", `Unknown command ${type}`);
+        return this.recusar(id, "unknown_command", `unknown command ${String(type).slice(0, 60)}`, "Não deu certo. Recarregue a página.");
     }
   }
 }
@@ -1662,8 +1678,8 @@ async function handleData(fmt, res) {
     await zip.write((b) => mandar(res, b));
     res.end();
   } catch (err) {
-    if (!res.headersSent) return sendJson(res, 502, { error: err.message });
     log.warn(`Exportar: ${err.message}`);
+    if (!res.headersSent) return sendJson(res, 502, { error: paraTela(err).message });
     res.destroy(); // half a file: the browser says the download failed
   }
 }
@@ -1713,12 +1729,14 @@ async function handleImport(req, res) {
   } catch (err) {
     log.warn(`Importação falhou: ${err.message}`);
     status = 400;
-    out = { error: err.message, code: err.code || "failed" };
+    const { code, message } = paraTela(err);
+    out = { error: message, code };
   }
   await fs.promises.rm(tmp, { force: true }).catch(() => {}); // before the answer: "done" means nothing of it is left
   sendJson(res, status, out);
 }
 
+const MUITO_GRANDE = "Os arquivos são grandes demais. Mande menos de cada vez.";
 /** POST /api/extract {text?, images?: [{data(base64), mime}], list_name?} -> {items, provider} */
 function handleExtract(req, res) {
   const chunks = [];
@@ -1740,12 +1758,12 @@ function handleExtract(req, res) {
     chunks.push(c);
   });
   req.on("end", async () => {
-    if (aborted) return sendJson(res, 413, { error: "Arquivo grande demais" });
+    if (aborted) return sendJson(res, 413, { error: MUITO_GRANDE, code: "too_big" });
     let body;
     try {
       body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
     } catch (e) {
-      return sendJson(res, 400, { error: "JSON inválido" });
+      return sendJson(res, 400, { error: NAO_DEU, code: "invalid_format" });
     }
     if (store.prefs.app.ai_off) return sendJson(res, 409, { error: "A IA está desligada. Ligue em Mais › Configurações › Integrações › Usar IA.", code: "ai_off" });
     const started = Date.now();
@@ -1757,8 +1775,9 @@ function handleExtract(req, res) {
       sendJson(res, 200, out);
     } catch (err) {
       log.warn(`Importação falhou: ${err.message}`);
-      const setup = ["no_ai", "no_vision", "gone", "unavailable", "no_media"].includes(err.code);
-      sendJson(res, setup ? 409 : 502, { error: err.message, code: err.code || "failed" });
+      const { code, message } = paraTela(err);
+      const setup = ["no_ai", "no_vision", "gone", "unavailable", "no_media"].includes(code);
+      sendJson(res, setup ? 409 : 502, { error: message, code });
     }
   });
 }
@@ -1785,20 +1804,20 @@ function handleChat(req, res) {
     chunks.push(c);
   });
   req.on("end", async () => {
-    if (aborted) return sendJson(res, 413, { error: "Arquivo grande demais" });
+    if (aborted) return sendJson(res, 413, { error: MUITO_GRANDE, code: "too_big" });
     let body;
     try {
       body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
     } catch (e) {
-      return sendJson(res, 400, { error: "JSON inválido" });
+      return sendJson(res, 400, { error: NAO_DEU, code: "invalid_format" });
     }
     if (store.prefs.app.ai_off) return sendJson(res, 409, { error: "A IA está desligada. Ligue em Mais › Configurações › Integrações › Usar IA.", code: "ai_off" });
     try {
       sendJson(res, 200, await ai.chat({ messages: body.messages, context: body.context }, new Date(), body.files));
     } catch (err) {
       log.warn(`Conversa com arquivo falhou: ${err.message}`);
-      const code = err.code || "failed";
-      sendJson(res, code === "invalid_format" ? 400 : ["no_ai", "no_vision", "gone", "unavailable", "no_media"].includes(code) ? 409 : 502, { error: err.message, code });
+      const { code, message } = paraTela(err);
+      sendJson(res, code === "invalid_format" ? 400 : ["no_ai", "no_vision", "gone", "unavailable", "no_media"].includes(code) ? 409 : 502, { error: message, code });
     }
   });
 }
@@ -1885,7 +1904,8 @@ async function handleVoice(req, res) {
     sendJson(res, 200, out);
   } catch (err) {
     log.warn(`Falar: ${err.message}`);
-    sendJson(res, err.code === "too_big" ? 413 : err.code === "no_stt" ? 409 : err.code === "invalid_format" || err.code === "not_understood" ? 422 : 502, { error: err.message, code: err.code || "failed" });
+    const { code, message } = paraTela(err);
+    sendJson(res, code === "too_big" ? 413 : code === "no_stt" ? 409 : code === "invalid_format" || code === "not_understood" ? 422 : 502, { error: message, code });
   }
 }
 
@@ -1998,12 +2018,12 @@ async function handleTools(req, res) {
   } catch (err) {
     if (err.status === 400 || err.status === 404) return sendJson(res, err.status, { erro: err.message });
     log.warn(`CorrerIA: ${nome}: ${err.message}`);
-    return sendJson(res, 502, { erro: ["ha_fora", "disconnected", "timeout"].includes(err.code) ? err.message : `O Home Assistant não respondeu: ${err.message}` });
+    return sendJson(res, 502, { erro: paraTela(err).message });
   }
 }
 
 const server = http.createServer((req, res) => {
-  const safeAsync = (fn) => pedidoDaTela(fn).catch((err) => { log.warn(`HTTP: ${err.message}`); if (!res.headersSent) sendJson(res, 500, { erro: "Erro interno." }); });
+  const safeAsync = (fn) => pedidoDaTela(fn).catch((err) => { log.warn(`HTTP: ${err.message}`); if (!res.headersSent) sendJson(res, 500, { error: NAO_DEU, erro: NAO_DEU }); });
   const url = parseUrl(req.url);
   if (!url) { res.writeHead(400, { "Content-Type": "text/plain; charset=utf-8" }).end("Endereço inválido."); return; }
   // the CorrerIA comes from another app (not the ingress): its key says who it is

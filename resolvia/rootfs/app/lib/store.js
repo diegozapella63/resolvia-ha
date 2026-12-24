@@ -898,7 +898,7 @@ export class Store {
     const key = taskKey(summary);
     if (!key) throw new Error("Task name required");
     const n = Math.round(Number(points) || 0);
-    if (n < 0 || n > 1000) throw new Error("Pontos entre 0 e 1000");
+    if (n < 0 || n > 1000) throw Object.assign(new Error("Os pontos vão de 0 a 1000."), { code: "invalid_format" });
     const map = { ...(this.data.points[entityId] || {}) };
     if (previous != null && taskKey(previous) !== key) delete map[taskKey(previous)];
     if (n) map[key] = n;

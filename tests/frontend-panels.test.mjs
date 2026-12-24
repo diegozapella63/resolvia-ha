@@ -400,9 +400,18 @@ describe("data panel: Mais › Configurações › Dados", () => {
     const v = p._renderDataPanel();
     assert.match(text(v), /O app não consegue gravar na pasta do Home Assistant onde ficam os backups\./);
     assert.match(controls(v).find((c) => /Criar backup/.test(c.text)).attrs, /disabled/);
-    const q = P(api({ backups: async () => Promise.reject(new Error("sem share")) }));
+    let parado = true;
+    const q = P(api({ backups: async () => (parado ? Promise.reject(new Error("sem share")) : { backups: [] }) }));
     await q._loadBackups();
-    assert.deepEqual(q._backups, { available: false, error: "sem share", backups: [] });
+    // 2.176.0 (RE-T36): sem a resposta do app, dizia que a pasta não deixa gravar
+    assert.deepEqual(q._backups, { error: "O ResolvIA não respondeu.", backups: [] });
+    assert.doesNotMatch(text(q._renderDataPanel()), /não consegue gravar/);
+    assert.equal(text(q._renderBackups()), "Backups O ResolvIA não respondeu. Tentar de novo");
+    parado = false;
+    const run = click(q._renderBackups(), /Tentar de novo/);
+    assert.match(text(q._renderBackups()), /Carregando…/);
+    await run;
+    assert.match(text(q._renderBackups()), /Nenhum backup\. Toque em Criar backup\./);
   });
   it("Criar backup: Criando…, then where it went; an error says it", async () => {
     const p = P();
@@ -465,7 +474,8 @@ describe("data panel: Mais › Configurações › Dados", () => {
     assert.match(text(p._renderVersions()), /Versões anteriores Carregando…/);
     await loading;
     const v = p._renderVersions();
-    assert.match(text(v), /02\/11\/2026 às 08:00 2 listas personalizadas · 1 repetição · antes de importar Restaurar 01\/11\/2026 às 08:00 1 lista personalizada · 0 repetições · automática Restaurar/);
+    assert.match(text(v), /02\/11\/2026 às 08:00 2 listas personalizadas · 1 repetição · antes de importar Restaurar 01\/11\/2026 às 08:00 1 lista personalizada · automática Restaurar/); // 2.176.0 (RE-T35): sem o que é zero
+    assert.deepEqual([{}, { items: 0, lists: 0, rules: 0, reason: "antes-de-apagar" }, { items: 1, rules: 2 }].map((x) => p._oQueTem(x)), ["Automática", "Antes de começar do zero", "1 item · 2 repetições · automática"]);
     p._confirmRestoreVersion({ name: "v1", when: local(2026, 11, 2, 8, 0).getTime() });
     assert.match(p._form.text, /voltam a ser os de 02\/11\/2026 às 08:00\. Os itens das listas não mudam\./);
     await p._form.run();
@@ -477,7 +487,7 @@ describe("data panel: Mais › Configurações › Dados", () => {
     assert.match(text(p._renderVersions()), /Nenhuma versão anterior\./);
     const q = P(api({ versions: async () => Promise.reject(new Error("sem dados")) }));
     await q._openVersions();
-    assert.match(text(q._renderVersions()), /sem dados/);
+    assert.match(text(q._renderVersions()), /Versões anteriores O ResolvIA não respondeu\. Tentar de novo$/);
     const r = P(api({ restoreVersion: async () => Promise.reject(new Error("não deu")) }));
     r._confirmRestoreVersion({ name: "v", when: 0 });
     await r._form.run();
@@ -578,7 +588,7 @@ describe("data panel: Mais › Configurações › Dados", () => {
   it("a version kept before erasing says so", async () => {
     const p = P(api({ versions: async () => [{ name: "v", when: local(2026, 11, 2, 8, 0).getTime(), lists: 1, rules: 0, items: 3, reason: "antes-de-apagar" }] }));
     await p._openVersions();
-    assert.match(text(p._renderVersions()), /3 itens · 1 lista personalizada · 0 repetições · antes de começar do zero/);
+    assert.match(text(p._renderVersions()), /3 itens · 1 lista personalizada · antes de começar do zero/);
     click(p._renderVersions(), /Restaurar/);
     assert.match(p._form.text, /Os itens pendentes que faltarem voltam, sem duplicar\./, "2.107.0: the copy brings the items back");
   });

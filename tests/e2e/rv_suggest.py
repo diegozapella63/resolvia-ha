@@ -104,7 +104,8 @@ async def main():
         check(n == 5, f"Comece por aqui: 5 ({n})")
         check(texts and "TV da Sala" in texts[0] and "Assim há 2 meses" in texts[0], "first: the device problem of 2 months")
         cfg = [t for t in texts if "Configurar modo claro" in t]
-        check(cfg and "Na lista há 10 dias · Faltam 2 para zerar a lista" in cfg[0], "an item 10 days on the list that closes it")
+        check(cfg and "Na lista há 10 dias" in cfg[0], "an item 10 days on the list")
+        check(["Faltam 2 para zerar a lista" in t for t in texts] == [True] + [False] * 4, "2.176.0 (RE-T35): «Faltam 2 para zerar a lista» only on the first that says it")
         pano = [t for t in texts if "Passar pano" in t]
         check(pano and "Na lista há 2 semanas" in pano[0], "Passar pano: 2 semanas")
         check(not any("A data já passou" in t or "Tem data para hoje" in t for t in texts), "2.175.0 (RE-T23): Controlar prazos off: the date is no reason here either")

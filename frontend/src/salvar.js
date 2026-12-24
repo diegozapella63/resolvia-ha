@@ -11,7 +11,7 @@
 // Mixed into <resolvia-panel>.
 import { html, nothing, unsafeSVG } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
-import { F, has, clip, plural, parseDue, dueInfo, porque, naoSalvou, taskKey, keyOf, isDone } from "./util.js";
+import { F, has, clip, plural, parseDue, dueInfo, porque, naoSalvou, taskKey, keyOf, isDone, NAO_DEU } from "./util.js";
 import { stripMark, markOf } from "./points.js";
 import { rotulo } from "../../resolvia/rootfs/app/lib/repete.js";
 
@@ -24,7 +24,6 @@ const junta = (xs) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", 
 const dia = (date, time) => (date ? `${date}${time ? ` ${time}` : ""}` : "");
 /** Um item que acabou de entrar não tem nada guardado: tudo o que o formulário diz é novo. */
 const NOVO = { pointsOrig: 0, roomsOrig: [], equipsOrig: [], extOrig: null, photosOrig: [] };
-const NAO_DEU = "Não deu certo. Tente de novo.";
 const OUTRA_LISTA = "Escolha uma lista que aceite itens novos.";
 
 export const SalvarMixin = (Base) =>

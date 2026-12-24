@@ -353,7 +353,8 @@ describe("2.128.0: Nova lista com o Home Assistant recusando", () => {
 
   it("o config flow que não cria diz o que fazer", async () => {
     const cl = await st.client();
-    await assert.rejects(cl.call("resolvia/lists/create", { name: "Exemplo" }), { message: /^O Home Assistant não criou a lista \(already_configured\)\. Crie em Configurações/ });
+    await assert.rejects(cl.call("resolvia/lists/create", { name: "Exemplo" }), { message: /^O Home Assistant não criou a lista\. Crie em Configurações/ });
+    await st.app.waitLine(/WARNING Nova lista: already_configured/); // 2.176.0 (RE-T36): o motivo dele, só no registro
   });
 });
 
@@ -376,6 +377,6 @@ describe("CorrerIA in production (no dev mode)", () => {
     assert.equal((await fetch(`${prod.appUrl}${ROUTE}`, { headers: { authorization: "Bearer outra" } })).status, 401);
     const res = await fetch(`${prod.appUrl}${ROUTE}`, { method: "POST", headers: h, body: JSON.stringify({ nome: "criar_tarefa", argumentos: { lista: "Casa", texto: "Teste" } }) });
     assert.equal(res.status, 502);
-    assert.match((await res.json()).erro, /^O Home Assistant não respondeu: /);
+    assert.match((await res.json()).erro, /^O Home Assistant recusou o pedido\. Tente de novo\.$/); // 2.176.0: a mensagem dele vai para o registro
   });
 });

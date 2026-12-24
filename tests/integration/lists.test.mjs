@@ -72,8 +72,8 @@ describe("items through Home Assistant", () => {
     assert.equal(await byName(CASA, "Comprar lâmpadas LED"), undefined);
   });
 
-  it("Home Assistant's errors come back as they are", async () => {
-    await assert.rejects(c.call("call_service", svc("update_item", { item: "não existe", status: "completed" })), { code: "service_validation_error", message: "Item not found" });
+  it("Home Assistant's errors come back with their code, and the words of the app (2.176.0: the raw ones were in English)", async () => {
+    await assert.rejects(c.call("call_service", svc("update_item", { item: "não existe", status: "completed" })), { code: "service_validation_error", message: "O Home Assistant recusou o pedido. Tente de novo." });
     // (a date in a list that takes none stays in the app since 2.58.0: appdue.test.mjs)
     await assert.rejects(c.call("call_service", svc("add_item", { item: "x", due_date: "2026-12-01" }, PROBLEMS)), { code: "service_validation_error" }, "a list with dates of its own (information) takes none");
   });
@@ -128,8 +128,8 @@ describe("preferences", () => {
     p = await c.call("resolvia/prefs/set_app", { prefs: { accent: "azul", ai_entity: "conversation.x", voice_engine: "stt.faster_whisper" } });
     assert.deepEqual(p.app, { accent: "azul", voice_engine: "stt.faster_whisper" });
     assert.deepEqual((await c.call("resolvia/prefs/get")).lists[CASA], { name: "Minha Casa", color: "menta" });
-    await assert.rejects(c.call("resolvia/prefs/set_list", { entity_id: CASA, prefs: { name: 5 } }), { message: "name must be text" });
-    await assert.rejects(c.call("resolvia/prefs/set_list", { entity_id: "light.x", prefs: {} }), { message: "Not a to-do entity" });
+    await assert.rejects(c.call("resolvia/prefs/set_list", { entity_id: CASA, prefs: { name: 5 } }), { code: "failed", message: "Não deu certo. Tente de novo." });
+    await assert.rejects(c.call("resolvia/prefs/set_list", { entity_id: "light.x", prefs: {} }), { code: "failed", message: "Não deu certo. Tente de novo." }); // 2.176.0: a mensagem do programa vai para o registro
     await c.call("resolvia/prefs/set_app", { prefs: { voice_engine: null } });
   });
 
@@ -239,8 +239,8 @@ describe("repetitions", () => {
   });
 
   it("validation of rules", async () => {
-    await assert.rejects(c.call("resolvia/recurring/set", { entity_id: CASA, uid: "x", days: 400 }), { message: /between 1 and 365/ });
-    await assert.rejects(c.call("resolvia/recurring/set", { entity_id: "light.x", uid: "x", days: 2 }), { message: /Not a to-do entity/ });
+    await assert.rejects(c.call("resolvia/recurring/set", { entity_id: CASA, uid: "x", days: 400 }), { code: "failed", message: "Não deu certo. Tente de novo." });
+    await assert.rejects(c.call("resolvia/recurring/set", { entity_id: "light.x", uid: "x", days: 2 }), { code: "failed", message: "Não deu certo. Tente de novo." });
   });
 
   it("2.119.0: a fixed one (toda segunda) comes back the next 'day', already due on its next Monday", async () => {
@@ -261,7 +261,7 @@ describe("repetitions", () => {
       return i && i.status === "needs_action" && i.due === segunda(1) ? i : null;
     }, { what: "back, due the next Monday" });
     assert.equal(back.uid, t.uid);
-    await assert.rejects(c.call("resolvia/recurring/set", { entity_id: CASA, uid: t.uid, summary: t.summary, tipo: "semana", dias: [] }), { message: /dias/ });
+    await assert.rejects(c.call("resolvia/recurring/set", { entity_id: CASA, uid: t.uid, summary: t.summary, tipo: "semana", dias: [] }), { code: "failed", message: "Não deu certo. Tente de novo." });
     await c.call("resolvia/recurring/set", { entity_id: CASA, uid: t.uid, summary: t.summary, days: 0 });
   });
 
@@ -292,7 +292,7 @@ describe("repetitions", () => {
     assert.deepEqual(r.photos, { [CASA]: { "trocar o chuveiro novo": [b.file] } });
     assert.equal((await fetch(`${stack.appUrl}/api/photo/${a.file}`)).status, 404, "the one taken out: its file goes");
     assert.equal((await fetch(`${stack.appUrl}/api/photo/${b.file}`)).status, 200);
-    await assert.rejects(c.call("resolvia/photos/set", { entity_id: "light.x", summary: "a", photos: [] }), { message: /Not a to-do entity/ });
+    await assert.rejects(c.call("resolvia/photos/set", { entity_id: "light.x", summary: "a", photos: [] }), { code: "failed", message: "Não deu certo. Tente de novo." });
     r = await c.call("resolvia/photos/set", { entity_id: CASA, summary: "Trocar o chuveiro novo", photos: [] });
     assert.deepEqual(r.photos, {});
     assert.equal((await fetch(`${stack.appUrl}/api/photo/${b.file}`)).status, 404);
@@ -329,7 +329,7 @@ describe("repetitions", () => {
     assert.deepEqual((await c.call("resolvia/external/get")).ext, r.ext);
     await stack.fire("resolvia_esquecer", { entity_id: CASA, uids: [], tarefas: ["Trocar o chuveiro novo"], origem: "CronologIA" });
     await waitFor(async () => !Object.keys((await c.call("resolvia/external/get")).ext).length, { what: "external cleared" });
-    await assert.rejects(c.call("resolvia/external/set", { entity_id: "light.x", summary: "a", value: true }), /Not a to-do entity/);
+    await assert.rejects(c.call("resolvia/external/set", { entity_id: "light.x", summary: "a", value: true }), { code: "failed", message: "Não deu certo. Tente de novo." });
   });
 
   it("the CronologIA takes tasks over (resolvia_esquecer): their repetition and points go", async () => {

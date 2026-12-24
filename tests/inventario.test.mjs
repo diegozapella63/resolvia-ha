@@ -150,7 +150,7 @@ describe("Inventario.refresh", () => {
     assert.equal(st.erro, "Banco ocupado");
     assert.equal(st.encontrado, true);
     const plain = inv({ items: true, r: { "/api/integracao/itens": [503, "Service Unavailable"] } });
-    assert.equal((await plain.i.refresh()).erro, "O InventarIA respondeu 503");
+    assert.equal((await plain.i.refresh()).erro, "O InventarIA não respondeu. Espere um pouco e tente de novo."); // 2.176.0: dizia «respondeu 503»
   });
 
   it("a failure keeps the rooms read before (a restart of the InventarIA does not empty the tasks), and warns once", async () => {
@@ -299,7 +299,7 @@ describe("Inventario: no answer (the apps start together after a power cut)", ()
       return f.mock.callCount();
     };
     await i.refresh();
-    assert.deepEqual([i.state.erro, i.state.comodos.length], ["fetch failed", 0]);
+    assert.deepEqual([i.state.erro, i.state.comodos.length], ["O InventarIA não respondeu. Espere um pouco e tente de novo.", 0]);
     assert.deepEqual([await depois(4999), await depois(1), await depois(15000)], [1, 2, 3]);
     fora = false;
     assert.equal(await depois(30000), 4);

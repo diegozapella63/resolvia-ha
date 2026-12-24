@@ -32,7 +32,7 @@ class FakeWS {
 globalThis.window = globalThis;
 globalThis.location = { href: "https://casa.example/api/hassio_ingress/abc/", protocol: "https:" };
 globalThis.WebSocket = FakeWS;
-const { createAppHass, appEnv } = await import("../frontend/src/app-hass.js");
+const { createAppHass, appEnv, textoDaEspera } = await import("../frontend/src/app-hass.js");
 
 const BOOT = { version: "2.30.2", states: { "todo.casa": { state: "2" } }, entities: { e: 1 }, devices: { d: 1 }, user: { name: "Ana" }, ai: { ready: true, images: true, entities: [] } };
 async function start(boot = BOOT) {
@@ -82,6 +82,30 @@ describe("app-hass: connecting", () => {
     ws.ok(ws.sent[0].id, BOOT);
     await pr;
   });
+  it("2.176.0 (RE-T36): a abertura que falha tenta de novo sozinha, e a tela diz o que houve", async (t) => {
+    t.mock.method(console, "warn", () => {});
+    const vez = async (ms = 0) => {
+      for (let i = 0; i < 8; i++) await Promise.resolve();
+      mock.timers.tick(ms);
+      for (let i = 0; i < 8; i++) await Promise.resolve();
+    };
+    const ditos = [];
+    const pr = createAppHass(() => {}, (up, err) => ditos.push(textoDaEspera(up, err)));
+    FakeWS.all.at(-1).drop(); // o app parado: a primeira conexão nem abre
+    await vez();
+    assert.deepEqual(ditos, ["Sem conexão com o Home Assistant. Reconectando…"]);
+    await vez(3000); // outra vez: a conexão volta e o app responde com um erro
+    const ws = FakeWS.all.at(-1);
+    assert.equal(FakeWS.all.length, 2);
+    ws.open();
+    ws.reply({ type: "result", id: ws.last("resolvia/bootstrap").id, success: false, error: { code: "failed", message: "Não deu certo. Tente de novo." } });
+    await vez();
+    assert.equal(ditos.at(-1), "Não consegui abrir o ResolvIA. Tentando de novo…");
+    await vez(3000);
+    ws.ok(ws.last("resolvia/bootstrap").id, BOOT);
+    assert.equal((await pr).version, BOOT.version);
+    assert.equal(textoDaEspera(true), "Carregando ResolvIA…");
+  });
 });
 
 describe("app-hass: calls", () => {
@@ -95,7 +119,7 @@ describe("app-hass: calls", () => {
     await assert.rejects(b, (e) => e.message === "Lista não encontrada" && e.code === "not_found");
     const c = hass.callWS({ type: "y" });
     ws.reply({ type: "result", id: ws.last("y").id, success: false });
-    await assert.rejects(c, /Falhou/);
+    await assert.rejects(c, /^Error: Não deu certo\. Tente de novo\.$/);
   });
   it("callService becomes call_service with the data and the target", async () => {
     const { hass, ws } = await start();
@@ -451,7 +475,7 @@ describe("app-hass: fetch calls", () => {
     globalThis.fetch = reply(503, { error: "Sem STT", code: "no_stt" });
     await assert.rejects(hass.resolvia.voiceText(pcm), (e) => e.message === "Sem STT" && e.code === "no_stt");
     globalThis.fetch = reply(500);
-    await assert.rejects(hass.resolvia.voiceText(pcm), /Erro 500/);
+    await assert.rejects(hass.resolvia.voiceText(pcm), { code: "app_fora", message: "O ResolvIA não respondeu. Espere um pouco e tente de novo." }); // 2.176.0 (RE-T36): dizia «Erro 500»
   });
   it("extract posts JSON; errors become Error with the code", async () => {
     const { hass } = await start();
@@ -461,7 +485,14 @@ describe("app-hass: fetch calls", () => {
     globalThis.fetch = reply(429, { error: "Sem cota", code: "quota" });
     await assert.rejects(hass.resolvia.extract({}), (e) => e.code === "quota");
     globalThis.fetch = reply(502);
-    await assert.rejects(hass.resolvia.extract({}), /Erro 502/);
+    await assert.rejects(hass.resolvia.extract({}), { code: "app_fora" });
+    // a sessão que acabou: 401, 403 ou a página de entrar (que não é JSON) no lugar da resposta
+    for (const status of [401, 403, 200]) {
+      globalThis.fetch = reply(status);
+      await assert.rejects(hass.resolvia.extract({}), { code: "sessao", message: "A sessão do Home Assistant expirou. Recarregue a página." }, String(status));
+    }
+    globalThis.fetch = reply(403, { error: "Só quem administra o Home Assistant importa dados.", code: "unauthorized" });
+    await assert.rejects(hass.resolvia.extract({}), { code: "unauthorized", message: "Só quem administra o Home Assistant importa dados." }, "a recusa do servidor é a dele");
   });
   it("import sends the file with its name", async () => {
     const { hass } = await start();
@@ -473,7 +504,7 @@ describe("app-hass: fetch calls", () => {
     globalThis.fetch = reply(400, { error: "Arquivo inválido" });
     await assert.rejects(hass.resolvia.data.import({}), /Arquivo inválido/);
     globalThis.fetch = reply(413);
-    await assert.rejects(hass.resolvia.data.import({}), /Erro 413/);
+    await assert.rejects(hass.resolvia.data.import({}), { code: "too_big", message: "O arquivo é grande demais. Escolha um menor." });
   });
 });
 

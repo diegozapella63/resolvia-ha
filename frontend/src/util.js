@@ -199,21 +199,50 @@ export const isDone = (item) => item.status === "completed";
 export const SEM_CONEXAO = "Sem conexão com o Home Assistant. Tente de novo.";
 /** Mandado e sem resposta: a mesma frase do servidor (lib/ha.js). */
 export const SEM_RESPOSTA = "O Home Assistant não respondeu. Espere um pouco e tente de novo.";
+/** 2.176.0 (RE-T36): as outras da família (o PADROES.md, «Vazio, espera e erro com as mesmas frases»). */
+export const NAO_DEU = "Não deu certo. Tente de novo.";
+const SESSAO = "A sessão do Home Assistant expirou. Recarregue a página.";
+const APP_FORA = "O ResolvIA não respondeu. Espere um pouco e tente de novo.";
+/** Uma resposta por HTTP sem a frase do servidor: quem respondeu está no caminho. A sessão que acabou (401, 403 ou a página
+ *  de entrar no lugar dos dados), o arquivo que não passa (413) ou o app parado. */
+export function semFrase(res) {
+  const [texto, code] = res.ok || [401, 403].includes(res.status) ? [SESSAO, "sessao"] : res.status === 413 ? ["O arquivo é grande demais. Escolha um menor.", "too_big"] : [APP_FORA, "app_fora"];
+  return Object.assign(new Error(texto), { code });
+}
 /** O pedido não chegou (o TypeError é o do navegador: «Failed to fetch» nunca vai para a tela). */
 export const semConexao = (err) => err instanceof TypeError || ["disconnected", "ha_fora"].includes(err && err.code);
-/** O que dizer a quem pediu: sem conexão, a frase da família; senão, o que o servidor respondeu. */
-export const porque = (err, frase = "Não deu certo. Tente de novo.") => (semConexao(err) ? SEM_CONEXAO : (err && err.message) || frase);
+/** O que dizer a quem pediu: sem conexão, a frase da família; senão, o que o servidor respondeu. O erro do navegador (tem um
+ *  nome só dele: «NotReadableError») e o sem mensagem viram a frase, e a mensagem vai para o registro do navegador. */
+export function porque(err, frase = NAO_DEU) {
+  if (semConexao(err)) return SEM_CONEXAO;
+  if (err && err.message && (!err.name || err.name === "Error")) return err.message;
+  console.warn(err);
+  return frase;
+}
 /** 2.176.0: as respostas que já dizem tudo (o que houve e o que fazer): vão para a tela como vieram. */
-const INTEIRAS = ["timeout", "unauthorized", "unavailable", "no_copy", "nao_abriu"];
+const INTEIRAS = ["timeout", "unauthorized", "unavailable", "no_copy", "nao_abriu", "sessao", "app_fora"];
+/** O que não foi e o porquê: «Os pontos não foram. Sem conexão…»; sem um porquê, «Os pontos não foram. Tente de novo.» */
+export function comPorque(antes, err) {
+  const frase = porque(err);
+  return `${antes} ${frase === NAO_DEU ? "Tente de novo." : frase}`;
+}
 /** O aviso do que não foi: «Não consegui importar.» e o porquê; ou só a frase, quando ela já diz tudo (sem conexão, quem
  *  administra). */
-export const naoDeu = (antes, err) => (semConexao(err) || INTEIRAS.includes(err && err.code) ? porque(err) : `${antes} ${porque(err)}`);
+export const naoDeu = (antes, err) => (semConexao(err) || INTEIRAS.includes(err && err.code) ? porque(err) : comPorque(antes, err));
 /** No meio de um salvar (salvar.js), o que não foi (oque: «os pontos») entra na conta dele, que diz tudo junto; fora de um,
  *  o aviso de baixo diz na hora (texto). */
 export function naoSalvou(host, err, oque = "", texto = "") {
   if (host._salvando) host._salvando.faltou.push({ oque, porque: porque(err), rede: semConexao(err) || (err && err.code) === "timeout" });
   else host._showToast(texto || porque(err));
 }
+
+/** 2.176.0 (RE-T35): o nome de uma IA que o Home Assistant não tem mais: o código dela, escrito como um nome. */
+export const nomeDoCodigo = (id) =>
+  id
+    .replace(/^[^.]*\./, "")
+    .split("_")
+    .map((p) => (p === "ai" ? "AI" : p.charAt(0).toUpperCase() + p.slice(1)))
+    .join(" ");
 
 // ---------- lists ----------
 

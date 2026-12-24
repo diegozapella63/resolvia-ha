@@ -9,6 +9,9 @@ import { CORES_PESSOAS as CORES } from "./cor-pessoas.js"; // the palette of 12 
 import { deNovo } from "./de-novo.js";
 
 const coded = (code, message) => Object.assign(new Error(message), { code });
+/** 2.176.0: what the screen reads: what the InventarIA said or, without an answer of its own, the words of the family. */
+const SEM_RESPOSTA = "O InventarIA não respondeu. Espere um pouco e tente de novo.";
+const fraseDe = (err) => err.frase || SEM_RESPOSTA;
 const EVERY_MS = 10 * 60 * 1000;
 
 export class Inventario {
@@ -49,7 +52,7 @@ export class Inventario {
       try {
         const res = await fetch(`${base}${route}`, { headers: { authorization: `Bearer ${info.chave}`, "x-app": "ResolvIA" }, signal: AbortSignal.timeout(15000) });
         const out = await res.json().catch(() => ({}));
-        if (!res.ok) throw Object.assign(new Error(out.error || `O InventarIA respondeu ${res.status}`), { code: "inventario_error", http: true, status: res.status });
+        if (!res.ok) throw Object.assign(new Error(out.error || `HTTP ${res.status}`), { code: "inventario_error", http: true, status: res.status, frase: out.error });
         return out;
       } catch (err) {
         last = err;
@@ -90,7 +93,7 @@ export class Inventario {
                 .map((i) => ({ id: i.id, nome: String(i.nome).slice(0, 120), comodo: typeof i.comodo === "string" ? i.comodo : "", zona: String(i.zona || "").slice(0, 60) }));
             } catch (err) {
               // an InventarIA 1.14.0 has the rooms but not the items
-              erro = err.status === 404 ? "Para os equipamentos, atualize o InventarIA (1.15.0 ou mais nova)." : err.message;
+              erro = err.status === 404 ? "Para os equipamentos, atualize o InventarIA (1.15.0 ou mais nova)." : fraseDe(err);
               itens = this.state.itens || [];
               semResposta = !err.http;
             }
@@ -110,7 +113,7 @@ export class Inventario {
           this.lastLog = "";
         } catch (err) {
           // keep the rooms read before: a restart of the InventarIA should not empty the tasks
-          this.state = { ...this.state, encontrado: true, erro: err.message };
+          this.state = { ...this.state, encontrado: true, erro: fraseDe(err) };
           semResposta = !err.http;
           if (this.lastLog !== err.message) this.log.warn(`InventarIA: ${err.message}`);
           this.lastLog = err.message;

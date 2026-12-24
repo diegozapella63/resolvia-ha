@@ -74,9 +74,9 @@ describe("points: saving", () => {
     await p._setTaskPoints("todo.casa", "Louça", 0, "Lavar louça");
     assert.deepEqual(p.hass.calls[0], { type: "resolvia/points/set", entity_id: "todo.casa", summary: "Lavar louça", points: 20 });
     assert.deepEqual(p.hass.calls[1], { type: "resolvia/points/set", entity_id: "todo.casa", summary: "Louça", points: 0, previous_summary: "Lavar louça" });
-    const q = panel(pts(), { "resolvia/points/set": new Error("sem rede") });
+    const q = panel(pts(), { "resolvia/points/set": new Error("Os pontos vão de 0 a 1000.") });
     await q._setTaskPoints("todo.casa", "x", 5);
-    assert.deepEqual(q.toasts, ["Não consegui salvar os pontos: sem rede"]);
+    assert.deepEqual(q.toasts, ["Não consegui salvar os pontos. Os pontos vão de 0 a 1000."]);
   });
   it("_setPointsOn saves true or null (the default), reloads and vibrates", async () => {
     const p = panel(pts(), { "resolvia/points/get": pts({ on: false }) });
@@ -91,10 +91,10 @@ describe("points: saving", () => {
 describe("points: completing a task", () => {
   const item = { uid: "u1", summary: "Lavar louça" };
   it("an error keeps the usual toast and its Desfazer, saying the points didn't go", async () => {
-    const p = panel(pts(), { "resolvia/points/done": new Error("offline") });
+    const p = panel(pts(), { "resolvia/points/done": new TypeError("Failed to fetch") });
     const undo = { label: "Desfazer", run() {} };
     await p._givePoints(LIST, item, "Resolvido: Lavar louça", undo);
-    assert.deepEqual(p.toasts, ["Resolvido: Lavar louça · os pontos não foram: offline"]);
+    assert.deepEqual(p.toasts, ["Resolvido: Lavar louça. Os pontos não foram. Sem conexão com o Home Assistant. Tente de novo."]);
     assert.equal(p.undos[0], undo);
   });
   it("no points: just the usual toast", async () => {
@@ -113,10 +113,10 @@ describe("points: completing a task", () => {
     assert.deepEqual(p.hass.calls[0], { type: "resolvia/points/done", entity_id: "todo.casa", uid: "u1", summary: "Lavar louça", done: true });
   });
   it("a reassign that fails says why", async () => {
-    const p = panel(pts(), { "resolvia/points/done": { points: 10, who: "Ana", key: "k1", participantes: ["Ana", "Beto"] }, "resolvia/points/reassign": new Error("não deu") });
+    const p = panel(pts(), { "resolvia/points/done": { points: 10, who: "Ana", key: "k1", participantes: ["Ana", "Beto"] }, "resolvia/points/reassign": new Error("Essa pessoa não está no placar.") });
     await p._givePoints(LIST, item, "Resolvido: x", null);
     await p.undos[0].run();
-    assert.equal(p.toasts.at(-1), "não deu");
+    assert.equal(p.toasts.at(-1), "Os pontos não mudaram. Essa pessoa não está no placar.");
   });
   it("three in the scoreboard: the usual Desfazer instead of Foi …", async () => {
     const undo = { label: "Desfazer" };

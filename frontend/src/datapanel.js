@@ -3,6 +3,7 @@
 // Only in the app (hass.resolvia.data); the preview fakes it.
 import { html, nothing, unsafeSVG } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
+import { deNovo, naoVeio } from "./busca.js";
 import { plural, clip, naoDeu, has, F } from "./util.js";
 
 const icon = (name, cls = "") =>
@@ -41,9 +42,15 @@ export const DataMixin = (Base) =>
       try {
         this._backups = await api.backups();
       } catch (err) {
-        this._backups = { available: false, error: err.message, backups: [] };
+        this._backups = { error: naoVeio(err, "ResolvIA"), backups: [] }; // 2.176.0: dizia que a pasta não deixa gravar
       }
       this.requestUpdate();
+    }
+
+    _backupsDeNovo() {
+      this._backups = null;
+      this.requestUpdate();
+      return this._loadBackups();
     }
 
     async _createBackup() {
@@ -55,7 +62,7 @@ export const DataMixin = (Base) =>
         this._haptic("success");
         await this._loadBackups();
       } catch (err) {
-        this._showToast(`Não consegui criar o backup. ${err.message}`);
+        this._showToast(naoDeu("Não consegui criar o backup.", err));
       }
       this._dataBusy = null;
       this.requestUpdate();
@@ -166,7 +173,7 @@ export const DataMixin = (Base) =>
         const list = await this._data().versions();
         if (this._sheet === "versions") this._form = { ...this._form, list };
       } catch (err) {
-        if (this._sheet === "versions") this._form = { ...this._form, error: err.message };
+        if (this._sheet === "versions") this._form = { ...this._form, error: naoVeio(err, "ResolvIA") };
       }
     }
 
@@ -207,6 +214,8 @@ export const DataMixin = (Base) =>
         </div>
         ${!b
           ? html`<div class="imp-loading"><span class="spin">${icon("loader-circle")}</span><span>Carregando…</span></div>`
+          : b.error
+          ? deNovo(b.error, () => this._backupsDeNovo())
           : b.available === false
             ? html`<div class="imp-error">${icon("circle-alert")}<span>O app não consegue gravar na pasta do Home Assistant onde ficam os backups. Confira se há espaço livre e reinicie o ResolvIA em Configurações › Aplicativos do Home Assistant.</span></div>`
             : !b.backups || !b.backups.length
@@ -222,6 +231,12 @@ export const DataMixin = (Base) =>
       `;
     }
 
+    /** O que uma versão tem, sem o que é zero (2.176.0, RE-T35), e por que ela foi guardada. */
+    _oQueTem(v) {
+      const t = [v.items && plural(v.items, "item", "itens"), v.lists && plural(v.lists, "lista personalizada", "listas personalizadas"), v.rules && plural(v.rules, "repetição", "repetições"), WHY[v.reason] || "automática"].filter(Boolean).join(" · ");
+      return t.charAt(0).toUpperCase() + t.slice(1);
+    }
+
     _renderVersions() {
       const f = this._form;
       return html`
@@ -230,7 +245,7 @@ export const DataMixin = (Base) =>
           <button class="icon-btn" tabindex="-1" @click=${() => this._fechar()} aria-label="Fechar">${icon("x")}</button>
         </div>
         ${f.error
-          ? html`<div class="imp-error">${icon("circle-alert")}<span>${f.error}</span></div>`
+          ? deNovo(f.error, () => this._openVersions())
           : f.list == null
             ? html`<div class="imp-loading"><span class="spin">${icon("loader-circle")}</span><span>Carregando…</span></div>`
             : !f.list.length
@@ -238,7 +253,7 @@ export const DataMixin = (Base) =>
               : html`<div class="data-list">
                   ${f.list.map(
                     (v) => html`<div class="data-item">
-                      <div><b>${this._dateTime(v.when)}</b><span>${v.items != null ? `${plural(v.items, "item", "itens")} · ` : ""}${plural(v.lists, "lista personalizada", "listas personalizadas")} · ${plural(v.rules, "repetição", "repetições")} · ${WHY[v.reason] || "automática"}</span></div>
+                      <div><b>${this._dateTime(v.when)}</b><span>${this._oQueTem(v)}</span></div>
                       <button class="btn outline sm" @click=${() => this._confirmRestoreVersion(v)}>${icon("archive-restore")}Restaurar</button>
                     </div>`,
                   )}

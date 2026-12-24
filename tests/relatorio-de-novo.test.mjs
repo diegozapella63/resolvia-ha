@@ -8,6 +8,7 @@ import { novaPagina, desenhar, textoDe, botoesDe } from "./_pagina.mjs";
 novaPagina(); // o lit procura o navegador quando carrega
 const { naoVeio, deNovo } = await import("../frontend/src/busca.js");
 const { DadosAvisoMixin } = await import("../frontend/src/dados-aviso.js");
+const { semFrase } = await import("../frontend/src/util.js");
 const { html, nothing } = await import("../frontend/vendor/lit-all.min.js");
 
 const src = readFileSync(new URL("../frontend/src/resolvia-panel.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
@@ -33,14 +34,14 @@ function tela(respostas) {
     _dadosNaoAbriu: () => false,
     hass: { resolvia: { report: (k) => `relatorio?${k}` } },
     _histDeNovo() {},
-    _repLoad: metodo("_repLoad", { naoVeio, repAviso: (x) => `<p>${x}</p>` }),
+    _repLoad: metodo("_repLoad", { naoVeio, semFrase, repAviso: (x) => `<p>${x}</p>` }),
     _repDeNovo: metodo("_repDeNovo"),
     _voltou: metodo("_voltou"),
   };
   globalThis.fetch = async () => {
     const r = respostas[Math.min(t.pedidos++, respostas.length - 1)];
     if (r instanceof Error) throw r;
-    return { ok: r.ok !== false, status: r.ok === false ? 502 : 200, text: async () => r.texto };
+    return { ok: r.ok !== false, status: r.status || (r.ok === false ? 502 : 200), text: async () => r.texto };
   };
   return t;
 }
@@ -87,6 +88,13 @@ describe("o relatório que não carrega", () => {
     t._repLoad();
     await vez();
     assert.equal(t._repErro, "O ResolvIA não respondeu.");
+  });
+
+  it("2.176.0 (RE-T36): a sessão do Home Assistant que acabou diz o que fazer", async () => {
+    const t = tela([{ ok: false, status: 401, texto: "401: Unauthorized" }]);
+    t._repLoad();
+    await vez();
+    assert.equal(t._repErro, "A sessão do Home Assistant expirou. Recarregue a página.");
   });
 
   it("a conexão voltou: só o que tinha falhado abre de novo", async () => {

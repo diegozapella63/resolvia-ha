@@ -5,7 +5,7 @@ import { html, nothing, unsafeSVG } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
 import { renderChat, chatFiles, chatColados, chatFresh, CHAT_MAX_FILES } from "./chat.js";
 import { Recorder, micError, VOICE_RATE, VOICE_MAX_S } from "./voice.js";
-import { F, has, fold, parseDue, dueInfo, clip } from "./util.js";
+import { F, has, fold, parseDue, dueInfo, clip, porque } from "./util.js";
 import { rotulo } from "../../resolvia/rootfs/app/lib/repete.js";
 
 const icon = (name, cls = "") =>
@@ -310,7 +310,7 @@ export const ChatMixin = (Base) =>
         this._setChat({ messages: [...this._chatState().messages, { role: "ia", text: out.reply || "", actions }], busy: false });
       } catch (err) {
         // the files come back, to send again
-        this._setChat({ busy: false, error: err.message || "A IA não respondeu. Tente de novo.", ...(files.length ? { files, messages: this._chatState().messages.filter((m) => m !== mine) } : {}) });
+        this._setChat({ busy: false, error: porque(err, "A IA não respondeu. Tente de novo."), ...(files.length ? { files, messages: this._chatState().messages.filter((m) => m !== mine) } : {}) });
       }
       this._chatScroll = true;
     }
@@ -369,7 +369,7 @@ export const ChatMixin = (Base) =>
           this._setChat({ busy: false });
           if (r && r.text) this._chatSend(r.text);
         } catch (err) {
-          this._setChat({ busy: false, error: err.message || "Não consegui transcrever." });
+          this._setChat({ busy: false, error: porque(err, "Não consegui transcrever. Tente de novo.") });
         }
         return;
       }

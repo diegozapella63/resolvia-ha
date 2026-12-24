@@ -1,7 +1,7 @@
 // Builds a `hass`-like object on top of the app's own websocket (/ws),
 // so the same panel component runs inside the Home Assistant app (ingress).
 import { definir as definirFeriados } from "../../resolvia/rootfs/app/lib/feriados.js";
-import { SEM_CONEXAO, SEM_RESPOSTA } from "./util.js";
+import { NAO_DEU, SEM_CONEXAO, SEM_RESPOSTA, semConexao, semFrase } from "./util.js";
 
 /** Home Assistant away from the app for this long, the screen says so (a short drop is not noticed). */
 const HA_FORA_MS = 3000;
@@ -14,7 +14,8 @@ const RESPOSTA_MS = 15000;
 const COM_LIMITE = /^(call_service|todo\/item\/list|resolvia\/(lists\/create|place\/move|points\/done|[a-z]+\/(get|set(_app|_list)?)))$/;
 const falha = (texto, code) => Object.assign(new Error(texto), { code });
 
-/** Um pedido por HTTP (o que leva um arquivo): sem a rede, a frase da família; senão, o erro que o servidor disse. */
+/** Um pedido por HTTP (o que leva um arquivo): sem a rede, a frase da família; senão, o erro que o servidor disse. 2.176.0
+ *  (RE-T36): sem ele (uma página, ou nada), a sessão que acabou ou o app parado; dizia «Erro 502». */
 async function pedir(caminho, opts) {
   let res;
   try {
@@ -22,9 +23,9 @@ async function pedir(caminho, opts) {
   } catch (e) {
     throw falha(SEM_CONEXAO, "disconnected");
   }
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw falha(body.error || `Erro ${res.status}`, body.code);
-  return body;
+  const body = await res.json().catch(() => null);
+  if (res.ok && body) return body;
+  throw body && body.error ? falha(body.error, body.code) : semFrase(res);
 }
 
 class AppConnection {
@@ -79,7 +80,7 @@ class AppConnection {
         this.pending.delete(msg.id);
         clearTimeout(p.t);
         if (msg.success) p.resolve(msg.result);
-        else p.reject(falha((msg.error && msg.error.message) || "Falhou", msg.error && msg.error.code));
+        else p.reject(falha((msg.error && msg.error.message) || NAO_DEU, msg.error && msg.error.code));
       } else if (msg.type === "event") {
         const sub = this.byId.get(msg.id);
         if (sub) sub.cb(msg.event);
@@ -254,7 +255,14 @@ export function appEnv() {
   };
 }
 
-/** onEspera(up): before the screen is there, the app without Home Assistant (false) and with it again (true). */
+/** O que a tela diz antes de abrir: carregando, sem o Home Assistant ou (2.176.0, RE-T36) o que não foi, que tenta de novo
+ *  sozinho; antes, a mensagem crua do erro e uma página parada. */
+export const textoDaEspera = (up, err = null) =>
+  up ? "Carregando ResolvIA…" : err && !semConexao(err) ? "Não consegui abrir o ResolvIA. Tentando de novo…" : "Sem conexão com o Home Assistant. Reconectando…";
+const ABRE_MS = 3000;
+
+/** onEspera(up, err): before the screen is there, the app without Home Assistant (false) and with it again (true); err: why
+ *  it did not open. */
 export async function createAppHass(onChange, onEspera) {
   const url = new URL("ws", location.href);
   url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
@@ -274,7 +282,14 @@ export async function createAppHass(onChange, onEspera) {
       if (hass && mudou) update({ dados });
     },
   );
-  const boot = await conn.sendMessagePromise({ type: "resolvia/bootstrap" });
+  let boot = null;
+  while (!boot) {
+    boot = await conn.sendMessagePromise({ type: "resolvia/bootstrap" }).catch((err) => {
+      console.warn(err);
+      if (onEspera) onEspera(false, err);
+      return new Promise((r) => setTimeout(() => r(null), ABRE_MS));
+    });
+  }
   definirFeriados(boot.feriados); // 2.158.0: os da BrasilAPI (o ano que falta, a conta)
   const p = parentHass();
   hass = {

@@ -220,7 +220,7 @@ describe("Conversa: mandar, os cartões e o microfone, nos casos de borda", () =
     p._chatRec = { stop: () => new Int16Array(16000) };
     p._chat = { ...p._chatState(), rec: "on" };
     await p._chatMic();
-    assert.equal(p._chatState().error, "Não consegui transcrever.");
+    assert.equal(p._chatState().error, "Não consegui transcrever. Tente de novo.");
     p.hass.resolvia.voiceText = async () => null;
     p._chatRec = { stop: () => new Int16Array(16000) };
     p._chat = { ...p._chatState(), rec: "on", error: "" };

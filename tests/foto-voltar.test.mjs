@@ -112,12 +112,12 @@ describe("2.175.0: a foto grande e o Voltar (RE-T03)", () => {
 
 describe("2.175.0: o Anexo apagado só quando foi", () => {
   it("sem dar certo, o anexo volta para a janela, com o motivo; com outra janela aberta, ela não muda", async () => {
-    const p = tela({ "resolvia/photos/set": new Error("Não foi desta vez") });
+    const p = tela({ "resolvia/photos/set": new Error("O disco está cheio.") });
     await p._apagarAnexo(A);
-    assert.deepEqual([p._form.photos, p._form.photosOrig, p.toasts], [[A, B], [A, B], ["Não foi desta vez"]]);
-    const q = tela({ "resolvia/photos/set": () => ((q._form = { photos: ["outra"] }), Promise.reject(new Error("caiu"))) });
+    assert.deepEqual([p._form.photos, p._form.photosOrig, p.toasts], [[A, B], [A, B], ["Não consegui guardar os anexos. O disco está cheio."]]);
+    const q = tela({ "resolvia/photos/set": () => ((q._form = { photos: ["outra"] }), Promise.reject(new Error("O disco está cheio."))) });
     await q._apagarAnexo(A);
-    assert.deepEqual([q._form.photos, q.toasts], [["outra"], ["caiu"]]);
+    assert.deepEqual([q._form.photos, q.toasts], [["outra"], ["Não consegui guardar os anexos. O disco está cheio."]]);
     const r = tela({ "resolvia/photos/set": { photos: {} } });
     await r._apagarAnexo(A);
     assert.deepEqual([r._form.photos, r._form.photosOrig, r.toasts], [[B], [B], ["Anexo apagado"]]);

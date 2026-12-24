@@ -14,7 +14,7 @@ ResolvIA é um app (add-on) do Home Assistant: as listas de tarefas (to-do) do H
 
 O Home Assistant instala direto do GitHub (`repository.yaml` + `resolvia/config.yaml`), a partir da branch `main`. Por isso o JavaScript gerado da interface fica no repositório: o que está em `main` é o que os usuários recebem.
 
-No `config.yaml`, `url` aponta para o repositório e `panel_admin: false` deixa o ResolvIA **aparecer para todos** na barra lateral, não só para administradores: as listas são da casa toda (cada pessoa vê as suas e as de todos, conclui e ganha pontos), então quem não é administrador também precisa abrir o app. O que só um administrador pode fazer (criar lista no Home Assistant, por exemplo) o próprio app esconde para os outros.
+No `config.yaml`, `url` aponta para o repositório e `panel_admin: false` deixa o ResolvIA **aparecer para todos** na barra lateral, não só para administradores: as listas são da casa toda (cada pessoa vê as suas e as de todos, conclui e ganha pontos), então quem não é administrador também precisa abrir o app. O que só um administrador pode fazer (criar lista no Home Assistant, importar, restaurar e apagar tudo) o servidor recusa para os outros (`SO_QUEM_ADMINISTRA`, com o `lib/administra.js`), e a tela esconde (`_administra()`).
 
 ## Estrutura
 
@@ -127,6 +127,8 @@ O que o dono pediu e ainda vale só aqui (entre parênteses, a versão de origem
 - O que o app guarda acompanha o item: apagado o item, sai tudo (`esquecerTarefa`; os arquivos, 30 dias depois, por causa do **Desfazer**), e a lista que troca de id no HA leva tudo (`trocarIds`). (2.175.0)
 - **Escolhas sem vão**: uma grade nova é um `.field` com `.chip-row.grid`; as colunas e a última linha saem do `ESCOLHAS_CSS` (`emColunas`, no `util.js`), pela largura do campo. (2.175.0)
 - **Um nome para cada coisa**: item (a aba continua **Tarefas**), **Concluído**, **Atrasado**, **Equipamento** e **De onde vem**; «aparelho» é só o celular ou o computador da pessoa. O que vai ao CorrerIA e aos sensores do HA (os títulos do `lib/tendencias.js`, os campos, a unidade `tarefas`) fica com os nomes de antes. (2.175.0)
+- **Nenhuma mensagem crua na tela**: no servidor, o `paraTela` (`lib/frase.js`) troca o erro do Home Assistant e o do programa por uma frase com o que fazer e manda o texto técnico para o registro; na tela, o `porque`, o `comPorque`, o `naoDeu` e o `semFrase` (`util.js`). O que um cartão busca sozinho e não chega tem o **Tentar de novo** no lugar (`.nao-veio`). (2.176.0)
+- **O que a cópia guarda é o que o Restaurar devolve**: o Exportar, o backup e a cópia de antes levam o histórico dos Gráficos e o `desde` de cada item; quem guardar uma coisa nova por item ou por casa põe nos dois lados (`lib/data.js` e `lib/restore.js`) e no Começar do zero. (2.176.0)
 
 ## Conversa com o dono
 

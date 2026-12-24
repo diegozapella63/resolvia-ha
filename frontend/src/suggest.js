@@ -10,13 +10,14 @@
 // Mixed into <resolvia-panel>.
 import { html, nothing, repeat, unsafeSVG } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
-import { F, has, plural, parseDue, dayDiff, dueInfo, colorVars } from "./util.js";
+import { F, has, plural, parseDue, dayDiff, dueInfo, colorVars, porque } from "./util.js";
 import { intervalo } from "../../resolvia/rootfs/app/lib/repete.js";
 
 const icon = (name, cls = "") =>
   html`<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${unsafeSVG(ICONS[name] || ICONS["list-checks"])}</svg>`;
 
 const DAY = 86400000;
+const FALTAM_2 = "Faltam 2 para zerar a lista";
 const TOP = 5;
 const PER_LIST = 2; // a long list doesn't take the whole top (while other lists have something to show)
 
@@ -125,7 +126,7 @@ export const SuggestMixin = (Base) =>
             why.push("É o último da lista");
           } else if (pend.length === 2) {
             score += 4;
-            why.push("Faltam 2 para zerar a lista");
+            why.push(FALTAM_2);
           }
           const pts = this._pointsOf(l.id, i.summary, i.uid);
           if (pts) score += 3 + Math.min(pts, 50) / 10;
@@ -142,8 +143,7 @@ export const SuggestMixin = (Base) =>
             why.push(m ? `${m.tipo === "rotina" ? "Rotina" : "Manutenção"} do CronologIA ${d.diff < 0 ? "atrasada" : "para hoje"}` : d.diff < 0 ? "A data já passou" : "Tem data para hoje");
           }
           if (idx === 0) score += 1.5; // the top of a list is what the family put first
-          if (!why.length) why.push(pts ? "Vale pontos" : idx === 0 ? "Primeiro da lista" : `${idx + 1}º da lista`);
-          rows.push({ l, i, idx, score, why: why.join(" · ") });
+          rows.push({ l, i, idx, score, why, resto: pts ? "Vale pontos" : idx === 0 ? "Primeiro da lista" : `${idx + 1}º da lista` });
         });
       }
       // the strongest reasons first; without one, the order of the list (what was put first)
@@ -163,7 +163,9 @@ export const SuggestMixin = (Base) =>
         if (top.length >= TOP) break;
         if (!top.includes(r)) top.push(r);
       }
-      return { top, pending, lists };
+      // 2.176.0 (RE-T35): o «Faltam 2 para zerar a lista» só na primeira; repetido em todas, não dizia nada
+      const disse = top.find((r) => r.why.includes(FALTAM_2));
+      return { top: top.map(({ resto, ...r }) => ({ ...r, why: r.why.filter((x) => x !== FALTAM_2 || r.i === disse.i).join(" · ") || resto })), pending, lists };
     }
 
     /** Sugestões › Pedir à IA: the pending items (of the lists on the start screen) go to the AI. */
@@ -199,7 +201,7 @@ export const SuggestMixin = (Base) =>
         this._aiPick = await this.hass.callWS({ type: "resolvia/ai/suggest", items: items.slice(0, 150) });
         this._haptic("light");
       } catch (err) {
-        this._aiErr = (err && err.message) || "Não consegui falar com a IA.";
+        this._aiErr = porque(err, "Não consegui falar com a IA. Tente de novo.");
       }
       this._aiAsking = false;
       this._aiBusy = false;
@@ -509,7 +511,7 @@ export const SuggestMixin = (Base) =>
       const hidden = this._nowHidden(); // 2.165.3: os que a pessoa escondeu na Ordem dos cartões
       return html`
         <section class="page">
-          ${this._renderPageHead("Agora", null)}
+          ${this._renderPageHead("Agora", null, false, false)}
           ${/* 2.127.0 (o dono, com o print do Agora: "coloca o procurar aqui exatamente igual o inventaria faz"): o Procurar
             (o _renderHomeSearch das Listas, que leva ao Buscar) em cima do resumo, como o .homesearch do Início do InventarIA */ ""}
           ${/* 2.136.0 (o dono: "Em todos os buscar e selecionar que tem padroniza o fechar e abrir ao lado do campo procurar"):

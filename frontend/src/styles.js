@@ -797,6 +797,19 @@ export const styles = css`
   .panel > .panel-lead:last-child {
     margin-bottom: 18px;
   }
+  /* 2.176.0: o que não chegou (deNovo, no busca.js), com 18 px dos quatro lados; dentro de uma janela, sem outra moldura */
+  .panel.nao-veio {
+    padding-bottom: 18px;
+  }
+  .panel.nao-veio > p:first-child {
+    margin-top: 12px;
+  }
+  .sheet .panel.nao-veio {
+    background: none;
+    border: 0;
+    padding: 0;
+    margin: 0;
+  }
   .list-card {
     width: 100%;
     display: flex;
@@ -2497,6 +2510,10 @@ export const styles = css`
   .field textarea[aria-invalid="true"]:focus,
   .field input[aria-invalid="true"]:focus {
     border-color: var(--rv-late);
+  }
+  /* 2.176.0 (RE-T24): o que falta escrever, embaixo do campo recusado */
+  .field [aria-invalid="true"] ~ .field-hint {
+    color: var(--rv-late);
   }
   .field .time-row {
     display: flex;

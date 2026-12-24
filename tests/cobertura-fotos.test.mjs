@@ -70,7 +70,7 @@ describe("fotos: o servidor", () => {
     await p._loadPhotos();
     assert.deepEqual(p._photos, {});
     await p._setTaskPhotos("todo.casa", "Regar", [A]);
-    assert.deepEqual(p.toasts, ["Não consegui guardar os anexos"]);
+    assert.deepEqual(p.toasts, ["Não consegui guardar os anexos. Tente de novo."]);
   });
 });
 
@@ -112,7 +112,7 @@ describe("fotos: escolher e mandar", () => {
       throw new Error("");
     };
     await p._addPhotoFiles([{ name: "foto" }]);
-    assert.deepEqual(p.toasts, ["Não consegui guardar o arquivo"]);
+    assert.deepEqual(p.toasts, ["Não consegui guardar o arquivo. Tente de novo."]);
     assert.equal(p._form.photosBusy, 0, "terminou de enviar");
   });
 

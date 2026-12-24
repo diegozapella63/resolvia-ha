@@ -6,7 +6,7 @@
 // Mixed into <resolvia-panel>.
 import { html, nothing, unsafeSVG } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
-import { plural, colorById, colorVars, naoSalvou } from "./util.js";
+import { plural, colorById, colorVars, naoSalvou, naoDeu } from "./util.js";
 import { renderEquipPicker } from "./equip-picker.js";
 
 const icon = (name, cls = "") =>
@@ -148,7 +148,7 @@ export const RoomsMixin = (Base) =>
         this._rooms = await this.hass.callWS({ type: "resolvia/equips/set", entity_id: listId, summary, equips: asIds(equips) });
         this.requestUpdate();
       } catch (err) {
-        naoSalvou(this, err, "o equipamento", err.message || "Não consegui guardar o equipamento");
+        naoSalvou(this, err, "o equipamento", naoDeu("Não consegui guardar o equipamento.", err));
       }
     }
 
@@ -230,7 +230,7 @@ export const RoomsMixin = (Base) =>
         this._rooms = await this.hass.callWS({ type: "resolvia/place/move", entity_id: from, summary: fromSummary, to_entity_id: to, to_summary: summary });
         this.requestUpdate();
       } catch (err) {
-        naoSalvou(this, err, "o cômodo", err.message || "Não consegui guardar o cômodo");
+        naoSalvou(this, err, "o cômodo", naoDeu("Não consegui guardar o cômodo.", err));
       }
     }
 
@@ -297,7 +297,7 @@ export const RoomsMixin = (Base) =>
         this._rooms = await this.hass.callWS({ type: "resolvia/rooms/set", entity_id: listId, summary, rooms: asIds(room) });
         this.requestUpdate();
       } catch (err) {
-        naoSalvou(this, err, "o cômodo", err.message || "Não consegui guardar o cômodo");
+        naoSalvou(this, err, "o cômodo", naoDeu("Não consegui guardar o cômodo.", err));
       }
     }
 
@@ -371,7 +371,8 @@ export const RoomsMixin = (Base) =>
       if (on || eon || bon) {
         const got = [on && nr ? plural(nr, "cômodo", "cômodos") : "", eon && ne ? plural(ne, "equipamento", "equipamentos") : "", !eon && nb ? plural(nb, "bem", "bens") : ""].filter(Boolean).join(" · ");
         const tone = this._roomsBusy ? "off" : got ? (r.erro ? "warn" : "ok") : "bad";
-        const title = this._roomsBusy ? "Verificando…" : got || (r.encontrado ? "Nada cadastrado" : "InventarIA não encontrado");
+        // 2.176.0: sem resposta e sem nada lido antes, «Nada cadastrado» não era verdade
+        const title = this._roomsBusy ? "Verificando…" : got || (!r.encontrado ? "InventarIA não encontrado" : r.erro ? "Não consegui ler o InventarIA" : "Nada cadastrado");
         const detail = this._roomsBusy
           ? ""
           : r.erro || (got ? (on && nr ? r.comodos.map((c) => c.nome).join(", ") : "") : r.encontrado ? "Cadastre os cômodos e os itens no InventarIA." : "Instale ou atualize o InventarIA (1.15.0 ou mais nova) neste Home Assistant.");

@@ -62,7 +62,7 @@ async def main():
         await mais_listas()
         check(sorted(await labels()) == sorted(["Shopping list", "To-do list", "Casa", "Problem List"]), f"Mais › Listas: every list ({await labels()})")
         hints = await panel.locator(".row .hint").all_inner_texts()
-        check("Notas e Rotinas do Alexa" in hints and "todo.casa" in hints, f"with its device, or its id ({hints})")
+        check("Notas e Rotinas do Alexa" in hints and "todo." not in " ".join(hints), f"with its device, or nothing ({hints})")
         check(await pg.locator(".brand-head .status").count() == 0, "2.110.0: no line under the title")
         # 2.102.0: the row opens Personalizar and has the switch: the thin standing line between them, as on Android
         sep = await panel.locator(".row .abre-sep").first.evaluate("(e) => { const r = e.getBoundingClientRect(); const n = e.nextElementSibling.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), r.right <= n.left + 1]; }")

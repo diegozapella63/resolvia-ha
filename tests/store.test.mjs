@@ -327,8 +327,8 @@ describe("Store: points", () => {
 
   it("refuses points outside 0..1000, other entities and nameless tasks", (t) => {
     const { store } = newStore(t);
-    assert.throws(() => store.setPoints("todo.casa", "A", 1001), /entre 0 e 1000/);
-    assert.throws(() => store.setPoints("todo.casa", "A", -1), /entre 0 e 1000/);
+    assert.throws(() => store.setPoints("todo.casa", "A", 1001), { code: "invalid_format", message: "Os pontos vão de 0 a 1000." });
+    assert.throws(() => store.setPoints("todo.casa", "A", -1), /de 0 a 1000/);
     assert.throws(() => store.setPoints("light.sala", "A", 1), /Not a to-do entity/);
     assert.throws(() => store.setPoints("todo.Casa", "A", 1), /Not a to-do entity/);
     assert.throws(() => store.setPoints(null, "A", 1), /Not a to-do entity/);

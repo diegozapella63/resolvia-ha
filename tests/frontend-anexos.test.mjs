@@ -128,7 +128,7 @@ describe("anexos: Ler com a IA", () => {
     assert.deepEqual([q.toasts, q._form.anexoLendo], [["A IA está desligada. Ligue em Mais › Configurações › Integrações › Usar IA."], null]);
     const r = painel({ "resolvia/anexos/ler": new Error("") });
     await r._lerAnexo(P);
-    assert.deepEqual(r.toasts, ["A IA não conseguiu ler o anexo"]);
+    assert.deepEqual(r.toasts, ["A IA não conseguiu ler o anexo. Tente de novo."]);
     const s = painel({ "resolvia/anexos/ler": {} });
     s._form = null;
     await s._lerAnexo(P);
@@ -149,7 +149,7 @@ describe("anexos: Mandar ao Gemini Notebook", () => {
     q._form = null;
     await q._mandarAnexo(P);
     assert.deepEqual(q.hass.calls.pop(), { type: "resolvia/notebook/mandar", file: P, titulo: "" });
-    assert.deepEqual(q.toasts, ["Não consegui mandar ao Gemini Notebook"]);
+    assert.deepEqual(q.toasts, ["Não consegui mandar ao Gemini Notebook. Tente de novo."]);
     const r = painel({ "resolvia/notebook/mandar": {} });
     await r._mandarAnexo(P);
     assert.deepEqual(r.toasts, ["Na fila do CorrerIA para o Gemini Notebook"]);

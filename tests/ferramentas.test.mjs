@@ -801,7 +801,7 @@ describe("ferramentas: 2.91.0, Comece por aqui and the lists", () => {
     assert.equal(s.store.prefs.lists["todo.viagem"].color, "turquesa");
     assert.equal(s.changed(), 1);
     await s.fails("nova_lista", { nome: "lista de compras" }, /Já existe a lista Lista de compras/);
-    await s.fails("nova_lista", { nome: "Falha" }, /não criou a lista \(HTTP 401\).*Lista de tarefas local/);
+    await s.fails("nova_lista", { nome: "Falha" }, /não criou a lista\. Crie em Configurações .*Lista de tarefas local/);
     await s.fails("nova_lista", { nome: "X", cor: "roxo" }, /^cor: /);
     await s.fails("nova_lista", { nome: " " }, /Falta o nome/);
   });

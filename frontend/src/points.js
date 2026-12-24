@@ -4,7 +4,7 @@
 // Mixed into <resolvia-panel>.
 import { html, nothing, unsafeSVG } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
-import { plural, clip, taskKey, soNumero, colorById, colorVars, naoSalvou } from "./util.js";
+import { plural, clip, taskKey, soNumero, colorById, colorVars, naoSalvou, naoDeu, comPorque } from "./util.js";
 import { corDaPessoa } from "../../resolvia/rootfs/app/lib/cor-pessoas.js";
 
 const icon = (name, cls = "") =>
@@ -79,7 +79,7 @@ export const PointsMixin = (Base) =>
         this._pts = await this.hass.callWS({ type: "resolvia/points/set", entity_id: listId, summary, points: points || 0, ...(previous != null ? { previous_summary: previous } : {}) });
         this.requestUpdate();
       } catch (err) {
-        naoSalvou(this, err, "os pontos", `Não consegui salvar os pontos: ${err.message}`);
+        naoSalvou(this, err, "os pontos", naoDeu("Não consegui salvar os pontos.", err));
       }
     }
 
@@ -98,7 +98,7 @@ export const PointsMixin = (Base) =>
       try {
         r = await this.hass.callWS({ type: "resolvia/points/done", entity_id: list.id, uid: item.uid, summary: item.summary, done: true, ...(quem ? { quem } : {}) });
       } catch (err) {
-        this._showToast(`${text} · os pontos não foram: ${err.message}`, undo);
+        this._showToast(`${text}. ${comPorque("Os pontos não foram.", err)}`, undo);
         return;
       }
       if (r && r.ask) {
@@ -128,7 +128,7 @@ export const PointsMixin = (Base) =>
             this.hass
               .callWS({ type: "resolvia/points/reassign", key: r.key, quem: other })
               .then(() => this._showToast(`Pontos para ${other}`))
-              .catch((err) => this._showToast(err.message)),
+              .catch((err) => this._showToast(naoDeu("Os pontos não mudaram.", err))),
         });
       } else this._showToast(msg, undo);
     }

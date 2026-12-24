@@ -250,6 +250,9 @@ describe("dates", () => {
     assert.deepEqual(labels(2026, 12, 28), ["Hoje 2026-12-28", "Amanhã 2026-12-29", "Sábado 2027-01-02", "Próx. semana 2027-01-04"]);
   });
 
+  it("2.176.0 (RE-T35): the name of an AI that left Home Assistant, from its id", () => {
+    assert.deepEqual(["ai_task.google_ai_task", "conversation.perplexity", "ai_task.ollama"].map(U.nomeDoCodigo), ["Google AI Task", "Perplexity", "Ollama"]);
+  });
   it("greeting by the hour, with the first name", () => {
     const g = (h, mi, name = "Davi Souza") => U.greeting(name, local(2026, 11, 2, h, mi));
     assert.equal(g(4, 59), "Boa noite, Davi");

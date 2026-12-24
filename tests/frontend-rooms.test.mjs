@@ -97,16 +97,16 @@ describe("rooms: saving", () => {
     assert.deepEqual(p.hass.calls[0], { type: "resolvia/rooms/set", entity_id: "todo.casa", summary: "Limpar", rooms: ["cozinha"] });
     assert.deepEqual(p.hass.calls[1], { type: "resolvia/rooms/set", entity_id: "todo.casa", summary: "Limpar 2", rooms: [] });
     await p._setTaskEquip("todo.casa", "Limpar", "geladeira");
-    assert.deepEqual(p.toasts, ["Não consegui guardar o equipamento"]);
+    assert.deepEqual(p.toasts, ["Não consegui guardar o equipamento. Tente de novo."]);
     const off = panel({ ...ROOMS(), on: false, equips_on: false });
     await off._setTaskRoom("todo.casa", "x", "cozinha");
     await off._setTaskEquip("todo.casa", "x", "geladeira");
     assert.equal(off.hass.calls.length, 0, "off: nothing saved");
   });
   it("a room that fails to save says the reason the server gave", async () => {
-    const p = panel(ROOMS(), { "resolvia/rooms/set": new Error("Cômodo inválido") });
+    const p = panel(ROOMS(), { "resolvia/rooms/set": new Error("Os cômodos estão desligados.") });
     await p._setTaskRoom("todo.casa", "x", "cozinha");
-    assert.deepEqual(p.toasts, ["Cômodo inválido"]);
+    assert.deepEqual(p.toasts, ["Não consegui guardar o cômodo. Os cômodos estão desligados."]);
   });
 });
 
@@ -397,6 +397,10 @@ describe("rooms: Mais › Configurações › Integrações › InventarIA", () 
     const empty = panel({ comodos: [], itens: [], encontrado: true });
     empty._app_ = { equips_on: true };
     assert.match(text(empty._renderRoomsPanel()), /Nada cadastrado Cadastre os cômodos e os itens no InventarIA\./);
+    // 2.176.0 (RE-T36): sem resposta e sem nada lido antes, dizia «Nada cadastrado» e o erro cru
+    const mudo = panel({ comodos: [], itens: [], encontrado: true, erro: "O InventarIA não respondeu. Espere um pouco e tente de novo." });
+    mudo._app_ = { rooms_on: true };
+    assert.match(text(mudo._renderRoomsPanel()), /Não consegui ler o InventarIA O InventarIA não respondeu\. Espere um pouco e tente de novo\. Verificar de novo/);
     const err = panel({ ...ROOMS(), erro: "O InventarIA não respondeu." });
     err._app_ = { rooms_on: true };
     assert.match(text(err._renderRoomsPanel()), /2 cômodos O InventarIA não respondeu\./);

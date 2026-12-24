@@ -1,5 +1,18 @@
 # Mudanças
 
+## 2.176.0
+
+- **Dados**: **Importar**, **Versões anteriores**, **Ver backups** e **Começar do zero** aparecem só para quem administra o Home Assistant. Exportar e criar backup continuam para todos.
+- **Exportar** e os backups guardam também o histórico dos **Gráficos** e desde quando cada item está na lista. O **Importar** e o **Restaurar** devolvem os dois.
+- **Começar do zero**: apaga também o histórico dos **Gráficos**. As listas que não deixam o app devolver os itens ficam como estão, e a janela diz quais são.
+- **Dados que não abriram**: o **Relatório** e os **Gráficos** dizem o que houve, e o **Baixar PDF** fica desligado. Antes, mostravam números errados.
+- **Desfazer**: devolve também o prazo nas listas que não têm data, como as da Alexa.
+- **Avisos de erro**: dizem o que houve e o que fazer, em vez do texto técnico do programa. Se a sessão do Home Assistant acabou, o app pede para recarregar a página.
+- **Tentar de novo**: aparece no **Uso da IA**, nos backups, nas versões anteriores e em **Quem recebe** quando o app não responde. Antes, o **Uso da IA** ficava em «Carregando…».
+- **Novo item** e **Nova lista**: sem o nome, a janela diz o que falta, embaixo do campo.
+- **Adicionar linha**, ao revisar os itens: não abre mais o teclado do celular sozinho.
+- **Sem repetir**: o **Agora** dá o olá uma vez só, **Mais › Listas** não mostra o código da lista, e as **Versões anteriores** só dizem o que têm.
+
 ## 2.175.0
 
 - **Salvar**: a janela só fecha depois que o Home Assistant guardou tudo. Se algo não foi, ela continua aberta com o que você escreveu e diz o motivo, e o **Salvar** manda só o que faltou. Antes, sem conexão, o texto se perdia.

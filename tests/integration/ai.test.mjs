@@ -89,14 +89,14 @@ describe("with the fake AI", () => {
     });
 
     it("refuses a body that is not JSON", async () => {
-      assert.deepEqual(await extract(stack, "{nope", true), { status: 400, body: { error: "JSON inválido" } });
+      assert.deepEqual(await extract(stack, "{nope", true), { status: 400, body: { error: "Não deu certo. Tente de novo.", code: "invalid_format" } });
     });
 
-    it("photos over 30 MB are refused with 413 'Arquivo grande demais', without asking the AI (every time)", async () => {
+    it("photos over 30 MB are refused with 413 and what to do, without asking the AI (every time)", async () => {
       const lines = stack.fake.count(/fake AI call/);
       const got = [];
       for (let i = 0; i < 3; i++) got.push(await rawPost(stack, "/api/extract", 31 * 1024 * 1024, { "content-type": "application/json" }));
-      assert.deepEqual(got, Array(3).fill('HTTP 413 {"error":"Arquivo grande demais"}'));
+      assert.deepEqual(got, Array(3).fill('HTTP 413 {"error":"Os arquivos são grandes demais. Mande menos de cada vez.","code":"too_big"}'));
       await settle();
       assert.equal(stack.fake.count(/fake AI call/), lines);
     });

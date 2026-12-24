@@ -68,7 +68,7 @@ describe("app-hass: a Conversa com arquivos e as fotos da tarefa", () => {
     globalThis.fetch = resposta(413, { error: "Arquivo grande demais", code: "too_big" });
     await assert.rejects(hass.resolvia.chat({}), (e) => e.message === "Arquivo grande demais" && e.code === "too_big");
     globalThis.fetch = resposta(502);
-    await assert.rejects(hass.resolvia.chat({}), /^Error: Erro 502$/);
+    await assert.rejects(hass.resolvia.chat({}), /^Error: O ResolvIA não respondeu\. Espere um pouco e tente de novo\.$/); // 2.176.0: dizia «Erro 502»
   });
 
   it("a foto vai em JPEG e volta o nome do arquivo; sem o nome, ou recusada, é erro", async () => {
@@ -81,7 +81,7 @@ describe("app-hass: a Conversa com arquivos e as fotos da tarefa", () => {
     globalThis.fetch = resposta(400, { error: "Não é uma foto" });
     await assert.rejects(hass.resolvia.uploadPhoto({}), /Não é uma foto/);
     globalThis.fetch = resposta(500);
-    await assert.rejects(hass.resolvia.uploadPhoto({}), /Erro 500/);
+    await assert.rejects(hass.resolvia.uploadPhoto({}), /O ResolvIA não respondeu\./);
   });
 
   it("os endereços da foto e do Relatório ficam ao lado da página", async () => {

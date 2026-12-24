@@ -85,8 +85,8 @@ describe("rooms", () => {
     await c.call("resolvia/rooms/set", { entity_id: CASA, summary: "Lavar a louça", room: "cozinha" });
     r = await c.call("resolvia/rooms/set", { entity_id: CASA, summary: "LAVAR A LOUCA", room: null });
     assert.deepEqual(r.map, { [CASA]: { "trocar o filtro do ar": "quarto" } });
-    await assert.rejects(c.call("resolvia/rooms/set", { entity_id: CASA, summary: "x", room: "sala de estar" }), { message: "Cômodo inválido" });
-    await assert.rejects(c.call("resolvia/rooms/set", { entity_id: CASA, summary: "", room: "sala" }), { message: "Task name required" });
+    await assert.rejects(c.call("resolvia/rooms/set", { entity_id: CASA, summary: "x", room: "sala de estar" }), { code: "failed", message: "Não deu certo. Tente de novo." });
+    await assert.rejects(c.call("resolvia/rooms/set", { entity_id: CASA, summary: "", room: "sala" }), { code: "failed", message: "Não deu certo. Tente de novo." });
   });
 
   it("the integration file shares the rooms and the room of each task", async () => {
@@ -118,7 +118,7 @@ describe("equipment", () => {
     r = await c.call("resolvia/equips/set", { entity_id: CASA, summary: "Limpar o filtro do ar", equip: "ar_1", previous_summary: "Trocar o filtro do ar" });
     assert.deepEqual(r.emap, { [CASA]: { "limpar o filtro do ar": "ar_1" } });
     assert.equal(r.map[CASA]["limpar o filtro do ar"], "quarto", "the room of the equipment");
-    await assert.rejects(c.call("resolvia/equips/set", { entity_id: CASA, summary: "x", equip: "a b" }), { message: "Equipamento inválido" });
+    await assert.rejects(c.call("resolvia/equips/set", { entity_id: CASA, summary: "x", equip: "a b" }), { code: "failed", message: "Não deu certo. Tente de novo." });
   });
 
   it("several items (2.31): a list, and the rooms of all of them; [] removes the items, the room stays", async () => {
@@ -133,7 +133,7 @@ describe("equipment", () => {
     assert.equal(r.map[CASA]["limpeza geral"], "cozinha");
     r = await c.call("resolvia/rooms/set", { entity_id: CASA, summary: "Limpeza geral", rooms: [] });
     assert.equal(r.map[CASA]["limpeza geral"], undefined);
-    await assert.rejects(c.call("resolvia/equips/set", { entity_id: CASA, summary: "x", equips: ["ok_1", "a b"] }), { message: "Equipamento inválido" });
+    await assert.rejects(c.call("resolvia/equips/set", { entity_id: CASA, summary: "x", equips: ["ok_1", "a b"] }), { code: "failed", message: "Não deu certo. Tente de novo." });
   });
 
   // 2.162.0 (o dono: «pode fazer o 1, 2, 3, 4, 5, 6»; o 5, gráficos que importam): Por cômodo e Por bens com a mudança em 7 dias
@@ -365,7 +365,7 @@ describe("2.172.1: an edit never loses the room of a task", () => {
     r = await c.call("resolvia/place/move", { entity_id: CASA, summary: "Trocar o filtro", to_entity_id: SHOP, to_summary: "Trocar o filtro" });
     assert.equal(r.map[SHOP]["trocar o filtro"], "cozinha", "to another list");
     assert.equal((r.map[CASA] || {})["trocar o filtro"], undefined);
-    await assert.rejects(c.call("resolvia/place/move", { entity_id: SHOP, summary: "Trocar o filtro", to_entity_id: "light.sala", to_summary: "x" }), { message: "Not a to-do entity" });
+    await assert.rejects(c.call("resolvia/place/move", { entity_id: SHOP, summary: "Trocar o filtro", to_entity_id: "light.sala", to_summary: "x" }), { code: "failed", message: "Não deu certo. Tente de novo." });
     await c.call("resolvia/place/move", { entity_id: SHOP, summary: "Trocar o filtro", to_entity_id: SHOP, to_summary: "TROCAR O FILTRO" });
     assert.equal((await rooms()).map[SHOP]["trocar o filtro"], "cozinha", "the same name in capitals: it stays");
   });

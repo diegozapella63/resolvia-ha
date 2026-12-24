@@ -10,7 +10,7 @@
 import { html, nothing, unsafeSVG } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
 import { taskKey } from "./rooms.js";
-import { naoSalvou } from "./util.js";
+import { naoSalvou, naoDeu, porque } from "./util.js";
 
 const icon = (name, cls = "") =>
   html`<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${unsafeSVG(ICONS[name] || ICONS["circle"])}</svg>`;
@@ -44,7 +44,7 @@ export async function shrinkPhoto(file, max = 1600, quality = 0.82) {
     const img = await new Promise((ok, no) => {
       const i = new Image();
       i.onload = () => ok(i);
-      i.onerror = () => no(new Error("Não consegui abrir a foto."));
+      i.onerror = () => no(new Error("Essa foto não abriu. Use uma foto JPG ou PNG, ou um PDF."));
       i.src = url;
     });
     const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight, 1));
@@ -55,7 +55,7 @@ export async function shrinkPhoto(file, max = 1600, quality = 0.82) {
     x.fillStyle = "#fff";
     x.fillRect(0, 0, c.width, c.height);
     x.drawImage(img, 0, 0, c.width, c.height);
-    return await new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error("Não consegui preparar a foto."))), "image/jpeg", quality));
+    return await new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error("Essa foto não abriu. Tente outra."))), "image/jpeg", quality));
   } finally {
     URL.revokeObjectURL(url);
   }
@@ -111,7 +111,7 @@ export const PhotosMixin = (Base) =>
         this.requestUpdate();
         return true;
       } catch (err) {
-        naoSalvou(this, err, "os anexos", err.message || "Não consegui guardar os anexos");
+        naoSalvou(this, err, "os anexos", naoDeu("Não consegui guardar os anexos.", err));
         return false;
       }
     }
@@ -159,7 +159,7 @@ export const PhotosMixin = (Base) =>
           this._anexoInfo = { ...(this._anexoInfo || {}), [name]: { nome, tipo: pdf ? "PDF" : "JPG", tam: blob.size || 0, em: Date.now() } };
           muda((x) => ({ photos: [...clean(x.photos), name].slice(0, MAX_PHOTOS) }));
         } catch (err) {
-          naoSalvou(this, err, "um anexo", err.message || "Não consegui guardar o arquivo");
+          naoSalvou(this, err, "um anexo", porque(err, "Não consegui guardar o arquivo. Tente de novo."));
         }
         muda((x) => ({ photosBusy: Math.max(0, (x.photosBusy || 1) - 1) }));
       }
@@ -250,7 +250,7 @@ export const PhotosMixin = (Base) =>
         if (this._form) this._setForm({ anexoLendo: null, anexoSug: sug.titulo || sug.prazo ? sug : null });
       } catch (err) {
         if (this._form) this._setForm({ anexoLendo: null });
-        this._showToast(err.message || "A IA não conseguiu ler o anexo");
+        this._showToast(porque(err, "A IA não conseguiu ler o anexo. Tente de novo."));
       }
     }
 
@@ -275,7 +275,7 @@ export const PhotosMixin = (Base) =>
         this._showToast("Na fila do CorrerIA para o Gemini Notebook");
         this.requestUpdate();
       } catch (err) {
-        this._showToast(err.message || "Não consegui mandar ao Gemini Notebook");
+        this._showToast(porque(err, "Não consegui mandar ao Gemini Notebook. Tente de novo."));
       }
     }
 

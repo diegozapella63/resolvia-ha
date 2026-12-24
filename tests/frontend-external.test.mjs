@@ -88,7 +88,7 @@ describe("external: the item sheet (Quem faz)", () => {
   it("a failure to save becomes a toast", async () => {
     const p = panel({}, { "resolvia/external/set": new Error("") });
     await p._setTaskExternal("todo.casa", "x", true);
-    assert.deepEqual(p.toasts, ["Não consegui guardar quem faz"]);
+    assert.deepEqual(p.toasts, ["Não consegui guardar quem faz. Tente de novo."]);
   });
 });
 

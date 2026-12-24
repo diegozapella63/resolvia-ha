@@ -68,7 +68,7 @@ describe("points on", () => {
     const out = await stranger.call("resolvia/points/done", { entity_id: CASA, uid: "u9", summary: "Pagar conta de luz", done: true, quem: "jose" });
     assert.equal(out.who, "José");
     assert.equal((await lastEvent(3)).quem, "José");
-    await assert.rejects(stranger.call("resolvia/points/done", { entity_id: CASA, uid: "u9", summary: "Pagar conta de luz", done: true, quem: "Maria" }), { code: "invalid_format", message: "Essa pessoa não está no placar" });
+    await assert.rejects(stranger.call("resolvia/points/done", { entity_id: CASA, uid: "u9", summary: "Pagar conta de luz", done: true, quem: "Maria" }), { code: "invalid_format", message: "Essa pessoa não está no placar." });
   });
 
   it("the points can go to someone else afterwards", async () => {
@@ -116,7 +116,7 @@ describe("points on", () => {
     await assert.rejects(ana.call("resolvia/points/done", { entity_id: "light.x", uid: "u1", done: true }), { code: "invalid_format" });
     await assert.rejects(ana.call("resolvia/points/done", { entity_id: CASA, uid: "", done: true }), { code: "invalid_format" });
     await assert.rejects(ana.call("resolvia/points/done", { entity_id: CASA, done: true }), { code: "invalid_format" });
-    await assert.rejects(ana.call("resolvia/points/set", { entity_id: CASA, summary: "x", points: 5000 }), { message: "Pontos entre 0 e 1000" });
+    await assert.rejects(ana.call("resolvia/points/set", { entity_id: CASA, summary: "x", points: 5000 }), { message: "Os pontos vão de 0 a 1000." });
   });
 
   it("renaming a task moves its points", async () => {

@@ -142,7 +142,7 @@ describe("suggest: the reasons", () => {
   it("age (from 3 days), the last of a list, 2 to go", () => {
     const p = new Panel([list("todo.a", ["velho", "novo", "c", "d"]), list("todo.b", ["sozinho"]), list("todo.c", ["um", "dois"])]);
     p._ages = { "todo.a": { "todo.a-0": ago(16), "todo.a-1": ago(2) } };
-    assert.deepEqual(top(p), ["sozinho: É o último da lista", "velho: Na lista há 2 semanas", "um: Faltam 2 para zerar a lista", "dois: Faltam 2 para zerar a lista", "novo: 2º da lista"]);
+    assert.deepEqual(top(p), ["sozinho: É o último da lista", "velho: Na lista há 2 semanas", "um: Faltam 2 para zerar a lista", "dois: 2º da lista", "novo: 2º da lista"]); // 2.176.0 (RE-T35): o «Faltam 2» só na primeira
   });
   it("points, Voltou para fazer and dates someone set", () => {
     const p = new Panel([list("todo.a", ["a1", "Lavar louça", "repete", { summary: "atrasado", due: ymd(-2) }, { summary: "hoje", due: ymd(0) }, { summary: "amanhã", due: ymd(1) }])]);
@@ -225,7 +225,7 @@ describe("suggest: the AI", () => {
     assert.equal(p._aiErr, "Sem cota");
     const q = new Panel(lists(), { "resolvia/ai/suggest": () => Promise.reject(null) });
     await q._askAi();
-    assert.equal(q._aiErr, "Não consegui falar com a IA.");
+    assert.equal(q._aiErr, "Não consegui falar com a IA. Tente de novo.");
   });
   it("the picks: gone lists and items are left out; a resolved one stays only while recent", () => {
     const p = new Panel([...lists(), list("todo.oculta", ["x"], { hidden: true })]);

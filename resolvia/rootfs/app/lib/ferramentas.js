@@ -751,7 +751,7 @@ export class Ferramentas {
     try {
       id = await this.c.createList(nome);
     } catch (e) {
-      throw err(`O Home Assistant não criou a lista (${line(e.message, 120)}). Crie em Configurações › Dispositivos e serviços › Adicionar integração › Lista de tarefas local.`);
+      throw err(`O Home Assistant não criou a lista. Crie em Configurações › Dispositivos e serviços › Adicionar integração › Lista de tarefas local.`);
     }
     if (id && a.cor) this.c.store.setListPrefs(id, { color: a.cor });
     if (this.c.changed) this.c.changed();
