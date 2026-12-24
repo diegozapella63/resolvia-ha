@@ -500,6 +500,16 @@ describe("app-hass: inside the Home Assistant", () => {
     const { hass } = await start();
     assert.deepEqual([hass.user.name, hass.user.is_admin], ["Ana", true]);
   });
+  it("2.176.0: inside the window of another app, the Home Assistant is one window further up", async () => {
+    window.parent = { document: { querySelector: () => null }, parent: parent() };
+    const { hass } = await start();
+    assert.deepEqual([hass.user.name, hass.user.is_admin, hass.themes.darkMode], ["Beto", false, true]);
+    // sem nenhum Home Assistant até a última janela: quem o servidor diz
+    const topo = { document: { querySelector: () => null } };
+    topo.parent = topo;
+    window.parent = topo;
+    assert.deepEqual([(await start()).hass.user.name, (await start()).hass.user.is_admin], ["Ana", true]);
+  });
   it("appEnv: no top bar inside the Home Assistant; haptics and navigation go to it", () => {
     const p = parent();
     window.parent = p;

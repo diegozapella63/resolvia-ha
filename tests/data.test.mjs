@@ -58,6 +58,15 @@ describe("snapshot", () => {
     assert.equal(snap.lists[1].ha_name, "Shopping list");
   });
 
+  it("2.176.0: since when each pending item is on its list, and the history of the charts", () => {
+    const em = Date.UTC(2026, 9, 1, 12);
+    const historico = { em: NOW, inicio: "2026-10-01", dias: {}, feitas: [] };
+    const snap = snapshot(sampleStore(), LISTS, "2.176.0", { idades: { "todo.casa": { u1: em, u2: em } }, historico });
+    assert.deepEqual(snap.lists[0].items.map((i) => i.desde), ["2026-10-01T12:00:00.000Z", undefined, undefined, undefined], "a done one has no age");
+    assert.deepEqual(snap.historico, historico);
+    assert.equal("historico" in snapshot(sampleStore(), LISTS, "x"), false);
+  });
+
   it("works with a store from before rooms and equipment", () => {
     const store = sampleStore();
     delete store.data.rooms;

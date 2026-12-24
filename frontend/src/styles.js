@@ -5272,6 +5272,10 @@ export const styles = css`
     padding: 14px;
     margin: 0;
   }
+  /* 2.176.0: o cartão que vem no lugar do relatório (não carregou, os dados não abriram) */
+  .rep-tools + .panel {
+    margin-top: 18px;
+  }
   .rep-tools .btn {
     justify-content: center;
     min-width: 0;

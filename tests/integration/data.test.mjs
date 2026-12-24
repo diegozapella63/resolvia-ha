@@ -56,7 +56,13 @@ describe("exports", () => {
     const casa = snap.lists.find((l) => l.entity_id === CASA);
     assert.equal(casa.name, "Minha Casa");
     assert.equal(casa.ha_name, "Casa");
-    assert.deepEqual(casa.items.find((i) => i.summary === "Consertar a porta"), { uid: casa.items.find((i) => i.summary === "Consertar a porta").uid, summary: "Consertar a porta", status: "needs_action", due: "2026-12-10", description: "Dobradiça; parafuso" });
+    const { desde, ...porta } = casa.items.find((i) => i.summary === "Consertar a porta");
+    assert.deepEqual(porta, { uid: porta.uid, summary: "Consertar a porta", status: "needs_action", due: "2026-12-10", description: "Dobradiça; parafuso" });
+    // 2.176.0 (RE-F15): desde quando o app conhece a pendente (os Gráficos: há quanto tempo está na lista)
+    assert.match(desde, /^\d{4}-\d\d-\d\dT[\d:.]+Z$/);
+    assert.ok(Math.abs(Date.now() - Date.parse(desde)) < 5 * 60000, desde);
+    assert.ok(casa.items.filter((i) => i.status === "completed").every((i) => !("desde" in i)), "a concluída não tem idade");
+    assert.deepEqual(Object.keys(snap.historico).sort(), ["dias", "em", "feitas", "inicio"]);
     assert.deepEqual(snap.lists.map((l) => l.name), [...snap.lists.map((l) => l.name)].sort((a, b) => a.localeCompare(b, "pt-BR", { numeric: true })), "sorted by name");
   });
 

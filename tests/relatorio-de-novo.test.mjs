@@ -3,10 +3,12 @@
 import { describe, it, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { novaPagina } from "./_pagina.mjs";
+import { novaPagina, desenhar, textoDe, botoesDe } from "./_pagina.mjs";
 
 novaPagina(); // o lit procura o navegador quando carrega
-const { naoVeio } = await import("../frontend/src/busca.js");
+const { naoVeio, deNovo } = await import("../frontend/src/busca.js");
+const { DadosAvisoMixin } = await import("../frontend/src/dados-aviso.js");
+const { html, nothing } = await import("../frontend/vendor/lit-all.min.js");
 
 const src = readFileSync(new URL("../frontend/src/resolvia-panel.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 /** Um método da classe do app, para rodar com um this de mentira. */
@@ -28,6 +30,7 @@ function tela(respostas) {
     _view: () => ({ name: t.nome }),
     _repQuery: () => "parte=1",
     requestUpdate: () => t.desenhos++,
+    _dadosNaoAbriu: () => false,
     hass: { resolvia: { report: (k) => `relatorio?${k}` } },
     _histDeNovo() {},
     _repLoad: metodo("_repLoad", { naoVeio, repAviso: (x) => `<p>${x}</p>` }),
@@ -42,6 +45,24 @@ function tela(respostas) {
   return t;
 }
 const SEM_REDE = new TypeError("Failed to fetch");
+
+/** A tela do relatório desenhada, com o aviso dos dados de verdade (dados-aviso.js). */
+function desenha(t) {
+  const { _dadosNaoAbriu, _administra, _dadosCard } = DadosAvisoMixin(class {}).prototype;
+  const icon = () => nothing;
+  return Object.assign(t, {
+    _dadosNaoAbriu,
+    _administra,
+    _dadosCard,
+    _secHead: (ic, titulo, texto) => html`<h2>${titulo}</h2><p>${texto}</p>`,
+    _openBackups: () => (t.abriu = "backups"),
+    _L: [{ id: "todo.casa", name: "Casa", hidden: false }],
+    _semLista: () => null,
+    _repItens: () => false,
+    _renderPageHead: (titulo) => html`<h1>${titulo}</h1>`,
+    _renderReport: metodo("_renderReport", { html, icon, deNovo, nomeDoDia: () => "pendencias.pdf" }),
+  });
+}
 
 describe("o relatório que não carrega", () => {
   it("sem conexão: a frase, um pedido só, e o Tentar de novo pede outra vez", async () => {
@@ -85,13 +106,34 @@ describe("o relatório que não carrega", () => {
   });
 
   it("sair da tela esquece o erro; a tela mostra o cartão no lugar do relatório", async () => {
-    const t = tela([SEM_REDE]);
+    const t = desenha(tela([SEM_REDE]));
     t._repLoad();
     await vez();
+    assert.match(textoDe(t._renderReport()), /Baixar PDF Sem conexão com o Home Assistant\. Tentar de novo$/);
     t.nome = "agora";
     t._repLoad();
     assert.equal(t._repErro, "");
-    assert.match(src, /\$\{this\._repErro\s+\? deNovo\(this\._repErro, \(\) => this\._repDeNovo\(\)\)\s+: html`<rel-corpo /);
+  });
+
+  it("2.176.0: com os dados que não abriram, nada de números: o PDF desligado e o cartão que diz por quê; voltaram, abre sozinho", async () => {
+    const t = desenha(tela([{ texto: "<main>pronto</main>" }]));
+    t._dados = { voltou: "", nao_abriu: true, falha: "" };
+    t._repHtml = "<main>de antes</main>";
+    t._repLoad();
+    t._repLoad();
+    await vez();
+    assert.equal(t.pedidos, 0, "nem pede");
+    const v = t._renderReport();
+    assert.match(textoDe(v), /^Relatório .*Baixar PDF Os dados não abriram Não consegui abrir os dados guardados\. Nada foi apagado\. Restaure um backup ou importe um arquivo\. Ver backups$/);
+    assert.match(desenhar(v).html, /<button class="btn primary" disabled>/);
+    assert.doesNotMatch(desenhar(v).html, /<rel-corpo|download=|de antes/, "nem o relatório nem o endereço do PDF");
+    botoesDe(v).find((b) => b.texto === "Ver backups").fn();
+    assert.equal(t.abriu, "backups");
+    t._dados = { voltou: "", nao_abriu: false, falha: "" };
+    t._repLoad();
+    await vez();
+    assert.equal(t._repHtml, "<main>pronto</main>");
+    assert.match(desenhar(t._renderReport()).html, /<a class="btn primary" href="relatorio\?parte=1" download="pendencias\.pdf"/);
   });
 
   it("a volta da conexão: a do Home Assistant e a do aparelho", () => {

@@ -13,6 +13,7 @@ import { DataMixin } from "../frontend/src/datapanel.js";
 import { DadosAvisoMixin } from "../frontend/src/dados-aviso.js";
 import { PALETTE } from "../frontend/src/util.js";
 import { local } from "./_helpers.mjs";
+import { doPainel } from "./_painel.mjs";
 
 const NOW = local(2026, 11, 2, 15, 30); // a Monday
 const icon = (n) => html`<i data-icon=${n}></i>`;
@@ -456,7 +457,7 @@ describe("data panel: Mais › Configurações › Dados", () => {
     const q = P(api({ restoreBackup: async () => Promise.reject(new Error("backup corrompido")) }));
     q._confirmRestoreBackup({ name: "b.zip", date: 0 });
     await q._form.run();
-    assert.equal(q.toasts.at(-1), "backup corrompido");
+    assert.equal(q.toasts.at(-1), "Não consegui restaurar. backup corrompido");
   });
   it("versions: loading, the list with why each was kept, restore", async () => {
     const p = P();
@@ -480,13 +481,13 @@ describe("data panel: Mais › Configurações › Dados", () => {
     const r = P(api({ restoreVersion: async () => Promise.reject(new Error("não deu")) }));
     r._confirmRestoreVersion({ name: "v", when: 0 });
     await r._form.run();
-    assert.equal(r.toasts.at(-1), "não deu");
+    assert.equal(r.toasts.at(-1), "Não consegui restaurar. não deu");
   });
   it("2.53.0: the sections in the order of every app, Começar do zero last", () => {
     const t = text(P()._renderDataPanel());
     const at = ["Exportar", "Backup na pasta share", "Importar", "Versões anteriores", "Onde ficam os dados", "Começar do zero"].map((h) => t.indexOf(h));
     assert.ok(at.every((x, i) => x >= 0 && (i === 0 || x > at[i - 1])), `in order (${at})`);
-    assert.match(t, /Começar do zero Apaga os itens das listas ligadas aqui, as repetições, os pontos, os cômodos, os equipamentos e quem faz\. As configurações ficam\. Antes, o app guarda uma cópia em Versões anteriores\. Apagar tudo$/);
+    assert.match(t, /Começar do zero Apaga os itens das listas ligadas aqui, as repetições, os pontos, os cômodos, os equipamentos, quem faz e o histórico dos Gráficos\. As configurações ficam\. Antes, o app guarda uma cópia em Versões anteriores\. Apagar tudo$/);
     // 2.79.0: the common sentences like the other apps
     assert.match(t, /Backup na pasta share Uma cópia completa do app, para restaurar quando precisar\./);
     assert.match(t, /Versões anteriores O app guarda uma cópia sozinho enquanto você usa e antes de importar, restaurar ou começar do zero\. Ver versões/);
@@ -498,11 +499,13 @@ describe("data panel: Mais › Configurações › Dados", () => {
     click(p._renderDataPanel(), /Apagar tudo/);
     assert.equal(p._sheet, "confirm");
     assert.equal(p._form.title, "Começar do zero?");
-    assert.match(p._form.text, /^Apaga os itens das listas ligadas aqui .* As configurações continuam\. Antes, o app guarda uma cópia em Versões anteriores, e restaurar traz os itens de volta\.$/);
+    assert.equal(p._form.text, "Apaga os itens das listas ligadas aqui e o que o app guarda deles: repetições, pontos, cômodos, equipamentos, quem faz e o histórico dos Gráficos. As configurações continuam. Antes, o app guarda uma cópia em Versões anteriores, e restaurar traz de volta os itens pendentes.");
+    Object.assign(p, { _hist: { p: 1 }, _histAt: NOW });
     assert.equal(p._form.label, "Apagar tudo");
     assert.equal(erased, 0, "nothing before confirming");
     await p._form.run();
     assert.deepEqual([erased, p.loaded, p.toasts.at(-1)], [1, 1, "Pronto: começando do zero. A cópia está em Versões anteriores."]);
+    assert.deepEqual([p._hist, p._histAt], [null, 0], "2.176.0: os Gráficos leem o histórico de novo, já sem o de antes");
     const q = P(api({ erase: async () => Promise.reject(new Error("sem disco")) }));
     q._confirmErase();
     await q._form.run();
@@ -513,6 +516,64 @@ describe("data panel: Mais › Configurações › Dados", () => {
     r._confirmErase();
     await r._form.run();
     assert.deepEqual([r.loaded, r.toasts.at(-1)], [0, "Não consegui guardar a cópia em Versões anteriores. Nada foi apagado."]);
+  });
+  it("2.176.0 (RE-F14): Começar do zero diz de quais listas os itens ficam: as que não deixam apagar e devolver", () => {
+    const L = (name, over = {}) => ({ name, features: 127, hidden: false, unavailable: false, items: [{ uid: "1", status: "needs_action" }], ...over });
+    const pergunta = (...listas) => {
+      const p = P();
+      p._L = listas;
+      p._confirmErase();
+      return p._form.text;
+    };
+    assert.match(pergunta(L("Casa"), L("Chamados", { features: 6 })), /o histórico dos Gráficos\. Os itens de Chamados ficam: essa lista não deixa o app apagar e devolver\. As configurações continuam\./);
+    assert.match(pergunta(L("Chamados", { features: 6 }), L("Avisos", { features: 0 })), / Os itens de Chamados e Avisos ficam: essas listas não deixam o app apagar e devolver\. /);
+    assert.match(pergunta(...["A", "B", "C"].map((n) => L(n, { features: 1 }))), / Os itens de A, B e C ficam: /);
+    assert.match(pergunta(...["A", "B", "C", "D"].map((n) => L(n, { features: 1 }))), / Os itens de A, B e mais 2 listas ficam: /);
+    // fora da conta: a que não está ligada aqui, a que o Home Assistant perdeu e a que não tem nada
+    const nada = [L("Fora", { features: 0, hidden: true }), L("Sumida", { features: 0, unavailable: true }), L("Vazia", { features: 0, items: [] }), L("Ainda", { features: 0, items: null })];
+    assert.doesNotMatch(pergunta(L("Casa"), ...nada), /ficam?:/);
+  });
+  it("2.176.0 (o dono: «sim para todos»): quem não administra não vê o que importa, restaura ou apaga tudo", () => {
+    const beto = P();
+    beto._administra = () => false;
+    const v = beto._renderDataPanel();
+    const t = text(v);
+    for (const fora of ["Importar", "Escolher arquivo", "Versões anteriores", "Ver versões", "Ver backups", "Começar do zero", "Apagar tudo"]) assert.ok(!t.includes(fora), fora);
+    assert.match(t, /^Exportar .*Baixar CSV.*Baixar JSON.*Baixar ZIP Backup na pasta share .* Criar backup Onde ficam os dados /);
+    assert.doesNotMatch(render(v).html, /rv-data-import|sec-actions two/, "o Criar backup fica na largura do botão sozinho");
+    beto._dados = { voltou: "", nao_abriu: true, falha: "" };
+    assert.match(text(beto._renderDataPanel()), /Quem administra o Home Assistant pode restaurar uma versão\. Até lá, /);
+    // a Ana e quem o app não sabe quem é (a prévia) veem tudo
+    assert.match(text(P()._renderDataPanel()), /Criar backup Ver backups Importar .* Versões anteriores .* Começar do zero /);
+  });
+  it("2.176.0: quem administra é o que o Home Assistant em volta diz; sem saber, sim", () => {
+    const administra = new Function(`return ({ ${doPainel("_administra")} })._administra`)();
+    const de = (hass) => administra.call({ hass });
+    assert.deepEqual([{ user: { is_admin: true } }, { user: { is_admin: false } }, { user: {} }, {}, null].map(de), [true, false, true, true, true]);
+  });
+  it("2.176.0: a resposta que já diz tudo vai como veio, sem o «Não consegui…» na frente", async () => {
+    const nega = (code, message) => async () => Promise.reject(Object.assign(new Error(message), { code }));
+    const casos = [
+      ["unauthorized", "Só quem administra o Home Assistant apaga tudo."],
+      ["unavailable", "Não consegui conferir quem administra o Home Assistant. Espere um pouco e tente de novo."],
+    ];
+    for (const [code, frase] of casos) {
+      const p = P(api({ erase: nega(code, frase), import: nega(code, frase), restoreBackup: nega(code, frase), restoreVersion: nega(code, frase) }));
+      p._confirmErase();
+      await p._form.run();
+      p._onDataImport({ target: { files: [{ name: "x.zip", size: 1 }] } });
+      await p._form.run();
+      p._confirmRestoreBackup({ name: "b.zip", date: 0 });
+      await p._form.run();
+      p._confirmRestoreVersion({ name: "v", when: 0 });
+      await p._form.run();
+      assert.deepEqual(p.toasts, [frase, "Importando…", frase, "Restaurando…", frase, frase]);
+      assert.equal(p.loaded, 0);
+    }
+    const semRede = P(api({ import: nega("disconnected", "Failed to fetch") }));
+    semRede._onDataImport({ target: { files: [{ name: "x.zip", size: 1 }] } });
+    await semRede._form.run();
+    assert.equal(semRede.toasts.at(-1), "Sem conexão com o Home Assistant. Tente de novo.");
   });
   it("a version kept before erasing says so", async () => {
     const p = P(api({ versions: async () => [{ name: "v", when: local(2026, 11, 2, 8, 0).getTime(), lists: 1, rules: 0, items: 3, reason: "antes-de-apagar" }] }));

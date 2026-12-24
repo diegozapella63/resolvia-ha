@@ -3,7 +3,7 @@
 // Only in the app (hass.resolvia.data); the preview fakes it.
 import { html, nothing, unsafeSVG } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
-import { plural, clip } from "./util.js";
+import { plural, clip, naoDeu, has, F } from "./util.js";
 
 const icon = (name, cls = "") =>
   html`<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${unsafeSVG(ICONS[name] || ICONS["list-checks"])}</svg>`;
@@ -11,6 +11,8 @@ const icon = (name, cls = "") =>
 const size = (n) => (n > 1048576 ? `${(n / 1048576).toFixed(1).replace(".", ",")} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 /** 2.175.0: the biggest file Importar takes (the server has the same one, and says the same). */
 export const MAX_IMPORT = 500 * 1024 * 1024;
+/** Chamados; Chamados e Avisos; Chamados, Avisos e mais 3 listas. */
+const juntas = (nomes) => (nomes.length > 3 ? [nomes.slice(0, 2).join(", "), `mais ${nomes.length - 2} listas`] : [nomes.slice(0, -1).join(", "), nomes.at(-1)]).filter(Boolean).join(" e ");
 const WHY = { "antes-de-importar": "antes de importar", "antes-de-restaurar": "antes de restaurar", "antes-de-apagar": "antes de começar do zero" };
 
 export const DataMixin = (Base) =>
@@ -23,6 +25,14 @@ export const DataMixin = (Base) =>
       const d = new Date(ms);
       const p = (n) => String(n).padStart(2, "0");
       return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} às ${p(d.getHours())}:${p(d.getMinutes())}`;
+    }
+
+    /** 2.176.0: os dados da casa trocaram de uma vez (importar, restaurar, começar do zero): a tela lê tudo de novo, também
+     *  o histórico dos Gráficos. */
+    async _dadosTrocados() {
+      this._hist = null;
+      this._histAt = 0;
+      await this._loadPrefs();
     }
 
     async _loadBackups() {
@@ -92,11 +102,11 @@ export const DataMixin = (Base) =>
           this._showToast("Importando…");
           try {
             const n = await this._data().import(file);
-            await this._loadPrefs();
+            await this._dadosTrocados();
             this._haptic("success");
             this._showToast(this._restoredText(n, "Importado"));
           } catch (err) {
-            this._showToast(`Não consegui importar. ${err.message}`);
+            this._showToast(naoDeu("Não consegui importar.", err));
           }
         },
       });
@@ -112,32 +122,39 @@ export const DataMixin = (Base) =>
           this._showToast("Restaurando…");
           try {
             const n = await this._data().restoreBackup(b.name);
-            await this._loadPrefs();
+            await this._dadosTrocados();
             this._haptic("success");
             this._showToast(this._restoredText(n, "Backup restaurado"));
           } catch (err) {
-            this._showToast(err.message);
+            this._showToast(naoDeu("Não consegui restaurar.", err));
           }
         },
       });
     }
 
+    /** 2.176.0: as listas ligadas cujos itens o Começar do zero deixa como estão (a mesma conta do servidor): as que não
+     *  deixam apagar ou não aceitam itens novos, para onde o Restaurar não teria como devolver. */
+    _ficamNoZerar() {
+      return (this._L || []).filter((l) => !l.hidden && !l.unavailable && l.items && l.items.length && !has(l.features, F.CREATE | F.DELETE)).map((l) => l.name);
+    }
+
     /** Começar do zero: asks first; then what the app keeps of the tasks goes (the lists and the settings stay). */
     _confirmErase() {
+      const ficam = this._ficamNoZerar();
+      const fica = ficam.length ? ` Os itens de ${juntas(ficam)} ficam: ${ficam.length > 1 ? "essas listas não deixam" : "essa lista não deixa"} o app apagar e devolver.` : "";
       this._openSheet("confirm", {
         title: "Começar do zero?",
-        text: "Apaga os itens das listas ligadas aqui e o que o app guarda deles: repetições, pontos, cômodos, equipamentos e quem faz. As configurações continuam. Antes, o app guarda uma cópia em Versões anteriores, e restaurar traz os itens de volta.",
+        text: `Apaga os itens das listas ligadas aqui e o que o app guarda deles: repetições, pontos, cômodos, equipamentos, quem faz e o histórico dos Gráficos.${fica} As configurações continuam. Antes, o app guarda uma cópia em Versões anteriores, e restaurar traz de volta os itens pendentes.`,
         label: "Apagar tudo",
         run: async () => {
           this._closeSheet();
           try {
             await this._data().erase();
-            await this._loadPrefs();
+            await this._dadosTrocados();
             this._haptic("warning");
             this._showToast("Pronto: começando do zero. A cópia está em Versões anteriores.");
           } catch (err) {
-            // sem a cópia, o servidor não apaga nada e diz por quê (no_copy)
-            this._showToast(err.code === "no_copy" ? err.message : `Não consegui apagar. ${err.message}`);
+            this._showToast(naoDeu("Não consegui apagar.", err)); // sem a cópia, o servidor não apaga nada e diz por quê (no_copy)
           }
         },
       });
@@ -164,11 +181,11 @@ export const DataMixin = (Base) =>
           this._closeSheet();
           try {
             const n = await this._data().restoreVersion(v.name);
-            await this._loadPrefs();
+            await this._dadosTrocados();
             this._haptic("success");
             this._showToast(v.items != null ? this._restoredText(n, "Versão restaurada") : "Versão restaurada");
           } catch (err) {
-            this._showToast(err.message);
+            this._showToast(naoDeu("Não consegui restaurar.", err));
           }
         },
       });
@@ -237,6 +254,8 @@ export const DataMixin = (Base) =>
       // 2.102.0 (o PADROES.md, A aba Dados): cada formato com o ícone pequeno antes do nome
       const EXP_IC = { csv: "sheet", json: "braces", zip: "archive" };
       const naoAbriu = this._dadosNaoAbriu();
+      // 2.176.0 (o dono, 24/12: «sim para todos»): o que importa, restaura ou apaga tudo, só para quem administra
+      const pode = this._administra();
       const exp = (fmt, title, text, label) => html`<li>
         <div class="ot"><b>${icon(EXP_IC[fmt], "lbl-ic")}${title}</b><span>${text}</span></div>
         ${naoAbriu
@@ -255,28 +274,32 @@ export const DataMixin = (Base) =>
         </div>
         <div class="panel">
           ${this._secHead("archive", "Backup na pasta share", "Uma cópia completa do app, para restaurar quando precisar.")}
-          <div class="btn-row sec-actions two">
+          <div class="btn-row sec-actions ${pode ? "two" : ""}">
             <button class="btn primary sm" ?disabled=${naoAbriu || this._dataBusy === "backup" || (b && b.available === false)} @click=${() => this._createBackup()}>${icon("archive")}${this._dataBusy === "backup" ? "Criando…" : "Criar backup"}</button>
-            <button class="btn outline sm" @click=${() => this._openBackups()}>${icon("archive-restore")}Ver backups</button>
+            ${pode ? html`<button class="btn outline sm" @click=${() => this._openBackups()}>${icon("archive-restore")}Ver backups</button>` : nothing}
           </div>
           ${b && b.available === false ? html`<p class="data-note">O app não consegue gravar na pasta do Home Assistant onde ficam os backups. Confira se há espaço livre e reinicie o ResolvIA em Configurações › Aplicativos do Home Assistant.</p>` : nothing}
         </div>
-        <div class="panel">
-          ${this._secHead("upload", "Importar", "Um .zip ou .json exportado pelo ResolvIA, sem duplicar.")}
-          <div class="btn-row sec-actions"><button class="btn outline sm" @click=${() => this._pickDataImport()}>${icon("upload")}Escolher arquivo</button></div>
-        </div>
-        <div class="panel">
-          ${this._secHead("archive-restore", "Versões anteriores", "O app guarda uma cópia sozinho enquanto você usa e antes de importar, restaurar ou começar do zero.")}
-          <div class="btn-row sec-actions"><button class="btn outline sm" @click=${() => this._openVersions()}>${icon("archive-restore")}Ver versões</button></div>
-        </div>
+        ${pode
+          ? html`<div class="panel">
+                ${this._secHead("upload", "Importar", "Um .zip ou .json exportado pelo ResolvIA, sem duplicar.")}
+                <div class="btn-row sec-actions"><button class="btn outline sm" @click=${() => this._pickDataImport()}>${icon("upload")}Escolher arquivo</button></div>
+              </div>
+              <div class="panel">
+                ${this._secHead("archive-restore", "Versões anteriores", "O app guarda uma cópia sozinho enquanto você usa e antes de importar, restaurar ou começar do zero.")}
+                <div class="btn-row sec-actions"><button class="btn outline sm" @click=${() => this._openVersions()}>${icon("archive-restore")}Ver versões</button></div>
+              </div>`
+          : nothing}
         <div class="panel">
           ${this._secHead("database", "Onde ficam os dados", "Os backups do Home Assistant guardam os itens e os ajustes.")}
         </div>
-        <div class="panel" id="zerar">
-          ${this._secHead("trash", "Começar do zero", "Apaga os itens das listas ligadas aqui, as repetições, os pontos, os cômodos, os equipamentos e quem faz. As configurações ficam. Antes, o app guarda uma cópia em Versões anteriores.")}
-          <div class="btn-row sec-actions"><button class="btn danger sm" @click=${() => this._confirmErase()}>${icon("trash")}Apagar tudo</button></div>
-        </div>
-        <input id="rv-data-import" class="sr" type="file" accept=".zip,.json,application/zip,application/json" tabindex="-1" aria-hidden="true" @change=${(e) => this._onDataImport(e)} />
+        ${pode
+          ? html`<div class="panel" id="zerar">
+                ${this._secHead("trash", "Começar do zero", "Apaga os itens das listas ligadas aqui, as repetições, os pontos, os cômodos, os equipamentos, quem faz e o histórico dos Gráficos. As configurações ficam. Antes, o app guarda uma cópia em Versões anteriores.")}
+                <div class="btn-row sec-actions"><button class="btn danger sm" @click=${() => this._confirmErase()}>${icon("trash")}Apagar tudo</button></div>
+              </div>
+              <input id="rv-data-import" class="sr" type="file" accept=".zip,.json,application/zip,application/json" tabindex="-1" aria-hidden="true" @change=${(e) => this._onDataImport(e)} />`
+          : nothing}
       </div>`;
     }
   };

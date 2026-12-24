@@ -58,8 +58,11 @@ export class Ages {
     return name;
   }
 
-  /** The current items of a list (from todo/item/subscribe). */
-  track(id, items, now = Date.now()) {
+  /**
+   * The current items of a list (from todo/item/subscribe). voltaram (2.176.0): the ones Restaurar put back, Map uid → since
+   * when each was on its list (0: the copy doesn't say).
+   */
+  track(id, items, now = Date.now(), voltaram = null) {
     if (!this.inicio) this.inicio = now;
     const before = this.map[id] || {};
     const next = {};
@@ -68,7 +71,8 @@ export class Ages {
       if (!i || !i.uid || i.status === "completed") continue;
       if (before[i.uid]) next[i.uid] = before[i.uid];
       else {
-        next[i.uid] = now;
+        next[i.uid] = (voltaram && voltaram.get(i.uid)) || now;
+        this.inicio = Math.min(this.inicio, next[i.uid]);
         changed = true;
       }
     }

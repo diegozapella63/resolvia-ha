@@ -1,7 +1,12 @@
 // Brings a backup back: the app data (list names, colors, repeating tasks) is
 // replaced, and the pending items that are missing from the lists are added
 // again, without duplicating what is already there. A backup taken on another
-// Home Assistant finds its lists by name when the entity ids differ.
+// Home Assistant finds its lists by name when the entity ids differ. 2.176.0: the
+// history of the charts comes back too (lib/historico.js), and an item that goes
+// back to its list counts from the day it was first there, not as a new one.
+import { taskKey } from "./store.js";
+
+const VOLTA_MS = 30 * 60000; // how long an item put back has to show up in its list
 const F = { CREATE: 1, DUE_DATE: 16, DUE_DATETIME: 32, DESCRIPTION: 64 };
 const has = (features, flag) => ((features || 0) & flag) === flag;
 const isObj = (v) => v && typeof v === "object" && !Array.isArray(v);
@@ -51,7 +56,9 @@ export function faltando(doArquivo, daqui) {
 }
 
 export class Restore {
-  constructor({ ha, store, recurring, states, log }) {
+  constructor({ ha, store, recurring, states, log, historico = null }) {
+    this.historico = historico;
+    this.voltam = []; // the items on their way back: {id, key, desde (ms, 0 when the copy doesn't say), at}
     this.ha = ha;
     this.store = store;
     this.recurring = recurring;
@@ -68,6 +75,20 @@ export class Restore {
     } catch (e) {
       return [];
     }
+  }
+
+  /** Which of the items that have just come to a list (not in antes, its items until now) are the ones put back: Map uid → desde. */
+  chegaram(id, antes, agora, now = Date.now()) {
+    const out = new Map();
+    this.voltam = this.voltam.filter((v) => now - v.at < VOLTA_MS);
+    if (!this.voltam.length) return out;
+    const tinha = new Set((antes || []).map((i) => i.uid));
+    for (const i of agora) {
+      if (!i.uid || tinha.has(i.uid)) continue;
+      const k = this.voltam.findIndex((v) => v.id === id && v.key === taskKey(i.summary));
+      if (k >= 0) out.set(i.uid, this.voltam.splice(k, 1)[0].desde);
+    }
+    return out;
   }
 
   /** Every list here with its items (for the exports). */
@@ -175,7 +196,10 @@ export class Restore {
       if (!photos[t] || id === t) photos[t] = m;
     }
     // 2.161.0: the name of each attachment (by file, the same in any house)
-    this.store.replaceAll({ prefs: { lists, app }, rules, points, rooms, equips, ext, dues, notas, photos, anexos: isObj(raw.anexos) ? raw.anexos : {} }, reason);
+    // 2.176.0: a file with the history of the charts changes the one here, so the copy of before has it too
+    const comHistorico = !!this.historico && isObj(raw.historico);
+    this.store.replaceAll({ prefs: { lists, app }, rules, points, rooms, equips, ext, dues, notas, photos, anexos: isObj(raw.anexos) ? raw.anexos : {} }, reason, comHistorico ? { historico: this.historico.copia() } : null);
+    if (comHistorico) this.historico.restaurar(raw.historico, to);
 
     // Repeating tasks whose item isn't here (yet) bind again by name.
     for (const r of Object.values(this.store.rules)) {
@@ -204,10 +228,13 @@ export class Restore {
           }
           const data = { item: i.summary.trim().slice(0, 255), ...dueFields(features, i.due) };
           if (typeof i.description === "string" && i.description.trim() && has(features, F.DESCRIPTION)) data.description = i.description.slice(0, 4000);
+          const volta = { id, key: taskKey(data.item), desde: Math.min(Date.parse(i.desde) || 0, Date.now()), at: Date.now() };
+          this.voltam.push(volta); // before asking: Home Assistant sends the list before it answers
           try {
             await this.ha.send({ type: "call_service", domain: "todo", service: "add_item", service_data: data, target: { entity_id: id } });
             added++;
           } catch (err) {
+            this.voltam = this.voltam.filter((v) => v !== volta);
             failed.push(i.summary);
             this.log.warn(`Não consegui repor "${i.summary}" em ${id}: ${err.message}`);
           }

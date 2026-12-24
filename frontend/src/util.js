@@ -203,6 +203,11 @@ export const SEM_RESPOSTA = "O Home Assistant não respondeu. Espere um pouco e 
 export const semConexao = (err) => err instanceof TypeError || ["disconnected", "ha_fora"].includes(err && err.code);
 /** O que dizer a quem pediu: sem conexão, a frase da família; senão, o que o servidor respondeu. */
 export const porque = (err, frase = "Não deu certo. Tente de novo.") => (semConexao(err) ? SEM_CONEXAO : (err && err.message) || frase);
+/** 2.176.0: as respostas que já dizem tudo (o que houve e o que fazer): vão para a tela como vieram. */
+const INTEIRAS = ["timeout", "unauthorized", "unavailable", "no_copy", "nao_abriu"];
+/** O aviso do que não foi: «Não consegui importar.» e o porquê; ou só a frase, quando ela já diz tudo (sem conexão, quem
+ *  administra). */
+export const naoDeu = (antes, err) => (semConexao(err) || INTEIRAS.includes(err && err.code) ? porque(err) : `${antes} ${porque(err)}`);
 /** No meio de um salvar (salvar.js), o que não foi (oque: «os pontos») entra na conta dele, que diz tudo junto; fora de um,
  *  o aviso de baixo diz na hora (texto). */
 export function naoSalvou(host, err, oque = "", texto = "") {

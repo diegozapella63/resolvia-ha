@@ -52,7 +52,7 @@ describe("historico: what happens in the lists", () => {
     h.observar("todo.casa", [p("a", { due: "2026-12-09" }), p("b"), p("x")]);
     clock.now += MIN;
     h.observar("todo.casa", [p("a", { due: "2026-12-09" }), p("b"), p("c"), p("x")]);
-    // the deadline of the app goes with the completion (dropDues): the one it had while pending counts
+    // the deadline of the app goes with the completion (seguirDues): the one it had while pending counts
     h.observar("todo.casa", [f("a"), p("b"), p("c"), p("x")], { prazos: true });
     h.observar("todo.casa", [f("a"), p("b"), p("c")]);
     assert.deepEqual(h.dias["2026-12-10"].l["todo.casa"], { c: 1, f: 1 });
@@ -317,5 +317,112 @@ describe("historico: uma lista com outro id no Home Assistant (2.175.0)", () => 
     h.sujo = {};
     h.renameLists({ "todo.x": "todo.y" });
     assert.deepEqual([h.dias["2026-12-09"].l, h.feitas[0].l, h.sujo], [{ "todo.casa": { f: 3 } }, "todo.casa", {}]);
+  });
+});
+
+// 2.176.0 (RE-F14): o Começar do zero deixava os Gráficos contando o que foi feito antes, e o histórico não ia no Exportar
+// nem no backup. Agora ele sai, vai na cópia, e o Restaurar devolve o que ela tem.
+describe("historico: o Começar do zero e as cópias (2.176.0)", () => {
+  const dia = (n) => ymd(T0 - n * DIA);
+  /** Uma casa com 3 dias de histórico: uma feita anteontem pelo Beto, uma hoje pela Ana, uma criada hoje. */
+  const casa = (t) => {
+    const x = hist(t, {
+      dias: { versao: 1, inicio: dia(2), dias: { [dia(2)]: { l: { "todo.casa": { p: 3, a: 1, h: 0, c: 2, f: 1 } }, q: { Beto: { p: 1, a: 0, f: 1 } } }, [dia(0)]: { l: { "todo.casa": { p: 2, a: 0, h: 0, c: 1, f: 1 } }, q: { Ana: { f: 1 } } } } },
+      itens: { versao: 1, vistos: { "todo.casa": { a: 1, b: 1, c: 0 } }, feitas: [{ em: T0 - 2 * DIA, l: "todo.casa", u: "a", q: "Beto", ok: true }, { em: T0 - MIN, l: "todo.casa", u: "b", q: "Ana" }] },
+    });
+    return x;
+  };
+
+  it("começar do zero: os dias e as conclusões saem, no arquivo também; o que sobrar numa lista não é criado agora", (t) => {
+    const { h, clock, disk } = casa(t);
+    h.quem("todo.casa", "c", "Ana"); // dito antes, e a conclusão não veio
+    h.zerar();
+    assert.deepEqual(h.ler(), { inicio: dia(0), dias: {}, feitas: [] });
+    assert.deepEqual(disk("dias"), { versao: 1, inicio: dia(0), dias: {} });
+    assert.deepEqual(disk("itens").feitas, []);
+    clock.now += MIN;
+    h.observar("todo.casa", [p("c")]); // a lista que não deixou apagar
+    assert.deepEqual(h.dias, {});
+    h.observar("todo.casa", [f("c"), p("d")]);
+    assert.deepEqual(h.dias[dia(0)].l["todo.casa"], { c: 1, f: 1 }, "e o de agora em diante conta");
+    assert.equal(h.feitas[0].q, undefined);
+  });
+
+  it("apagar tudo e restaurar no mesmo dia: volta tudo, e o que foi feito depois do Apagar também conta", (t) => {
+    const { h, clock, disk } = casa(t);
+    const copia = JSON.parse(JSON.stringify(h.copia())); // como fica no arquivo
+    assert.equal(copia.em, T0);
+    h.zerar();
+    clock.now += 10 * MIN;
+    h.observar("todo.casa", [p("n1")]);
+    h.quem("todo.casa", "n1", "Ana");
+    h.observar("todo.casa", [f("n1"), p("n2")]);
+    clock.now += 10 * MIN;
+    // os itens da cópia voltam com outro uid: não são criados agora
+    assert.equal(h.restaurar(copia), true);
+    h.observar("todo.casa", [f("n1"), p("n2"), p("volta")], { voltaram: new Map([["volta", 0]]) });
+    assert.equal(h.inicio, dia(2));
+    assert.deepEqual(h.dias[dia(2)], copia.dias[dia(2)]);
+    assert.deepEqual(h.dias[dia(0)].l["todo.casa"], { p: 2, a: 0, h: 0, c: 2, f: 2 }, "a feita antes e a feita depois; criadas, as do maior pedaço");
+    assert.deepEqual(h.dias[dia(0)].q, { Ana: { f: 2 } });
+    assert.deepEqual(h.feitas.map((e) => e.u), ["a", "b", "n1"]);
+    h.flush();
+    assert.equal(disk("dias").inicio, dia(2));
+    assert.equal(disk("itens").feitas.length, 3);
+  });
+
+  it("o backup da semana passada, na mesma casa, não tira a semana dos gráficos", (t) => {
+    const { h, clock } = casa(t);
+    const copia = JSON.parse(JSON.stringify(h.copia()));
+    clock.now += MIN;
+    h.observar("todo.casa", [p("c"), p("x")]);
+    clock.now += 7 * DIA;
+    h.observar("todo.casa", [f("c"), p("x")]);
+    const antes = JSON.parse(JSON.stringify(h.ler()));
+    h.restaurar(copia);
+    assert.deepEqual(JSON.parse(JSON.stringify(h.ler())), antes);
+  });
+
+  it("um arquivo de outra casa troca o passado, com as listas daqui; a versão de antes desfaz tudo", (t) => {
+    const { h, clock } = casa(t);
+    clock.now += DIA;
+    const antes = JSON.parse(JSON.stringify(h.copia()));
+    const deLa = {
+      em: T0 - DIA,
+      inicio: dia(30),
+      dias: { [dia(30)]: { l: { "todo.tarefas": { p: 9, c: 1, f: 1 }, "todo.casa_velha": { p: 1, f: 1 } }, q: { Caio: { f: 1 } } }, [dia(0)]: { l: { "todo.tarefas": { c: 99 } }, q: {} } },
+      feitas: [{ em: T0 - 30 * DIA, l: "todo.tarefas", u: "z", q: "Caio", r: "r1", n: "Regar", ok: false }, { em: T0, l: "todo.tarefas", u: "depois da cópia" }],
+    };
+    h.restaurar(deLa, (id) => ({ "todo.tarefas": "todo.casa", "todo.casa_velha": "todo.casa" })[id] || id);
+    assert.deepEqual(h.dias[dia(30)], { l: { "todo.casa": { p: 9, c: 1, f: 2 } }, q: { Caio: { f: 1 } } }, "duas listas de lá na mesma daqui: os contadores somam");
+    assert.equal(h.dias[dia(2)], undefined, "o passado é o do arquivo…");
+    assert.deepEqual(h.dias[dia(0)], antes.dias[dia(0)], "…e o de depois dele, o daqui");
+    assert.deepEqual(h.feitas.map((e) => [e.u, e.l]), [["z", "todo.casa"], ["b", "todo.casa"]]);
+    assert.deepEqual(h.feitas[0], { em: T0 - 30 * DIA, l: "todo.casa", u: "z", q: "Caio", r: "r1", n: "Regar", ok: false });
+    assert.equal(h.inicio, dia(30));
+    h.restaurar(antes);
+    assert.deepEqual(JSON.parse(JSON.stringify(h.ler())), { inicio: antes.inicio, dias: antes.dias, feitas: antes.feitas });
+  });
+
+  it("um arquivo sem histórico, ou estragado, não muda nada; o que não é número, dia nem lista fica de fora", (t) => {
+    const { h } = casa(t);
+    const antes = JSON.stringify(h.ler());
+    for (const x of [undefined, null, [], {}, { em: "ontem", dias: {}, feitas: [] }, { em: T0, dias: [], feitas: [] }, { em: T0, dias: {}, feitas: {} }]) assert.equal(h.restaurar(x), false);
+    assert.equal(JSON.stringify(h.ler()), antes);
+    h.restaurar({
+      em: T0 - DIA,
+      inicio: "ontem",
+      dias: { [dia(3)]: { l: { "todo.casa": { p: "<b>", a: -1, c: 2.4, rc: { sala: 2, "x y": 1 }, ec: [] }, "light.x": { p: 1 }, "todo.b": 3 }, q: { " Ana ": { p: 1, f: "x" }, "": { p: 1 }, Beto: 2 } }, amanhã: { l: {} }, [dia(4)]: 7, [dia(5)]: {} },
+      feitas: [{ em: T0 - 3 * DIA, l: "todo.casa", u: "u".repeat(300), q: "x".repeat(60), ok: "sim" }, { em: "x", l: "todo.casa", u: "a" }, 4],
+    });
+    assert.deepEqual(h.dias, { [dia(3)]: { l: { "todo.casa": { a: 0, c: 2, rc: { sala: 2 } } }, q: { Ana: { p: 1 } } }, [dia(5)]: { l: {}, q: {} }, [dia(0)]: JSON.parse(antes).dias[dia(0)] });
+    assert.equal(h.inicio, dia(1), "sem o começo, o dia da cópia");
+    assert.deepEqual(h.feitas.map((e) => [e.u.length, (e.q || "").length, e.ok]), [[255, 40, undefined], [1, 3, undefined]]);
+  });
+
+  it("no dia da cópia, a lista e a pessoa que só há num dos pedaços ficam", (t) => {
+    const { h } = casa(t);
+    h.restaurar({ em: T0 - MIN / 2, inicio: dia(0), dias: { [dia(0)]: { l: { "todo.mercado": { p: 4, f: 1 } }, q: { Caio: { p: 1 } } } }, feitas: [{ em: T0 - 2 * MIN, l: "todo.mercado", u: "m" }] });
+    assert.deepEqual(h.dias, { [dia(0)]: { l: { "todo.mercado": { p: 4, f: 1 }, "todo.casa": { p: 2, a: 0, h: 0, c: 1, f: 0 } }, q: { Caio: { p: 1 }, Ana: { f: 0 } } } }, "a conclusão da Ana era de antes da cópia, e ela não a tem");
   });
 });

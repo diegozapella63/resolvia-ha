@@ -31,6 +31,7 @@ import { Inventario } from "./lib/inventario.js";
 import { Voice, readRaw, MAX_VOICE_BYTES } from "./lib/voice.js";
 import { snapshot, toCSV, backupFiles, parseImport, receberArquivo, erroDoDisco, Backups, listVersions, readVersion, fileStamp, tipoDoArquivo, MAX_ANEXO } from "./lib/data.js";
 import { zipStream } from "./lib/zip.js";
+import { recusa } from "./lib/administra.js";
 import { Notebook } from "./lib/notebook.js";
 import { DueAlert, ingressUrl } from "./lib/duealert.js";
 import { Correria, ROTA as ROTA_CORRERIA, lembrarTela, telaGuardada } from "./lib/correria.js";
@@ -223,22 +224,23 @@ function marcarApagadas(id, itens) {
     if (!m.size) apagadas.delete(id);
   };
 }
-/** What the app keeps of a task goes. Its files stay 30 days more (the Desfazer, a previous version), counted from now: see sweepPhotos. */
+/** A file that a task may be leaving stays 30 days more (the Desfazer, a previous version), counted from now: see sweepPhotos. */
+function segurarFoto(f) {
+  try {
+    const full = path.join(PHOTO_DIR, f);
+    const meta = store.anexoMeta(f);
+    if (!meta.em) store.setAnexoMeta(f, { nome: meta.nome, em: Math.round(fs.statSync(full).mtimeMs) }); // the day the screen shows
+    fs.utimesSync(full, new Date(), new Date());
+  } catch (e) {
+    /* the file is gone */
+  }
+}
+/** What the app keeps of a task goes, but its files (segurarFoto). */
 function esquecerTarefa(id, key) {
   const fotos = store.photosFor(id, key);
   const n = store.forgetTask(id, key);
   const usadas = store.photosInUse();
-  for (const f of fotos) {
-    if (usadas.has(f)) continue;
-    try {
-      const full = path.join(PHOTO_DIR, f);
-      const meta = store.anexoMeta(f);
-      if (!meta.em) store.setAnexoMeta(f, { nome: meta.nome, em: Math.round(fs.statSync(full).mtimeMs) }); // the day the screen shows
-      fs.utimesSync(full, new Date(), new Date());
-    } catch (e) {
-      /* the file is gone */
-    }
-  }
+  for (const f of fotos) if (!usadas.has(f)) segurarFoto(f);
   return n;
 }
 /** The marked ones that are out of the list: what was theirs goes, unless another with the name is there or a repetition brings it back. */
@@ -350,7 +352,10 @@ feriadosApi.carregar();
 const precisaFeriados = () => store.prefs.app.due_off !== true && repeatOn() && Object.values(store.rules || {}).some((r) => r && r.uteis === true);
 const buscarFeriados = () => (precisaFeriados() ? feriadosApi.atualizar().catch((err) => log.warn(`Feriados: ${err.message}`)) : Promise.resolve());
 const recurring = new Recurring({ ha: haApp, store, log, states: todoStates, dayMs: DAY_MS, enabled: repeatOn, prazos: prazosDe });
-const restore = new Restore({ ha: haApp, store, recurring, states: todoStates, log });
+// 2.159.0 (o dono: «gráficos que realmente importam, que tragam coisas boas ou ruins»): o retrato de cada dia e cada
+// conclusão (quando, quem, no prazo), em historico_dias.json e historico_itens.json, para os gráficos de tendência
+const historico = new Historico({ dir: DATA_DIR, log });
+const restore = new Restore({ ha: haApp, store, recurring, states: todoStates, log, historico });
 const backups = new Backups({ dir: path.join(SHARE_DIR, "resolvia") });
 backups.limpar();
 const placar = new Placar({ shareDir: SHARE_DIR });
@@ -464,6 +469,7 @@ function pointsState(userId) {
 }
 /** Import or restore, then tell the other apps about the lists again. */
 async function restoreAll(raw, reason, opts) {
+  for (const f of store.photosInUse()) segurarFoto(f); // 2.176.0: the copy of before (Versões anteriores) still has them
   await putPhotos(raw); // 2.82.0: the photos of the .zip, before the tasks that have them
   const out = await restore.run(raw, reason, opts);
   publishPresence();
@@ -564,16 +570,20 @@ async function createList(name) {
   }
   return "";
 }
+/** The user of Home Assistant of a request: the header the ingress puts (RESOLVIA_DEV_USER_ID: test hook, dev mode only). */
+const usuarioDe = (headers) => headers["x-remote-user-id"] || (DEV && process.env.RESOLVIA_DEV_USER_ID) || null;
 /**
- * 2.128.0: whether the user of the screen administers Home Assistant (only they create lists there, as on the screen).
- * Without the user (the dev mode), yes in RESOLVIA_DEV; a failure reading the users is a no.
+ * What only who administers Home Assistant does (lib/administra.js): a new list (2.128.0) and (2.176.0, o dono: "sim para
+ * todos") Importar, Restaurar and Começar do zero. A child or a guest with a user there opened the app and erased the house.
  */
-async function isAdmin(userId) {
-  if (!userId) return DEV;
-  const users = await ha.send({ type: "config/auth/list" }).catch(() => []);
-  const u = (users || []).find((x) => x.id === userId);
-  return !!(u && (u.is_owner || (u.group_ids || []).includes("system-admin")));
-}
+const SO_QUEM_ADMINISTRA = {
+  "resolvia/lists/create": "listas",
+  "resolvia/versions/restore": "restaurar",
+  "resolvia/backups/restore": "restaurar",
+  "resolvia/data/erase": "zerar",
+};
+/** null when they may; else what to answer: {code, status, message}. */
+const soQuemAdministra = (userId, acao) => recusa(ha, userId, acao, DEV);
 /** The user of Home Assistant of a person ({id: "person.ana"}), for who is who in the scoreboard. */
 async function userOf(pessoa) {
   const id = String((pessoa && pessoa.id) || "");
@@ -608,20 +618,26 @@ function applyApp(raw) {
   return prefs;
 }
 
-/** Começar do zero (2.107.0): the lists that are on here (not left out, not unavailable), with their items. */
+/**
+ * Começar do zero (2.107.0): the lists that are on here (not left out, not unavailable), with their items. 2.176.0: only the
+ * ones that take new items too: restoring the copy could not put the others back (the screen says which ones stay).
+ */
 async function eraseLists() {
   return (await restore.lists()).filter((l) => {
     const st = todoStates.get(l.entity_id);
-    return !(store.prefs.lists[l.entity_id] || {}).hidden && st && st.state !== "unavailable" && st.state !== "unknown";
+    const f = Number((st && st.attributes && st.attributes.supported_features) || 0);
+    const apagaEDevolve = !!(f & 1) && !!(f & 2); // CREATE_TODO_ITEM, DELETE_TODO_ITEM
+    return !(store.prefs.lists[l.entity_id] || {}).hidden && st && st.state !== "unavailable" && st.state !== "unknown" && apagaEDevolve;
   });
 }
+
+/** Everything in the house, for Exportar, the backups and the copy of before Começar do zero (lib/data.js). */
+const retratoDaCasa = (lists) => snapshot(store, lists, VERSION, { idades: ages.all(), historico: historico.copia() });
 
 /** Takes the items out of those lists (the ones the CronologIA put there stay: they are its routines). Returns how many. */
 async function eraseItems(lists) {
   let n = 0;
   for (const l of lists) {
-    const st = todoStates.get(l.entity_id);
-    if (!(Number((st && st.attributes && st.attributes.supported_features) || 0) & 2)) continue; // REMOVE_TODO_ITEM
     const uids = l.items.filter((i) => i.uid && !placar.mirrored(l.entity_id, i.uid)).map((i) => i.uid);
     if (!uids.length) continue;
     try {
@@ -637,7 +653,7 @@ async function eraseItems(lists) {
 async function makeBackup() {
   store.arquivo.conferir(); // never an empty house in the place of the one that did not open
   await ha.whenReady();
-  const snap = snapshot(store, await restore.lists(), VERSION);
+  const snap = retratoDaCasa(await restore.lists());
   const out = await backups.save(zipDoBackup(snap));
   log.info(`Backup criado em ${out.folder}/${out.name} (${snap.lists.length} listas)`);
   return out;
@@ -744,9 +760,6 @@ function adoptOwners() {
 }
 // Sugestões: since when each pending item is on its list, and the last suggestion of the AI
 const ages = new Ages({ dir: DATA_DIR, log });
-// 2.159.0 (o dono: «gráficos que realmente importam, que tragam coisas boas ou ruins»): o retrato de cada dia e cada
-// conclusão (quando, quem, no prazo), em historico_dias.json e historico_itens.json, para os gráficos de tendência
-const historico = new Historico({ dir: DATA_DIR, log });
 /** As datas da lista são prazo (o Controlar prazos ligado e a lista não marcada como informação). */
 const prazoNa = (id) => {
   const l = dueLists().get(id);
@@ -772,6 +785,7 @@ let retratoPessoas = {};
  * Relatório as conta); cada pessoa (o De quem é das listas que aparecem) {p, a}.
  */
 function retratoAgora() {
+  if (store.arquivo.naoAbriu) return; // 2.176.0: sem os prazos e as listas que o app guarda, o dia ficaria com números que não são verdade
   const now = Date.now();
   const listas = {};
   const pessoas = {};
@@ -892,6 +906,7 @@ function syncItemSubs() {
       { type: "todo/item/subscribe", entity_id: id },
       (ev) => {
         const raw = (ev && ev.items) || [];
+        const antes = rawItems.get(id) || null;
         rawItems.set(id, raw);
         const own = raw.some((i) => i && i.due);
         const st0 = rawStates.get(id);
@@ -905,8 +920,10 @@ function syncItemSubs() {
         const up = st && st.state !== "unavailable" && st.state !== "unknown";
         // 2.175.0: the deadlines until now: the task just done loses its own here, and its fixed repetition counts from it
         const prazos = (appDueIds.has(id) && store.dues[id]) || null;
-        // the deadlines of the app whose task is done or deleted go (not when the list comes back empty: a glitch)
-        if (up && appDueIds.has(id) && raw.length && store.dropDues(id, new Set(raw.filter((i) => i.status === "needs_action").map((i) => taskKey(i.summary))))) publishPresence();
+        // the deadlines of the app whose task is done or deleted go, and the one of a task opened again (the Desfazer) comes
+        // back (not when the list comes back empty: a glitch)
+        const dues = up && appDueIds.has(id) && raw.length ? store.seguirDues(id, raw, antes) : { sairam: 0, voltaram: 0 };
+        if (dues.sairam) publishPresence();
         // 2.166.0: the notes of the app whose task is gone (the done ones keep theirs); the empty list only drops the ones
         // the app deleted itself (an empty list may be a glitch)
         if (up && appDescIds.has(id)) {
@@ -920,10 +937,12 @@ function syncItemSubs() {
           }
         }
         const items = itemsWithDue(id, raw);
-        if (up) ages.track(id, items);
-        if (up) historico.observar(id, items, { prazos: prazoNa(id), regra: (i) => regraDe(id, i) });
+        const voltaram = restore.chegaram(id, antes, raw);
+        if (up) ages.track(id, items, Date.now(), voltaram);
+        if (up) historico.observar(id, items, { prazos: prazoNa(id), regra: (i) => regraDe(id, i), voltaram });
         retratoDepois();
         recurring.process(id, items, prazos);
+        if (dues.voltaram) pushDues(id); // a screen may have had the list before the deadline came back
         if (up) limparApagadas(id);
         taskSensors.schedule();
       },
@@ -1142,8 +1161,7 @@ class Session {
     this.ws = ws;
     this.subs = new Map(); // client subscription id -> {unsubscribe}
     this.user = {
-      // RESOLVIA_DEV_USER_ID: test hook (dev mode only) for the Home Assistant user behind ingress
-      id: headers["x-remote-user-id"] || (DEV && process.env.RESOLVIA_DEV_USER_ID) || null,
+      id: usuarioDe(headers),
       // RESOLVIA_DEV_USER_NAME: the same, for the name (2.69.0: Buscar › De quem é starts on who uses the app)
       name: headers["x-remote-user-display-name"] || headers["x-remote-user-name"] || (DEV && process.env.RESOLVIA_DEV_USER_NAME) || "",
     };
@@ -1196,6 +1214,9 @@ class Session {
   }
 
   async handle(id, type, msg) {
+    // before anything else, also before the copy that restoring and erasing keep
+    const nao = Object.hasOwn(SO_QUEM_ADMINISTRA, type) && (await soQuemAdministra(this.user.id, SO_QUEM_ADMINISTRA[type]));
+    if (nao) return this.error(id, nao.code, nao.message);
     switch (type) {
       case "ping":
         return this.send({ id, type: "pong" });
@@ -1289,7 +1310,6 @@ class Session {
       // 2.128.0: Nova lista (a janela da tela e o Adicionar do CorrerIA): a mesma nova_lista das ferramentas, só para quem
       // administra o Home Assistant
       case "resolvia/lists/create": {
-        if (!(await isAdmin(this.user.id))) return this.error(id, "unauthorized", "Só quem administra o Home Assistant cria listas.");
         const cor = typeof msg.color === "string" && msg.color ? { cor: msg.color } : {};
         // a tela diz o nome, sem o id da lista no Home Assistant
         const texto = await ferramentas.novaLista({ nome: msg.name, ...cor }).catch((e) => {
@@ -1474,12 +1494,16 @@ class Session {
 
       // Começar do zero (2.107.0, PADROES.md: "começar do zero é começar do zero mesmo, fora as configurações"): the data
       // of the tasks and the items of the lists that are on here go; the settings stay. The copy in Versões anteriores
-      // keeps the items, and restoring it brings the pending ones back.
+      // keeps the items, and restoring it brings the pending ones back. 2.176.0: the history of the charts goes too, and
+      // the copy has it.
       case "resolvia/data/erase": {
         await ha.whenReady();
         const lists = await eraseLists();
-        const out = store.erase({ lists: snapshot(store, lists, VERSION).lists });
+        for (const f of store.photosInUse()) segurarFoto(f);
+        const copia = retratoDaCasa(lists);
+        const out = store.erase({ lists: copia.lists, historico: copia.historico });
         out.items = await eraseItems(lists);
+        historico.zerar();
         lastSuggest = null;
         saveSuggest();
         log.info(`Começar do zero: ${out.items} itens, ${out.rules} repetições, ${out.points} pontos, ${out.rooms} cômodos, ${out.equips} equipamentos e ${out.ext} serviços externos apagados`);
@@ -1629,7 +1653,7 @@ async function handleData(fmt, res) {
   try {
     store.arquivo.conferir();
     await ha.whenReady();
-    const snap = snapshot(store, await restore.lists(), VERSION);
+    const snap = retratoDaCasa(await restore.lists());
     if (fmt === "json") return download(res, Buffer.from(JSON.stringify(snap, null, 1)), "application/json; charset=utf-8", `${name}.json`);
     if (fmt === "csv") return download(res, toCSV(snap), "text/csv; charset=utf-8", `${name}.csv`);
     // 2.175.0: the .zip goes out as it is made, one attachment at a time (the memory of a Raspberry Pi)
@@ -1662,6 +1686,12 @@ function mandar(res, b) {
  * read from there, one attachment at a time; a bigger one still comes in by the share folder (Ver backups › Restaurar).
  */
 async function handleImport(req, res) {
+  // 2.176.0: only who administers Home Assistant; asked before reading the file, which is then thrown away as it comes
+  const nao = await pedidoDaTela(() => soQuemAdministra(usuarioDe(req.headers), "importar"));
+  if (nao) {
+    req.resume();
+    return sendJson(res, nao.status, { error: nao.message, code: nao.code });
+  }
   const tmp = path.join(DATA_DIR, `importar-${crypto.randomBytes(6).toString("hex")}.tmp`);
   let name = "";
   try {
@@ -1913,6 +1943,7 @@ async function montarRelatorio(pick) {
 }
 
 async function handleReport(url, res, pdf = false) {
+  store.arquivo.conferir(); // 2.176.0: com os dados que não abriram, os números não são verdade: nem a página nem o PDF
   const rep = await montarRelatorio(url.searchParams.get("lista") || "");
   // 2.149.0 (o dono: "no relatório do resolvia criar opção para mostrar itens, desmarcado por padrão"): itens=0 deixa de
   // fora a parte de cada lista; a tela manda sempre (o Mostrar itens começa desligado nela), e um link sem ele mostra tudo
@@ -1997,8 +2028,9 @@ const server = http.createServer((req, res) => {
   if (url.pathname === "/api/import" && req.method === "POST") return handleImport(req, res);
   if ((url.pathname === "/relatorio" || url.pathname === "/relatorio.pdf") && req.method === "GET") {
     return pedidoDaTela(() => handleReport(url, res, url.pathname.endsWith(".pdf"))).catch((err) => {
+      const naoAbriu = err.code === "nao_abriu";
       log.warn(`Relatório: ${err.message}`);
-      if (!res.headersSent) res.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" }).end("Não deu para montar o relatório.");
+      if (!res.headersSent) res.writeHead(naoAbriu ? 502 : 500, { "Content-Type": "text/plain; charset=utf-8" }).end(naoAbriu ? err.message : "Não deu para montar o relatório.");
     });
   }
   const font = url.pathname.match(/^\/fonts\/([a-z0-9-]+\.woff2)$/);

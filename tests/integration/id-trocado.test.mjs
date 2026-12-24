@@ -57,7 +57,7 @@ describe("2.175.0: o id da lista mudou no Home Assistant", () => {
     const COMPRAS = "todo.compras";
     await stack.renameList(SHOP, COMPRAS);
     await stack.startApp();
-    c = await stack.client({ "x-remote-user-id": "user-ana" });
+    c = await stack.client({ "x-remote-user-id": "u-ana" }); // administra: restaura
     const it1 = await waitFor(async () => { const x = (await items(c, COMPRAS)).find((i) => i.summary === "Pilhas"); return x && x.due && x; }, { what: "o prazo do app no id novo" });
     assert.deepEqual([it1.due, it1.description], ["2099-01-05", "As de sempre"]);
     const s = await guardado();

@@ -109,7 +109,7 @@ describe("Notas no ResolvIA: the lists that take no notes", () => {
 
   it("the notes survive a restart, go in the backup, go with Começar do zero and come back with the restore", async () => {
     await stack.restartApp();
-    c = await stack.client({ "x-remote-user-id": "user-ana" });
+    c = await stack.client({ "x-remote-user-id": "u-ana" }); // administra: apaga tudo e restaura
     assert.equal((await waitFor(() => byName("Sabão em pó"), { what: "after the restart" })).description, "O de coco, 1 kg");
     const backup = await c.call("resolvia/backups/create");
     const out = await c.call("resolvia/data/erase", { confirm: true });

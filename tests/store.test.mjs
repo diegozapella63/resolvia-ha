@@ -912,10 +912,11 @@ describe("Store: the deadlines of the app (2.58.0, the lists that take no date)"
     store.renameDue(L, "Pilhas AA", "Pilhas AAA");
     assert.deepEqual(store.dues[L], { "pilhas aaa": "2026-12-02T15:00:00" });
     store.setDue(L, "Detergente", "2026-12-10");
-    assert.equal(store.dropDues(L, new Set(["detergente"])), 1, "Pilhas AAA is done");
+    const detergente = { uid: "d", summary: "Detergente", status: "needs_action" };
+    assert.deepEqual(store.seguirDues(L, [detergente]), { sairam: 1, voltaram: 0 }, "Pilhas AAA is gone");
     assert.deepEqual(store.dues[L], { detergente: "2026-12-10" });
-    assert.equal(store.dropDues(L, new Set(["detergente"])), 0);
-    assert.equal(store.dropDues("todo.outra", new Set()), 0);
+    assert.deepEqual(store.seguirDues(L, [detergente]), { sairam: 0, voltaram: 0 });
+    assert.deepEqual(store.seguirDues("todo.outra", []), { sairam: 0, voltaram: 0 });
     assert.equal(store.setDue(L, "Detergente", null), null);
     assert.deepEqual(store.dues, {}, "the last one gone: the list goes too");
     store.setDue(L, "Sabão", "nada");
@@ -923,6 +924,83 @@ describe("Store: the deadlines of the app (2.58.0, the lists that take no date)"
     assert.throws(() => store.setDue("light.x", "Sabão", "2026-12-01"), /to-do/);
     assert.throws(() => store.setDue(L, "  ", "2026-12-01"), /name/);
     assert.deepEqual(normalize({ dues: { [L]: { "Sabão  em pó": "2026-12-01", x: "2026-02-31x", y: 3 }, "light.x": { a: "2026-12-01" }, "todo.z": "x" } }).dues, { [L]: { "sabao em po": "2026-12-01" } });
+  });
+
+  // 2.176.0: concluir e Desfazer perdia o prazo que o app guarda
+  describe("2.176.0: the deadline of a task done waits for it", () => {
+    const L = "todo.alexa";
+    const p = (uid, summary) => ({ uid, summary, status: "needs_action" });
+    const f = (uid, summary) => ({ uid, summary, status: "completed" });
+    /** A list with its deadlines, and each new state of it. */
+    const lista = (dues) => {
+      const dir = tmpDir();
+      const store = new Store(dir, fakeLog());
+      for (const [nome, due] of Object.entries(dues)) store.setDue(L, nome, due);
+      let antes = null;
+      const vem = (...itens) => {
+        const out = store.seguirDues(L, itens, antes);
+        antes = itens;
+        return out;
+      };
+      return { store, dir, vem };
+    };
+
+    it("done, it leaves; opened again, it comes back, also after a restart; deleted, it is gone for good", () => {
+      const { store, dir, vem } = lista({ "Pilhas AA": "2026-12-01", Sabão: "2026-12-02T15:00:00" });
+      vem(p("a", "Pilhas AA"), p("b", "Sabão"));
+      assert.deepEqual(vem(f("a", "Pilhas AA"), p("b", "Sabão")), { sairam: 1, voltaram: 0 });
+      assert.deepEqual(store.dues[L], { sabao: "2026-12-02T15:00:00" }, "a done one has no deadline on the screen");
+      assert.deepEqual(vem(f("a", "Pilhas AA"), p("b", "Sabão")), { sairam: 0, voltaram: 0 }, "it keeps waiting");
+      store.flush();
+      const outro = new Store(dir, fakeLog());
+      assert.deepEqual(outro.data.dues_feitas, { [L]: { a: "2026-12-01" } }, "kept in the file, by the uid");
+      assert.deepEqual(outro.seguirDues(L, [p("a", "Pilhas AA"), p("b", "Sabão")], null), { sairam: 0, voltaram: 1 });
+      assert.deepEqual(outro.dues[L], { sabao: "2026-12-02T15:00:00", "pilhas aa": "2026-12-01" });
+      assert.deepEqual(outro.data.dues_feitas, {});
+      vem(p("b", "Sabão")); // deleted while done
+      assert.deepEqual(store.data.dues_feitas, {});
+      assert.deepEqual(vem(p("a", "Pilhas AA"), p("b", "Sabão")), { sairam: 0, voltaram: 0 });
+    });
+
+    it("done while the app was closed: it waits too; renamed while done, it comes back with the new name", () => {
+      const { store, vem } = lista({ Pilhas: "2026-12-01" });
+      assert.deepEqual(vem(f("a", "Pilhas")), { sairam: 1, voltaram: 0 });
+      vem(f("a", "Pilhas AA"));
+      assert.deepEqual(vem(p("a", "Pilhas AA")), { sairam: 0, voltaram: 1 });
+      assert.deepEqual(store.dues[L], { "pilhas aa": "2026-12-01" });
+    });
+
+    it("the same name: an old done one takes nothing, and a new open one is not born with the deadline of the done one", () => {
+      const { store, vem } = lista({ Leite: "2026-12-01" });
+      vem(f("velho", "Leite"), p("a", "Leite"));
+      vem(f("velho", "Leite"), f("a", "Leite"));
+      assert.deepEqual(store.data.dues_feitas, { [L]: { a: "2026-12-01" } }, "only the one just done");
+      vem(f("a", "Leite"), p("novo", "Leite"));
+      assert.equal(store.dueFor(L, "Leite"), null, "the new one has none");
+      vem(p("a", "Leite"), p("novo", "Leite"));
+      assert.equal(store.dueFor(L, "Leite"), null, "two open ones with the name: no way to tell them apart");
+      // a deadline set since then is not changed by the old one
+      const outra = lista({ Leite: "2026-12-01" });
+      outra.vem(p("a", "Leite"));
+      outra.vem(f("a", "Leite"));
+      outra.store.setDue(L, "Leite", "2026-12-20");
+      outra.vem(p("a", "Leite"));
+      assert.equal(outra.store.dueFor(L, "Leite"), "2026-12-20");
+    });
+
+    it("goes along when the list changes its id; stays on a restore; goes with Começar do zero; checked on loading", () => {
+      const { store, vem } = lista({ Pilhas: "2026-12-01" });
+      vem(p("Aa", "Pilhas"));
+      vem(f("Aa", "Pilhas"));
+      store.renameLists({ [L]: "todo.nova" });
+      assert.deepEqual(store.data.dues_feitas, { "todo.nova": { Aa: "2026-12-01" } });
+      store.replaceAll({ prefs: {} }, "antes-de-restaurar");
+      assert.deepEqual(store.data.dues_feitas, { "todo.nova": { Aa: "2026-12-01" } }, "by the uids of the lists of now");
+      store.erase();
+      assert.deepEqual(store.data.dues_feitas, {});
+      assert.deepEqual(normalize({ dues_feitas: { [L]: { Aa: "2026-12-01", b: "nada" }, "light.x": { c: "2026-12-01" } } }).dues_feitas, { [L]: { Aa: "2026-12-01" } });
+      assert.equal(normalize({}).dues_feitas, undefined);
+    });
   });
 });
 

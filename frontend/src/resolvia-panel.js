@@ -1082,6 +1082,12 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
       }
       return;
     }
+    if (this._dadosNaoAbriu()) {
+      // 2.176.0: sem os dados, os números não são verdade: nada a pedir; quando eles voltam, o relatório abre sozinho
+      this._repChave = null;
+      this._repErro = this._repHtml = "";
+      return;
+    }
     const key = this._repQuery(true);
     if (this._repChave === key) return;
     this._repChave = key;
@@ -1132,6 +1138,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
     const r = this.hass && this.hass.resolvia;
     const marked = this._L.filter((l) => !l.hidden);
     const pdf = r && r.report ? r.report(this._repQuery(false)).replace(/\/relatorio\?/, "/relatorio.pdf?") : "#";
+    const naoAbriu = this._dadosNaoAbriu(); // 2.176.0: o PDF desligado e, no lugar do relatório, o cartão que diz por quê
     // 2.139.1 (o dono: "os relatórios também não mostram o titulo, devem mostrar igual as outras abas"): o alto de toda
     // tela, com o título; o ‹ Mais só sem a barra lateral
     return html`<section class="page relatorio-tela">
@@ -1142,11 +1149,15 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
           ${marked.map((l) => html`<option value=${l.id} ?selected=${this._repLista === l.id}>${l.name}</option>`)}
         </select>
         <label class="btn outline rep-sw"><span class="rep-sw-l">${icon("list")}<span>Mostrar itens</span></span><span class="switch"><input type="checkbox" switch role="switch" .checked=${this._repItens()} @change=${(e) => this._setRepItens(e.target.checked)} aria-label="Mostrar itens" /><span class="track"></span></span></label>
-        <a class="btn primary" href=${pdf} download=${nomeDoDia("pendencias")} @click=${(e) => this._baixarPdf(e)}>${icon("download")}Baixar PDF</a>
+        ${naoAbriu
+          ? html`<button class="btn primary" disabled>${icon("download")}Baixar PDF</button>`
+          : html`<a class="btn primary" href=${pdf} download=${nomeDoDia("pendencias")} @click=${(e) => this._baixarPdf(e)}>${icon("download")}Baixar PDF</a>`}
       </div>
-      ${this._repErro
-        ? deNovo(this._repErro, () => this._repDeNovo())
-        : html`<rel-corpo class="rep-corpo" .html=${this._repHtml || ""}></rel-corpo>`}
+      ${naoAbriu
+        ? this._dadosCard()
+        : this._repErro
+          ? deNovo(this._repErro, () => this._repDeNovo())
+          : html`<rel-corpo class="rep-corpo" .html=${this._repHtml || ""}></rel-corpo>`}
     </section>`;
   }
 
@@ -2624,7 +2635,8 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
     const style =
       `--rv-accent:${accent.fill};--rv-accent-ink:${dark ? accent.fill : accent.ink};` +
       `--rv-accent-soft:${hexToRgba(accent.fill, dark ? 0.18 : 0.14)};--rv-accent-ink-light:${accent.ink};`;
-    const atencao = this._janela ? 0 : this._agoraAtencao(); // 2.173.0: uma conta só para as duas barras
+    // 2.173.0: uma conta só para as duas barras; 2.176.0: com os dados que não abriram, o Agora não mostra nada para contar
+    const atencao = this._janela || this._dadosNaoAbriu() ? 0 : this._agoraAtencao();
     const extras = html`${this._renderSheet()} ${this._renderToast()} ${this._renderCamera()} ${this._renderPhotoView()}
         ${this._canImport()
           ? html`<input id="rv-photos" class="sr" type="file" accept="image/*,application/pdf" ?multiple=${!this._isHaAndroid()} tabindex="-1" aria-hidden="true" @change=${(e) => this._onFiles(e)} @cancel=${() => this._sobraSai()} />
@@ -2638,7 +2650,8 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
     else if (view.name === "search") page = this._renderSearch();
     else if (view.name === "more") page = this._renderMore();
     else if (view.name === "listas") page = this._renderMoreScreen("Listas", this._listsStatus(), this._renderListsTab());
-    else if (view.name === "graficos") page = this._renderCharts();
+    // 2.176.0: os Gráficos têm os mesmos números do Relatório: sem os dados, o cartão que diz o que houve
+    else if (view.name === "graficos") page = this._dadosNaoAbriu() ? html`<section class="page">${this._renderPageHead("Gráficos", null, "lateral")}${this._dadosCard()}</section>` : this._renderCharts();
     else if (view.name === "relatorio") page = this._renderReport();
     else if (view.name === "sobre") page = this._renderMoreScreen("Sobre", null, aboutPage({ app: "ResolvIA", version: VERSION }));
     else if (view.name === "config") page = this._renderConfig();
@@ -2669,6 +2682,13 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
    *  o Nova lista (só para administradores: a lista é uma integração do Home Assistant, que pede o nome). */
   _canNewList() {
     return !!(this.hass.user && this.hass.user.is_admin);
+  }
+
+  /** 2.176.0 (o dono, 24/12: «sim para todos»): só quem administra o Home Assistant importa, restaura e apaga tudo; dos
+   *  outros, a tela esconde. Sem saber quem é (a prévia, dentro do CorrerIA), aparece tudo: quem decide é o servidor. */
+  _administra() {
+    const u = this.hass && this.hass.user;
+    return !u || u.is_admin !== false;
   }
 
   /** 2.149.0 (o dono, em Mais › Listas no computador: "quando estou focado aqui, o adicionar lá de cima deve adicionar

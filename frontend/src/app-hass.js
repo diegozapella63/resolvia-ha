@@ -203,15 +203,19 @@ class AppConnection {
   }
 }
 
-/** The Home Assistant frontend around us (same origin under ingress), if reachable. */
+/** The Home Assistant frontend around us (same origin under ingress), if reachable. 2.176.0: up through the windows until it
+ *  is found (this app inside the window of another one: the Home Assistant is one step further up). */
 function parentHass() {
   try {
-    if (window.parent === window) return null;
-    const el = window.parent.document.querySelector("home-assistant");
-    return (el && el.hass) || null;
+    for (let w = window; w.parent !== w; ) {
+      w = w.parent;
+      const el = w.document.querySelector("home-assistant");
+      if (el && el.hass) return el.hass;
+    }
   } catch (e) {
-    return null;
+    /* another origin: nothing to see from there up */
   }
+  return null;
 }
 
 const mql = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;

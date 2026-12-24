@@ -147,3 +147,18 @@ describe("Ages: a list with another entity_id in Home Assistant (2.175.0)", () =
     assert.deepEqual(a.all(), { "todo.b": { u1: T0 }, "todo.a": { u2: T0 + DAY } });
   });
 });
+
+describe("Ages: the items Restaurar put back (2.176.0)", () => {
+  it("each counts from the day the copy says; one the copy says nothing of, from now", (t) => {
+    const { a, disk } = ages(t);
+    a.track("todo.casa", [pending("u1")], T0);
+    a.track("todo.casa", [], T0 + DAY); // Começar do zero
+    a.track("todo.casa", [pending("n1"), pending("n2")], T0 + 2 * DAY, new Map([["n1", T0 - 40 * DAY], ["n2", 0]]));
+    assert.deepEqual(a.all(), { "todo.casa": { n1: T0 - 40 * DAY, n2: T0 + 2 * DAY } });
+    assert.equal(a.inicio, T0 - 40 * DAY, "it notes since then");
+    a.track("todo.casa", [pending("n1"), pending("n2")], T0 + 3 * DAY, new Map([["n2", T0]]));
+    assert.equal(a.all()["todo.casa"].n2, T0 + 2 * DAY, "one it already knows keeps its day");
+    a.flush();
+    assert.deepEqual(disk(), { versao: 1, inicio: T0 - 40 * DAY, itens: { "todo.casa": { n1: T0 - 40 * DAY, n2: T0 + 2 * DAY } } });
+  });
+});

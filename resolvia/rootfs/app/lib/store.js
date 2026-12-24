@@ -211,8 +211,8 @@ export function cleanDue(v) {
   return m[2] ? `${m[1]}T${m[2]}:${m[3]}:00` : m[1];
 }
 
-/** {todo.x: {task key: deadline}}: the deadlines the app keeps for the lists that take no date (Alexa, Shopping list). */
-function cleanDues(raw) {
+/** {todo.x: {task key: deadline}}: the deadlines the app keeps for the lists that take no date (Alexa, Shopping list); chave: how each key is written. */
+function cleanDues(raw, chave = taskKey) {
   const out = {};
   if (!isObj(raw)) return out;
   for (const [id, map] of Object.entries(raw)) {
@@ -220,7 +220,7 @@ function cleanDues(raw) {
     const m = {};
     for (const [k, v] of Object.entries(map).slice(0, 2000)) {
       const d = cleanDue(v);
-      if (k && d) m[taskKey(k)] = d;
+      if (k && d) m[chave(k)] = d;
     }
     if (Object.keys(m).length) out[id] = m;
   }
@@ -378,6 +378,8 @@ export function normalize(raw, strict = false) {
   data.equips = cleanLinks(raw.equips); // {todo.x: {task key: item id | [item ids] of the InventarIA}}
   data.dues = cleanDues(raw.dues); // {todo.x: {task key: deadline}}: the lists without dates (2.58.0)
   data.notas = cleanNotas(raw.notas); // {todo.x: {task key: text}}: the lists without notes (2.166.0)
+  const feitas = cleanDues(raw.dues_feitas, String); // 2.176.0: {todo.x: {uid: deadline}}: the ones of the done tasks
+  if (Object.keys(feitas).length) data.dues_feitas = feitas;
   // the day each daily alert went out ({prazos: "YYYY-MM-DD"}), so it goes once a day even after a restart
   if (isObj(raw.alerts) && typeof raw.alerts.prazos === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.alerts.prazos)) data.alerts = { prazos: raw.alerts.prazos };
   // the owners of the lists came from the CronologIA once (2.42.0): never again, so a list made everyone's stays so
@@ -438,14 +440,15 @@ export class Store {
     return null;
   }
 
-  /** Swaps everything for `raw` (import, restore), keeping a copy of what was there. */
-  replaceAll(raw, reason) {
+  /** Swaps everything for `raw` (import, restore), keeping a copy of what was there (with `extra`: see version). */
+  replaceAll(raw, reason, extra = null) {
     const next = normalize(raw, true);
     if (this.timer) this.flush({ version: false });
-    this.version(reason, true);
+    this.version(reason, true, extra);
     this.arquivo.trocados();
     // the ids of the registry are of this house: a file of Exportar has none; a version has the ones of its day
     if (!next.ids && this.data.ids) next.ids = this.data.ids;
+    if (this.data.dues_feitas) next.dues_feitas = this.data.dues_feitas; // 2.176.0: the same: by the uids of the lists of now
     this.data = next;
     this.flush({ version: false });
     return this.data;
@@ -470,7 +473,7 @@ export class Store {
       err.code = "no_copy";
       throw err;
     }
-    this.data = { ...this.data, rules: {}, points: {}, rooms: {}, equips: {}, ext: {}, dues: {}, notas: {}, photos: {}, anexos: {} };
+    this.data = { ...this.data, rules: {}, points: {}, rooms: {}, equips: {}, ext: {}, dues: {}, dues_feitas: {}, notas: {}, photos: {}, anexos: {} };
     this.arquivo.trocados();
     this.flush({ version: false });
     return out;
@@ -635,7 +638,7 @@ export class Store {
     };
     const d = this.data;
     d.prefs.lists = mapa(d.prefs.lists);
-    for (const field of ["points", "rooms", "equips", "ext", "photos", "dues", "notas"]) if (d[field]) d[field] = mapa(d[field]);
+    for (const field of ["points", "rooms", "equips", "ext", "photos", "dues", "dues_feitas", "notas"]) if (d[field]) d[field] = mapa(d[field]);
     const ordem = d.prefs.app.list_order;
     if (Array.isArray(ordem) && ordem.some((id) => novo(id) !== id)) {
       d.prefs.app = { ...d.prefs.app, list_order: [...new Set(ordem.map(novo))] };
@@ -718,20 +721,41 @@ export class Store {
     if (d && taskKey(from) !== taskKey(to)) this.setDue(entityId, to, d, from);
   }
 
-  /** The deadlines of a list whose task is no longer open (done or deleted) go; keep: the task keys still open. */
-  dropDues(entityId, keep) {
-    const map = this.dues[entityId];
-    if (!map) return 0;
-    const gone = Object.keys(map).filter((k) => !keep.has(k));
-    if (!gone.length) return 0;
-    const all = { ...this.dues };
-    const next = { ...map };
-    for (const k of gone) delete next[k];
-    if (Object.keys(next).length) all[entityId] = next;
-    else delete all[entityId];
-    this.data.dues = all;
-    this.save();
-    return gone.length;
+  /**
+   * The deadlines of a list follow its tasks (itens: the list now; antes: the one until now, null the first time the app
+   * sees it): the one of a task done or deleted goes. 2.176.0 (concluir e Desfazer perdia o prazo): the one of a task done
+   * waits by its uid (dues_feitas), and the task opened again has it back, unless another open one has the same name.
+   * Returns {sairam, voltaram}: how many went and came back.
+   */
+  seguirDues(entityId, itens, antes = null) {
+    const map = this.dues[entityId] || {};
+    const guardadas = (this.data.dues_feitas || {})[entityId] || {};
+    const abertas = new Map(); // task key → how many open ones
+    for (const i of itens) if (i.status === "needs_action") abertas.set(taskKey(i.summary), (abertas.get(taskKey(i.summary)) || 0) + 1);
+    const eraAberta = antes && antes.length && new Set(antes.filter((i) => i.status === "needs_action").map((i) => i.uid));
+    const dues = Object.fromEntries(Object.entries(map).filter(([k]) => abertas.has(k)));
+    const feitas = {};
+    let voltaram = 0;
+    for (const i of itens) {
+      const k = taskKey(i.summary);
+      const era = guardadas[i.uid];
+      if (i.status === "completed") {
+        const due = era || ((eraAberta ? eraAberta.has(i.uid) : !abertas.has(k)) && map[k]);
+        if (due) feitas[i.uid] = due;
+      } else if (era && !dues[k] && abertas.get(k) === 1) {
+        dues[k] = era;
+        voltaram++;
+      }
+    }
+    const sairam = Object.keys(map).filter((k) => !abertas.has(k)).length;
+    const troca = (campo, novo, velho) => {
+      if (JSON.stringify(novo) === JSON.stringify(velho)) return false;
+      const { [entityId]: _, ...outras } = this.data[campo] || {};
+      this.data[campo] = Object.keys(novo).length ? { ...outras, [entityId]: novo } : outras;
+      return true;
+    };
+    if ([troca("dues", dues, map), troca("dues_feitas", feitas, guardadas)].some(Boolean)) this.save();
+    return { sairam, voltaram };
   }
 
   /**

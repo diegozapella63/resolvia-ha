@@ -17,7 +17,7 @@ const st = (name, features = 127, state = "1") => ({ state, attributes: { friend
  * (items per list, add_item recorded) and a fake recurring engine.
  */
 const clocked = new WeakSet();
-function setup(t, { states = { "todo.casa": st("Casa"), "todo.mercado": st("Mercado", F.CREATE) }, items = {}, live = {}, prefs = null, failAdd = () => false, listFails = false } = {}) {
+function setup(t, { states = { "todo.casa": st("Casa"), "todo.mercado": st("Mercado", F.CREATE) }, items = {}, live = {}, prefs = null, failAdd = () => false, listFails = false, historico = null } = {}) {
   if (!clocked.has(t)) t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: local(2026, 11, 2, 9, 0).getTime() });
   clocked.add(t);
   const dir = tmpDir("resolvia-restore-");
@@ -43,7 +43,7 @@ function setup(t, { states = { "todo.casa": st("Casa"), "todo.mercado": st("Merc
   recurring.process = (id, list) => recurring.processed.push([id, list.length]);
   let changes = 0;
   recurring.on("change", () => changes++);
-  const r = new Restore({ ha, store, recurring, states: new Map(Object.entries(states)), log });
+  const r = new Restore({ ha, store, recurring, states: new Map(Object.entries(states)), log, historico });
   const adds = () => calls.filter((c) => c.service === "add_item").map((c) => [c.target.entity_id, c.service_data]);
   return { r, store, ha, calls, adds, recurring, log, dir, changes: () => changes };
 }
@@ -397,5 +397,53 @@ describe("backup round trip: export here, restore on another Home Assistant", ()
     b.store.flush();
     const again = new Store(b.dir, fakeLog());
     assert.equal(again.roomFor("todo.casa_nova", "limpar o fogão"), "cozinha");
+  });
+});
+
+describe("Restore: the history of the charts and the age of each item (2.176.0)", () => {
+  const casaDaqui = { "todo.casa": st("Casa"), "todo.mercado": st("Mercado", F.CREATE) };
+  const fake = () => {
+    const h = { feito: [], copia: () => ({ em: 1, inicio: "2026-11-01", dias: {}, feitas: [] }), restaurar: (c, para) => h.feito.push([c, para("todo.velha")]) };
+    return h;
+  };
+
+  it("a file with it: the one here goes in the copy of before, and the one of the file comes in, with the lists of here", async (t) => {
+    const historico = fake();
+    const { r, dir } = setup(t, { states: casaDaqui, historico });
+    const raw = { prefs: {}, historico: { em: 5, dias: {}, feitas: [] }, lists: [{ entity_id: "todo.velha", name: "Casa", items: [] }] };
+    await r.run(raw, "antes-de-importar");
+    assert.deepEqual(historico.feito, [[raw.historico, "todo.casa"]]);
+    const v = fs.readdirSync(path.join(dir, "versoes")).find((f) => f.includes("antes-de-importar"));
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, "versoes", v), "utf8")).historico, historico.copia());
+  });
+
+  it("a file without it (an older one, an automatic version): the history stays, and the copy doesn't need it", async (t) => {
+    const historico = fake();
+    const { r, dir } = setup(t, { historico });
+    await r.run({ prefs: {} }, "antes-de-restaurar", { items: false });
+    assert.deepEqual(historico.feito, []);
+    const v = fs.readdirSync(path.join(dir, "versoes")).find((f) => f.includes("antes-de-restaurar"));
+    assert.equal("historico" in JSON.parse(fs.readFileSync(path.join(dir, "versoes", v), "utf8")), false);
+    await setup(t).r.run({ prefs: {}, historico: { em: 1, dias: {}, feitas: [] } }, "antes-de-importar"); // no history here: nothing to do
+  });
+
+  it("the items put back are known when they show up, by the list and the name, each with its day, once", async (t) => {
+    const agora = local(2026, 11, 2, 9, 0).getTime();
+    const { r } = setup(t, { failAdd: (d) => d.item === "Recusado" });
+    const items = [item("Varrer a sala", { desde: "2026-10-01T12:00:00.000Z" }), item("Regar"), item("Do futuro", { desde: "2031-01-01T00:00:00.000Z" }), item("Recusado", { desde: "2026-10-01T12:00:00.000Z" })];
+    await r.run({ prefs: {}, lists: [{ entity_id: "todo.casa", name: "Casa", items }] }, "antes-de-restaurar");
+    assert.deepEqual([...r.chegaram("todo.mercado", null, [{ uid: "m", summary: "Regar" }])], [], "another list");
+    const ja = [{ uid: "ja", summary: "Varrer a sala" }];
+    assert.deepEqual([...r.chegaram("todo.casa", ja, [...ja, { uid: "n1", summary: "varrer a  sala" }, { summary: "sem uid" }])], [["n1", Date.parse("2026-10-01T12:00:00.000Z")]]);
+    assert.deepEqual([...r.chegaram("todo.casa", ja, [{ uid: "n2", summary: "Varrer a sala" }])], [], "the name again is a new item");
+    assert.deepEqual([...r.chegaram("todo.casa", null, [{ uid: "n3", summary: "Regar" }, { uid: "n4", summary: "Do futuro" }, { uid: "n5", summary: "Recusado" }])], [["n3", 0], ["n4", agora]], "refused: not on its way");
+  });
+
+  it("one that never shows up stops waiting in 30 minutes", async (t) => {
+    const { r } = setup(t);
+    await r.run({ prefs: {}, lists: [{ entity_id: "todo.casa", name: "Casa", items: [item("Regar")] }] }, "antes-de-restaurar");
+    t.mock.timers.tick(31 * 60000);
+    assert.deepEqual([...r.chegaram("todo.casa", null, [{ uid: "n", summary: "Regar" }])], []);
+    assert.deepEqual(r.voltam, []);
   });
 });

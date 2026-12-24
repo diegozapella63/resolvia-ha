@@ -1,7 +1,8 @@
 // 2.58.0: Prazo no ResolvIA. A list whose integration takes no date (here the Alexa Shopping list of the fake Home
 // Assistant: create, delete, update) gets deadlines kept by the app, by the name of the task: the screen sees the date
 // features on, the date never reaches Home Assistant (which refuses it), the items come with it, a rename takes it
-// along, a task done loses it, and the other apps keep writing to Home Assistant only what it takes.
+// along, a task done shows none and has it back when it is opened again (2.176.0), and the other apps keep writing to Home
+// Assistant only what it takes.
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -67,14 +68,22 @@ describe("Prazo no ResolvIA: the lists that take no date", () => {
     assert.equal((await byName("Pilhas AAA")).due, "2026-12-05");
   });
 
-  it("a task done loses its deadline (coming back, it has none)", async () => {
+  // 2.176.0: until then the task opened again came back without its deadline: Concluir and Desfazer lost it, and in the
+  // lists with dates of their own Home Assistant keeps it
+  it("2.176.0: a task done shows no deadline; opened again (the Desfazer), it has it back", async () => {
+    const sub = await c.subscribe("todo/item/subscribe", { entity_id: SHOP });
+    const naTela = () => ((sub.events.at(-1) || {}).items || []).find((i) => i.summary === "Pilhas AAA") || {};
     const it = await byName("Pilhas AAA");
     await c.call("call_service", svc("update_item", { item: it.uid, status: "completed" }));
     await waitFor(() => !saved()[SHOP], { what: "the deadline goes" });
     assert.equal((await byName("Pilhas AAA")).due, undefined);
+    await waitFor(() => JSON.stringify(stack.presence().prazos_app) === "{}", { what: "out of the file of the other apps" });
     await c.call("call_service", svc("update_item", { item: it.uid, status: "needs_action" }));
-    assert.equal((await byName("Pilhas AAA")).due, undefined);
-    await waitFor(() => JSON.stringify(stack.presence().prazos_app) === "{}", { what: "out of the file" });
+    await waitFor(() => naTela().status === "needs_action" && naTela().due === "2026-12-05", { what: "the screen has it back" });
+    assert.equal((await byName("Pilhas AAA")).due, "2026-12-05");
+    await savedIs({ "pilhas aaa": "2026-12-05" }, "saved again");
+    await c.call("call_service", svc("remove_item", { item: [it.uid] }));
+    await waitFor(async () => !(await byName("Pilhas AAA")), { what: "deleted" });
   });
 
   // 2.175.0 (RE-F03): a fixa feita antes do prazo voltava com o mesmo prazo: o app apagava o prazo antes da conta
@@ -130,7 +139,7 @@ describe("Prazo no ResolvIA: the lists that take no date", () => {
   it("the deadlines go with Começar do zero and survive a restart", async () => {
     await c.call("call_service", svc("add_item", { item: "Detergente", due_date: "2026-12-10" }));
     await stack.restartApp();
-    c = await stack.client({ "x-remote-user-id": "user-ana" });
+    c = await stack.client({ "x-remote-user-id": "u-ana" }); // administra: apaga tudo
     assert.equal((await waitFor(() => byName("Detergente"), { what: "after the restart" })).due, "2026-12-10");
     const out = await c.call("resolvia/data/erase", { confirm: true });
     assert.equal(out.dues, 2, "Sabão em pó and Detergente");

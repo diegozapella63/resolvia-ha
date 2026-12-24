@@ -7,6 +7,8 @@
 //   pendente) e cada conclusão (feitas: {em, l, u, q? quem, r? a repetição, n? o nome dela, ok? no prazo}); 400 dias.
 // A criada em de cada pendente fica no idades.json (lib/ages.js). Os dois arquivos com permissão 600, gravados de uma vez
 // (tmp e rename), 3 s depois da última mudança; um que não abre vai para o lado (.ilegivel-<data>) e começa outro.
+// 2.176.0: os dias e as conclusões vão no Exportar e no backup (copia), saem no Começar do zero (zerar) e voltam no Importar
+// e no Restaurar (restaurar).
 import fs from "node:fs";
 import path from "node:path";
 
@@ -25,9 +27,43 @@ export const ymd = (ms) => {
 const stamp = (d = new Date()) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
 const corta = (s, n) => String(s || "").trim().slice(0, n);
 const obj = (x) => x && typeof x === "object" && !Array.isArray(x);
+const DIA_RE = /^\d{4}-\d{2}-\d{2}$/;
+const TODO_RE = /^todo\.[a-z0-9_]+$/;
 const num = (x) => (Number.isFinite(x) && x >= 0 ? Math.round(x) : 0);
 /** {id: n} só com os ids que valem (os do InventarIA) e os números maiores que zero, até 300. */
 const ids = (m) => Object.fromEntries(Object.entries(m).filter(([k, n]) => /^[A-Za-z0-9_-]{1,64}$/.test(k) && num(n) > 0).slice(0, 300).map(([k, n]) => [k, num(n)]));
+
+/** O mapa de um dia com as listas trocadas (novo: id → id): duas que viram a mesma se juntam, e a do próprio id manda. */
+function porLista(m, novo, junta) {
+  const out = {};
+  for (const [id, v] of Object.entries(m)) {
+    const k = novo(id);
+    out[k] = !out[k] ? v : k === id ? junta(out[k], v) : junta(v, out[k]);
+  }
+  return out;
+}
+/** Duas listas numa, no mesmo dia: os contadores (c, f) somam, e o retrato é o da segunda. */
+const somaListas = (a, b) => ({ ...a, ...b, ...(a.c || b.c ? { c: (a.c || 0) + (b.c || 0) } : {}), ...(a.f || b.f ? { f: (a.f || 0) + (b.f || 0) } : {}) });
+
+/** Um dia de uma cópia (um arquivo que veio de fora), conferido: só as listas, as pessoas e os números. */
+function diaDaCopia(v, para) {
+  const so = (x, campos) => Object.fromEntries(campos.filter((k) => Number.isFinite(x[k])).map((k) => [k, num(x[k])]));
+  const l = Object.entries(obj(v.l) ? v.l : {})
+    .filter(([id, x]) => TODO_RE.test(id) && obj(x))
+    .map(([id, x]) => [id, { ...so(x, ["p", "a", "h", "c", "f"]), ...(obj(x.rc) ? { rc: ids(x.rc) } : {}), ...(obj(x.ec) ? { ec: ids(x.ec) } : {}) }]);
+  const q = Object.entries(obj(v.q) ? v.q : {}).filter(([nome, x]) => corta(nome, 40) && obj(x)).map(([nome, x]) => [corta(nome, 40), so(x, ["p", "a", "f"])]);
+  return { l: porLista(Object.fromEntries(l), para, somaListas), q: Object.fromEntries(q) };
+}
+/** Uma conclusão de uma cópia, conferida. */
+const feitaDaCopia = (e, para) => ({
+  em: e.em,
+  l: para(e.l),
+  u: corta(e.u, 255),
+  ...(corta(e.q, 40) ? { q: corta(e.q, 40) } : {}),
+  ...(corta(e.r, 64) ? { r: corta(e.r, 64), n: corta(e.n, 80) } : {}),
+  ...(typeof e.ok === "boolean" ? { ok: e.ok } : {}),
+});
+const ehFeita = (e) => obj(e) && Number.isFinite(e.em) && typeof e.l === "string" && typeof e.u === "string";
 
 /** Atrasada ao concluir? Pelo dia: no dia do prazo ou antes, em dia. null sem prazo. */
 export function atrasou(due, emMs) {
@@ -51,13 +87,13 @@ export class Historico {
     this.timer = null;
     const d = this._ler(this.fDias, (raw) => obj(raw) && obj(raw.dias));
     if (d) {
-      for (const [dia, v] of Object.entries(d.dias)) if (/^\d{4}-\d{2}-\d{2}$/.test(dia) && obj(v)) this.dias[dia] = { l: obj(v.l) ? v.l : {}, q: obj(v.q) ? v.q : {} };
-      if (/^\d{4}-\d{2}-\d{2}$/.test(d.inicio || "")) this.inicio = d.inicio;
+      for (const [dia, v] of Object.entries(d.dias)) if (DIA_RE.test(dia) && obj(v)) this.dias[dia] = { l: obj(v.l) ? v.l : {}, q: obj(v.q) ? v.q : {} };
+      if (DIA_RE.test(d.inicio || "")) this.inicio = d.inicio;
     }
     const i = this._ler(this.fItens, (raw) => obj(raw) && obj(raw.vistos) && Array.isArray(raw.feitas));
     if (i) {
-      for (const [id, m] of Object.entries(i.vistos)) if (/^todo\.[a-z0-9_]+$/.test(id) && obj(m)) this.vistos[id] = m;
-      this.feitas = i.feitas.filter((e) => obj(e) && Number.isFinite(e.em) && typeof e.l === "string" && typeof e.u === "string");
+      for (const [id, m] of Object.entries(i.vistos)) if (TODO_RE.test(id) && obj(m)) this.vistos[id] = m;
+      this.feitas = i.feitas.filter(ehFeita);
     }
     if (!this.inicio) {
       this.inicio = ymd(this.now());
@@ -113,9 +149,10 @@ export class Historico {
   /**
    * Os itens de agora de uma lista (o todo/item/subscribe, já com os prazos do app). prazos: as datas dela são prazo;
    * regra(item): a repetição dele ({id, summary}) ou null. A primeira vez que o app vê uma lista, o que está nela já
-   * existia: nada conta. Uma lista que volta vazia é um soluço (como o dropDues): nada muda.
+   * existia: nada conta. Uma lista que volta vazia é um soluço (como o seguirDues): nada muda. voltaram (2.176.0): os uids
+   * dos itens de uma cópia que o Restaurar pôs de volta: não são itens criados agora.
    */
-  observar(lista, items, { prazos = true, regra = () => null } = {}) {
+  observar(lista, items, { prazos = true, regra = () => null, voltaram = null } = {}) {
     const now = this.now();
     const antes = this.vistos[lista];
     const agora = {};
@@ -137,6 +174,7 @@ export class Historico {
         if (era !== undefined) this._feita(lista, i, now, prazos ? i.due || (typeof era === "string" ? era : null) : null, regra(i));
       } else if (era === undefined || era === 1) {
         if (era === 1 && this._desfeita(lista, i.uid, now)) continue;
+        if (voltaram && voltaram.has(i.uid)) continue;
         this._conta(now, lista, "c", 1);
       }
     }
@@ -252,17 +290,9 @@ export class Historico {
    */
   renameLists(troca) {
     const novo = (id) => (Object.hasOwn(troca, id) ? troca[id] : id);
-    const mapa = (m, junta) => {
-      if (!Object.keys(m).some((id) => novo(id) !== id)) return null;
-      const out = {};
-      for (const [id, v] of Object.entries(m)) {
-        const k = novo(id);
-        out[k] = !out[k] ? v : k === id ? junta(out[k], v) : junta(v, out[k]);
-      }
-      return out;
-    };
+    const mapa = (m, junta) => (Object.keys(m).some((id) => novo(id) !== id) ? porLista(m, novo, junta) : null);
     for (const d of Object.values(this.dias)) {
-      const l = mapa(d.l, (a, b) => ({ ...a, ...b, ...(a.c || b.c ? { c: (a.c || 0) + (b.c || 0) } : {}), ...(a.f || b.f ? { f: (a.f || 0) + (b.f || 0) } : {}) }));
+      const l = mapa(d.l, somaListas);
       if (!l) continue;
       d.l = l;
       this.sujo.dias = true;
@@ -281,6 +311,59 @@ export class Historico {
   /** Para os gráficos: {inicio, dias, feitas}. */
   ler() {
     return { inicio: this.inicio, dias: this.dias, feitas: this.feitas };
+  }
+
+  /** 2.176.0: o que uma cópia leva (o Exportar, o backup, a versão de antes), com o momento dela (em). */
+  copia() {
+    return { em: this.now(), ...this.ler() };
+  }
+
+  /** 2.176.0: Começar do zero: os dias e as conclusões saem. O que o app já viu em cada lista fica: o que sobrar nela não é criado agora. */
+  zerar() {
+    this.dias = {};
+    this.feitas = [];
+    this.inicio = ymd(this.now());
+    this.dicas.clear();
+    this.mexeu.clear();
+    this.sujo = { dias: true, itens: true };
+    this.flush();
+  }
+
+  /**
+   * 2.176.0: o histórico de uma cópia volta (Importar, Restaurar): até o momento dela vale o da cópia; dali em diante, o
+   * daqui. Assim o backup da semana passada não tira a semana dos gráficos, e a versão de antes de um arquivo errado desfaz
+   * a troca inteira. para(id): a lista daqui que recebe a de lá. Uma cópia sem histórico (de antes da 2.176.0) não muda nada.
+   */
+  restaurar(copia, para = (id) => id) {
+    if (!obj(copia) || !Number.isFinite(copia.em) || !obj(copia.dias) || !Array.isArray(copia.feitas)) return false;
+    const dia = ymd(copia.em);
+    const dias = {};
+    for (const [k, v] of Object.entries(copia.dias)) if (DIA_RE.test(k) && k <= dia && obj(v)) dias[k] = diaDaCopia(v, para);
+    const era = this.dias;
+    for (const [k, v] of Object.entries(era)) if (k > dia) dias[k] = v;
+    this.feitas = [...copia.feitas.filter((e) => ehFeita(e) && e.em <= copia.em).map((e) => feitaDaCopia(e, para)), ...this.feitas.filter((e) => e.em > copia.em)].sort((a, b) => a.em - b.em);
+    // o dia da cópia tem os dois pedaços: o retrato é o mais novo, as criadas são as do maior, e as concluídas se contam
+    if (dias[dia] || era[dia]) {
+      const a = dias[dia] || { l: {}, q: {} };
+      const b = era[dia] || { l: {}, q: {} };
+      const d = (dias[dia] = { l: { ...a.l }, q: { ...a.q } });
+      for (const [id, v] of Object.entries(b.l)) d.l[id] = { ...a.l[id], ...v, c: Math.max((a.l[id] || {}).c || 0, v.c || 0) };
+      for (const [q, v] of Object.entries(b.q)) d.q[q] = { ...a.q[q], ...v };
+      for (const v of [...Object.values(d.l), ...Object.values(d.q)]) if (v.f) v.f = 0;
+      for (const e of this.feitas) {
+        if (ymd(e.em) !== dia) continue;
+        const l = (d.l[e.l] = d.l[e.l] || {});
+        l.f = (l.f || 0) + 1;
+        if (!e.q) continue;
+        const q = (d.q[e.q] = d.q[e.q] || {});
+        q.f = (q.f || 0) + 1;
+      }
+    }
+    this.dias = dias;
+    this.inicio = DIA_RE.test(copia.inicio || "") && copia.inicio <= dia ? copia.inicio : dia;
+    this.sujo = { dias: true, itens: true };
+    this.flush();
+    return true;
   }
 
   _gravar() {
