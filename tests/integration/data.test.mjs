@@ -2,6 +2,7 @@
 // import, through the real server. The items live in the fake Home Assistant.
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { Stack, waitFor, items, rawPost, APP_VERSION } from "./_harness.mjs";
@@ -261,7 +262,7 @@ describe("import (Importar backup)", () => {
   });
 
   it("a plain .json works too; a list that does not exist here is reported", async () => {
-    const out = await importFile(JSON.stringify({ prefs: { app: { accent: "azul" } }, lists: [{ entity_id: "todo.trabalho", name: "Trabalho", items: [{ summary: "Relatório", status: "needs_action" }] }] }), "resolvia.json");
+    const out = await importFile(JSON.stringify({ app_name: "ResolvIA", prefs: { app: { accent: "azul" } }, lists: [{ entity_id: "todo.trabalho", name: "Trabalho", items: [{ summary: "Relatório", status: "needs_action" }] }] }), "resolvia.json");
     assert.equal(out.status, 200);
     assert.deepEqual(out.body.missing, ["Trabalho"]);
     assert.equal(out.body.added, 0);
@@ -274,6 +275,11 @@ describe("import (Importar backup)", () => {
     assert.deepEqual([r.status, r.body.code], [400, "invalid_format"]);
     r = await importFile(JSON.stringify({ foo: 1 }), "x.json");
     assert.deepEqual([r.status, r.body.code, r.body.error], [400, "invalid_format", "Este arquivo não é um backup do ResolvIA. Escolha o arquivo de um Exportar ou de um backup."]);
+    // 2.175.0 (RE-F10): o arquivo de outro programa com prefs, lists ou rules zerava a casa e respondia que deu certo
+    for (const app_name of [undefined, "CronologIA"]) {
+      r = await importFile(JSON.stringify({ app_name, prefs: { theme: "dark" }, lists: [], rules: [] }), "backup.json");
+      assert.deepEqual([r.status, r.body.code, r.body.error], [400, "invalid_format", "Este arquivo não é um backup do ResolvIA. Escolha o arquivo de um Exportar ou de um backup."]);
+    }
     r = await importFile("PK not really", "backup.zip");
     assert.equal(r.status, 400);
     assert.match(r.body.error, /incompleto ou não é um backup/);
@@ -283,19 +289,62 @@ describe("import (Importar backup)", () => {
   });
 
   it("a file name header that cannot be decoded is ignored (the content decides)", async () => {
-    const r = await importFile(JSON.stringify({ prefs: { app: { accent: "coral" } } }), "%E0%A4%A.json", { raw: true });
+    const r = await importFile(JSON.stringify({ app_name: "ResolvIA", prefs: { app: { accent: "coral" } } }), "%E0%A4%A.json", { raw: true });
     assert.equal(r.status, 200);
     assert.equal((await c.call("resolvia/prefs/get")).app.accent, "coral");
   });
 
-  it(
-    "a file over 30 MB is refused with 413 and the maximum (every time)",
-    async () => {
-      const got = [];
-      for (let i = 0; i < 4; i++) got.push(await rawPost(stack, "/api/import", 31 * 1024 * 1024, { "x-file-name": "grande.zip" }));
-      assert.deepEqual(got, Array(4).fill('HTTP 413 {"error":"O arquivo passa de 30 MB, o máximo para importar."}'));
-    },
-  );
+  // 2.175.0 (RE-F02): três PDFs de 12 MB saíam num .zip de 36 MB, e o Importar parava em 30 MB
+  it("2.175.0: a .zip with more than 30 MB of attachments goes out (with its size) and comes back in", async () => {
+    const pdf = (n) => Buffer.concat([Buffer.from("%PDF-1.4\n"), crypto.randomBytes(12 * 1024 * 1024), Buffer.from([n])]);
+    const files = [];
+    for (const n of [1, 2, 3]) {
+      const body = pdf(n);
+      const { file } = await (await fetch(`${stack.appUrl}/api/photo`, { method: "POST", body, headers: { "x-nome": `manual-${n}.pdf` } })).json();
+      files.push([file, crypto.createHash("sha256").update(body).digest("hex")]);
+      await c.call("resolvia/photos/set", { entity_id: CASA, summary: `Manual ${n}`, photos: [file] });
+    }
+    const res = await get("/api/export/zip");
+    const zip = Buffer.from(await res.arrayBuffer());
+    assert.ok(zip.length > 36 * 1024 * 1024);
+    assert.equal(Number(res.headers.get("content-length")), zip.length);
+    assert.match(res.headers.get("content-disposition"), STAMP);
+    const backup = await c.call("resolvia/backups/create");
+    for (const n of [1, 2, 3]) await c.call("resolvia/photos/set", { entity_id: CASA, summary: `Manual ${n}`, photos: [] });
+    const pasta = path.join(stack.dirs.data, "fotos");
+    const sha = (f) => crypto.createHash("sha256").update(fs.readFileSync(path.join(pasta, f))).digest("hex");
+    assert.ok(files.every(([f]) => !fs.existsSync(path.join(pasta, f))), "gone with their tasks");
+    const out = await importFile(zip, "resolvia.zip");
+    assert.equal(out.status, 200, JSON.stringify(out.body));
+    assert.deepEqual(files.map(([f]) => sha(f)), files.map(([, h]) => h), "the same bytes are back");
+    assert.equal((await c.call("resolvia/photos/get")).info[files[0][0]].nome, "manual-1.pdf");
+    assert.deepEqual([...fs.readdirSync(stack.dirs.data), ...fs.readdirSync(pasta)].filter((f) => f.endsWith(".tmp")), [], "nothing of the way is left on the disk");
+    // the same by the backup of the share folder
+    for (const n of [1, 2, 3]) await c.call("resolvia/photos/set", { entity_id: CASA, summary: `Manual ${n}`, photos: [] });
+    await c.call("resolvia/backups/restore", { name: backup.name });
+    assert.deepEqual(files.map(([f]) => sha(f)), files.map(([, h]) => h));
+    for (const n of [1, 2, 3]) await c.call("resolvia/photos/set", { entity_id: CASA, summary: `Manual ${n}`, photos: [] });
+  });
+});
+
+describe("2.175.0: the limit of Importar, and what an import that stopped leaves", () => {
+  let other;
+  before(async () => {
+    other = new Stack({ appEnv: { RESOLVIA_MAX_IMPORT: String(2 * 1024 * 1024) } });
+    // the power went in the middle of one, the other day
+    fs.mkdirSync(path.join(other.dirs.data, "fotos"), { recursive: true });
+    for (const f of ["importar-0123456789ab.tmp", "importar-meu.tmp", path.join("fotos", "0123456789abcdef.jpg.tmp")]) fs.writeFileSync(path.join(other.dirs.data, f), "x");
+    await other.start();
+  });
+  after(() => other && other.stop());
+
+  it("a bigger one is refused with 413, the maximum and the other way in (every time), and nothing stays on the disk", async () => {
+    assert.deepEqual([fs.readdirSync(other.dirs.data).filter((f) => f.endsWith(".tmp")), fs.readdirSync(path.join(other.dirs.data, "fotos"))], [["importar-meu.tmp"], []], "the leftovers went at the start");
+    const got = [];
+    for (let i = 0; i < 4; i++) got.push(await rawPost(other, "/api/import", 3 * 1024 * 1024, { "x-file-name": "grande.zip" }));
+    assert.deepEqual(got, Array(4).fill('HTTP 413 {"error":"O arquivo passa de 2 MB, o máximo para importar. Copie o .zip para a pasta share/resolvia do Home Assistant e use Ver backups.","code":"too_big"}'));
+    assert.deepEqual(fs.readdirSync(other.dirs.data).filter((f) => f.startsWith("importar-")), ["importar-meu.tmp"]);
+  });
 });
 
 describe("without a usable share folder", () => {

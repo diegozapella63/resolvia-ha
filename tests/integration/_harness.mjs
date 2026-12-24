@@ -248,6 +248,11 @@ export class Stack {
     assert200(await fetch(`${this.haUrl}/dev/list/${entityId}`, { method: "DELETE" }));
   }
 
+  /** 2.175.0: the entity_id of a list changed in Home Assistant (Configurações › Entidades). */
+  async renameList(from, to) {
+    assert200(await fetch(`${this.haUrl}/dev/rename`, { method: "POST", body: JSON.stringify({ from, to }) }));
+  }
+
   /** The events the app fired on Home Assistant's bus. */
   async firedEvents(type) {
     const all = await (await fetch(`${this.haUrl}/dev/events`)).json();

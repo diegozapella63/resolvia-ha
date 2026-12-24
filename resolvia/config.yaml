@@ -13,6 +13,9 @@ startup: application
 boot: auto
 ingress: true
 ingress_port: 8099
+# The .zip of Importar goes to the app as it arrives; without this, Home Assistant keeps the whole file in its
+# memory first and refuses the ones over 16 MB.
+ingress_stream: true
 panel_icon: mdi:clipboard-check-outline
 panel_title: ResolvIA
 panel_admin: false

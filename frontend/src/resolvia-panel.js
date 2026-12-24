@@ -20,7 +20,7 @@ import { ensureFonts } from "./fonts.js";
 import { appIcon } from "./appicon.js";
 import { campoRecusado } from "./teclado.js"; // 2.123.0: o campo obrigatório recusado (o foco só no computador)
 // 2.119.0: a repetição fixa (toda segunda, todo dia 5): as mesmas regras do servidor
-import { proxima, primeira, rotulo, DIAS_SEMANA, voltaDepois, diasEntre } from "../../resolvia/rootfs/app/lib/repete.js";
+import { seguinte, primeira, rotulo, DIAS_SEMANA, voltaDepois, diasEntre } from "../../resolvia/rootfs/app/lib/repete.js";
 import "./teclas.js"; // 2.110.0: o Tab e as setas no computador (o mesmo arquivo em todos os apps)
 import "./abanova.js"; // a tela numa aba nova pelo botão do meio (o mesmo arquivo em todos os apps)
 import "./dobrartudo.js"; // 2.112.0: Abrir tudo e Fechar tudo (o mesmo arquivo em todos os apps)
@@ -2487,14 +2487,14 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
     this._setForm({ rdia, ...this._repDate({ ...this._form, rdia }, feat) });
   }
 
-  /** After done: when it comes back (N days later) or its next day (a fixed one, after the deadline or today). */
+  /** After done: when it comes back (N days later) or its next day (a fixed one: the day the server puts, seguinte). */
   _voltaTexto(rule, item) {
     if (!rule.tipo) {
       const hoje = ymd(new Date());
       return `volta ${this._returnLabel(this._reopenAt(rule.uteis ? diasEntre(hoje, voltaDepois(rule, hoje)) : rule.days))}`;
     }
     const due = parseDue(item && item.due);
-    return `próxima ${this._returnLabel(this._diaMs(proxima(rule, (due && due.date) || ymd(new Date()))))}`;
+    return `próxima ${this._returnLabel(this._diaMs(seguinte(rule, due && due.date, ymd(new Date()))))}`;
   }
 
   /** A completed task that repeats: when it comes back, or its next day (a fixed one). */

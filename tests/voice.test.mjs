@@ -37,6 +37,7 @@ before(async () => {
       return json(res, 200, { languages: l || [] });
     }
     const [status, body] = answer(engine);
+    if (!status) return res.destroy(); // Home Assistant drops the call
     if (typeof body === "string") return res.writeHead(status).end(body);
     json(res, status, body);
   });
@@ -293,18 +294,26 @@ describe("Voice.text: audio to text", () => {
 
   it("explains a refused audio and a failing Home Assistant, and forgets the engine", async () => {
     answer = () => [415, "Unsupported"];
-    await assert.rejects(voice().v.text(pcm(1)), { code: "failed", message: "A fala para texto não aceitou o áudio (Unsupported)." });
+    await assert.rejects(voice().v.text(pcm(1)), { code: "failed", message: "A fala para texto não aceitou o áudio. Tente de novo." });
     answer = () => [400, ""];
-    await assert.rejects(voice().v.text(pcm(1)), { code: "failed", message: "A fala para texto não aceitou o áudio (400)." });
+    await assert.rejects(voice().v.text(pcm(1)), { code: "failed", message: "A fala para texto não aceitou o áudio. Tente de novo." });
     answer = () => [500, "boom"];
     const { v, calls, log } = voice();
-    await assert.rejects(v.text(pcm(1)), { code: "failed", message: "A fala para texto do Home Assistant falhou (500: boom)." });
+    await assert.rejects(v.text(pcm(1)), { code: "failed", message: "A fala para texto do Home Assistant falhou. Tente de novo." });
     assert.match(log.of("warn")[0], /500 boom/);
     assert.equal(v.cache, null);
     const n = calls.length;
     answer = () => [200, { result: "success", text: "ok" }];
     await v.text(pcm(1));
     assert.ok(calls.length > n, "asked Home Assistant again");
+  });
+
+  it("no answer from Home Assistant: what to do on the screen, the technical text only in the log", async () => {
+    answer = () => [0];
+    const { v, log } = voice();
+    await assert.rejects(v.text(pcm(1)), { code: "failed", message: "O Home Assistant não respondeu. Espere um pouco e tente de novo." });
+    assert.match(log.of("warn")[0], /^Fala para texto \(stt\.home_assistant_cloud\): ./);
+    assert.equal(v.cache, null);
   });
 });
 

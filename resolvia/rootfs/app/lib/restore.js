@@ -27,6 +27,29 @@ function dueFields(features, due) {
   return has(features, F.DUE_DATE) ? { due_date: day } : {};
 }
 
+/** A deadline to compare: the day, or the moment when it has a time; "" without one. */
+const prazoDe = (due) => (typeof due !== "string" || !due ? "" : /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : String(Date.parse(due)));
+
+/**
+ * 2.175.0: the pending items of the file that are not here. Each item here answers for one of the file, so two tasks with
+ * the same name («Ligar para a mãe» on the 2nd and on the 9th) are two: the same uid first (also the done ones), then the
+ * same name and deadline, then the same name (its deadline changed since).
+ */
+export function faltando(doArquivo, daqui) {
+  const livres = [...daqui];
+  const tira = (igual) => {
+    const k = livres.findIndex(igual);
+    if (k >= 0) livres.splice(k, 1);
+    return k >= 0;
+  };
+  const itens = doArquivo.filter((i) => isObj(i) && typeof i.summary === "string" && i.summary.trim());
+  return itens
+    .filter((i) => !(i.uid && tira((h) => h.uid === i.uid)))
+    .filter((i) => i.status !== "completed")
+    .filter((i) => !tira((h) => fold(h.summary) === fold(i.summary) && prazoDe(h.due) === prazoDe(i.due)))
+    .filter((i) => !tira((h) => fold(h.summary) === fold(i.summary)));
+}
+
 export class Restore {
   constructor({ ha, store, recurring, states, log }) {
     this.ha = ha;
@@ -101,6 +124,9 @@ export class Restore {
     const fileLists = Array.isArray(raw.lists) ? raw.lists.filter((l) => isObj(l) && typeof l.entity_id === "string") : [];
     const prefs = isObj(raw.prefs) ? raw.prefs : {};
     const { map, missing } = this.mapLists(fileLists, prefs);
+    // 2.175.0: a previous version of this house, from before a list changed its entity_id: the registry says which one it is now
+    const registro = this.store.data.ids || {};
+    for (const [k, id] of Object.entries(isObj(raw.ids) ? raw.ids : {})) if (registro[k] && registro[k] !== id && !map.has(id)) map.set(id, registro[k]);
     const to = (id) => map.get(id) || id;
 
     // The app data, moved to the lists found here.
@@ -171,12 +197,7 @@ export class Restore {
         if (!id) continue;
         const st = this.states.get(id);
         const features = Number((st && st.attributes && st.attributes.supported_features) || 0);
-        const here = await this.itemsOf(id);
-        const known = new Set(here.map((i) => fold(i.summary)));
-        const uids = new Set(here.map((i) => i.uid));
-        const wanted = (Array.isArray(l.items) ? l.items : []).filter((i) => isObj(i) && typeof i.summary === "string" && i.summary.trim() && i.status !== "completed");
-        for (const i of wanted) {
-          if (uids.has(i.uid) || known.has(fold(i.summary))) continue;
+        for (const i of faltando(Array.isArray(l.items) ? l.items : [], await this.itemsOf(id))) {
           if (!has(features, F.CREATE) || (st && st.state === "unavailable")) {
             unsupported++;
             continue;
@@ -185,7 +206,6 @@ export class Restore {
           if (typeof i.description === "string" && i.description.trim() && has(features, F.DESCRIPTION)) data.description = i.description.slice(0, 4000);
           try {
             await this.ha.send({ type: "call_service", domain: "todo", service: "add_item", service_data: data, target: { entity_id: id } });
-            known.add(fold(i.summary));
             added++;
           } catch (err) {
             failed.push(i.summary);

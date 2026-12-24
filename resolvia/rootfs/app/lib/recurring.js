@@ -4,7 +4,8 @@
 // already with that next day as the deadline). If the completed item was deleted meanwhile, it is created again.
 import crypto from "node:crypto";
 import { EventEmitter } from "node:events";
-import { fixa, proxima, diasEntre, voltaDepois } from "./repete.js";
+import { fixa, seguinte, diasEntre, voltaDepois } from "./repete.js";
+import { taskKey } from "./store.js";
 
 const F = { CREATE: 1, DELETE: 2, UPDATE: 4, DUE_DATE: 16, DUE_DATETIME: 32, DESCRIPTION: 64 };
 const has = (features, flag) => ((features || 0) & flag) === flag;
@@ -66,10 +67,10 @@ export class Recurring extends EventEmitter {
 
   /**
    * When a rule done at `at` comes back (reopen_at) and, for a fixed one, its next day (next_due): the first day of the
-   * rule after the deadline of the item (or after the day it was done, without one). With the deadlines on, it comes
-   * back the next day already with that deadline; without, on that day.
+   * rule after `prazo`, the deadline it had (or after the day it was done, without one), that is still to come. With the
+   * deadlines on, it comes back the next day already with that deadline; without, on that day.
    */
-  _agendar(rule, at, item) {
+  _agendar(rule, at, prazo) {
     if (!rule.tipo) {
       // Somente dias úteis (2.158.0): N days later, or the business day after it
       const hoje = ymd(new Date(at));
@@ -78,8 +79,8 @@ export class Recurring extends EventEmitter {
       return;
     }
     const today = ymd(new Date(at));
-    const due = item && typeof item.due === "string" && /^\d{4}-\d{2}-\d{2}/.test(item.due) ? item.due.slice(0, 10) : null;
-    rule.next_due = proxima(rule, due || today);
+    const due = typeof prazo === "string" && /^\d{4}-\d{2}-\d{2}/.test(prazo) ? prazo.slice(0, 10) : null;
+    rule.next_due = seguinte(rule, due, today);
     const days = this.prazos(rule.entity_id) ? 1 : Math.max(1, diasEntre(today, rule.next_due));
     rule.reopen_at = this.reopenTime(at, days);
   }
@@ -94,8 +95,12 @@ export class Recurring extends EventEmitter {
     this.emit("change");
   }
 
-  /** Called with the full item list every time a to-do list changes. */
-  process(entityId, items) {
+  /**
+   * Called with the full item list every time a to-do list changes. prazos: {task key: deadline}, the ones the app kept
+   * until now for a list that takes no date (2.175.0): the item just done comes without it, and the next day of a fixed
+   * rule counts from it.
+   */
+  process(entityId, items, prazos = null) {
     this.items.set(entityId, items);
     let changed = false;
     const rules = this.rulesFor(entityId);
@@ -126,15 +131,19 @@ export class Recurring extends EventEmitter {
       }
       if (item.status === "completed" && !rule.completed_at && this.enabled()) {
         const now = this.now();
+        const due = item.due || (prazos && prazos[taskKey(item.summary)]) || null;
         rule.completed_at = now;
-        this._agendar(rule, now, item);
-        rule.due_time = item.due && item.due.length > 10 ? item.due : rule.due_time || null;
+        if (due) rule.feita_prazo = due; // the deadline it had: changing the repetition of a done one counts from it too
+        else delete rule.feita_prazo;
+        this._agendar(rule, now, due);
+        rule.due_time = due && due.length > 10 ? due : rule.due_time || null;
         this.log.info(`"${rule.summary}" concluído, volta em ${new Date(rule.reopen_at).toLocaleString("pt-BR")}${rule.next_due ? ` (prazo ${rule.next_due})` : ""}`);
         changed = true;
       } else if (item.status === "needs_action" && rule.completed_at) {
         rule.completed_at = null;
         rule.reopen_at = null;
         delete rule.next_due;
+        delete rule.feita_prazo;
         delete rule.retry_at;
         changed = true;
       }
@@ -181,8 +190,8 @@ export class Recurring extends EventEmitter {
       comoRepete(existing, fx, n);
       soUteis(existing);
       if (existing.completed_at) {
-        const items = this.items.get(entity_id) || [];
-        this._agendar(existing, existing.completed_at, existing.uid ? items.find((i) => i.uid === existing.uid) : null);
+        const item = existing.uid ? (this.items.get(entity_id) || []).find((i) => i.uid === existing.uid) : null;
+        this._agendar(existing, existing.completed_at, (item && item.due) || existing.feita_prazo || null);
       }
       this._changed();
       this.tick();
@@ -275,6 +284,7 @@ export class Recurring extends EventEmitter {
       rule.completed_at = null;
       rule.reopen_at = null;
       delete rule.next_due;
+      delete rule.feita_prazo;
       delete rule.retry_at;
       this.log.info(`De volta: "${rule.summary}" (${rule.entity_id})`);
       this._changed();

@@ -1029,3 +1029,58 @@ describe("2.161.0: Anexos", () => {
     assert.deepEqual(normalize({ photos: { "todo.casa": { "pagar a luz": [J] } }, anexos: { [J]: { nome: 5, em: "x" }, [P]: "x" } }).anexos, {}, "nothing good: nothing");
   });
 });
+
+describe("Store: a list with another entity_id in Home Assistant (2.175.0)", () => {
+  const cheia = (s) => {
+    s.setListPrefs("todo.velha", { name: "Compras do mês", color: "verde" });
+    s.setAppPrefs({ list_order: ["todo.velha", "todo.casa"] });
+    s.setPoints("todo.velha", "Pão", 5);
+    s.setNota("todo.velha", "Pão", "Integral");
+    s.data.rules.r1 = { id: "r1", entity_id: "todo.velha", summary: "Pão", days: 7 };
+  };
+  it("everything the app keeps of it goes along: name, order, points, notes, repetition", (t) => {
+    const { store: s } = newStore(t);
+    cheia(s);
+    assert.equal(s.renameLists({ "todo.nada": "todo.x" }), false);
+    assert.equal(s.renameLists({ "todo.velha": "todo.nova" }), true);
+    assert.deepEqual(s.prefs.lists, { "todo.nova": { name: "Compras do mês", color: "verde" } });
+    assert.deepEqual(s.prefs.app.list_order, ["todo.nova", "todo.casa"]);
+    assert.deepEqual([s.points, s.notas], [{ "todo.nova": { pao: 5 } }, { "todo.nova": { pao: "Integral" } }]);
+    assert.deepEqual(Object.values(s.rules).map((r) => r.entity_id), ["todo.nova"]);
+  });
+  it("what was already put under the new id stays, in any order; two that swapped ids are not mixed", (t) => {
+    const { store: s } = newStore(t);
+    s.setPoints("todo.nova", "Pão", 9);
+    s.setPoints("todo.velha", "Pão", 5);
+    s.setPoints("todo.velha", "Leite", 2);
+    s.renameLists({ "todo.velha": "todo.nova" });
+    assert.deepEqual(s.points, { "todo.nova": { pao: 9, leite: 2 } });
+    s.setPoints("todo.a", "Pão", 1);
+    s.renameLists({ "todo.a": "todo.nova", "todo.nova": "todo.a" });
+    assert.deepEqual(s.points, { "todo.a": { pao: 9, leite: 2 }, "todo.nova": { pao: 1 } });
+  });
+  it("setIds: the ids of the registry; one that left stays until another list takes its name; only written when it changes", (t) => {
+    const { store: s } = newStore(t);
+    s.setIds({ r1: "todo.casa", r2: "todo.velha" });
+    s.setIds({ r1: "todo.casa" });
+    assert.deepEqual(s.data.ids, { r1: "todo.casa", r2: "todo.velha" }, "Home Assistant still starting: not forgotten");
+    s.flush();
+    s.setIds({ r1: "todo.casa" });
+    assert.equal(s.timer, null, "the same: nothing to save");
+    s.setIds({ r1: "todo.casa", r3: "todo.velha" });
+    assert.deepEqual(s.data.ids, { r1: "todo.casa", r3: "todo.velha" });
+    assert.deepEqual(normalize({ ids: { r1: "todo.casa", "x y": "todo.casa", r4: "light.sala", r5: 3 } }).ids, { r1: "todo.casa" });
+    assert.equal("ids" in normalize({ ids: { r4: "light.sala" } }), false);
+  });
+  it("forgetTask: only that task, of that list; nothing to take, nothing is written", (t) => {
+    const { store: s } = newStore(t);
+    cheia(s);
+    s.setPoints("todo.velha", "Leite", 2);
+    s.setRoom("todo.velha", "Pão", "cozinha");
+    s.flush();
+    assert.equal(s.forgetTask("todo.velha", "constructor"), 0);
+    assert.equal(s.timer, null);
+    assert.equal(s.forgetTask("todo.velha", "pao"), 2);
+    assert.deepEqual([s.points, s.rooms], [{ "todo.velha": { leite: 2 } }, {}]);
+  });
+});

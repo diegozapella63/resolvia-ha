@@ -126,7 +126,9 @@ function cleanRule(r, id) {
     description: str(r.description, 4000),
     days,
     ...(fx || {}),
+    ...(r.uteis === true ? { uteis: true } : {}), // 2.175.0: Somente dias úteis (o Importar o desligava, sem avisar)
     ...(fx && num(r.completed_at) && /^\d{4}-\d{2}-\d{2}$/.test(String(r.next_due || "")) ? { next_due: r.next_due } : {}),
+    ...(num(r.completed_at) && str(r.feita_prazo, 40) ? { feita_prazo: str(r.feita_prazo, 40) } : {}),
     completed_at: num(r.completed_at),
     reopen_at: num(r.completed_at) ? num(r.reopen_at) : null,
     due_time: str(r.due_time, 40),
@@ -380,6 +382,9 @@ export function normalize(raw, strict = false) {
   if (isObj(raw.alerts) && typeof raw.alerts.prazos === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.alerts.prazos)) data.alerts = { prazos: raw.alerts.prazos };
   // the owners of the lists came from the CronologIA once (2.42.0): never again, so a list made everyone's stays so
   if (raw.owners_adopted === true) data.owners_adopted = true;
+  // 2.175.0: {id of the entity registry of Home Assistant: todo.x}: a list whose entity_id changed is found by it
+  const ids = isObj(raw.ids) ? Object.entries(raw.ids).filter(([k, id]) => /^\w{1,64}$/.test(k) && typeof id === "string" && /^todo\.[a-z0-9_]+$/.test(id)) : [];
+  if (ids.length) data.ids = Object.fromEntries(ids);
   return data;
 }
 
@@ -439,6 +444,8 @@ export class Store {
     if (this.timer) this.flush({ version: false });
     this.version(reason, true);
     this.arquivo.trocados();
+    // the ids of the registry are of this house: a file of Exportar has none; a version has the ones of its day
+    if (!next.ids && this.data.ids) next.ids = this.data.ids;
     this.data = next;
     this.flush({ version: false });
     return this.data;
@@ -591,6 +598,65 @@ export class Store {
     if (left.some((f) => this.anexos[f])) this.data.anexos = Object.fromEntries(Object.entries(this.anexos).filter(([f]) => !left.includes(f)));
     this.save();
     return left;
+  }
+
+  /**
+   * 2.175.0: a task the app deleted, with no other of the same name: its points, rooms, equipment, who does it and photos
+   * go (key: its taskKey). The files and their names stay: the Desfazer gives them back, and what nobody uses leaves later.
+   */
+  forgetTask(entityId, key) {
+    let n = 0;
+    for (const field of ["points", "rooms", "equips", "ext", "photos"]) {
+      const cur = this.data[field] || {};
+      if (!cur[entityId] || !Object.hasOwn(cur[entityId], key)) continue;
+      const { [key]: era, ...map } = cur[entityId];
+      const all = { ...cur, [entityId]: map };
+      if (!Object.keys(map).length) delete all[entityId];
+      this.data[field] = all;
+      n++;
+    }
+    if (n) this.save();
+    return n;
+  }
+
+  /**
+   * 2.175.0: lists whose entity_id changed in Home Assistant ({old: new}, all at once: two may have swapped names). What
+   * the app keeps of each goes to the new one; what is already there for the new one stays. True when something moved.
+   */
+  renameLists(troca) {
+    const novo = (id) => (Object.hasOwn(troca, id) ? troca[id] : id);
+    let mudou = false;
+    const mapa = (m) => {
+      if (!Object.keys(m || {}).some((id) => novo(id) !== id)) return m;
+      mudou = true;
+      const out = {};
+      for (const [id, v] of Object.entries(m)) out[novo(id)] = novo(id) === id ? { ...(out[id] || {}), ...v } : { ...v, ...(out[novo(id)] || {}) };
+      return out;
+    };
+    const d = this.data;
+    d.prefs.lists = mapa(d.prefs.lists);
+    for (const field of ["points", "rooms", "equips", "ext", "photos", "dues", "notas"]) if (d[field]) d[field] = mapa(d[field]);
+    const ordem = d.prefs.app.list_order;
+    if (Array.isArray(ordem) && ordem.some((id) => novo(id) !== id)) {
+      d.prefs.app = { ...d.prefs.app, list_order: [...new Set(ordem.map(novo))] };
+      mudou = true;
+    }
+    for (const r of Object.values(d.rules)) {
+      if (novo(r.entity_id) === r.entity_id) continue;
+      r.entity_id = novo(r.entity_id);
+      mudou = true;
+    }
+    if (mudou) this.save();
+    return mudou;
+  }
+
+  /** 2.175.0: the ids of the registry of Home Assistant ({id: todo.x}); a gone one leaves when another list takes its name. */
+  setIds(ids) {
+    const agora = new Set(Object.values(ids));
+    const next = { ...Object.fromEntries(Object.entries(this.data.ids || {}).filter(([k, id]) => !(k in ids) && !agora.has(id))), ...ids };
+    if (JSON.stringify(next) === JSON.stringify(this.data.ids || {})) return;
+    this.data.ids = next;
+    this.save();
   }
 
   // ---- 2.161.0: Anexos: the name the file had and when it came (the file itself is in /data/fotos)

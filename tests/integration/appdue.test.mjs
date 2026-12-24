@@ -77,6 +77,34 @@ describe("Prazo no ResolvIA: the lists that take no date", () => {
     await waitFor(() => JSON.stringify(stack.presence().prazos_app) === "{}", { what: "out of the file" });
   });
 
+  // 2.175.0 (RE-F03): a fixa feita antes do prazo voltava com o mesmo prazo: o app apagava o prazo antes da conta
+  it("2.175.0: a fixed task done before its deadline comes back with the next one, in the Alexa and in the Shopping list", async () => {
+    const COMPRAS = "todo.compras_da_casa";
+    await stack.addList({ entity_id: COMPRAS, name: "Lista de compras", features: 15 });
+    const dia = (n) => {
+      const d = new Date();
+      const t = new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+      return { ymd: `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`, sem: t.getDay() };
+    };
+    const daqui3 = dia(3);
+    const regras = await c.subscribe("resolvia/recurring/subscribe");
+    const regra = (nome) => (regras.events.at(-1) ? regras.events.at(-1).rules : []).find((r) => r.summary === nome);
+    for (const [id, nome] of [[SHOP, "Levar o reciclável"], [COMPRAS, "Repor o filtro"]]) {
+      const acha = async () => (await items(c, id)).find((i) => i.summary === nome);
+      await waitFor(async () => ((await c.call("resolvia/bootstrap")).states[id] || { attributes: {} }).attributes.resolvia_prazo === true, { what: `${id} com os prazos do app` });
+      await c.call("call_service", svc("add_item", { item: nome, due_datetime: `${daqui3.ymd} 08:00:00` }, id));
+      const it = await waitFor(async () => ((await acha()) || {}).due && acha(), { what: "the item with its deadline" });
+      await c.call("resolvia/recurring/set", { entity_id: id, uid: it.uid, summary: nome, tipo: "semana", dias: [daqui3.sem] });
+      await c.call("call_service", svc("update_item", { item: it.uid, status: "completed" }, id));
+      const r = await waitFor(() => (regra(nome) || {}).completed_at && regra(nome), { what: "the rule knows it was done" });
+      assert.equal(r.next_due, dia(10).ymd, `${id}: a week after its deadline, not the same day again`);
+      assert.equal(r.due_time, `${daqui3.ymd}T08:00:00`, "with its time");
+      await c.call("resolvia/recurring/set", { entity_id: id, uid: it.uid, summary: nome, days: null });
+      await c.call("call_service", svc("remove_item", { item: [it.uid] }, id));
+    }
+    await stack.removeList(COMPRAS);
+  });
+
   it("a list with dates of its own keeps writing them in Home Assistant", async () => {
     await c.call("call_service", svc("add_item", { item: "Trocar a lâmpada", due_date: "2026-12-03" }, CASA));
     assert.equal((await items(c, CASA)).find((i) => i.summary === "Trocar a lâmpada").due, "2026-12-03");

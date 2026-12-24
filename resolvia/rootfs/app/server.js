@@ -29,7 +29,8 @@ import { Restore } from "./lib/restore.js";
 import { Placar, ChavesDadas } from "./lib/placar.js";
 import { Inventario } from "./lib/inventario.js";
 import { Voice, readRaw, MAX_VOICE_BYTES } from "./lib/voice.js";
-import { snapshot, toCSV, backupZip, parseImport, Backups, listVersions, readVersion, fileStamp, tipoDoArquivo } from "./lib/data.js";
+import { snapshot, toCSV, backupFiles, parseImport, receberArquivo, erroDoDisco, Backups, listVersions, readVersion, fileStamp, tipoDoArquivo, MAX_ANEXO } from "./lib/data.js";
+import { zipStream } from "./lib/zip.js";
 import { Notebook } from "./lib/notebook.js";
 import { DueAlert, ingressUrl } from "./lib/duealert.js";
 import { Correria, ROTA as ROTA_CORRERIA, lembrarTela, telaGuardada } from "./lib/correria.js";
@@ -47,7 +48,9 @@ const DAY_MS = DEV ? Number(process.env.RESOLVIA_DAY_MS || 0) : 0;
 const INGRESS_IPS = new Set(["172.30.32.2"]);
 const MEDIA_DIR = process.env.MEDIA_DIR || "/media";
 const SHARE_DIR = process.env.SHARE_DIR || "/share";
-const MAX_UPLOAD = 30 * 1024 * 1024;
+const MAX_UPLOAD = 30 * 1024 * 1024; // what goes to the AI (extract, chat)
+// 2.175.0: Importar: a .zip with the attachments of a house (it was 30 MB: three manuals in PDF went out and did not come in)
+const MAX_IMPORT = (DEV && Number(process.env.RESOLVIA_MAX_IMPORT)) || 500 * 1024 * 1024;
 const SERVICES = new Set(["add_item", "update_item", "remove_item", "remove_completed_items"]);
 
 const stamp = () => new Date().toISOString().replace("T", " ").slice(0, 19);
@@ -66,7 +69,7 @@ const store = new Store(DATA_DIR, log);
 // 2.161.0 (Anexos; o dono: «Pode fazer conforme todas suas sugestões»): also a PNG or a PDF, up to 15 MB each, in the
 // same folder and on the same map (data.photos); the name the file had and when it came, in data.anexos
 const PHOTO_DIR = path.join(DATA_DIR, "fotos");
-const MAX_PHOTO = 15 * 1024 * 1024;
+const MAX_PHOTO = MAX_ANEXO; // 15 MB
 const ANEXO_TIPO = { jpg: "image/jpeg", png: "image/png", pdf: "application/pdf" };
 // 2.161.0: Mandar ao Gemini Notebook (lib/notebook.js): a cópia do anexo na pasta de entrada do share, para o CorrerIA
 const notebook = new Notebook({ shareRoot: SHARE_DIR, appDir: path.join(SHARE_DIR, "resolvia"), dataDir: DATA_DIR, log });
@@ -89,26 +92,47 @@ function sweepPhotos(files = null) {
   }
 }
 sweepPhotos();
-/** 2.82.0: the photos in use, for the .zip: [{name, data}]. */
+/** 2.175.0: what an import cut in the middle (the power went) left on the disk goes, at the start. */
+function limparImportar() {
+  for (const [dir, sobra] of [[DATA_DIR, /^importar-[a-f0-9]{12}\.tmp$/], [PHOTO_DIR, /^[a-f0-9]{16}\.(?:jpg|png|pdf)\.tmp$/]]) {
+    for (const f of fs.existsSync(dir) ? fs.readdirSync(dir) : []) if (sobra.test(f)) fs.rmSync(path.join(dir, f), { force: true });
+  }
+}
+limparImportar();
+/** 2.82.0: the photos in use, for the .zip: [{name, path, size}], read one at a time when their turn comes (2.175.0). */
 function photoFiles() {
   const out = [];
-  for (const f of store.photosInUse()) {
+  for (const name of store.photosInUse()) {
     try {
-      out.push({ name: f, data: fs.readFileSync(path.join(PHOTO_DIR, f)) });
+      const full = path.join(PHOTO_DIR, name);
+      out.push({ name, path: full, size: fs.statSync(full).size });
     } catch (err) {
       /* a file that is gone: the task shows no photo */
     }
   }
   return out;
 }
-/** The photos that came in a .zip (Importar, Restaurar): back to /data/fotos, without touching the ones there. */
-function putPhotos(raw) {
-  const list = (raw && raw.fotos_do_zip) || [];
-  if (!list.length) return;
-  fs.mkdirSync(PHOTO_DIR, { recursive: true });
-  for (const p of list.slice(0, 2000)) {
-    const full = path.join(PHOTO_DIR, p.name);
-    if (PHOTO_RE.test(p.name) && p.data.length <= MAX_PHOTO && !fs.existsSync(full)) fs.writeFileSync(full, p.data, { mode: 0o600 });
+/** The .zip of Exportar and of the backups (lib/zip.js): {size, write}. */
+const zipDoBackup = (snap) => zipStream(backupFiles(snap, VERSION, photoFiles()));
+/**
+ * The photos that came in a .zip (Importar, Restaurar): back to /data/fotos, without touching the ones there, one at a time.
+ * With the disk full (or a broken one), the ones put now go, and nothing else changes in the house.
+ */
+async function putPhotos(raw) {
+  const postas = [];
+  try {
+    for (const p of (raw && raw.fotos_do_zip) || []) {
+      const full = path.join(PHOTO_DIR, p.name);
+      if (fs.existsSync(full)) continue;
+      fs.mkdirSync(PHOTO_DIR, { recursive: true });
+      postas.push(`${full}.tmp`);
+      await fs.promises.writeFile(`${full}.tmp`, p.data, { mode: 0o600 });
+      fs.renameSync(`${full}.tmp`, full);
+      postas.push(full);
+    }
+  } catch (err) {
+    for (const f of postas) fs.rmSync(f, { force: true });
+    throw erroDoDisco(err);
   }
 }
 store.trimVersions(); // Versões anteriores: the 3 newest of each kind (older installs kept up to 60)
@@ -128,6 +152,7 @@ const F_DESC = 64; // SET_DESCRIPTION_ON_ITEM
 const appDueIds = new Set();
 const appDescIds = new Set();
 const notasSaem = new Map(); // entity_id -> the task keys the app deleted: their notes go when the list shows them gone
+const apagadas = new Map(); // entity_id -> Map(uid -> task key): the tasks the app deleted, until limparApagadas sees them gone
 const rawStates = new Map(); // entity_id -> the state of Home Assistant
 const rawItems = new Map(); // entity_id -> the items of Home Assistant (without the deadlines of the app)
 const itemWatchers = new Set(); // {session, id, entity}: the screens following the items of a list
@@ -172,6 +197,69 @@ function pushDues(id) {
   publishPresence();
   taskSensors.schedule();
 }
+/** 2.175.0: the open screens read again what the app keeps (the settings, points, rooms, who does it, photos). */
+function avisarDados(ev) {
+  for (const w of dataWatchers) w.session.event(w.id, ev);
+}
+/**
+ * 2.175.0: what the app keeps by the name of a task (points, room, equipment, who does it, photos) goes with the task the
+ * app deletes: a new one with the same name was born with them. Marked before Home Assistant is asked (it sends the list
+ * before it answers); the function returned takes the marks back when it refuses. Clearing the done ones marks nothing: a
+ * task written again every week keeps what it is worth.
+ */
+function marcarApagadas(id, itens) {
+  const raw = rawItems.get(id) || [];
+  const m = apagadas.get(id) || new Map();
+  const novas = [];
+  for (const x of itens) {
+    const it = raw.find((i) => i.uid === x) || raw.find((i) => i.summary === x);
+    if (!it || !it.uid || m.has(it.uid)) continue;
+    m.set(it.uid, taskKey(it.summary));
+    novas.push(it.uid);
+  }
+  if (m.size) apagadas.set(id, m);
+  return () => {
+    for (const uid of novas) m.delete(uid);
+    if (!m.size) apagadas.delete(id);
+  };
+}
+/** What the app keeps of a task goes. Its files stay 30 days more (the Desfazer, a previous version), counted from now: see sweepPhotos. */
+function esquecerTarefa(id, key) {
+  const fotos = store.photosFor(id, key);
+  const n = store.forgetTask(id, key);
+  const usadas = store.photosInUse();
+  for (const f of fotos) {
+    if (usadas.has(f)) continue;
+    try {
+      const full = path.join(PHOTO_DIR, f);
+      const meta = store.anexoMeta(f);
+      if (!meta.em) store.setAnexoMeta(f, { nome: meta.nome, em: Math.round(fs.statSync(full).mtimeMs) }); // the day the screen shows
+      fs.utimesSync(full, new Date(), new Date());
+    } catch (e) {
+      /* the file is gone */
+    }
+  }
+  return n;
+}
+/** The marked ones that are out of the list: what was theirs goes, unless another with the name is there or a repetition brings it back. */
+function limparApagadas(id) {
+  const m = apagadas.get(id);
+  if (!m) return;
+  const raw = rawItems.get(id) || [];
+  const uids = new Set(raw.map((i) => i.uid));
+  const nomes = new Set(raw.map((i) => taskKey(i.summary)));
+  const voltam = new Set(recurring.rulesFor(id).map((r) => taskKey(r.match || r.summary)));
+  let n = 0;
+  for (const [uid, key] of [...m]) {
+    if (uids.has(uid) || (voltam.has(key) && !nomes.has(key))) continue;
+    m.delete(uid);
+    if (!nomes.has(key)) n += esquecerTarefa(id, key);
+  }
+  if (!m.size) apagadas.delete(id);
+  if (!n) return;
+  avisarDados({ apagadas: true });
+  publishPresence();
+}
 /** ha.send for the parts that change tasks: the date of a list without dates and the notes of a list without notes stay in the app. */
 async function appSend(msg, timeout) {
   if (msg && msg.type === "todo/item/list") {
@@ -188,6 +276,15 @@ async function appSend(msg, timeout) {
     const keys = raw.filter((i) => (sai ? sai.includes(i.uid) || sai.includes(i.summary) : i.status === "completed")).map((i) => taskKey(i.summary));
     if (sai) for (const k of sai) if (!raw.some((i) => i.uid === k)) keys.push(taskKey(k));
     if (keys.length) notasSaem.set(ids[0], new Set([...(notasSaem.get(ids[0]) || []), ...keys]));
+  }
+  if (todo && msg.service === "remove_item" && ids.length === 1) {
+    const desmarcar = marcarApagadas(ids[0], [].concat((msg.service_data && msg.service_data.item) || []).map(String));
+    try {
+      return await ha.send(msg, timeout);
+    } catch (err) {
+      desmarcar();
+      throw err;
+    }
   }
   const muda = todo && (msg.service === "add_item" || msg.service === "update_item");
   const id = muda && ids.length === 1 && (appDueIds.has(ids[0]) || appDescIds.has(ids[0])) ? ids[0] : null;
@@ -255,6 +352,7 @@ const buscarFeriados = () => (precisaFeriados() ? feriadosApi.atualizar().catch(
 const recurring = new Recurring({ ha: haApp, store, log, states: todoStates, dayMs: DAY_MS, enabled: repeatOn, prazos: prazosDe });
 const restore = new Restore({ ha: haApp, store, recurring, states: todoStates, log });
 const backups = new Backups({ dir: path.join(SHARE_DIR, "resolvia") });
+backups.limpar();
 const placar = new Placar({ shareDir: SHARE_DIR });
 // Cômodos do InventarIA (Mais › Configurações › Integrações; off by default): a room for each task
 const roomsOn = () => store.prefs.app.rooms_on === true;
@@ -269,7 +367,7 @@ const itemsOn = () => equipsOn() || bensOn();
 const inventario = new Inventario({ shareDir: SHARE_DIR, log, enabled: roomsOn, items: itemsOn, bens: bensOn, soBens: () => bensOn() && !equipsOn(), onChange: () => {
     publishPresence();
     // 2.172.1: the open screens read the rooms again (the InventarIA answered after them)
-    for (const w of dataWatchers) w.session.event(w.id, { comodos: true });
+    avisarDados({ comodos: true });
   } });
 // 2.79.0, Opções › Exibição › De quem é (off unless turned on): off, every list is everyone's (what was chosen is kept)
 const ownersOn = () => store.prefs.app.owners_on === true;
@@ -366,7 +464,7 @@ function pointsState(userId) {
 }
 /** Import or restore, then tell the other apps about the lists again. */
 async function restoreAll(raw, reason, opts) {
-  putPhotos(raw); // 2.82.0: the photos of the .zip, before the tasks that have them
+  await putPhotos(raw); // 2.82.0: the photos of the .zip, before the tasks that have them
   const out = await restore.run(raw, reason, opts);
   publishPresence();
   correria.publish(); // the switch of the CorrerIA may have come with the backup
@@ -540,7 +638,7 @@ async function makeBackup() {
   store.arquivo.conferir(); // never an empty house in the place of the one that did not open
   await ha.whenReady();
   const snap = snapshot(store, await restore.lists(), VERSION);
-  const out = backups.save(backupZip(snap, VERSION, photoFiles()));
+  const out = await backups.save(zipDoBackup(snap));
   log.info(`Backup criado em ${out.folder}/${out.name} (${snap.lists.length} listas)`);
   return out;
 }
@@ -805,6 +903,8 @@ function syncItemSubs() {
         }
         const st = todoStates.get(id);
         const up = st && st.state !== "unavailable" && st.state !== "unknown";
+        // 2.175.0: the deadlines until now: the task just done loses its own here, and its fixed repetition counts from it
+        const prazos = (appDueIds.has(id) && store.dues[id]) || null;
         // the deadlines of the app whose task is done or deleted go (not when the list comes back empty: a glitch)
         if (up && appDueIds.has(id) && raw.length && store.dropDues(id, new Set(raw.filter((i) => i.status === "needs_action").map((i) => taskKey(i.summary))))) publishPresence();
         // 2.166.0: the notes of the app whose task is gone (the done ones keep theirs); the empty list only drops the ones
@@ -823,7 +923,8 @@ function syncItemSubs() {
         if (up) ages.track(id, items);
         if (up) historico.observar(id, items, { prazos: prazoNa(id), regra: (i) => regraDe(id, i) });
         retratoDepois();
-        recurring.process(id, items);
+        recurring.process(id, items, prazos);
+        if (up) limparApagadas(id);
         taskSensors.schedule();
       },
       (err) => {
@@ -852,8 +953,53 @@ async function loadStates() {
     if (rawStates.get(st.entity_id) !== st) setTodoState(st.entity_id, st);
   }
   for (const id of [...todoStates.keys()]) if (!seen.has(id)) setTodoState(id, null);
+  await conferirIds();
   syncItemSubs();
 }
+
+/**
+ * 2.175.0: the entity_id of a list may change in Home Assistant (Configurações › Entidades): the name, the color, whose it
+ * is, the points, the repetitions and the rest go to the new one. Before, the list opened with nothing of it and its
+ * repetitions never came back.
+ */
+function trocarIds(troca) {
+  const ids = Object.keys(troca);
+  if (!ids.length) return;
+  const mudou = store.renameLists(troca);
+  ages.renameLists(troca);
+  historico.renameLists(troca);
+  if (lastSuggest && lastSuggest.picks.some((p) => troca[p.key.split("|")[0]])) {
+    lastSuggest = { ...lastSuggest, picks: lastSuggest.picks.map((p) => ({ ...p, key: p.key.replace(/^[^|]+/, (id) => troca[id] || id) })) };
+    saveSuggest();
+  }
+  registryCache = null;
+  for (const id of ids) log.info(`A lista ${id} agora é ${troca[id]} no Home Assistant: o que o app guarda dela foi junto`);
+  if (!mudou) return;
+  recurring.emit("change");
+  avisarDados({ listas: true });
+  publishPresence();
+}
+/** Which entity_id each list of Home Assistant has now, by its id in the registry: the ones that changed while the app was closed. */
+async function conferirIds() {
+  try {
+    const regs = (await ha.send({ type: "config/entity_registry/get_entries", entity_ids: [...todoStates.keys()] }, 10000)) || {};
+    const agora = Object.fromEntries(Object.entries(regs).filter(([id, e]) => isTodo(id) && e && e.id).map(([id, e]) => [e.id, id]));
+    trocarIds(Object.fromEntries(Object.entries(store.data.ids || {}).filter(([k, id]) => agora[k] && agora[k] !== id).map(([k, id]) => [id, agora[k]])));
+    store.setIds(agora);
+  } catch (err) {
+    log.warn(`Registro das listas indisponível: ${err.message}`);
+  }
+}
+let idsTimer = null;
+ha.subscribe({ type: "subscribe_events", event_type: "entity_registry_updated" }, (ev) => {
+  const d = (ev && ev.data) || {};
+  if (!isTodo(d.entity_id)) return;
+  // Home Assistant says it before the state of the new one comes
+  if (d.action === "update" && isTodo(d.old_entity_id) && d.old_entity_id !== d.entity_id) trocarIds({ [d.old_entity_id]: d.entity_id });
+  clearTimeout(idsTimer);
+  idsTimer = setTimeout(conferirIds, 1000);
+  if (idsTimer.unref) idsTimer.unref();
+});
 
 ha.subscribe({ type: "subscribe_events", event_type: "state_changed" }, (ev) => {
   const id = ev && ev.data && ev.data.entity_id;
@@ -908,21 +1054,10 @@ ha.subscribe({ type: "subscribe_events", event_type: "resolvia_esquecer" }, (ev)
       log.warn(`Não consegui tirar a repetição de "${r.summary}": ${err.message}`);
     }
   }
-  // what this app kept about them goes too: points, room and equipment
-  for (const name of names) {
-    try {
-      store.setPoints(d.entity_id, name, 0);
-    } catch (e) {
-      /* no points for it */
-    }
-    try {
-      store.setRoom(d.entity_id, name, null);
-      store.setEquip(d.entity_id, name, null);
-      store.setExternal(d.entity_id, name, null);
-    } catch (e) {
-      /* no room or equipment for it */
-    }
-  }
+  // what this app kept about them goes too: points, room, equipment, who does it and (2.175.0) photos
+  let n = 0;
+  for (const name of names) n += esquecerTarefa(d.entity_id, taskKey(name));
+  if (n) avisarDados({ apagadas: true });
   publishPresence();
   log.info(`Levadas para o ${d.origem || "CronologIA"}: ${names.length} tarefas de ${d.entity_id}${rules ? ` (${rules} repetições tiradas)` : ""}`);
 });
@@ -982,6 +1117,7 @@ async function registry() {
 recurring.on("change", () => {
   const rules = recurring.publicRules();
   for (const w of ruleWatchers) w.session.event(w.id, { rules });
+  for (const id of [...apagadas.keys()]) limparApagadas(id); // the repetition of a deleted one went: nothing brings it back
   if (JSON.stringify(repeatMap()) !== lastRepeat) publishPresence();
 });
 
@@ -1496,49 +1632,61 @@ async function handleData(fmt, res) {
     const snap = snapshot(store, await restore.lists(), VERSION);
     if (fmt === "json") return download(res, Buffer.from(JSON.stringify(snap, null, 1)), "application/json; charset=utf-8", `${name}.json`);
     if (fmt === "csv") return download(res, toCSV(snap), "text/csv; charset=utf-8", `${name}.csv`);
-    return download(res, backupZip(snap, VERSION, photoFiles()), "application/zip", `${name}.zip`);
+    // 2.175.0: the .zip goes out as it is made, one attachment at a time (the memory of a Raspberry Pi)
+    const zip = zipDoBackup(snap);
+    res.writeHead(200, { "Content-Type": "application/zip", "Content-Length": zip.size, "Content-Disposition": `attachment; filename="${name}.zip"`, "Cache-Control": "no-store", ...SEC_HEADERS });
+    await zip.write((b) => mandar(res, b));
+    res.end();
   } catch (err) {
-    sendJson(res, 502, { error: err.message });
+    if (!res.headersSent) return sendJson(res, 502, { error: err.message });
+    log.warn(`Exportar: ${err.message}`);
+    res.destroy(); // half a file: the browser says the download failed
   }
 }
 
-/** POST /api/import (body = the .zip or .json file, header x-file-name). */
-function handleImport(req, res) {
-  const chunks = [];
-  let size = 0;
-  let aborted = false;
-  req.on("data", (c) => {
-    size += c.length;
-    // too big: stop keeping it, but read to the end so the answer (413) reaches the browser
-    // (closing mid-upload made it see a broken connection); far too big: close
-    if (aborted) {
-      if (size > MAX_UPLOAD * 4) req.destroy();
-      return;
-    }
-    if (size > MAX_UPLOAD) {
-      aborted = true;
-      chunks.length = 0;
-      return;
-    }
-    chunks.push(c);
+/** Writes to an answer and waits for who is reading it (a slow phone): nothing piles up in the memory. Fails when they left. */
+function mandar(res, b) {
+  return new Promise((ok, nao) => {
+    const saiu = () => nao(new Error("a tela fechou no meio do arquivo"));
+    if (res.destroyed) return saiu();
+    res.once("close", saiu);
+    res.write(b, () => {
+      res.off("close", saiu);
+      ok();
+    });
   });
-  req.on("end", async () => {
-    if (aborted) return sendJson(res, 413, { error: "O arquivo passa de 30 MB, o máximo para importar." });
-    let name = "";
-    try {
-      name = decodeURIComponent(req.headers["x-file-name"] || "");
-    } catch (e) {
-      /* keep empty */
-    }
-    try {
-      const raw = parseImport(Buffer.concat(chunks), name);
+}
+
+/**
+ * POST /api/import (body = the .zip or .json file, header x-file-name). 2.175.0: it goes straight to a file in /data and is
+ * read from there, one attachment at a time; a bigger one still comes in by the share folder (Ver backups › Restaurar).
+ */
+async function handleImport(req, res) {
+  const tmp = path.join(DATA_DIR, `importar-${crypto.randomBytes(6).toString("hex")}.tmp`);
+  let name = "";
+  try {
+    name = decodeURIComponent(req.headers["x-file-name"] || "");
+  } catch (e) {
+    /* keep empty */
+  }
+  let status = 200;
+  let out;
+  try {
+    if ((await receberArquivo(req, tmp, MAX_IMPORT)) > MAX_IMPORT) {
+      status = 413;
+      out = { error: `O arquivo passa de ${Math.round(MAX_IMPORT / (1024 * 1024))} MB, o máximo para importar. Copie o .zip para a pasta share/resolvia do Home Assistant e use Ver backups.`, code: "too_big" };
+    } else {
+      const raw = parseImport(tmp, name);
       await ha.whenReady(ESPERA_DA_TELA);
-      sendJson(res, 200, await restoreAll(raw, "antes-de-importar"));
-    } catch (err) {
-      log.warn(`Importação falhou: ${err.message}`);
-      sendJson(res, 400, { error: err.message, code: err.code || "failed" });
+      out = await restoreAll(raw, "antes-de-importar");
     }
-  });
+  } catch (err) {
+    log.warn(`Importação falhou: ${err.message}`);
+    status = 400;
+    out = { error: err.message, code: err.code || "failed" };
+  }
+  await fs.promises.rm(tmp, { force: true }).catch(() => {}); // before the answer: "done" means nothing of it is left
+  sendJson(res, status, out);
 }
 
 /** POST /api/extract {text?, images?: [{data(base64), mime}], list_name?} -> {items, provider} */
@@ -1813,7 +1961,7 @@ async function handleTools(req, res) {
     if (nome !== "agora" && nome !== "indicadores") correria.used(cliente, nome);
     if (ferramentas.lista().some((t) => t.nome === nome && t.grava)) {
       log.info(`CorrerIA: ${cliente}${pessoa && pessoa.nome ? ` (${String(pessoa.nome).slice(0, 40)})` : ""} ${nome} → ${texto.split("\n")[0].slice(0, 160)}`);
-      for (const w of dataWatchers) w.session.event(w.id, { ferramenta: nome }); // 2.148.14: the open screens read again
+      avisarDados({ ferramenta: nome }); // 2.148.14: the open screens read again
     }
     return sendJson(res, 200, { texto });
   } catch (err) {
@@ -2016,6 +2164,8 @@ setInterval(() => {
   }
 }, 15 * 60 * 1000).unref();
 
+// 2.175.0: a .zip of hundreds of MB over a slow connection takes more than the 5 minutes of Node
+server.requestTimeout = 60 * 60 * 1000;
 server.listen(PORT, () => log.info(`ResolvIA ${VERSION} ouvindo na porta ${PORT}${DEV ? " (modo dev)" : ""}`));
 ha.start();
 recurring.start();

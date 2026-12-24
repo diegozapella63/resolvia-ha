@@ -9,6 +9,8 @@ const icon = (name, cls = "") =>
   html`<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${unsafeSVG(ICONS[name] || ICONS["list-checks"])}</svg>`;
 
 const size = (n) => (n > 1048576 ? `${(n / 1048576).toFixed(1).replace(".", ",")} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+/** 2.175.0: the biggest file Importar takes (the server has the same one, and says the same). */
+export const MAX_IMPORT = 500 * 1024 * 1024;
 const WHY = { "antes-de-importar": "antes de importar", "antes-de-restaurar": "antes de restaurar", "antes-de-apagar": "antes de começar do zero" };
 
 export const DataMixin = (Base) =>
@@ -80,6 +82,7 @@ export const DataMixin = (Base) =>
       const file = ev.target.files && ev.target.files[0];
       ev.target.value = "";
       if (!file) return;
+      if (file.size > MAX_IMPORT) return this._showToast("O arquivo passa de 500 MB, o máximo para importar. Copie o .zip para a pasta share/resolvia do Home Assistant e use Ver backups.");
       this._openSheet("confirm", {
         title: "Importar arquivo?",
         text: `Os nomes, as cores e os ícones das listas e as repetições passam a ser os de “${clip(file.name, 40)}”. Os itens pendentes que faltarem voltam, sem duplicar. Antes, o app guarda uma cópia de hoje em Versões anteriores.`,

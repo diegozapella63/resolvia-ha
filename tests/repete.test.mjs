@@ -2,7 +2,7 @@
 // como o Recurring a usa e como o arquivo a guarda.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { fixa, proxima, primeira, rotulo, intervalo, diaDaSemana, diasEntre, diaUtilDesde, voltaDepois } from "../resolvia/rootfs/app/lib/repete.js";
+import { fixa, proxima, primeira, seguinte, rotulo, intervalo, diaDaSemana, diasEntre, diaUtilDesde, voltaDepois } from "../resolvia/rootfs/app/lib/repete.js";
 import { Recurring } from "../resolvia/rootfs/app/lib/recurring.js";
 import { normalize } from "../resolvia/rootfs/app/lib/store.js";
 import { fakeLog, local, flushPromises } from "./_helpers.mjs";
@@ -60,6 +60,18 @@ describe("repete: os dias de uma regra fixa", () => {
     assert.equal(primeira(SEG, "2026-11-03"), "2026-11-09");
     assert.equal(primeira({ tipo: "mes", dia: 5 }, "2026-11-06"), "2026-12-05");
     assert.equal(primeira({ tipo: "mes", dia: 1 }, "2027-01-01"), "2027-01-01");
+  });
+
+  // 2.175.0 (RE-F13): feita com muito atraso, ela voltava já atrasada, uma vez para cada dia da regra que passou
+  it("2.175.0: seguinte: depois do prazo e depois de hoje; quem faz antes continua contando do prazo", () => {
+    const quinta = { tipo: "semana", dias: [4] };
+    assert.equal(seguinte(quinta, "2027-02-18", "2027-03-10"), "2027-03-11", "20 dias de atraso: a próxima quinta");
+    assert.equal(seguinte(quinta, "2027-02-18", "2027-03-11"), "2027-03-18", "feita numa quinta: a outra");
+    assert.equal(seguinte({ tipo: "mes", dia: 31 }, "2027-01-31", "2027-03-12"), "2027-03-31", "40 dias de atraso, no mês");
+    assert.equal(seguinte({ tipo: "mes", dia: 10 }, "2026-11-10", "2026-11-02"), "2026-12-10", "feita antes: conta do prazo");
+    assert.equal(seguinte(quinta, "2027-02-18", "2027-02-18"), "2027-02-25", "feita no dia");
+    assert.equal(seguinte(quinta, null, "2027-02-17"), "2027-02-18", "sem prazo: conta de hoje");
+    assert.equal(seguinte({ days: 3 }, "2027-02-18", "2027-02-18"), null, "a de N dias não é fixa");
   });
 
   it("diasEntre, rotulo e intervalo", () => {
@@ -144,9 +156,30 @@ describe("Recurring com a repetição fixa", () => {
   it("desmarcada antes de voltar: a regra fica pendente de novo", () => {
     const r = fixaRegra();
     const { rec } = setup({ rules: { r1: r } });
-    rec.process("todo.casa", [item({ status: "completed" })]);
+    rec.process("todo.casa", [item({ status: "completed", due: "2026-11-02" })]);
+    assert.equal(r.feita_prazo, "2026-11-02");
     rec.process("todo.casa", [item()]);
-    assert.deepEqual([r.completed_at, r.reopen_at, r.next_due], [null, null, undefined]);
+    assert.deepEqual([r.completed_at, r.reopen_at, r.next_due, r.feita_prazo], [null, null, undefined, undefined]);
+  });
+
+  it("2.175.0: feita com 3 semanas de atraso, volta com a próxima segunda, não com uma que já passou", () => {
+    const r = fixaRegra();
+    const { rec } = setup({ rules: { r1: r }, now: local(2026, 11, 24, 10, 0) });
+    rec.process("todo.casa", [item({ status: "completed", due: "2026-11-02" })]);
+    assert.equal(r.next_due, "2026-11-30");
+    assert.equal(r.reopen_at, local(2026, 11, 25).getTime());
+  });
+
+  // 2.175.0 (RE-F03): a lista que não aceita data (a Alexa, a Lista de compras): o prazo é do app, e o item concluído
+  // chega sem ele; quem chama diz o que ela tinha
+  it("2.175.0: o prazo guardado no app conta como o do item, também ao trocar a repetição de uma já feita", () => {
+    const r = fixaRegra();
+    const { rec } = setup({ rules: { r1: r }, now: local(2026, 11, 4, 10, 0) });
+    rec.process("todo.casa", [item({ status: "completed" })], { "lixo reciclavel": "2026-11-09T08:00:00" });
+    assert.equal(r.next_due, "2026-11-16", "feita na quarta, o prazo era a segunda: a outra segunda");
+    assert.equal(r.due_time, "2026-11-09T08:00:00", "o horário também fica");
+    rec.setRule({ entity_id: "todo.casa", uid: "u1", summary: "Lixo reciclável", tipo: "semana", dias: ["sexta"] });
+    assert.equal(r.next_due, "2026-11-13", "a primeira sexta depois do prazo que ela tinha");
   });
 
   it("setRule: cria a fixa, troca de tipo e tira", () => {

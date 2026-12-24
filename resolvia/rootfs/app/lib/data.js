@@ -3,8 +3,9 @@
 // The items live in the Home Assistant to-do lists; the files carry a copy of
 // them next to the app's own data (list names, colors, repeating tasks).
 import fs from "node:fs";
+import crypto from "node:crypto";
 import path from "node:path";
-import { makeZip, readZip } from "./zip.js";
+import { fonte, openZip } from "./zip.js";
 import { taskKey as taskKeyOf, versionKey } from "./store.js";
 import { rotulo } from "./repete.js";
 
@@ -102,7 +103,8 @@ export function tipoDoArquivo(d) {
   return null;
 }
 
-export function backupZip(snap, version, photos = []) {
+/** The files of the .zip, for zipStream (lib/zip.js). photos: [{name, path, size}], each one read only when its turn comes. */
+export function backupFiles(snap, version, photos = []) {
   const files = [
     { name: "resolvia.json", data: JSON.stringify(snap, null, 1) },
     { name: "resolvia.csv", data: toCSV(snap) },
@@ -114,7 +116,7 @@ export function backupZip(snap, version, photos = []) {
     used.add(base.toLowerCase());
     files.push({ name: `listas/${base}.md`, data: listText(l) });
   }
-  for (const p of photos) if (p && PHOTO_FILE.test(`fotos/${p.name}`) && Buffer.isBuffer(p.data)) files.push({ name: `fotos/${p.name}`, data: p.data });
+  for (const p of photos) if (p && PHOTO_FILE.test(`fotos/${p.name}`) && (p.path || Buffer.isBuffer(p.data))) files.push({ ...p, name: `fotos/${p.name}` });
   files.push({
     name: "LEIA-ME.txt",
     data:
@@ -124,32 +126,70 @@ export function backupZip(snap, version, photos = []) {
       "a pasta fotos tem os anexos das tarefas (as fotos e os PDFs).\n" +
       "Para restaurar: Mais › Configurações › Dados › Importar, e escolha este .zip. Os itens que faltarem voltam para as listas.\n",
   });
-  return makeZip(files);
+  return files;
 }
 
-/** A .zip backup or a .json file -> the raw snapshot. */
-export function parseImport(buf, fileName = "") {
+export const MAX_ANEXO = 15 * 1024 * 1024; // each attachment (the server and the screen say the same)
+const MAX_DADOS = 100 * 1024 * 1024; // the .json, read whole (a house has a few MB)
+const MAX_ABERTO = 4 * 1024 ** 3; // the .zip open: what a .zip holds
+const naoEBackup = () => Object.assign(new Error("Este arquivo não é um backup do ResolvIA. Escolha o arquivo de um Exportar ou de um backup."), { code: "invalid_format" });
+
+/**
+ * 2.175.0: a file that comes in a request, to the disk piece by piece (never whole in the memory). Past max, or with the
+ * disk full, nothing else is kept, but it is read to the end, so the answer reaches the browser (closing mid-upload made it
+ * see a broken connection); far too big: close. -> its size. Throws what went wrong on the disk.
+ */
+export async function receberArquivo(req, file, max) {
+  let size = 0;
+  let falha = null;
+  const fh = await fs.promises.open(file, "w", 0o600).catch((err) => void (falha = err));
+  try {
+    for await (const c of req) {
+      size += c.length;
+      if (size > max * 4) req.destroy();
+      if (size <= max && !falha) await fh.appendFile(c).catch((err) => void (falha = err));
+    }
+  } finally {
+    if (fh) await fh.close();
+  }
+  if (falha) throw erroDoDisco(falha);
+  return size;
+}
+
+/** What to say when the disk is full; the others, as they came. */
+export const erroDoDisco = (err) => (["ENOSPC", "EDQUOT"].includes(err.code) ? Object.assign(new Error("O disco do Home Assistant está cheio. Apague backups antigos em Configurações › Sistema › Backups e tente de novo."), { code: "no_space" }) : err);
+
+/**
+ * A .zip backup or a .json file, in the memory or on the disk (its path) -> the raw snapshot. 2.175.0: the attachments of
+ * the .zip (fotos_do_zip) are only read one at a time, when the server puts each one back (data).
+ */
+export function parseImport(x, fileName = "") {
   let text;
   let fotos = [];
-  const isZip = buf.length > 3 && buf[0] === 0x50 && buf[1] === 0x4b;
+  const f = fonte(x);
+  const isZip = f.size > 3 && f.ler(0, 2).toString("latin1") === "PK";
   if (isZip || /\.zip$/i.test(fileName)) {
-    const entries = readZip(buf).filter((e) => !e.name.startsWith("__MACOSX/") && !path.basename(e.name).startsWith("._"));
+    const entries = openZip(x, { maxTotal: MAX_ABERTO }).filter((e) => !e.name.startsWith("__MACOSX/") && !path.basename(e.name).startsWith("._"));
     const entry = entries.find((e) => path.basename(e.name) === "resolvia.json") || entries.find((e) => /\.json$/i.test(e.name));
-    if (!entry) throw Object.assign(new Error("Este arquivo não é um backup do ResolvIA. Escolha o arquivo de um Exportar ou de um backup."), { code: "invalid_format" });
-    text = entry.data.toString("utf8");
-    fotos = entries.map((e) => [PHOTO_FILE.exec(e.name), e.data]).filter(([m, d]) => m && tipoDoArquivo(d) === m[2]).map(([m, d]) => ({ name: m[1], data: d }));
+    if (!entry || entry.size > MAX_DADOS) throw naoEBackup();
+    text = entry.data().toString("utf8");
+    fotos = entries
+      .map((e) => [PHOTO_FILE.exec(e.name), e])
+      .filter(([m, e]) => m && e.size <= MAX_ANEXO && tipoDoArquivo(e.comeco(16)) === m[2])
+      .map(([m, e]) => ({ name: m[1], get data() { return e.data(); } }));
   } else {
-    text = buf.toString("utf8");
+    if (f.size > MAX_DADOS) throw naoEBackup();
+    text = f.ler(0, f.size).toString("utf8");
   }
   let raw;
   try {
     raw = JSON.parse(text.replace(/^﻿/, ""));
   } catch (e) {
-    throw Object.assign(new Error("Este arquivo não é um backup do ResolvIA. Escolha o arquivo de um Exportar ou de um backup."), { code: "invalid_format" });
+    throw naoEBackup();
   }
-  if (!raw || typeof raw !== "object" || !("prefs" in raw || "lists" in raw || "rules" in raw)) {
-    throw Object.assign(new Error("Este arquivo não é um backup do ResolvIA. Escolha o arquivo de um Exportar ou de um backup."), { code: "invalid_format" });
-  }
+  // 2.175.0: só o arquivo do ResolvIA (o app_name, em todo Exportar e backup desde a primeira versão deles): o de outro
+  // programa com prefs, lists ou rules trocava os nomes, as cores e os pontos da casa por nada
+  if (!raw || typeof raw !== "object" || raw.app_name !== "ResolvIA" || !("prefs" in raw || "lists" in raw || "rules" in raw)) throw naoEBackup();
   // the photos of the .zip, out of the way of the data (not written with it): the server puts the files back
   if (fotos.length) Object.defineProperty(raw, "fotos_do_zip", { value: fotos, enumerable: false });
   return raw;
@@ -161,6 +201,12 @@ export class Backups {
   constructor({ dir, folderLabel = "share/resolvia" }) {
     this.dir = dir;
     this.folderLabel = folderLabel;
+  }
+
+  /** 2.175.0: what a backup cut in the middle (the power went) left in the folder goes. */
+  limpar() {
+    if (!this.available()) return;
+    for (const f of fs.readdirSync(this.dir)) if (/^\.backup-[a-f0-9]{8}\.parte$/.test(f)) fs.rmSync(path.join(this.dir, f), { force: true });
   }
 
   available() {
@@ -186,11 +232,25 @@ export class Backups {
     return { available: true, folder: this.folderLabel, backups };
   }
 
-  save(zip) {
+  /** zip: what zipStream gives (lib/zip.js). The file only gets its name when it is whole: a full disk leaves no broken backup in the list. */
+  async save(zip) {
     if (!this.available()) throw Object.assign(new Error("O app não consegue gravar na pasta do Home Assistant onde ficam os backups. Confira se há espaço livre e reinicie o ResolvIA em Configurações › Aplicativos do Home Assistant."), { code: "no_share" });
-    let name = `resolvia-${fileStamp()}.zip`;
-    for (let n = 2; fs.existsSync(path.join(this.dir, name)); n++) name = `resolvia-${fileStamp()}-${n}.zip`;
-    fs.writeFileSync(path.join(this.dir, name), zip);
+    const parte = path.join(this.dir, `.backup-${crypto.randomBytes(4).toString("hex")}.parte`);
+    let name;
+    try {
+      const fh = await fs.promises.open(parte, "w");
+      try {
+        await zip.write((b) => fh.appendFile(b));
+      } finally {
+        await fh.close();
+      }
+      name = `resolvia-${fileStamp()}.zip`;
+      for (let n = 2; fs.existsSync(path.join(this.dir, name)); n++) name = `resolvia-${fileStamp()}-${n}.zip`;
+      fs.renameSync(parte, path.join(this.dir, name));
+    } catch (err) {
+      fs.rmSync(parte, { force: true });
+      throw erroDoDisco(err);
+    }
     // ficam os últimos 10 (o PADROES.md); os mais velhos saem (cada um leva as fotos: a pasta share enchia)
     for (const old of this.list().backups.filter((b) => b.name !== name).slice(MAX_BACKUPS - 1)) {
       try {
@@ -206,7 +266,7 @@ export class Backups {
     if (!BACKUP_RE.test(name || "")) throw Object.assign(new Error("Backup inválido."), { code: "invalid_format" });
     const full = path.join(this.dir, name);
     if (!fs.existsSync(full)) throw Object.assign(new Error("Esse backup não existe mais."), { code: "not_found" });
-    return parseImport(fs.readFileSync(full), name);
+    return parseImport(full, name);
   }
 }
 

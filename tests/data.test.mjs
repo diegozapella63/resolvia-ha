@@ -2,10 +2,12 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { snapshot, toCSV, backupZip, parseImport, Backups, MAX_BACKUPS, listVersions, readVersion, fileStamp, VERSION_RE, tipoDoArquivo } from "../resolvia/rootfs/app/lib/data.js";
-import { makeZip, readZip } from "../resolvia/rootfs/app/lib/zip.js";
-import { Store } from "../resolvia/rootfs/app/lib/store.js";
+import { snapshot, toCSV, backupFiles, parseImport, receberArquivo, erroDoDisco, Backups, MAX_BACKUPS, MAX_ANEXO, listVersions, readVersion, fileStamp, VERSION_RE, tipoDoArquivo } from "../resolvia/rootfs/app/lib/data.js";
+import { makeZip, readZip, zipStream } from "../resolvia/rootfs/app/lib/zip.js";
+import { Store, normalize } from "../resolvia/rootfs/app/lib/store.js";
 import { tmpDir, fakeLog, local } from "./_helpers.mjs";
+
+const backupZip = (...a) => makeZip(backupFiles(...a)); // the .zip whole, in the memory
 
 const NOW = Date.UTC(2026, 10, 2, 12, 30, 0); // 09:30 in São Paulo
 
@@ -195,8 +197,8 @@ describe("parseImport", () => {
   });
 
   it("falls back to any .json in the zip", () => {
-    const zip = makeZip([{ name: "export.json", data: JSON.stringify({ rules: [] }) }]);
-    assert.deepEqual(parseImport(zip), { rules: [] });
+    const zip = makeZip([{ name: "export.json", data: JSON.stringify({ app_name: "ResolvIA", rules: [] }) }]);
+    assert.deepEqual(parseImport(zip), { app_name: "ResolvIA", rules: [] });
   });
 
   it("explains what is wrong with the file", () => {
@@ -208,25 +210,73 @@ describe("parseImport", () => {
     assert.throws(() => parseImport(Buffer.from("not a zip"), "x.zip"), /incompleto ou não é um backup/);
   });
 
-  it("accepts any file with prefs, lists or rules", () => {
-    for (const raw of [{ prefs: {} }, { lists: [] }, { rules: {} }]) assert.deepEqual(parseImport(Buffer.from(JSON.stringify(raw))), raw);
+  it("accepts a file of the ResolvIA with prefs, lists or rules", () => {
+    for (const o of [{ prefs: {} }, { lists: [] }, { rules: {} }]) {
+      const raw = { app_name: "ResolvIA", ...o };
+      assert.deepEqual(parseImport(Buffer.from(JSON.stringify(raw))), raw);
+    }
+  });
+
+  // 2.175.0 (RE-F10): o arquivo de outro programa era aceito, e os nomes, as cores e os pontos da casa sumiam
+  it("2.175.0: refuses a file without the name of the app, or with another one, even with prefs, lists or rules in it", () => {
+    const recusa = { code: "invalid_format", message: "Este arquivo não é um backup do ResolvIA. Escolha o arquivo de um Exportar ou de um backup." };
+    for (const raw of [{ prefs: {} }, { app_name: "EconomIA", lists: [], prefs: {} }, { app_name: "", rules: {} }, { app_name: ["ResolvIA"], rules: {} }]) {
+      assert.throws(() => parseImport(Buffer.from(JSON.stringify(raw)), "x.json"), recusa, JSON.stringify(raw));
+      assert.throws(() => parseImport(makeZip([{ name: "resolvia.json", data: JSON.stringify(raw) }]), "x.zip"), recusa, "no .zip também");
+    }
+  });
+});
+
+// 2.175.0 (RE-F05): o backup levava o Somente dias úteis, e a leitura do arquivo o perdia sem avisar
+describe("2.175.0: each repetition comes back whole from the backup", () => {
+  it("export, import and compare: the business days, the fixed ones, the time and the ones done", () => {
+    const base = { entity_id: "todo.casa", match: null, description: null, completed_at: null, reopen_at: null, due_time: null, created_at: 1000 };
+    const rules = {
+      a: { ...base, id: "a", uid: "u1", summary: "Pagar condomínio", days: null, tipo: "mes", dia: 5, uteis: true },
+      b: { ...base, id: "b", uid: "u2", summary: "Lixo reciclável", days: null, tipo: "semana", dias: [1, 4], uteis: true, completed_at: 2000, reopen_at: 3000, next_due: "2026-12-31", due_time: "2026-12-28T08:00:00", feita_prazo: "2026-12-28T08:00:00" },
+      c: { ...base, id: "c", uid: "u3", summary: "Regar as plantas", days: 3, uteis: true, description: "Com adubo" },
+      d: { ...base, id: "d", uid: null, match: "Varrer a sala", summary: "Varrer a sala", days: 7 },
+    };
+    const store = new Store(tmpDir(), fakeLog());
+    store.data.rules = structuredClone(rules);
+    const volta = normalize(parseImport(backupZip(snapshot(store, [], "x"), "x"), "resolvia.zip"), true);
+    assert.deepEqual(volta.rules, rules);
   });
 });
 
 describe("Backups in the share folder", () => {
-  const zip = () => backupZip({ prefs: { app: {} }, lists: [], rules: {} }, "x");
+  const zip = () => zipStream(backupFiles({ app_name: "ResolvIA", prefs: { app: {} }, lists: [], rules: {} }, "x"));
 
-  it("saves with the date and time in the name, never overwriting", (t) => {
+  it("saves with the date and time in the name, never overwriting", async (t) => {
     t.mock.timers.enable({ apis: ["Date"], now: NOW });
     const dir = path.join(tmpDir("resolvia-share-"), "resolvia");
     const b = new Backups({ dir });
-    assert.deepEqual(b.save(zip()), { name: "resolvia-2026-11-02-0930.zip", folder: "share/resolvia" });
-    assert.equal(b.save(zip()).name, "resolvia-2026-11-02-0930-2.zip");
-    assert.equal(b.save(zip()).name, "resolvia-2026-11-02-0930-3.zip");
+    assert.deepEqual(await b.save(zip()), { name: "resolvia-2026-11-02-0930.zip", folder: "share/resolvia" });
+    assert.equal((await b.save(zip())).name, "resolvia-2026-11-02-0930-2.zip");
+    assert.equal((await b.save(zip())).name, "resolvia-2026-11-02-0930-3.zip");
     assert.equal(fs.readdirSync(dir).length, 3);
+    assert.deepEqual(b.read("resolvia-2026-11-02-0930.zip"), { app_name: "ResolvIA", prefs: { app: {} }, lists: [], rules: {} });
   });
 
-  it("revisão: keeps the last 10 (the PADROES.md); the older ones go, the other files stay", () => {
+  // 2.175.0 (RE-F02): o disco que enche no meio deixava um .zip cortado na lista dos backups
+  it("2.175.0: a backup that stops in the middle (the disk full, an attachment that left) leaves nothing, and the old ones stay", async () => {
+    const dir = tmpDir("resolvia-share-");
+    const b = new Backups({ dir });
+    await b.save(zip());
+    const antes = fs.readdirSync(dir);
+    const para = (err) => ({ size: 10, write: async (out) => { await out(Buffer.from("PK")); throw err; } });
+    await assert.rejects(b.save(para(Object.assign(new Error("ENOSPC: no space left on device, write"), { code: "ENOSPC" }))), { code: "no_space", message: "O disco do Home Assistant está cheio. Apague backups antigos em Configurações › Sistema › Backups e tente de novo." });
+    await assert.rejects(b.save(para(new Error("Um anexo mudou"))), /Um anexo mudou/);
+    assert.deepEqual(fs.readdirSync(dir), antes);
+    // the power that went in the middle of one: what it left goes at the next start; the backups and the other files stay
+    fs.writeFileSync(path.join(dir, ".backup-0a1b2c3d.parte"), "PK");
+    fs.writeFileSync(path.join(dir, ".backup-meu.parte"), "x");
+    b.limpar();
+    assert.deepEqual(fs.readdirSync(dir).sort(), [".backup-meu.parte", ...antes].sort());
+    new Backups({ dir: path.join(dir, antes[0], "nada") }).limpar(); // no folder to look at: nothing happens
+  });
+
+  it("revisão: keeps the last 10 (the PADROES.md); the older ones go, the other files stay", async () => {
     const dir = tmpDir("resolvia-share-");
     const b = new Backups({ dir });
     assert.equal(MAX_BACKUPS, 10);
@@ -238,7 +288,7 @@ describe("Backups in the share folder", () => {
     fs.writeFileSync(path.join(dir, "outro.zip"), "x");
     fs.mkdirSync(path.join(dir, "resolvia-pasta.zip")); // the oldest, and it can't go (a folder): it stays, without an error
     fs.utimesSync(path.join(dir, "resolvia-pasta.zip"), 1000, 1000);
-    const novo = b.save(zip()).name;
+    const novo = (await b.save(zip())).name;
     const ficou = b.list().backups.map((x) => x.name);
     assert.deepEqual(ficou, [novo, ...[10, 9, 8, 7, 6, 5, 4, 3, 2].map(velho), "resolvia-pasta.zip"]);
     assert.ok(fs.existsSync(path.join(dir, "outro.zip")), "not a backup of the app: stays");
@@ -262,7 +312,7 @@ describe("Backups in the share folder", () => {
   it("reads a backup back, refusing names outside the folder", () => {
     const dir = tmpDir("resolvia-share-");
     const b = new Backups({ dir });
-    const snap = { prefs: { app: { accent: "rosa" } }, lists: [], rules: {} };
+    const snap = { app_name: "ResolvIA", prefs: { app: { accent: "rosa" } }, lists: [], rules: {} };
     fs.writeFileSync(path.join(dir, "resolvia-teste.zip"), backupZip(snap, "x"));
     assert.deepEqual(b.read("resolvia-teste.zip"), snap);
     for (const name of ["../resolvia-teste.zip", "resolvia-../../etc.zip", "outro.zip", "", null, undefined]) {
@@ -271,17 +321,71 @@ describe("Backups in the share folder", () => {
     assert.throws(() => b.read("resolvia-sumiu.zip"), { code: "not_found" });
   });
 
-  it("says when the share folder is not available", () => {
+  it("says when the share folder is not available", async () => {
     const blocker = path.join(tmpDir(), "share-is-a-file");
     fs.writeFileSync(blocker, "x");
     const b = new Backups({ dir: path.join(blocker, "resolvia") });
     assert.equal(b.available(), false);
     assert.deepEqual(b.list(), { available: false, folder: "share/resolvia", backups: [] });
-    assert.throws(() => b.save(zip()), { code: "no_share" });
+    await assert.rejects(b.save(zip()), { code: "no_share" });
   });
 
   it("fileStamp is local date and time to the minute", () => {
     assert.equal(fileStamp(local(2026, 1, 5, 7, 8, 59)), "2026-01-05-0708");
+  });
+});
+
+// 2.175.0 (RE-F02): três manuais em PDF saíam no Exportar (36 MB) e não voltavam: o arquivo do Importar vai direto para o disco
+describe("2.175.0: receberArquivo (the file of Importar goes to the disk piece by piece)", () => {
+  /** A request: its pieces, how many were read and whether it was closed. */
+  const pedido = (n, bytes = 1000) => {
+    const req = { lidos: 0, fechado: false, destroy() { this.fechado = true; } };
+    req[Symbol.asyncIterator] = async function* () {
+      for (let i = 0; i < n && !req.fechado; i++) {
+        req.lidos++;
+        yield Buffer.alloc(bytes, i);
+      }
+    };
+    return req;
+  };
+
+  it("keeps the whole file, in order", async () => {
+    const f = path.join(tmpDir(), "a.tmp");
+    assert.equal(await receberArquivo(pedido(5), f, 5000), 5000);
+    assert.ok(fs.readFileSync(f).equals(Buffer.concat([0, 1, 2, 3, 4].map((i) => Buffer.alloc(1000, i)))));
+  });
+
+  it("past the limit nothing else is written, but it is read to the end (the answer reaches the browser); far past it, closed", async () => {
+    const f = path.join(tmpDir(), "a.tmp");
+    const req = pedido(7);
+    assert.equal(await receberArquivo(req, f, 2000), 7000);
+    assert.deepEqual([fs.statSync(f).size, req.lidos, req.fechado], [2000, 7, false]);
+    const enorme = pedido(100);
+    await receberArquivo(enorme, f, 2000);
+    assert.deepEqual([enorme.lidos, enorme.fechado], [9, true]);
+  });
+
+  it("the disk that does not take it: read to the end too, and then what went wrong; the full one says what to do", async () => {
+    const req = pedido(4);
+    await assert.rejects(receberArquivo(req, path.join(tmpDir(), "não", "existe.tmp"), 9000), { code: "ENOENT" });
+    assert.equal(req.lidos, 4);
+    assert.match(erroDoDisco({ code: "EDQUOT" }).message, /^O disco do Home Assistant está cheio\. Apague backups antigos em Configurações › Sistema › Backups e tente de novo\.$/);
+  });
+
+  it("parseImport reads from the disk: the attachments one at a time, only when each one is put back; bigger than 15 MB stay out", () => {
+    const dir = tmpDir();
+    const snap = { app_name: "ResolvIA", prefs: {}, lists: [], rules: {} };
+    const jpg = (n) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(n, 7)]);
+    const f = path.join(dir, "resolvia.zip");
+    fs.writeFileSync(f, makeZip([{ name: "resolvia.json", data: JSON.stringify(snap) }, { name: "fotos/0123456789abcdef.jpg", data: jpg(500) }, { name: "fotos/1123456789abcdef.jpg", data: jpg(MAX_ANEXO) }]));
+    const raw = parseImport(f, "x.zip");
+    assert.deepEqual(raw, snap);
+    assert.deepEqual(raw.fotos_do_zip.map((p) => p.name), ["0123456789abcdef.jpg"]);
+    assert.ok(raw.fotos_do_zip[0].data.equals(jpg(500)));
+    fs.rmSync(f);
+    assert.throws(() => raw.fotos_do_zip[0].data, { code: "ENOENT" }, "nothing of it was in the memory");
+    fs.writeFileSync(f, JSON.stringify(snap));
+    assert.deepEqual(parseImport(f, "resolvia.json"), snap);
   });
 });
 

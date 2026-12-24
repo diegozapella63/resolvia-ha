@@ -83,6 +83,18 @@ export class Ages {
     return this.map;
   }
 
+  /** 2.175.0: lists whose entity_id changed in Home Assistant ({old: new}): each item keeps the day it was first seen. */
+  renameLists(troca) {
+    if (!Object.keys(this.map).some((id) => Object.hasOwn(troca, id))) return;
+    const out = {};
+    for (const [id, uids] of Object.entries(this.map)) {
+      const m = (out[Object.hasOwn(troca, id) ? troca[id] : id] ||= {});
+      for (const [uid, at] of Object.entries(uids)) m[uid] = Math.min(at, m[uid] || at);
+    }
+    this.map = out;
+    this._save();
+  }
+
   _save() {
     clearTimeout(this.timer);
     this.timer = setTimeout(() => this.flush(), 2000);

@@ -5,7 +5,8 @@ import path from "node:path";
 import { EventEmitter } from "node:events";
 import { Restore } from "../resolvia/rootfs/app/lib/restore.js";
 import { Store } from "../resolvia/rootfs/app/lib/store.js";
-import { snapshot, backupZip, parseImport } from "../resolvia/rootfs/app/lib/data.js";
+import { snapshot, backupFiles, parseImport } from "../resolvia/rootfs/app/lib/data.js";
+import { makeZip } from "../resolvia/rootfs/app/lib/zip.js";
 import { tmpDir, fakeLog, local } from "./_helpers.mjs";
 
 const F = { CREATE: 1, DELETE: 2, UPDATE: 4, DUE_DATE: 16, DUE_DATETIME: 32, DESCRIPTION: 64 };
@@ -195,7 +196,7 @@ describe("Restore.run: the app data", () => {
 });
 
 describe("Restore.run: the items", () => {
-  it("adds the pending items that are missing, once, with what each list supports", async (t) => {
+  it("adds the pending items that are missing, with what each list supports (2.175.0: two with the same name in the file are two)", async (t) => {
     const { r, adds } = setup(t, {
       states: { "todo.casa": st("Casa", 127), "todo.mercado": st("Mercado", F.CREATE | F.DUE_DATE) },
       items: { "todo.casa": [{ uid: "f-Já tem", summary: "outra coisa", status: "needs_action" }, { uid: "zz", summary: "VARRER  A SALA", status: "completed" }] },
@@ -230,9 +231,44 @@ describe("Restore.run: the items", () => {
       ["todo.casa", { item: "Consulta", due_datetime: "2026-11-05 10:30:00", description: "Levar exames" }],
       ["todo.casa", { item: "Espaços" }],
       ["todo.casa", { item: "Duplicada" }],
+      ["todo.casa", { item: "duplicada" }],
       ["todo.mercado", { item: "Leite", due_date: "2026-11-05" }],
     ]);
-    assert.deepEqual([out.added, out.unsupported, out.failed], [5, 0, 0]);
+    assert.deepEqual([out.added, out.unsupported, out.failed], [6, 0, 0]);
+  });
+
+  // 2.175.0 (RE-F09): «Ligar para a mãe» no dia 2 e no dia 9 eram uma só depois do Importar
+  it("2.175.0: tasks with the same name are counted: each one here answers for one of the file, by the deadline first", async (t) => {
+    const mae = (due, o = {}) => item("Ligar para a mãe", { uid: `m-${due}`, due, ...o });
+    const file = { lists: [{ entity_id: "todo.casa", name: "Casa", items: [mae("2026-11-05"), mae("2026-11-12"), mae("2026-11-12T13:00:00Z", { uid: "m-hora" })] }] };
+    // a house without any of them: the three come
+    const nova = setup(t);
+    await nova.r.run(file, "x");
+    assert.deepEqual(nova.adds().map(([, d]) => d.due_date || d.due_datetime), ["2026-11-05", "2026-11-12", "2026-11-12 10:00:00"]);
+    // one of them is here (from another import: another uid), written another way: only the others come, each with its deadline
+    const com = setup(t, { items: { "todo.casa": [{ uid: "z", summary: "LIGAR para a mae", status: "needs_action", due: "2026-11-12" }] } });
+    const out = await com.r.run(file, "x");
+    assert.deepEqual(com.adds().map(([, d]) => d.due_date || d.due_datetime), ["2026-11-05", "2026-11-12 10:00:00"]);
+    assert.equal(out.added, 2);
+    // the same number here, with other deadlines (moved here since then): nothing comes twice
+    const iguais = setup(t, { items: { "todo.casa": ["2026-11-20", "2026-11-21", null].map((due, k) => ({ uid: `z${k}`, summary: "Ligar para a mãe", status: "needs_action", ...(due ? { due } : {}) })) } });
+    await iguais.r.run(file, "x");
+    assert.deepEqual(iguais.adds(), []);
+  });
+
+  it("2.175.0: the done one here does not stand for the pending one that was deleted; importing again adds nothing", async (t) => {
+    const file = { lists: [{ entity_id: "todo.casa", name: "Casa", items: [item("Pagar o condomínio", { uid: "a", status: "completed", due: "2026-11-01" }), item("Pagar o condomínio", { uid: "b", due: "2026-12-01" })] }] };
+    const casa = [{ uid: "a", summary: "Pagar o condomínio", status: "completed", due: "2026-11-01" }];
+    const { r, adds } = setup(t, { items: { "todo.casa": casa } });
+    await r.run(file, "x");
+    assert.deepEqual(adds().map(([, d]) => d), [{ item: "Pagar o condomínio", due_date: "2026-12-01" }]);
+    casa.push({ uid: "novo", summary: "Pagar o condomínio", status: "needs_action", due: "2026-12-01" });
+    await r.run(file, "x");
+    assert.equal(adds().length, 1, "it is here now");
+    // done here since the backup (the same item): it stays done
+    const feita = setup(t, { items: { "todo.casa": [{ uid: "b", summary: "Pagar o condomínio", status: "completed", due: "2026-12-01" }] } });
+    await feita.r.run(file, "x");
+    assert.deepEqual(feita.adds(), []);
   });
 
   it("deadlines a list cannot take are left out", async (t) => {
@@ -342,7 +378,7 @@ describe("backup round trip: export here, restore on another Home Assistant", ()
     a.store.setExternal("todo.casa", "Limpar o Fogão", "Assistência técnica");
     a.store.data.rules.r1 = { id: "r1", entity_id: "todo.casa", uid: "u1", match: null, summary: "Limpar o Fogão", description: null, days: 7, completed_at: null, reopen_at: null, created_at: 1 };
     const lists = [{ entity_id: "todo.casa", name: "Minha Casa", ha_name: "Casa", items: [{ uid: "u1", summary: "Limpar o Fogão", status: "needs_action", due: "2026-11-10" }, { uid: "u2", summary: "Feito", status: "completed" }] }];
-    const zip = backupZip(snapshot(a.store, lists, "2.30.0"), "2.30.0");
+    const zip = makeZip(backupFiles(snapshot(a.store, lists, "2.30.0"), "2.30.0"));
 
     // there: a new install, the same list under another id
     const b = setup(t, { states: { "todo.casa_nova": st("Casa", F.CREATE | F.DUE_DATE) } });

@@ -289,3 +289,33 @@ describe("ages: since when it notes (2.159.0)", () => {
     assert.equal(novo.inicio, T0 + 7);
   });
 });
+
+describe("historico: uma lista com outro id no Home Assistant (2.175.0)", () => {
+  it("os dias, as conclusões e o que já viu vão junto; no mesmo dia, o que foi feito nos dois soma", (t) => {
+    const { h, disk } = hist(t);
+    h.dias = {
+      "2026-12-09": { l: { "todo.velha": { c: 2, f: 1, p: 4 }, "todo.casa": { f: 3 } } },
+      "2026-12-10": { l: { "todo.velha": { c: 1, p: 5 }, "todo.nova": { c: 1, f: 2, p: 6 } } },
+      "2026-12-08": { l: { "todo.nova": { f: 1 }, "todo.velha": { f: 1, p: 3 } } },
+    };
+    h.vistos = { "todo.velha": { a: 0, b: 1 }, "todo.nova": { a: 1 } };
+    h.feitas = [{ em: T0, l: "todo.velha", u: "b" }, { em: T0, l: "todo.casa", u: "z" }];
+    h.renameLists({ "todo.velha": "todo.nova" });
+    assert.deepEqual(h.dias["2026-12-09"].l, { "todo.nova": { c: 2, f: 1, p: 4 }, "todo.casa": { f: 3 } });
+    assert.deepEqual(h.dias["2026-12-10"].l, { "todo.nova": { c: 2, f: 2, p: 6 } }, "the snapshot is of the new one");
+    assert.deepEqual(h.dias["2026-12-08"].l, { "todo.nova": { f: 2, p: 3 } }, "in any order");
+    assert.deepEqual(h.vistos, { "todo.nova": { a: 1, b: 1 } });
+    assert.deepEqual(h.feitas.map((e) => e.l), ["todo.nova", "todo.casa"]);
+    h.flush();
+    assert.equal(disk("dias").dias["2026-12-09"].l["todo.nova"].c, 2);
+    assert.equal(disk("itens").feitas[0].l, "todo.nova");
+  });
+  it("a list that is not there changes nothing (and writes nothing)", (t) => {
+    const { h } = hist(t);
+    h.dias = { "2026-12-09": { l: { "todo.casa": { f: 3 } } } };
+    h.feitas = [{ em: T0, l: "todo.casa", u: "z" }];
+    h.sujo = {};
+    h.renameLists({ "todo.x": "todo.y" });
+    assert.deepEqual([h.dias["2026-12-09"].l, h.feitas[0].l, h.sujo], [{ "todo.casa": { f: 3 } }, "todo.casa", {}]);
+  });
+});

@@ -126,3 +126,24 @@ describe("Ages: since when each pending item is on its list", () => {
     assert.match(log.of("warn")[0], /Não consegui gravar/);
   });
 });
+
+describe("Ages: a list with another entity_id in Home Assistant (2.175.0)", () => {
+  it("each item keeps the day it was first seen; seen already under the new id, the oldest counts", (t) => {
+    const { a, disk } = ages(t);
+    a.track("todo.velha", [pending("u1"), pending("u2")], T0);
+    a.track("todo.nova", [pending("u1"), pending("u3")], T0 + DAY);
+    a.renameLists({ "todo.outra": "todo.x" });
+    assert.deepEqual(Object.keys(a.all()), ["todo.velha", "todo.nova"], "not one of ours: as it is");
+    a.renameLists({ "todo.velha": "todo.nova" });
+    assert.deepEqual(a.all(), { "todo.nova": { u1: T0, u2: T0, u3: T0 + DAY } });
+    a.flush();
+    assert.deepEqual(disk().itens, { "todo.nova": { u1: T0, u2: T0, u3: T0 + DAY } });
+  });
+  it("two lists that swapped ids", (t) => {
+    const { a } = ages(t);
+    a.track("todo.a", [pending("u1")], T0);
+    a.track("todo.b", [pending("u2")], T0 + DAY);
+    a.renameLists({ "todo.a": "todo.b", "todo.b": "todo.a" });
+    assert.deepEqual(a.all(), { "todo.b": { u1: T0 }, "todo.a": { u2: T0 + DAY } });
+  });
+});

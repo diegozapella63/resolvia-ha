@@ -108,6 +108,10 @@ const users = [
 const entries = new Map(); // entry_id -> entity_id
 const flows = new Set();
 
+// 2.175.0: the id each list has in the entity registry of Home Assistant: it stays when the entity_id changes
+let regSeq = 1;
+const regOf = (l) => (l.reg ||= `reg${regSeq++}`);
+
 const conns = new Set();
 const stateOf = (id) => {
   const l = lists[id];
@@ -366,6 +370,8 @@ class Conn {
           return ok(devices);
         case "config/auth/list":
           return ok(users);
+        case "config/entity_registry/get_entries":
+          return ok(Object.fromEntries(msg.entity_ids.map((id) => [id, lists[id] && !lists[id].no_registry ? { id: regOf(lists[id]), entity_id: id, platform: "x" } : null])));
         case "config/entity_registry/list":
           return ok([...entries].map(([entry, ei]) => ({ entity_id: ei, config_entry_id: entry, platform: "local_todo" })));
         case "subscribe_events":
@@ -500,6 +506,25 @@ const server = http.createServer((req, res) => {
     for (const c of conns) for (const [sid, sub] of c.subs) if (sub.type === "state") c.event(sid, { event_type: "state_changed", data: { entity_id: dl[1], new_state: null } });
     res.writeHead(had ? 200 : 404, { "content-type": "application/json" });
     return res.end("{}");
+  }
+  // 2.175.0: POST /dev/rename {from, to}: the entity_id of a list changed in Configurações › Entidades: the event of the
+  // registry first, then the state of the old one goes and the new one comes, as Home Assistant does
+  if (req.url === "/dev/rename" && req.method === "POST") {
+    let body = "";
+    req.on("data", (c) => (body += c));
+    req.on("end", () => {
+      const { from, to } = JSON.parse(body || "{}");
+      const l = lists[from];
+      regOf(l);
+      delete lists[from];
+      lists[to] = l;
+      fireBus("entity_registry_updated", { action: "update", entity_id: to, old_entity_id: from, changes: { entity_id: from } });
+      for (const c of conns) for (const [sid, sub] of c.subs) if (sub.type === "state") c.event(sid, { event_type: "state_changed", data: { entity_id: from, new_state: null } });
+      changed(to);
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end("{}");
+    });
+    return;
   }
   // 2.128.0: REST, the config flow of local_todo: POST /api/config/config_entries/flow {handler} → {flow_id}; POST
   // /api/config/config_entries/flow/<id> {todo_list_name} → the list todo.<name> (FAKE_FLOW_ABORT=1: the flow aborts)

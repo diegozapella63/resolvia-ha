@@ -246,6 +246,38 @@ export class Historico {
     this._gravar();
   }
 
+  /**
+   * 2.175.0: listas com outro id no Home Assistant ({de: para}): os dias, as conclusões e o que o app já viu vão junto. O
+   * que o id novo já tem no mesmo dia (o app reabriu antes de saber da troca) soma nos contadores (c, f) e vale no retrato.
+   */
+  renameLists(troca) {
+    const novo = (id) => (Object.hasOwn(troca, id) ? troca[id] : id);
+    const mapa = (m, junta) => {
+      if (!Object.keys(m).some((id) => novo(id) !== id)) return null;
+      const out = {};
+      for (const [id, v] of Object.entries(m)) {
+        const k = novo(id);
+        out[k] = !out[k] ? v : k === id ? junta(out[k], v) : junta(v, out[k]);
+      }
+      return out;
+    };
+    for (const d of Object.values(this.dias)) {
+      const l = mapa(d.l, (a, b) => ({ ...a, ...b, ...(a.c || b.c ? { c: (a.c || 0) + (b.c || 0) } : {}), ...(a.f || b.f ? { f: (a.f || 0) + (b.f || 0) } : {}) }));
+      if (!l) continue;
+      d.l = l;
+      this.sujo.dias = true;
+    }
+    const vistos = mapa(this.vistos, (a, b) => ({ ...a, ...b }));
+    if (vistos) this.vistos = vistos;
+    for (const e of this.feitas) {
+      if (novo(e.l) === e.l) continue;
+      e.l = novo(e.l);
+      this.sujo.itens = true;
+    }
+    if (vistos) this.sujo.itens = true;
+    if (this.sujo.dias || this.sujo.itens) this._gravar();
+  }
+
   /** Para os gráficos: {inicio, dias, feitas}. */
   ler() {
     return { inicio: this.inicio, dias: this.dias, feitas: this.feitas };

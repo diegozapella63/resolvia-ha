@@ -8,7 +8,7 @@
 import { MIMES, correriaFiles, noArquivo } from "./anexos.js";
 import { taskKey, externalValue, MAX_PHOTOS } from "./store.js";
 import { dueText, pendencias, graficos } from "./report.js";
-import { rotulo, fixa, primeira, proxima, intervalo } from "./repete.js";
+import { rotulo, fixa, primeira, seguinte, intervalo } from "./repete.js";
 import { feriado } from "./feriados.js";
 import { argumentoDesconhecido } from "./correria.js";
 
@@ -1450,7 +1450,7 @@ export class Ferramentas {
       const rule = on.repeat ? this.ruleOf(list.id, item) : null;
       if (rule && !rule.tipo) tail.push(`Repete ${rotulo(rule)}: volta sozinha em ${ymd(new Date(this.c.recurring.reopenTime(this.c.now(), rule.days)))}.`);
       // a fixed one: the next day of it after the deadline (or after today), as the Recurring does
-      if (rule && rule.tipo) tail.push(`Repete ${rotulo(rule)}: volta sozinha para ${proxima(rule, (dueParts(item.due) || {}).date || ymd(new Date(this.c.now())))}.`);
+      if (rule && rule.tipo) tail.push(`Repete ${rotulo(rule)}: volta sozinha para ${seguinte(rule, (dueParts(item.due) || {}).date || null, ymd(new Date(this.c.now())))}.`);
       if (mirrored) tail.push("Vem do CronologIA: fica feita lá também.");
       return `Concluída: ${item.summary} (${list.name}).${tail.length ? ` ${tail.join(" ")}` : ""}`;
     }

@@ -244,7 +244,13 @@ describe("repetitions", () => {
   });
 
   it("2.119.0: a fixed one (toda segunda) comes back the next 'day', already due on its next Monday", async () => {
-    await c.call("call_service", svc("add_item", { item: "Lixo reciclável", due_date: "2026-11-02" }));
+    // the Mondays to come (a date of the past skips the days that went by: 2.175.0)
+    const segunda = (n) => {
+      const d = new Date();
+      const t = new Date(d.getFullYear(), d.getMonth(), d.getDate() + ((8 - d.getDay()) % 7 || 7) + n * 7);
+      return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+    };
+    await c.call("call_service", svc("add_item", { item: "Lixo reciclável", due_date: segunda(0) }));
     const t = await byName(CASA, "Lixo reciclável");
     const rule = await c.call("resolvia/recurring/set", { entity_id: CASA, uid: t.uid, summary: t.summary, tipo: "semana", dias: [1] });
     assert.deepEqual([rule.tipo, rule.dias, rule.days], ["semana", [1], null]);
@@ -252,7 +258,7 @@ describe("repetitions", () => {
     await c.call("call_service", svc("update_item", { item: t.uid, status: "completed" }));
     const back = await waitFor(async () => {
       const i = await byName(CASA, "Lixo reciclável");
-      return i && i.status === "needs_action" && i.due === "2026-11-09" ? i : null;
+      return i && i.status === "needs_action" && i.due === segunda(1) ? i : null;
     }, { what: "back, due the next Monday" });
     assert.equal(back.uid, t.uid);
     await assert.rejects(c.call("resolvia/recurring/set", { entity_id: CASA, uid: t.uid, summary: t.summary, tipo: "semana", dias: [] }), { message: /dias/ });

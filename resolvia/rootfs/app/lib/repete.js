@@ -97,6 +97,16 @@ export function primeira(rule, aPartirDe) {
   return proxima(rule, ymd(new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1)));
 }
 
+/**
+ * 2.175.0: the next day of a fixed rule for a task done on `hoje` whose deadline was `prazo` (AAAA-MM-DD, or null without
+ * one): the first day of the rule after the deadline that is still to come. Done before the deadline, it counts from the
+ * deadline (the bill of the 10th paid on the 2nd: the 10th of the next month); done weeks late, the days that passed
+ * meanwhile are skipped (before, it came back already late, once for each of them). null for a rule that is not fixed.
+ */
+export function seguinte(rule, prazo, hoje) {
+  return proxima(rule, prazo && prazo > hoje ? prazo : hoje);
+}
+
 /** Whole days from one AAAA-MM-DD to another. */
 export function diasEntre(de, ate) {
   const a = parse(de);
