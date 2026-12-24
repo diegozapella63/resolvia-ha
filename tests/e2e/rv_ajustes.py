@@ -76,6 +76,13 @@ async def main():
                 check(await dica.count() == 0 and await sheet.locator("textarea[aria-invalid=true]").count() == 0, f"{nome}, {abre}: gone when the person writes")
                 await a.evaluate("(el) => el._closeSheet()"); await pg.wait_for_timeout(400)
 
+            # ---- 2.177.0: the cursor does not arrive late: who already went to another field stays there, and writes there
+            await a.evaluate("(el) => el._openAdd('todo.casa')")
+            await sheet.locator(".notes-field textarea").click(); await pg.wait_for_timeout(700); await pg.keyboard.type("Lâmpada de 9 W")
+            r = [await sheet.locator("textarea[data-obrigatorio=summary]").input_value(), await sheet.locator(".notes-field textarea").input_value()]
+            check(r == ["", "Lâmpada de 9 W"], f"{nome}: what the person writes goes to the field she touched, not to the name ({r})")
+            await a.evaluate("(el) => el._closeSheet()"); await pg.wait_for_timeout(300)
+
             # ---- RE-T31: Adicionar linha in Revisar itens: the new line says what to write; the keyboard only on the computer
             await a.evaluate("(el) => { el._openImport('todo.casa', 'text'); el._setForm({ step: 'review', items: [{ text: 'Trocar a lâmpada', on: true }] }); }"); await pg.wait_for_timeout(500)
             await sheet.get_by_role("button", name="Adicionar linha").click(); await pg.wait_for_timeout(500)

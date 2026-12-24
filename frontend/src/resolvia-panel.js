@@ -78,6 +78,7 @@ import {
   soNumero,
   keyOf,
   isDone,
+  haOrdem,
   naoSalvou,
   naoDeu,
   porque,
@@ -199,6 +200,7 @@ const repAviso = (t) => `<style>p{margin:16px 0;color:var(--rv-text-2,#888)}</st
 class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin(ExternalMixin(ChatMixin(RoomsMixin(SuggestMixin(PointsMixin(DataMixin(LitElement)))))))))))))))) {
   static properties = {
     _photoView: { state: true }, // 2.81.0: a photo of a task opened big
+    _fotoNao: { state: true }, // 2.177.0: why it did not open
     _busca: { state: true }, // 2.108.0: a busca rápida aberta ({chave: texto})
     _sair: { state: true }, // 2.108.0: a pergunta «Salvar as mudanças?»
     hass: { attribute: false },
@@ -3116,7 +3118,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
                     ${canDelete ? html`<button class="text-btn" @click=${() => this._startSelect(l)}>${icon("list-checks")}Selecionar</button>` : nothing}
                   </div>`}${this._listGroupNow(pending)
                   ? this._renderListGroups(l, pending, linha)
-                  : html`<div class="panel items" data-resultados>${repeat(pending, keyOf, (i) => linha(i))}</div>`}
+                  : html`<div class="panel items" data-resultados>${repeat(pending, keyOf, (i) => linha(i, haOrdem(pending)))}</div>`}
                   ${sel
                     ? html`<div class="sel-bar ${canDelete ? "tres" : "dois"}">
                         ${canDelete ? this._renderSelApagar() : nothing}
@@ -3220,7 +3222,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
     if (how === "comodo") {
       for (const i of rows) put(this._roomIdOf(l.id, i.summary) || "", i);
       const order = this._roomList().map((c) => c.id).filter((id) => by.has(id));
-      return [...order.map((id) => ({ id: `comodo:${id}`, name: this._roomName(id), icon: "door-open", tile: this._comodoCor(id), rows: by.get(id) })), ...(by.has("") ? [{ id: "comodo:", name: "Sem cômodo", icon: "ban", rows: by.get("") }] : [])];
+      return [...order.map((id) => ({ id: `comodo:${id}`, name: this._roomName(id), icon: this._comodoIc(id), tile: this._comodoCor(id), rows: by.get(id) })), ...(by.has("") ? [{ id: "comodo:", name: "Sem cômodo", icon: "ban", rows: by.get("") }] : [])];
     }
     const names = new Map();
     for (const i of rows) {
@@ -3243,7 +3245,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
     const how = this._listGroupNow(rows);
     return this._listGroups(l, rows, how).map((g) => {
       // the order inside a group is the list's (and so it can be dragged), but by Prazo the sooner comes first
-      const inOrder = how !== "prazo" || g.id === "prazo:none";
+      const inOrder = (how !== "prazo" || g.id === "prazo:none") && haOrdem(g.rows);
       const id = `${l.id}|${g.id}`;
       const off = shut.has(id);
       return html`<div class="panel items search-list list-grp" data-resultados data-group=${g.id}>
@@ -3623,7 +3625,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
       }
     }
     const order = this._roomList().map((c) => c.id).filter((id) => by.has(id));
-    return [...order.map((id) => ({ id: `comodo:${id}`, name: this._roomName(id), icon: "door-open", tile: this._comodoCor(id), rows: by.get(id) })), ...(by.has("") ? [{ id: "comodo:", name: "Sem cômodo", icon: "ban", rows: by.get("") }] : [])];
+    return [...order.map((id) => ({ id: `comodo:${id}`, name: this._roomName(id), icon: this._comodoIc(id), tile: this._comodoCor(id), rows: by.get(id) })), ...(by.has("") ? [{ id: "comodo:", name: "Sem cômodo", icon: "ban", rows: by.get("") }] : [])];
   }
 
   /** 2.97.0 (PADROES.md): o Filtros fechado diz os que estão ligados ao lado do nome. */
@@ -4976,7 +4978,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
                 : nothing}
               ${this._roomsOn()
                 ? html`<label class="imp-dest imp-room ${it.room ? "" : "none"}" style=${this._comodoCor(it.room)}>
-                    ${this._comodoCor(it.room) ? html`<span class="dot"></span>` : icon(it.room === "*" ? "house" : "door-open")}<span class="dname">${it.room === "*" ? "Todos os cômodos" : it.room ? this._roomName(it.room) || "" : "Cômodo"}</span>${icon("chevron-down")}
+                    ${icon(this._comodoIc(it.room))}<span class="dname">${it.room === "*" ? "Todos os cômodos" : it.room ? this._roomName(it.room) || "" : "Cômodo"}</span>${icon("chevron-down")}
                     <select aria-label="Cômodo de ${it.text}" @change=${(e) => this._setImportItem(i, { room: e.target.value || null })}>
                       <option value="" ?selected=${!it.room}>Nenhum</option>
                       ${this._houseRooms().length > 1 ? html`<option value="*" ?selected=${it.room === "*"}>Todos os cômodos</option>` : nothing}

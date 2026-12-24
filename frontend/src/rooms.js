@@ -278,6 +278,12 @@ export const RoomsMixin = (Base) =>
       return cor ? colorVars(cor, this._dark) : "";
     }
 
+    /** 2.177.0 (RE-T30): o ícone de um lugar, o mesmo no grupo, na etiqueta e no Revisar itens: o carro nos Bens, a casa em
+     *  Todos os cômodos («*»), a porta num cômodo. */
+    _comodoIc(id) {
+      return id === "*" ? "house" : id && id === this._bensId() ? "car" : "door-open";
+    }
+
     /** 2.169.0: o botão de um cômodo (o Cômodo do item e o do Alterar N itens): com a cor, o pontinho dela; marcado, tingido. */
     _roomPick(c, on, locked, click) {
       const cor = this._comodoCor(c.id);
@@ -312,7 +318,7 @@ export const RoomsMixin = (Base) =>
       if (!ids.length) return nothing;
       // 2.169.0 (o dono: "colocar tipo em lugares assim a cor do comodo, igual a lista ao lado"): na cor do cômodo, como a lista
       const cor = this._comodoCor(ids[0]);
-      return html`<span class="tag room ${cor ? "cor" : ""}" style=${cor}>${icon(ids[0] === this._bensId() ? "car" : "door-open")}${this._roomName(ids[0])}</span>`;
+      return html`<span class="tag room ${cor ? "cor" : ""}" style=${cor}>${icon(this._comodoIc(ids[0]))}${this._roomName(ids[0])}</span>`;
     }
 
     /** Item sheet: Cômodo (when on). With equipment, the rooms are those of the items, locked. */

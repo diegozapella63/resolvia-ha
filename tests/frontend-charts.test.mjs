@@ -234,7 +234,8 @@ describe("charts: the screen", () => {
     assert.match(t, /Por equipamento Geladeira Cozinha · 1 atrasado 2 Ar-condicionado Sala · 1 atrasado 1 Sem equipamento: 4/);
     // 2.162.0: Por prazo e Quem faz com o sinal no alto; sem histórico, Por lista e os lugares sem frase
     // 2.175.0 (RE-T06): as duas de Compras, que não tem prazos, em Sem prazo: a soma é a das 6 pendentes
-    assert.match(t, /Por prazo 1 atrasado: 33% dos que têm prazo Atrasados 1 17% Hoje 1 17% Próximos 7 dias 1 17% Sem prazo 3 50% Quem faz/);
+    // 2.177.0 (RE-T37): as partes somam 100 (davam 101)
+    assert.match(t, /Por prazo 1 atrasado: 33% dos que têm prazo Atrasados 1 17% Hoje 1 17% Próximos 7 dias 1 16% Sem prazo 3 50% Quem faz/);
     assert.match(t, /Quem faz Nenhum serviço externo atrasado Nós mesmos 4 67% Serviço externo Eletricista 2 33%$/);
     assert.match(render(p._renderCharts()).html.split('id="g-prazos"')[1], /^[^]*?<p class="g-sinal ruim">/);
     const h = render(p._renderCharts()).html;
@@ -473,7 +474,7 @@ describe("charts: the history (2.159.0)", () => {
     assert.match(h, /<div class="g-cols" role="img" aria-label="Por semana: até /);
     assert.match(h, /<i class="k-criadas" style="height:\d+%"><\/i><i class="k-feitas" style="height:\d+%"><\/i>/);
     assert.match(h, /class="g-row\s+bare duo"/);
-    assert.match(h, /<span class="g-n ruim">2<\/span>/);
+    assert.match(h, /<b>Regar as plantas<\/b><small>1 em dia · 1 atrasado<\/small><\/span>\s*<span class="g-n">2<\/span>/, "2.177.0 (RE-T37): o total na cor do texto; o vermelho é a parte atrasada da barra");
     assert.match(h, /<i class="k-feitas" style="width:50%"><\/i><i class="k-late" style="width:50%"><\/i>/);
     assert.match(h, /class="g-row\s+with-pct k-late"/, "more than 30 days in red");
   });

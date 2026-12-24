@@ -132,7 +132,10 @@ export const JanelaMixin = (Base) =>
       const p = novoPedido(win.location.href);
       this._janelaWin = win;
       this._janela = p && p.janela ? { tipo: p.tipo, fase: "abrindo", ultimo: null, salvando: false, equip: p.equip || "", editar: p.editar || "", lista: p.lista || "" } : null;
-      if (this._janela) this._janela.hist = historicoNaMemoria(win);
+      if (!this._janela) return;
+      this._janela.hist = historicoNaMemoria(win);
+      // 2.177.0: sem a barra lateral, as caixas de escolha ficam no meio da página (o estilo é o do www/index.html)
+      if (win.document) win.document.documentElement.setAttribute("data-janela", "");
     }
 
     _janelaAvisa(dados) {

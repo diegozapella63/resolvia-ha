@@ -145,7 +145,12 @@ async def main():
         # ---- Google Tasks: a date, but no time
         await open_list("Google Tasks")
         f = await facts()
-        check(f["quick"] == 1 and f["grips"] == 1, f"Google Tasks: add, reorder ({f})")
+        check(f["quick"] == 1 and f["rows"] == 1 and f["grips"] == 0, f"Google Tasks: add; one item alone has no grip, there is nothing to reorder (2.177.0, {f})")
+        outro = lambda s, i: ws({"type": "call_service", "domain": "todo", "service": s, "service_data": {"item": i}, "target": {"entity_id": GOOGLE}})
+        await outro("add_item", "Pagar o seguro"); await pg.wait_for_timeout(500); f = await facts()
+        check(f["rows"] == 2 and f["grips"] == 2, f"Google Tasks: with two, each one with its grip ({f})")
+        await outro("remove_item", [(await item(GOOGLE, "Pagar o seguro"))["uid"]]); await pg.wait_for_timeout(500); f = await facts()
+        check(f["rows"] == 1 and f["grips"] == 0, f"Google Tasks: one again, no grip ({f})")
         s = await sheet_of("Renovar passaporte")
         check(s["labels"][:3] == ["Item", "Anexos", "Prazo"] and "Notas" in s["labels"], f"Google Tasks: notes and deadline ({s['labels']})")
         await pg.locator(".sheet .pick", has_text="Amanhã").click(); await pg.wait_for_timeout(150)

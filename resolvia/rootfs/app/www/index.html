@@ -50,6 +50,11 @@
           * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, currentColor 25%, transparent) transparent; }
         }
       }
+      /* 2.177.0: no computador, as caixas de escolha (selectsheet.js, que abre aqui, fora do app) no meio do conteúdo, como
+         as janelas do app: ao lado da barra lateral (a --rv-side-w, 272 px); a página que é só a janela não tem barra */
+      @media (min-width: 1000px) {
+        html:not([data-janela]) .ss-wrap { padding-left: 272px; }
+      }
       @media (prefers-reduced-motion: no-preference) {
         @keyframes vt-slide-to-left { to { transform: translateX(-14%); opacity: 0; } }
         @keyframes vt-slide-from-right { from { transform: translateX(14%); opacity: 0; } }

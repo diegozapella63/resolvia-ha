@@ -8,7 +8,7 @@
 // per week (columns), the age of the pending ones, who did them and the repeated ones on time × late.
 import { Pdf, wrap, textWidth } from "./pdf.js";
 import { curto } from "./tendencias.js";
-import { subLugar, somaD7, sinalLugares, sinalPrazo, sinalQuemFaz } from "./sinal-graficos.js";
+import { porcentos, subLugar, somaD7, sinalLugares, sinalPrazo, sinalQuemFaz } from "./sinal-graficos.js";
 
 // The colors of the lists, the same as frontend/src/util.js (PALETTE and AUTO_COLORS): a list without a chosen
 // color takes the warm ones in turn, in the order of the app (by device, then by name).
@@ -163,8 +163,9 @@ export function graficos(rep) {
   const parts = Object.fromEntries(DUE_PARTS.map(([k]) => [k, 0]));
   for (const r of rows) parts[r.part]++;
   const due = DUE_PARTS.map(([key, name]) => ({ key, name, n: parts[key] })).filter((p) => p.n);
-  // 2.162.0: cada lugar com a mudança em 7 dias (mudou, o mapa {id: d7} do histórico: a soma dos ids com o mesmo nome)
-  const places = (get, getIds, mudou) => {
+  // 2.162.0: cada lugar com a mudança em 7 dias (mudou, o mapa {id: d7} do histórico: a soma dos ids com o mesmo nome);
+  // 2.177.0 (RE-T37): e com a cor dele (cores: {id: cor}), a mesma dos Gráficos
+  const places = (get, getIds, mudou, cores = {}) => {
     const m = new Map();
     const late = new Map();
     const deIds = new Map();
@@ -180,7 +181,8 @@ export function graficos(rep) {
       getIds(r).forEach((id, k) => deIds.set(nomes[k], (deIds.get(nomes[k]) || new Set()).add(id)));
     }
     const d7De = (name) => (mudou ? [...(deIds.get(name) || [])].reduce((n, id) => n + (mudou[id] || 0), 0) : 0);
-    const rs = rank([...m].map(([name, n]) => ({ name, n, late: late.get(name) || 0, d7: d7De(name), sub: subLugar(late.get(name) || 0, d7De(name)) })));
+    const corDe = (name) => PALETTE[[...(deIds.get(name) || [])].map((id) => cores[id]).find(Boolean)] || "";
+    const rs = rank([...m].map(([name, n]) => ({ name, n, color: corDe(name), late: late.get(name) || 0, d7: d7De(name), sub: subLugar(late.get(name) || 0, d7De(name)) })));
     return { rows: rs, none, ...sinalLugares(rs, somaD7(mudou)) };
   };
   const chart = (title, rs, extra = {}) => ({ title, rows: rs, max: Math.max(0, ...rs.map((x) => x.n)), total: rs.reduce((n, x) => n + x.n, 0), pct: false, split: true, ...extra });
@@ -193,7 +195,7 @@ export function graficos(rep) {
     return acc;
   }, []));
   const lug = (t && t.lugares) || {};
-  const rooms = rows.some((r) => r.rooms.length) ? places((r) => r.rooms, (r) => r.roomIds, lug.comodos) : null;
+  const rooms = rows.some((r) => r.rooms.length) ? places((r) => r.rooms, (r) => r.roomIds, lug.comodos, rep.coresComodos) : null;
   const equips = rows.some((r) => r.equips.length) ? places((r) => r.equips, (r) => r.equipIds, lug.equipamentos) : null;
   const sinal = (x) => ({ sinal: x.sinal, ...(x.frase ? { frase: x.frase } : {}) });
   const D7 = (mapa) => somaD7(mapa && Object.fromEntries(Object.entries(mapa).map(([k, v]) => [k, v.d7])));
@@ -373,9 +375,10 @@ function chartHtml(c) {
   const bar = c.split && split.length > 1 ? `<div class="split" role="img" aria-label="${esc(c.title)}: ${esc(split.map((x) => `${x.name} ${x.n}`).join(", "))}">${split.map((x) => `<i style="flex:${x.n} 1 0;background:${partColor(x)}"></i>`).join("")}</div>` : "";
   // duo (as repetidas): a barra em dia (verde) e atrasada (vermelha)
   const barra = (x) => (c.kind === "duo" ? `<span class="bar duo"><i style="width:${share(x.ok, x.n)}%;background:var(--ok)"></i><i style="width:${share(x.late, x.n)}%;background:var(--late)"></i></span>` : `<span class="bar"><i style="width:${share(x.n, c.max)}%;background:${partColor(x)}"></i></span>`);
+  const pct = c.pct ? porcentos(f.shown.map((x) => x.n)) : [];
   const rows = f.shown
-    .map((x) => `<div class="gl${c.pct ? " pct" : ""}${x.late && c.kind !== "duo" ? " late" : ""}"><span class="nm"><b>${esc(x.name)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ""}</span><span class="v">${x.n}</span>` +
-      `${barra(x)}${c.pct ? `<span class="p">${share(x.n, c.total)}%</span>` : ""}</div>`)
+    .map((x, i) => `<div class="gl${c.pct ? " pct" : ""}${x.late && c.kind !== "duo" ? " late" : ""}"><span class="nm"><b>${esc(x.name)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ""}</span><span class="v">${x.n}</span>` +
+      `${barra(x)}${c.pct ? `<span class="p">${pct[i]}%</span>` : ""}</div>`)
     .join("");
   const more = f.more ? `<p class="gpe">+${plural(f.more, c.unit[0], c.unit[1])}: <b>${f.moreN}</b></p>` : "";
   const none = c.none ? `<p class="gpe">${esc(c.noneLabel)}: <b>${c.none}</b></p>` : "";
@@ -764,7 +767,8 @@ export function reportPdf(rep, { cor = "#ff8a65", itens = true } = {}) {
       });
       cy += 16;
     }
-    for (const p of f.shown) {
+    const pct = c.pct ? porcentos(f.shown.map((p) => p.n)) : [];
+    for (const [i, p] of f.shown.entries()) {
       const pctW = c.pct ? 30 : 0;
       const label = wrap(p.name, iw - 40, 10)[0] || "";
       pdf.text(ix, cy + 10, label, { size: 10, color: C.fg });
@@ -776,7 +780,7 @@ export function reportPdf(rep, { cor = "#ff8a65", itens = true } = {}) {
         if (wo) pdf.rect(ix, cy + 15, wo, 4, { fill: OK, r: 2 });
         if (p.late) pdf.rect(ix + wo, cy + 15, ((iw - pctW) * share(p.late, p.n)) / 100, 4, { fill: C.late, r: 2 });
       } else pdf.rect(ix, cy + 15, Math.max(2, ((iw - pctW) * share(p.n, c.max)) / 100), 4, { fill: p.color || PARTS[p.key] || A, r: 2 });
-      if (c.pct) pdf.text(ix + iw, cy + 19.5, `${share(p.n, c.total)}%`, { size: 7.5, color: C.mut, align: "right" });
+      if (c.pct) pdf.text(ix + iw, cy + 19.5, `${pct[i]}%`, { size: 7.5, color: C.mut, align: "right" });
       cy += ROW;
     }
     if (f.more) {

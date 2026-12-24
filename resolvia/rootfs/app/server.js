@@ -1979,6 +1979,7 @@ async function montarRelatorio(pick) {
   };
   const rep = pendencias({ lists, items: recurring.items, pick, now: Date.now(), extra });
   rep.soBens = bensOn() && !equipsOn(); // 2.104.0: Por bens no lugar de Por equipamento
+  rep.coresComodos = Object.fromEntries(inventario.state.comodos.map((c) => [c.id, c.cor])); // as barras de Por cômodo na cor de cada um
   // 2.159.0: os gráficos de tendência, os mesmos dos Gráficos, das listas do relatório
   retratoAgora();
   rep.tend = tendenciasDe(rep.pick ? [rep.pick] : lists.filter((l) => !l.hidden).map((l) => l.id));

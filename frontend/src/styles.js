@@ -327,7 +327,7 @@ export const styles = css`
   .hero-big {
     font-family: var(--rv-display);
     font-weight: 700;
-    font-size: clamp(48px, 14vw, 76px);
+    font-size: clamp(48px, 14vw, var(--alto, 76px));
     line-height: 0.95;
     letter-spacing: 0;
     display: flex;
@@ -453,13 +453,14 @@ export const styles = css`
     min-width: 0;
     margin: 0;
   }
-  .home-side > .busca-linha.agora-linha {
-    margin: 0 0 16px;
+  .page .home-top > .agora-linha,
+  .page .home-top > .home-search {
+    margin: 0 0 18px;
   }
   /* computer only: the actions at the top right and the numbers beside the notebook */
   .top-acts,
   .facts,
-  .home-side > .panel.home-resumo {
+  .home-top > .panel.home-resumo {
     display: none;
   }
   /* Mais: section headings like the InventarIA (icon in a soft square + big title) */
@@ -566,7 +567,7 @@ export const styles = css`
   .now-cards {
     list-style: none;
     margin: 0;
-    padding: 0 2px;
+    padding: 0; /* 2.177.0 (RE-T33): os cartões na linha da busca e do Resumo (ficavam 2 px para dentro) */
   }
   .now-cards .row {
     gap: 12px;
@@ -1340,10 +1341,10 @@ export const styles = css`
     transition: background 0.18s, border-color 0.18s, transform 0.12s;
   }
   .check::after {
-    /* bigger touch target */
+    /* bigger touch target: 44 px (the inset counts from inside the border) */
     content: "";
     position: absolute;
-    inset: -10px;
+    inset: -12.2px;
   }
   .check .i {
     width: 16px;
@@ -1493,6 +1494,10 @@ export const styles = css`
     padding: 1px 8px 1px 6px;
     margin: 1px 0;
   }
+  /* 2.177.0 (RE-T33): no nome, o link não aumenta a linha (o círculo ficava acima do nome) */
+  .it-text .lnk {
+    margin: -1px 0;
+  }
   .lnk span {
     white-space: nowrap;
     overflow: hidden;
@@ -1513,6 +1518,7 @@ export const styles = css`
     padding: 0 1px;
   }
   .grip {
+    position: relative;
     width: 36px;
     height: 36px;
     margin: -5px -8px -5px 0;
@@ -1522,6 +1528,13 @@ export const styles = css`
     touch-action: none;
     cursor: grab;
     flex: none;
+  }
+  /* 2.177.0 (RE-T26): 44 px de toque, como o .check */
+  .grip::after,
+  .icon-btn.mini::after {
+    content: "";
+    position: absolute;
+    inset: -4px;
   }
   /* 2.117.0: a Ordem dos cartões também pela alça (o mesmo .grip dos itens) */
   .nc-row.dragging {
@@ -1796,35 +1809,6 @@ export const styles = css`
     font-size: 13px;
     font-weight: 500;
     color: var(--rv-text-2);
-  }
-  /* Buscar: the name of each list folds it (2.67.1) */
-  .panel > .overline.fold-over {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-    background: none;
-    border: 0;
-    text-align: left;
-    cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
-  }
-  .panel > .overline.fold-over::after {
-    content: "";
-    flex: none;
-    width: 18px;
-    height: 18px;
-    margin-left: auto;
-    background: var(--rv-muted);
-    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / 18px no-repeat;
-    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / 18px no-repeat;
-    transition: transform 0.2s;
-  }
-  .panel > .overline.fold-over[aria-expanded="false"] {
-    padding-bottom: 16px;
-  }
-  .panel > .overline.fold-over[aria-expanded="false"]::after {
-    transform: rotate(-90deg);
   }
   .filters {
     display: grid;
@@ -2882,15 +2866,21 @@ export const styles = css`
     border-bottom: 1px solid var(--rv-line);
     padding: 4px 0;
   }
+  /* 2.177.0 (RE-T26): escolher é o círculo do Selecionar (a .sel-mark do busca.js), com 44 px de toque */
   .imp-row .check {
-    width: 22px;
-    height: 22px;
-    border-radius: 7px;
+    width: 26px;
+    height: 26px;
+    border-width: 2px;
+    border-radius: 50%;
     margin: 0;
   }
+  .imp-row .check::after {
+    inset: -11px;
+  }
   .imp-row .check .i {
-    width: 14px;
-    height: 14px;
+    width: 15px;
+    height: 15px;
+    stroke-width: 3;
   }
   /* the text of each item: all of it, growing with the text (2.63.0: was one line, cut) */
   .imp-row .imp-text {
@@ -2911,32 +2901,20 @@ export const styles = css`
     color: var(--rv-muted);
     text-decoration: line-through;
   }
-  /* the list of each item: a chip under the text, a native picker over it */
+  /* the list, the room and the equipment of each item: chips under the text, a native picker over them */
   .imp-row.has-dest {
     flex-wrap: wrap;
     row-gap: 0;
     padding-bottom: 10px;
   }
-  .imp-row.has-dest input {
-    padding-bottom: 4px;
-  }
-  /* a line break before the list chip, so the chip keeps its own width */
-  .imp-row.has-dest::after {
-    content: "";
-    flex-basis: 100%;
-    height: 0;
-    order: 5;
-  }
   .imp-dest {
     position: relative;
-    order: 10;
     flex: 0 1 auto;
     display: flex;
     align-items: center;
     gap: 6px;
-    width: fit-content;
-    max-width: calc(100% - 32px);
-    margin-left: 32px;
+    max-width: 100%;
+    min-height: 28px;
     padding: 4px 10px;
     border-radius: 999px;
     background: var(--cs);
@@ -2963,11 +2941,18 @@ export const styles = css`
     height: 14px;
     flex: none;
   }
+  /* 2.177.0 (RE-T26): 44 px de toque, 8 a mais em cima e embaixo da etiqueta (a caixa de escolha fica por cima) */
+  .imp-dest::before,
   .imp-dest select {
     position: absolute;
-    inset: 0;
+    inset: -8px 0;
+  }
+  .imp-dest::before {
+    content: "";
+  }
+  .imp-dest select {
     width: 100%;
-    height: 100%;
+    height: calc(100% + 16px);
     opacity: 0;
     cursor: pointer;
     font-size: 16px;
@@ -2984,20 +2969,26 @@ export const styles = css`
   }
   /* list, room and equipment under the text: they wrap, all with the indent of the text */
   .imp-chips {
-    order: 10;
+    /* por cima do respiro de baixo do texto: o toque perto da etiqueta é dela, sem abrir o teclado; o resto da fileira não
+       tira nada do toque do círculo nem do X */
+    position: relative;
+    pointer-events: none;
     flex-basis: 100%;
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
-    padding-left: 32px;
+    gap: 10px 6px;
+    margin-top: -8px;
+    padding: 8px 0 0 36px;
     box-sizing: border-box;
     min-width: 0;
   }
+  .imp-chips > * {
+    pointer-events: auto;
+  }
   /* the equipment of a row: the search opens under it */
   .imp-eq {
-    order: 11;
     flex-basis: 100%;
-    padding: 8px 0 2px 32px;
+    padding: 10px 0 2px 36px;
     box-sizing: border-box;
     display: grid;
     gap: 6px;
@@ -3012,11 +3003,6 @@ export const styles = css`
     outline: 2px solid var(--c);
     outline-offset: 1px;
   }
-  .imp-chips .imp-dest {
-    margin-left: 0;
-    max-width: 100%;
-    order: 0;
-  }
   .imp-dest.imp-room.none,
   .imp-row.off .imp-dest {
     --c: var(--rv-muted);
@@ -3024,6 +3010,7 @@ export const styles = css`
     --ci: var(--rv-muted);
   }
   .icon-btn.mini {
+    position: relative;
     width: 36px;
     height: 36px;
     color: var(--rv-faint);
@@ -3465,7 +3452,7 @@ export const styles = css`
     font-weight: 600;
   }
   .shortcut .field {
-    margin-bottom: 0;
+    margin-bottom: 12px; /* 2.177.0 (RE-T33): o Copiar a 18 px da borda, como no resto */
   }
   /* the path on the whole width (never cut, also at 320 px), Copiar under it */
   .copy-row {
@@ -3933,11 +3920,19 @@ export const styles = css`
     background: rgba(0, 0, 0, 0.9);
     padding: 12px;
   }
+  /* 2.177.0 (RE-T38): a foto em pé inteira na tela (os 100% do max-height não valiam numa grade sem altura) */
   .photo-view img {
     max-width: 100%;
-    max-height: 100%;
+    max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - 24px);
     object-fit: contain;
     border-radius: 8px;
+  }
+  .photo-falta {
+    margin: 0;
+    color: #fff;
+    font-size: 15px;
+    text-align: center;
   }
   .photo-view .photo-close {
     position: absolute;
@@ -4421,6 +4416,11 @@ export const styles = css`
       padding-bottom: 22px;
       animation-name: rv-pop;
     }
+    /* 2.177.0 (RE-T32): a pergunta «Salvar as mudanças?» (guarda.js) no mesmo meio das outras, ao lado da barra; a página que
+       é só a janela não tem barra (as caixas de escolha, que abrem fora do app: www/index.html) */
+    .root:not(.janela) .sair-fundo {
+      padding-left: calc(var(--rv-side-w) + 20px);
+    }
     /* 2.151.0: as janelas de adicionar e de editar com o dobro da largura (até 1280 px), 24 px de folga de cada lado */
     .sheet.larga {
       max-width: min(1280px, calc(100vw - var(--rv-side-w) - 48px));
@@ -4723,29 +4723,41 @@ export const styles = css`
       margin: 0;
     }
     /* the notebook and, beside it, the numbers. 2.125.0 (o dono: "essas infos devem aparecer do lado do card bonitão ali no
-       agora, igual o inventaria faz"): no Agora, o resumo numa coluna só, uma linha por fato, no meio da altura da folha */
+       agora, igual o inventaria faz"): no Agora, o resumo numa coluna só, uma linha por fato. 2.177.0 (a revisão final dos 8
+       apps, como no CronologIA, no GerencIA e no InventarIA): o Procurar e o Abrir/Fechar tudo numa linha inteira no alto;
+       embaixo, a folha e o Resumo nas colunas dos cartões, os dois com a mesma altura */
     .home-top {
       display: grid;
-      grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
-      gap: 40px;
-      align-items: center;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
       margin: 0 0 18px;
     }
-    .home-top .hero {
-      margin: 0 4px;
-    }
-    /* 2.127.0: o Procurar em cima do resumo, os dois juntos ao lado da folha */
-    .home-side {
+    .page .home-top > .agora-linha,
+    .page .home-top > .home-search {
+      order: -1;
+      grid-column: 1 / -1;
       margin: 0;
-      min-width: 0;
     }
-    .page .home-side > .home-search {
-      margin: 0 0 18px;
+    /* a folha inclinada não passa da coluna: os anéis no alto do Resumo, o canto de baixo no fim dele */
+    .home-top > .hero {
+      display: grid;
+      margin: 20px 4px 6px;
+    }
+    .home-top > .hero > .hero-card {
+      display: grid;
+      align-content: center;
+    }
+    /* o número da folha cresce com ela, como no InventarIA */
+    .home-top .hero-big {
+      --alto: clamp(76px, 8vw, 104px);
     }
     /* 2.152.0: o resumo no cartão Resumo, sem a linha de cima (o título separa) nem a do fim */
-    .home-side > .panel.home-resumo {
+    .home-top > .panel.home-resumo {
       display: block;
       margin: 0;
+    }
+    .home-top > .panel.home-resumo.fechada {
+      align-self: start;
     }
     .home-resumo > .facts {
       margin: 0;
@@ -4756,8 +4768,6 @@ export const styles = css`
     }
     .facts {
       display: grid;
-      /* as mesmas margens da folha: o meio dos dois na mesma altura */
-      margin: 30px 0 18px;
       border-top: 1px solid var(--rv-line);
       container-type: inline-size;
     }
@@ -4766,7 +4776,7 @@ export const styles = css`
       grid-template-columns: 150px minmax(0, 1fr) auto;
       gap: 12px;
       align-items: center;
-      padding: 9px 4px;
+      padding: 9px 0; /* o ícone de cada linha embaixo do ícone do título */
       border-bottom: 1px solid var(--rv-line);
     }
     .fact-row.go {
@@ -5352,11 +5362,6 @@ export const styles = css`
   .btn.nova.sm {
     color: #fff;
   }
-  @media (min-width: 1000px) {
-    .page .home-side > .busca-linha.agora-linha {
-      margin: 0 0 18px;
-    }
-  }
   /* 2.137.0 (o PADROES.md, «Espaçamentos»; o dono: "espaçamentos devem ter um padrão"): entre dois blocos de uma tela, 18 px
      (a busca, o cartão do Filtros e do Agrupar por, as abas, cada cartão); a linha sem cartão (a da contagem com o
      Selecionar, a do Abrir tudo sozinha), a 8 px do bloco de cima e do de baixo, porque os botões dela já têm o respiro */
@@ -5376,9 +5381,6 @@ export const styles = css`
     margin-bottom: 18px;
   }
   .page > .progress {
-    margin-bottom: 18px;
-  }
-  .home-side > .busca-linha.agora-linha {
     margin-bottom: 18px;
   }
   @media (max-width: 999px) {
@@ -5475,7 +5477,8 @@ export const styles = css`
     @starting-style { .toast { opacity: 0; translate: 0 8px; } }
   }
   :is(input, select, textarea):focus-visible { scroll-margin-top: 20px; }
-  h1, h2, h3 { text-wrap: balance; }
+  /* 2.177.0 (RE-T34): só o título da tela e o da janela; num cartão, ele quebrava com um terço da linha livre */
+  h1, h3.display { text-wrap: balance; }
   p, .lead, .help, .hint, .g-empty { text-wrap: pretty; }
   :is(.badge, .g-n) { text-box: trim-both cap alphabetic; }
   @supports (container-type: scroll-state) {

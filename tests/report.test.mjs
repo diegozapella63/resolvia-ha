@@ -6,6 +6,7 @@ import { pendencias, reportHtml, dueText, reportPdf, pdfName, graficos, listLook
 import { Pdf, winAnsi, textWidth, wrap, rgb, glyphChar, isGlyph } from "../resolvia/rootfs/app/lib/pdf.js";
 import { tendencias, curto } from "../resolvia/rootfs/app/lib/tendencias.js";
 import { ymd, DIA } from "../resolvia/rootfs/app/lib/historico.js";
+import { colorById } from "../frontend/src/util.js";
 
 const NOW = new Date(2026, 10, 7, 17, 0).getTime();
 const LISTS = [
@@ -260,6 +261,23 @@ describe("Gráficos no relatório (2.47.0)", () => {
     const html = reportHtml(rep, {});
     assert.match(html, /<h3><span class="hic">[^]*?<\/span>Por cômodo<\/h3><p class="sinal neutro">Igual a 7 dias atrás<\/p>/);
     assert.ok(reportPdf(rep, { itens: false }).toString("latin1").includes("(Igual a 7 dias atr\\341s) Tj"), "the PDF the same");
+  });
+  it("2.177.0 (RE-T37): Por cômodo com a cor de cada um, a mesma dos Gráficos; o sem cor, na do app; e as partes somam 100%", () => {
+    const extra = (l, i) => ({ a: { rooms: ["Cozinha", "Área"], roomIds: ["coz", "area"], external: "Dentista" }, b: { rooms: ["Cozinha"], roomIds: ["coz"] }, c: { rooms: ["Copa"], roomIds: ["copa"] } })[i.uid] || {};
+    const rep = pendencias({ lists: LISTS, items: ITEMS, now: NOW, extra });
+    assert.deepEqual(graficos(rep).rooms.rows.map((x) => x.color), ["", "", ""], "sem o InventarIA lido");
+    rep.coresComodos = { coz: "menta", area: "vermelho", copa: "outra" };
+    const cor = (id) => colorById(id).fill;
+    assert.deepEqual(Object.fromEntries(graficos(rep).rooms.rows.map((x) => [x.name, x.color])), { Cozinha: cor("menta"), Área: cor("vermelho"), Copa: "" });
+    const html = reportHtml(rep, {});
+    assert.match(html, new RegExp(`<b>Cozinha</b>[^]*?<i style="width:\\d+%;background:${cor("menta")}`), "na barra dele");
+    // Por prazo e Quem faz: as partes de um todo
+    const partes = (titulo) => [...new RegExp(`${titulo}</h3>([^]*?)</section>|${titulo}</h3>([^]*)`).exec(html)[0].split("<h3>")[0].matchAll(/<span class="p">(\d+)%<\/span>/g)].map((m) => +m[1]);
+    for (const t of ["Por prazo", "Quem faz"]) {
+      const p = partes(t);
+      assert.ok(p.length > 1, `${t}: ${p}`);
+      assert.equal(p.reduce((s, x) => s + x, 0), 100, `${t}: ${p}`);
+    }
   });
   it("many lists: the first six and +N", () => {
     const lists = Array.from({ length: 9 }, (_, k) => ({ id: `todo.l${k}`, name: `L${k}`, hidden: false, due: false, color: "#62B5FF" }));

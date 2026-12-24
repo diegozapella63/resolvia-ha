@@ -9,6 +9,22 @@ const umDois = (n, um, muitos) => `${n} ${n === 1 ? um : muitos}`;
 export const subLugar = (late, d7, antes = "") =>
   [antes, late ? umDois(late, "atrasado", "atrasados") : "", d7 ? `${Math.abs(d7)} a ${d7 > 0 ? "mais" : "menos"} em 7 dias` : ""].filter(Boolean).join(" · ");
 
+/**
+ * 2.177.0 (RE-T37): as partes de um todo em %, que juntas dão 100 (93% e 8% davam 101): cada uma sem a fração, e o que falta
+ * vai para as de maior fração. O que existe nunca é 0%.
+ */
+export function porcentos(ns) {
+  const todo = ns.reduce((s, n) => s + n, 0);
+  if (!todo) return ns.map(() => 0);
+  const cem = ns.map((n) => (n / todo) * 100);
+  const out = cem.map((p) => (p ? Math.max(1, Math.floor(p)) : 0));
+  const falta = 100 - out.reduce((s, p) => s + p, 0);
+  const ordem = cem.map((p, i) => [p - out[i], i]).filter(([, i]) => out[i]).sort((a, b) => b[0] - a[0]);
+  if (falta > 0) for (const [, i] of ordem.slice(0, falta)) out[i]++;
+  else out[out.indexOf(Math.max(...out))] += falta; // muitas partes de 1%: elas saem da maior
+  return out;
+}
+
 /** Quanto o todo mudou em 7 dias: a soma de um mapa {id: d7}; null sem o retrato de lá (sem tendência). */
 export const somaD7 = (mapa) => (mapa && Object.keys(mapa).length ? Object.values(mapa).reduce((n, d) => n + (Number(d) || 0), 0) : null);
 

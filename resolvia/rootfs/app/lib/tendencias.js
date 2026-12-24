@@ -136,13 +136,15 @@ export function tendencias({ hist, idades = {}, idadesInicio = 0, ids = [], now 
     }
   }
   const velhas = faixas[2].n;
+  // 2.177.0 (RE-T37): nada passou de 30 dias, mas alguns já estavam lá quando a contagem começou: ainda não dá para saber
+  const naoSei = !velhas && desde > 0;
   const idadesOut = {
     faixas,
     total: faixas.reduce((n, f) => n + f.n, 0),
     paradas: velhas,
     desde: desde && idadesInicio ? { dia: ymd(idadesInicio), n: desde } : null,
-    sinal: velhas ? "ruim" : faixas[0].n + faixas[1].n ? "bom" : "neutro",
-    frase: velhas ? `${umDois(velhas, "parado", "parados")} há mais de 30 dias` : "Nada parado há mais de 30 dias",
+    sinal: velhas ? "ruim" : naoSei || !(faixas[0].n + faixas[1].n) ? "neutro" : "bom",
+    frase: velhas ? `${umDois(velhas, "parado", "parados")} há mais de 30 dias` : naoSei ? "" : "Nada parado há mais de 30 dias",
   };
 
   // quem concluiu (4 semanas) e as repetidas (90 dias), das conclusões das listas
@@ -324,7 +326,7 @@ export function indicadores({ t, agora, due = true, meses = [], retratoPessoas =
     itens.push({ id: "atrasados", titulo: "Atrasadas", valor: agora.a, unidade: "itens", sinal: !agora.a || menos ? "bom" : "ruim", detalhe: a.antes !== null ? `${a.antes} há 7 dias` : "" });
     itens.push({ id: "vencem_hoje", titulo: "Vencem hoje", valor: agora.h, unidade: "itens", sinal: "neutro", detalhe: "" });
   }
-  itens.push({ id: "paradas_30d", titulo: "Paradas há mais de 30 dias", valor: t.idades.paradas, unidade: "itens", sinal: t.idades.paradas ? "ruim" : "bom", detalhe: t.idades.desde ? `${t.idades.desde.n} contadas desde ${curto(t.idades.desde.dia)}` : "" });
+  itens.push({ id: "paradas_30d", titulo: "Paradas há mais de 30 dias", valor: t.idades.paradas, unidade: "itens", sinal: t.idades.paradas ? "ruim" : t.idades.desde ? "neutro" : "bom", detalhe: t.idades.desde ? `${t.idades.desde.n} contadas desde ${curto(t.idades.desde.dia)}` : "" });
   itens.push({ id: "criadas_semana", titulo: "Criadas na semana", valor: t.criadas7, unidade: "itens", sinal: "neutro", detalhe: `${t.criadasAntes} na semana anterior` });
   itens.push({ id: "concluidas_semana", titulo: "Concluídas na semana", valor: t.feitas7, unidade: "itens", sinal: t.feitas7 > t.criadas7 ? "bom" : t.feitas7 < t.criadas7 ? "ruim" : "neutro", detalhe: `${t.feitasAntes} na semana anterior` });
   for (const i of itens) if (!i.detalhe) delete i.detalhe;

@@ -106,14 +106,24 @@ async def main():
         await side.locator(".side-link", has_text="Catálogo").click(); await pg.wait_for_timeout(600)
         await pg.screenshot(path=f"{SP}/shots/rvdk-home.png")
         # 2.125.0: Agora, like the Início of the InventarIA: the notebook page and, beside it, the summary in one column (a
-        # fact a row), in the middle of the page's height
+        # fact a row). 2.177.0 (the final review of the 8 apps): the Procurar and the Abrir tudo alone on top, from edge to
+        # edge; under it the page and the Resumo, in the columns of the cards, with the same height
         await side.locator(".side-link", has_text="Agora").click(); await pg.wait_for_timeout(800)
         hero = await a.locator(".home-top > .hero").bounding_box()
-        facts = await a.locator(".home-top > .home-side > .home-resumo > .facts").bounding_box()  # 2.127.0: com o Procurar em cima, no .home-side; 2.152.0: no cartão Resumo
-        check(hero and facts and facts["x"] >= hero["x"] + hero["width"] + 20, f"Agora: the summary beside the notebook page ({hero}, {facts})")
-        mid = lambda bx: bx["y"] + bx["height"] / 2
-        lado = await a.locator(".home-top > .home-side").bounding_box()  # 2.127.0: o Procurar e o resumo, juntos, no meio da folha
-        check(abs(mid(hero) - mid(lado)) <= 3, f"Agora: the summary in the middle of the page's height ({mid(hero):.1f}, {mid(lado):.1f})")
+        facts = await a.locator(".home-top > .home-resumo > .facts").bounding_box()  # 2.152.0: no cartão Resumo
+        check(hero and facts and facts["x"] >= hero["x"] + hero["width"] + 18, f"Agora: the summary beside the notebook page ({hero}, {facts})")
+        ALTO = """(e) => { const b = (s) => { const x = e.renderRoot.querySelector(s); if (!x || !x.getClientRects().length) return null; const r = x.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map((v) => Math.round(v * 10) / 10); };
+          const aneis = [...e.renderRoot.querySelectorAll('.home-top .ring')].map((x) => x.getBoundingClientRect().top), c = [...e.renderRoot.querySelectorAll('.now-cards > .panel')].map((x) => x.getBoundingClientRect());
+          return { busca: b('.home-top > .agora-linha'), folha: b('.home-top .hero-card'), aneis: Math.min(...aneis), resumo: b('.home-top > .home-resumo'), grade: b('.now-cards'), dois: [c[0].right, c[1].left] }; }"""
+        for w in (1280, 1000):
+            await pg.set_viewport_size({"width": w, "height": 900}); await pg.wait_for_timeout(500)
+            m = await a.evaluate(ALTO); bu, fo, re_, gr = m["busca"], m["folha"], m["resumo"], m["grade"]
+            check(abs(bu[0] - gr[0]) <= 1 and abs(bu[2] - gr[2]) <= 1 and bu[3] < min(m["aneis"], re_[1]), f"Agora {w} px: the Procurar alone on top, as wide as the cards ({m})")
+            check(abs(m["aneis"] - re_[1]) <= 4 and abs(fo[3] - re_[3]) <= 4, f"Agora {w} px: the page and the Resumo start and end together ({m})")
+            check(abs(re_[0] - m["dois"][1]) <= 1 and abs(re_[2] - gr[2]) <= 1 and fo[2] <= m["dois"][0] + 1, f"Agora {w} px: in the two columns of the cards ({m})")
+            check(all(abs(x - 18) <= 1 for x in (re_[1] - bu[3], gr[1] - re_[3], m["dois"][1] - m["dois"][0])), f"Agora {w} px: 18 px between everything ({m})")
+        await pg.set_viewport_size({"width": 1200, "height": 800}); await pg.wait_for_timeout(500)
+        facts = await a.locator(".home-top > .home-resumo > .facts").bounding_box()
         rows = a.locator(".home-top .fact-row")
         boxes = [await rows.nth(k).bounding_box() for k in range(await rows.count())]
         check(len(boxes) == 4 and len({round(bx["x"]) for bx in boxes}) == 1 and all(boxes[k + 1]["y"] >= boxes[k]["y"] + boxes[k]["height"] - 1 for k in range(3)),

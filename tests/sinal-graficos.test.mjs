@@ -2,7 +2,7 @@
 // importam): o sinal e a frase do alto de Por lista, Por cômodo, Por bens, Por prazo e Quem faz, os mesmos na tela e no Relatório.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { subLugar, somaD7, sinalLugares, sinalPrazo, sinalQuemFaz } from "../resolvia/rootfs/app/lib/sinal-graficos.js";
+import { porcentos, subLugar, somaD7, sinalLugares, sinalPrazo, sinalQuemFaz } from "../resolvia/rootfs/app/lib/sinal-graficos.js";
 
 describe("sinal-graficos (2.162.0)", () => {
   it("beside the name: the room, the late ones and the change in 7 days", () => {
@@ -27,6 +27,23 @@ describe("sinal-graficos (2.162.0)", () => {
     assert.deepEqual(sinalPrazo([{ key: "late", n: 2 }, { key: "today", n: 2 }]), { sinal: "ruim", frase: "2 atrasados: 50% dos que têm prazo" });
     assert.deepEqual(sinalPrazo([{ key: "today", n: 1 }, { key: "week", n: 2 }, { key: "none", n: 4 }]), { sinal: "bom", frase: "Nada atrasado; 3 vencem nos próximos 7 dias" });
     assert.deepEqual(sinalPrazo([{ key: "later", n: 1 }, { key: "none", n: 4 }]), { sinal: "bom", frase: "Nada atrasado" });
+  });
+
+  it("2.177.0 (RE-T37): as partes em % somam 100, e o que existe nunca é 0%", () => {
+    assert.deepEqual(porcentos([37, 3]), [93, 7], "92,5 e 7,5 davam 93% e 8%: 101%");
+    assert.deepEqual(porcentos([1, 1, 1]), [34, 33, 33], "davam 99%");
+    assert.deepEqual(porcentos([500, 1]), [99, 1]);
+    assert.deepEqual(porcentos([0, 4, 0]), [0, 100, 0], "o que não existe fica em 0%");
+    assert.deepEqual([porcentos([]), porcentos([0, 0])], [[], [0, 0]], "nada pendente");
+    let k = 7;
+    const n = (ate) => (k = (k * 1103515245 + 12345) % 2147483648) % ate;
+    for (let vez = 0; vez < 400; vez++) {
+      const ns = Array.from({ length: 1 + n(9) }, () => n(vez % 3 ? 12 : 900));
+      if (!ns.some(Boolean)) continue;
+      const p = porcentos(ns);
+      assert.equal(p.reduce((s, x) => s + x, 0), 100, `${ns}: ${p}`);
+      ns.forEach((x, i) => assert.ok(x ? p[i] >= 1 : p[i] === 0, `${ns}: ${p}`));
+    }
   });
 
   it("Quem faz: the services from outside that are late; without deadlines, nothing to say", () => {

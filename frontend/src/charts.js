@@ -11,7 +11,7 @@ import { html, svg, nothing, unsafeSVG } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
 import { plural, colorVars, colorById, dueInfo, fold } from "./util.js";
 import { deNovo, naoVeio } from "./busca.js";
-import { subLugar, somaD7, sinalLugares, sinalPrazo, sinalQuemFaz } from "../../resolvia/rootfs/app/lib/sinal-graficos.js";
+import { porcentos, subLugar, somaD7, sinalLugares, sinalPrazo, sinalQuemFaz } from "../../resolvia/rootfs/app/lib/sinal-graficos.js";
 
 const icon = (name, cls = "") =>
   html`<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${unsafeSVG(ICONS[name] || ICONS["list-checks"])}</svg>`;
@@ -396,7 +396,7 @@ export const ChartsMixin = (Base) =>
 
     /** Por prazo: the parts of all the pending ones, in the colors of Prazos (late red, today amber, the rest grey). */
     _gDue(parts) {
-      const total = parts.reduce((n, p) => n + p.n, 0);
+      const pct = porcentos(parts.map((p) => p.n));
       const max = Math.max(...parts.map((p) => p.n));
       // 2.162.0: o sinal: as atrasadas e a parte delas nas que têm prazo, ou Nada atrasado
       const s = sinalPrazo(parts);
@@ -405,21 +405,21 @@ export const ChartsMixin = (Base) =>
         "calendar-clock",
         "Por prazo",
         html`${this._gSinal(s.sinal, s.frase)}${this._gSplit("Pendentes por prazo", parts.map((p) => ({ name: p.label, n: p.n, cls: `k-${p.key}` })))}
-          ${parts.map((p) =>
-            this._gRow({ name: p.label, n: p.n, max, pct: share(p.n, total), tile: p.icon, cls: `k-${p.key}`, go: p.key === "none" ? null : () => this._go(""), label: `${p.label}: ${plural(p.n, "pendente", "pendentes")}` }),
+          ${parts.map((p, i) =>
+            this._gRow({ name: p.label, n: p.n, max, pct: pct[i], tile: p.icon, cls: `k-${p.key}`, go: p.key === "none" ? null : () => this._go(""), label: `${p.label}: ${plural(p.n, "pendente", "pendentes")}` }),
           )}`,
       );
     }
 
     /** Quem faz: Nós mesmos × Serviço externo (with who, when said); Serviço externo opens Buscar with it. */
     _gWho(x) {
-      const total = x.house + x.ext;
       // who: the one with the most, and how many others ("Eletricista +1")
       const names = x.who.length ? x.who[0].name + (x.who.length > 1 ? ` +${x.who.length - 1}` : "") : "";
       const parts = [
         { key: "house", name: "Nós mesmos", n: x.house, icon: "house" },
         { key: "ext", name: "Serviço externo", n: x.ext, icon: "hard-hat", sub: names, go: () => this._chartsSearch("Serviço externo", "ext") },
       ].filter((p) => p.n);
+      const pct = porcentos(parts.map((p) => p.n));
       // 2.162.0: o sinal: os serviços externos atrasados (sem o Controlar prazos, sem frase)
       const s = sinalQuemFaz(x.late || 0, !!x.prazos);
       return this._gPanel(
@@ -427,7 +427,7 @@ export const ChartsMixin = (Base) =>
         "hard-hat",
         "Quem faz",
         html`${s.frase ? this._gSinal(s.sinal, s.frase) : nothing}${this._gSplit("Quem faz", parts.map((p) => ({ name: p.name, n: p.n, cls: `k-${p.key}` })))}
-          ${parts.map((p) => this._gRow({ name: p.name, sub: p.sub, n: p.n, max: Math.max(x.house, x.ext), pct: share(p.n, total), tile: p.icon, cls: `k-${p.key}`, go: p.go, label: `${p.name}: ${plural(p.n, "pendente", "pendentes")}` }))}`,
+          ${parts.map((p, i) => this._gRow({ name: p.name, sub: p.sub, n: p.n, max: Math.max(x.house, x.ext), pct: pct[i], tile: p.icon, cls: `k-${p.key}`, go: p.go, label: `${p.name}: ${plural(p.n, "pendente", "pendentes")}` }))}`,
       );
     }
 
@@ -536,12 +536,13 @@ export const ChartsMixin = (Base) =>
       const parts = d.faixas.filter((f) => f.n);
       if (!parts.length) return nothing;
       const max = Math.max(...parts.map((f) => f.n));
+      const pct = porcentos(parts.map((f) => f.n));
       return this._gPanel(
         "idades",
         "hourglass",
         "Idade dos itens pendentes",
-        html`${this._gSinal(d.sinal, d.frase)}
-          ${parts.map((f) => this._gRow({ name: f.nome, n: f.n, max, pct: share(f.n, d.total), cls: `k-${f.key}` }))}
+        html`${d.frase ? this._gSinal(d.sinal, d.frase) : nothing}
+          ${parts.map((f, i) => this._gRow({ name: f.nome, n: f.n, max, pct: pct[i], cls: `k-${f.key}` }))}
           ${d.desde ? html`<p class="g-foot">Desde ${curto(d.desde.dia)}: <b>${d.desde.n}</b> já estavam nas listas quando o app começou a contar.</p>` : nothing}`,
       );
     }
@@ -577,7 +578,7 @@ export const ChartsMixin = (Base) =>
           ${f.shown.map(
             (x) => html`<div class="g-row bare duo">
               <span class="g-name"><b>${x.nome}</b><small>${[x.ok ? `${x.ok} em dia` : "", x.late ? `${x.late} ${x.late === 1 ? "atrasado" : "atrasados"}` : "", x.sem ? `${x.sem} sem prazo` : ""].filter(Boolean).join(" · ")}</small></span>
-              <span class="g-n ${x.late ? "ruim" : ""}">${x.n}</span>
+              <span class="g-n">${x.n}</span>
               <span class="g-bar"><i class="k-feitas" style="width:${share(x.ok, x.n)}%"></i><i class="k-late" style="width:${share(x.late, x.n)}%"></i></span>
             </div>`,
           )}
@@ -740,12 +741,11 @@ export const chartStyles = `
   .g-row.duo .g-bar i { border-radius: 0; }
   .g-row.duo .g-bar i:first-child { border-radius: 4px 0 0 4px; }
   .g-row.duo .g-bar i:last-child { border-radius: 0 4px 4px 0; }
-  .g-n.ruim { color: var(--rv-late); }
   @media (min-width: 1000px) {
     /* 2.121.0 (o dono: "igual fizemos no correria, deixar as bordas ficarem do mesmo tamanho e aumentar se precisar uma borda
        de um card para equalizar com o tamanho do outro"): duas colunas, na ordem, os dois de uma linha com a altura do maior;
        um fechado fica só com o título */
-    .g-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 24px; align-items: stretch; }
+    .g-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-bottom: 18px; align-items: stretch; }
     .g-grid > .g-panel { margin: 0; }
     .g-grid > .g-panel.fechada { align-self: start; }
     .g-grid > .g-panel.g-full { grid-column: 1 / -1; }

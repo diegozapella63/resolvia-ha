@@ -359,6 +359,7 @@ export const PhotosMixin = (Base) =>
     _abrirFoto(file, ev) {
       this._fotoDe = (ev && ev.currentTarget) || null;
       this._photoView = file;
+      this._fotoNao = "";
       try {
         history.pushState({ ...(history.state || {}), rvFoto: true }, "");
       } catch (e) {
@@ -405,6 +406,12 @@ export const PhotosMixin = (Base) =>
       return true;
     }
 
+    /** 2.177.0 (RE-T38): a foto grande que não veio: a que não está mais guardada (404) ou a que pode vir depois. */
+    async _fotoNaoAbriu(file) {
+      const r = await fetch(this._photoUrl(file), { method: "HEAD" }).catch((err) => err);
+      if (this._photoView === file) this._fotoNao = r.status === 404 ? "Esta foto não está mais guardada." : naoDeu("Não consegui abrir a foto.", r instanceof Error ? r : null);
+    }
+
     /** A photo opened big, over everything; a tap (or Fechar) closes it. */
     _renderPhotoView() {
       const file = this._photoView;
@@ -416,7 +423,7 @@ export const PhotosMixin = (Base) =>
         close();
       };
       return html`<div class="photo-view" role="dialog" aria-modal="true" aria-label="Foto" tabindex="-1" @click=${close} @keydown=${tecla}>
-        <img src=${this._photoUrl(file)} alt="Foto do item" decoding="async" fetchpriority="high" />
+        ${this._fotoNao ? html`<p class="photo-falta" role="status">${this._fotoNao}</p>` : html`<img src=${this._photoUrl(file)} alt="Foto do item" decoding="async" fetchpriority="high" @error=${() => this._fotoNaoAbriu(file)} />`}
         <button class="icon-btn photo-close" @click=${close} aria-label="Fechar">${icon("x")}</button>
       </div>`;
     }

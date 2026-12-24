@@ -225,6 +225,62 @@ async def main():
         await go("/minhas-listas"); ops = [t.strip() for t in await a.locator(".agrupar-seg button").all_inner_texts()]
         check(ops == ["De onde vem", "Nenhum"], f"Catálogo: Agrupar por De onde vem ({ops})")
 
+        # ---- 2.177.0, RE-T26: what a finger touches: 44 px. The circle and the handle of an item, and Revisar itens: 6 px above
+        # or below a tag still opens its list, and the keyboard does not come (the text of the item is right above)
+        ALVO = """(el, s) => { const e = el.renderRoot.querySelector(s); e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
+          const anda = (dx, dy) => { let k = 0; for (; k < 60; k++) { const h = el.renderRoot.elementFromPoint(x + dx * (k + 1), y + dy * (k + 1)); if (h !== e && !e.contains(h)) break; } return k; };
+          return [anda(-1, 0) + anda(1, 0) + 1, anda(0, -1) + anda(0, 1) + 1]; }"""
+        await tam(390); await go("/lista/todo.shopping_list")
+        for sel in (".item .check", ".item .grip"):
+            x = await a.evaluate(ALVO, sel); check(min(x) >= 43, f"{sel}: 44 px for the finger ({x})")
+        async def revisar():
+            await a.evaluate("(el) => el._openImport(null, 'pick')"); await pg.wait_for_timeout(300)
+            await a.evaluate("(el) => el._setForm({ step: 'review', provider: 'local', error: null, items: [{ text: 'Comprar o presente da Ana', on: true, list: 'todo.casa', room: 'sal' }, { text: 'Leite', on: true, list: 'todo.shopping_list', room: '*', equip: 'sal-1' }] })"); await pg.wait_for_timeout(400)
+        ABRIU = "(el) => { const w = document.querySelector('.ss-wrap'), at = el.renderRoot.activeElement; return [w && w.getClientRects().length ? w.innerText.trim().split('\\n')[0] : '', !!at && at.classList.contains('imp-text')]; }"
+        for w in (320, 390, 1280):
+            await tam(w); await revisar()
+            for sel in (".imp-row .check", ".imp-row .icon-btn.mini"):
+                x = await a.evaluate(ALVO, sel); check(min(x) >= 43, f"Revisar itens {w} px, {sel}: 44 px for the finger ({x})")
+            for sel, nome in ((".imp-dest", "Lista de Comprar o presente da Ana"), (".imp-dest.imp-room", "Cômodo de Comprar o presente da Ana")):
+                bx = await sheet.locator(sel).first.bounding_box()
+                for onde, y in (("above", bx["y"] - 6), ("below", bx["y"] + bx["height"] + 1)):
+                    await pg.mouse.click(bx["x"] + bx["width"] / 2, y); await pg.wait_for_timeout(350); r = await a.evaluate(ABRIU)
+                    check(r == [nome, False], f"Revisar itens {w} px: a touch just {onde} the tag opens its list, without the keyboard ({r})")
+                    await pg.keyboard.press("Escape"); await pg.wait_for_timeout(300)
+            await fecha()
+
+        # ---- RE-T32: on the computer, the window, the question and the list of a box in the same middle, beside the sidebar
+        MEIO = "(el, s) => { const b = (el.renderRoot.querySelector(s) || document.querySelector(s)).getBoundingClientRect(); return Math.round(b.left + b.width / 2); }"
+        for w, meio in ((1280, 776), (1000, 636), (390, 195)):
+            await tam(w); await revisar(); r = [await a.evaluate(MEIO, ".sheet")]
+            await sheet.locator(".imp-dest").first.click(); await pg.wait_for_timeout(400); r.append(await a.evaluate(MEIO, ".ss-sheet")); await pg.keyboard.press("Escape"); await pg.wait_for_timeout(300)
+            await fecha(); await novo(); await pg.wait_for_timeout(300); await sheet.locator("textarea").first.fill("Trocar a lâmpada"); await pg.wait_for_timeout(200)
+            await a.evaluate("(el) => el._fechar()"); await a.locator(".sair-caixa").wait_for(); await pg.wait_for_timeout(300); r.append(await a.evaluate(MEIO, ".sair-caixa"))
+            check(all(abs(x - meio) <= 1 for x in r), f"{w} px: the window, the list of a box and the question in the same middle ({r}, {meio})")
+            await a.locator(".sair-descartar").click(); await pg.wait_for_timeout(400)
+
+        # ---- RE-T33: 18 px between the cards of the Gráficos and up to the last button; the circle beside a name with a link
+        VAOS = """(el) => { const g = el.renderRoot.querySelector('.g-grid'), r = [...g.children].map((x) => x.getBoundingClientRect()), o = el.renderRoot.querySelector('.now-order').getBoundingClientRect(), v = [];
+          for (const x of r) { const ao = r.filter((y) => y.left > x.right && Math.abs(y.top - x.top) < 2), em = r.filter((y) => y.top > x.bottom - 1 && Math.abs(y.left - x.left) < 2); if (ao.length) v.push(Math.min(...ao.map((y) => y.left)) - x.right); if (em.length) v.push(Math.min(...em.map((y) => y.top)) - x.bottom); }
+          return [r.length, Math.round(o.top - g.getBoundingClientRect().bottom + 0), [...new Set(v.map((x) => Math.round(x)))]]; }"""
+        await go("/graficos")
+        for w in (390, 1280):
+            await tam(w); await pg.wait_for_timeout(400); x = await a.evaluate(VAOS)
+            check(x[0] >= 8 and x[2] == [18], f"Gráficos {w} px: 18 px between the {x[0]} cards ({x})")
+
+        # ---- RE-T38: the photo opened big, whole on the screen, also a tall one; the one that is gone says so
+        ALTA = "<svg xmlns='http://www.w3.org/2000/svg' width='900' height='2600'><rect width='900' height='2600' fill='#d8b070'/></svg>"
+        async def rota(r): await (r.fulfill(status=404, body="") if "sumiu" in r.request.url else r.fulfill(status=200, content_type="image/svg+xml", body=ALTA))
+        await pg.route("**/*foto-de-teste*", rota)
+        for w in (390, 1280):
+            await tam(w); await a.evaluate("(el) => el._abrirFoto('foto-de-teste-alta.jpg')"); await pg.wait_for_timeout(700)
+            x = await a.evaluate("(el) => { const r = el.renderRoot.querySelector('.photo-view img').getBoundingClientRect(); return [Math.round(r.top), Math.round(innerHeight - r.bottom), Math.round(r.left), Math.round(innerWidth - r.right), Math.round(r.height)]; }")
+            check(min(x[:4]) >= 12 and x[4] > 500, f"{w} px: a tall photo, whole on the screen ({x})")
+            await a.evaluate("(el) => el._fecharFoto()"); await pg.wait_for_timeout(300)
+        await tam(390); await a.evaluate("(el) => el._abrirFoto('foto-de-teste-sumiu.jpg')"); await a.locator(".photo-falta").wait_for()
+        check((await a.locator(".photo-view").inner_text()).strip() == "Esta foto não está mais guardada." and await a.locator(".photo-view img").count() == 0, "the photo that is gone: the sentence, not a broken picture")
+        await a.evaluate("(el) => el._fecharFoto()"); await pg.wait_for_timeout(300)
+
         # ---- the pictures, to look at
         await novo(); await pg.wait_for_timeout(500); await fotos("novo", alto=True); await fecha()
         await editar(); await pg.wait_for_timeout(500); await fotos("editar", alto=True); await fecha()

@@ -76,10 +76,10 @@ describe("2.169.0: a cor dos cômodos", () => {
 
   it("Alterar N itens, os grupos de Agrupar por › Cômodo e Fotos e mensagens usam a mesma cor", () => {
     assert.ok(src.includes("${this._houseRooms().map((c) => this._roomPick(c, (f.setRooms || locked) && rooms.includes(c.id), locked, () => toggleRoom(c.id)))}"), "Alterar N itens › Cômodo");
-    assert.equal(src.split('icon: "door-open", tile: this._comodoCor(id), rows: by.get(id)').length - 1, 2, "os grupos da lista e de Tarefas");
+    assert.equal(src.split("icon: this._comodoIc(id), tile: this._comodoCor(id), rows: by.get(id)").length - 1, 2, "os grupos da lista e de Tarefas");
     assert.equal(src.split('<span class="tile" style=${g.tile || ""}>${icon(g.icon)}</span>').length - 1, 2, "o ícone do grupo com a cor dele");
     assert.ok(src.includes('<label class="imp-dest imp-room ${it.room ? "" : "none"}" style=${this._comodoCor(it.room)}>'), "Fotos e mensagens: o cômodo de cada item");
-    assert.ok(src.includes('${this._comodoCor(it.room) ? html`<span class="dot"></span>` : icon(it.room === "*" ? "house" : "door-open")}'));
+    assert.ok(src.includes('${icon(this._comodoIc(it.room))}<span class="dname">'), "2.177.0 (RE-T30): com o ícone do lugar, como na etiqueta do item");
     assert.match(css, /\.tag\.room\.cor \{\n {4}border-color: transparent;\n {4}background: var\(--cs\);\n {4}color: var\(--ci\);\n {2}\}/);
     assert.match(css, /\.panel\.search-list > \.grp-h \.tile\[style\*="--cs"\] \{\n {4}background: var\(--cs\);\n {4}color: var\(--ci\);/);
   });

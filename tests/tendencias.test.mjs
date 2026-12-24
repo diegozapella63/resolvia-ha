@@ -85,6 +85,16 @@ describe("tendencias: the age of the pending ones", () => {
     assert.equal(uma.idades.frase, "1 parado há mais de 30 dias");
     assert.equal(tendencias({ hist: null, now: NOW }).idades.sinal, "neutro");
   });
+
+  it("2.177.0 (RE-T37): a contagem começou há menos de 30 dias e há itens de antes dela: ainda não dá para dizer que nada está parado", () => {
+    const ini = NOW - 6 * DIA;
+    const nova = tendencias({ hist: null, idades: { "todo.casa": { a: ini, b: ini, c: NOW - DIA } }, idadesInicio: ini, ids: IDS, now: NOW });
+    assert.deepEqual([nova.idades.sinal, nova.idades.frase, nova.idades.desde], ["neutro", "", { dia: ymd(ini), n: 2 }], "sem a faixa verde: só a linha do Desde");
+    const paradas = (t) => indicadores({ t, agora: { p: 3, a: 0, h: 0 } }).itens.find((i) => i.id === "paradas_30d").sinal;
+    assert.equal(paradas(nova), "neutro", "e no resumo do CorrerIA também");
+    const depois = tendencias({ hist: null, idades: { "todo.casa": { c: NOW - DIA } }, idadesInicio: ini, ids: IDS, now: NOW });
+    assert.deepEqual([depois.idades.sinal, depois.idades.frase, paradas(depois)], ["bom", "Nada parado há mais de 30 dias", "bom"], "todos chegaram depois do começo: a conta vale");
+  });
 });
 
 describe("tendencias: who did them and the repeated ones", () => {

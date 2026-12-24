@@ -5,7 +5,7 @@ import "./_lit.mjs";
 import { describe, it, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { fire, click, controls, fakeHass, hostOf } from "./_lit.mjs";
+import { fire, click, controls, render, text, fakeHass, hostOf } from "./_lit.mjs";
 import { PhotosMixin } from "../frontend/src/photos.js";
 
 const A = "0123456789abcdef.jpg";
@@ -107,6 +107,56 @@ describe("2.175.0: a foto grande e o Voltar (RE-T03)", () => {
     const v = tela();
     v._photoView = A;
     assert.match(controls(v._renderPhotoView())[0].attrs, /role="dialog" aria-modal="true" aria-label="Foto" tabindex="-1"/);
+  });
+});
+
+describe("2.177.0 (RE-T38): a foto grande que não vem", () => {
+  const antes = globalThis.fetch;
+  afterEach(() => (globalThis.fetch = antes));
+  /** A foto aberta, e o que aparece no lugar dela depois do erro da imagem (r: a resposta do servidor ou o erro da rede). */
+  const aberta = async (r) => {
+    const pedidos = [];
+    globalThis.fetch = async (url, o) => {
+      pedidos.push([url, o.method]);
+      if (r instanceof Error) throw r;
+      return r;
+    };
+    const p = tela();
+    await p.abre();
+    assert.match(render(p._renderPhotoView()).html, /<img src="api\/photo\/0123456789abcdef\.jpg"/);
+    controls(p._renderPhotoView()).find((c) => c.tag === "img").on.error();
+    await passo();
+    assert.deepEqual(pedidos, [[`api/photo/${A}`, "HEAD"]]);
+    return p;
+  };
+
+  it("apagada do servidor: diz que não está mais guardada, no lugar do ícone quebrado", async () => {
+    const p = await aberta({ status: 404 });
+    const v = p._renderPhotoView();
+    assert.equal(text(v), "Esta foto não está mais guardada.");
+    assert.doesNotMatch(render(v).html, /<img/);
+    // a outra foto abre do começo
+    click(v, "Fechar");
+    await passo();
+    p._abrirFoto(B);
+    assert.match(render(p._renderPhotoView()).html, /<img src="api\/photo\/fedcba9876543210\.jpg"/);
+  });
+
+  it("sem a rede ou com o servidor fora: a frase de cada caso, e não a de apagada", async () => {
+    assert.equal(text((await aberta(new TypeError("Failed to fetch")))._renderPhotoView()), "Sem conexão com o Home Assistant. Tente de novo.");
+    assert.equal(text((await aberta({ status: 502 }))._renderPhotoView()), "Não consegui abrir a foto. Tente de novo.");
+  });
+
+  it("a resposta de uma foto que a pessoa já fechou não aparece na outra", async () => {
+    let solta;
+    globalThis.fetch = () => new Promise((ok) => (solta = ok));
+    const p = tela();
+    await p.abre();
+    const espera = p._fotoNaoAbriu(A);
+    p._photoView = B;
+    solta({ status: 404 });
+    await espera;
+    assert.equal(p._fotoNao, "");
   });
 });
 

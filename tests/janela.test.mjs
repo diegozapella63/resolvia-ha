@@ -83,6 +83,18 @@ describe("o endereço da janela", () => {
     assert.deepEqual(novoPedido(`${TELA}/?novo=item&janela=1&equipamento=${encodeURIComponent("<x>")}`), { tipo: "item", janela: true });
   });
 
+  it("2.177.0 (RE-T32): só a janela marca a página (sem a barra lateral, as caixas de escolha ficam no meio dela)", () => {
+    const marca = (href) => {
+      const win = pagina(href);
+      const posto = [];
+      win.document = { documentElement: { setAttribute: (...a) => posto.push(a) } };
+      new (JanelaMixin(class {}))()._janelaLer(win);
+      return posto;
+    };
+    assert.deepEqual(marca(`${TELA}/?novo=item&janela=1`), [["data-janela", ""]]);
+    assert.deepEqual([marca(`${TELA}/?novo=item`), marca(`${TELA}/`)], [[], []], "o app inteiro, com a barra");
+  });
+
   it("o que o + daqui cria pela janela: o Item", () => {
     assert.deepEqual(TIPOS, ["item", "lista"]); // 2.128.0: a Lista (a Nova lista)
   });

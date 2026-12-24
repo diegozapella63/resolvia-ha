@@ -193,6 +193,8 @@ export const clip = (s, n = 38) => (s.length > n ? s.slice(0, n - 1).trimEnd() +
 /** A chave de um item na lista: o uid ou, sem ele, o nome. */
 export const keyOf = (item) => item.uid || item.summary;
 export const isDone = (item) => item.status === "completed";
+/** 2.177.0 (RE-T33): a alça de arrastar só aparece com mais de um item pendente para trocar de lugar. */
+export const haOrdem = (items) => items.filter((i) => !isDone(i)).length > 1;
 
 // ---------- 2.175.0: o pedido que não deu certo ----------
 
