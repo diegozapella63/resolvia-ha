@@ -87,7 +87,7 @@ export async function chatFiles(list, current = []) {
       const blob = await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.86));
       out.push({ nome: f.name || `Foto ${out.length + 1}.jpg`, pdf: false, mime: "image/jpeg", data: await b64(blob), url: URL.createObjectURL(blob) });
     } catch (e) {
-      errors.push("Não deu para abrir esta foto. Use JPG ou PNG.");
+      errors.push("Não consegui abrir essa foto. Use JPG ou PNG.");
     }
   }
   return { files: out, error: errors[0] || "" };

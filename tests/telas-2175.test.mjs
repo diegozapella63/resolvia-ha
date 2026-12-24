@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { telaDe, doPainel } from "./_painel.mjs";
 import { render, text, click, controls, labels } from "./_lit.mjs";
 import { summarize } from "../frontend/src/charts.js";
-import { F, ymd } from "../frontend/src/util.js";
+import { F, ymd, marcas } from "../frontend/src/util.js";
 import { pendencias, graficos } from "../resolvia/rootfs/app/lib/report.js";
 
 const HOJE = new Date();
@@ -223,5 +223,71 @@ describe("RE-T04: a casa sem nenhuma lista", () => {
     const p = novas(telaDe({ "todo.a": { nome: "Avisos", faz: 0, itens: [] } }));
     p._addHere({ name: "agora" });
     assert.deepEqual([p.nova, p.toasts], [undefined, ["Nenhuma lista aceita itens novos"]]);
+  });
+});
+
+describe("Procurar em Tarefas: as palavras em qualquer ordem, como nas outras buscas", () => {
+  const marcado = (texto, q) => marcas(texto, q).map(([de, ate]) => texto.slice(de, ate));
+  const achados = (p, q) => {
+    p._query = q;
+    return [...text(p._renderSearch()).matchAll(/Pagar a luz|Trocar o filtro|Varrer|Podar|Ler o livro|Rever as notas|Sensor fora do ar/g)].map((m) => m[0]);
+  };
+
+  it("no nome, na observação, no cômodo, no equipamento e em quem faz, todos juntos", () => {
+    const p = casa();
+    p._items.get("todo.casa")[1].description = "O da geladeira nova";
+    Object.assign(p, { _searchRooms: true, _searchEquips: true, _rooms: { on: true, equips_on: true, encontrado: true, comodos: [{ id: "cozinha", nome: "Cozinha" }], itens: [{ id: "gel", nome: "Geladeira", comodo: "cozinha" }], map: { "todo.casa": { "trocar o filtro": "cozinha" } }, emap: { "todo.casa": { "trocar o filtro": "gel" } } } });
+    assert.deepEqual(achados(p, "filtro trocar"), ["Trocar o filtro"], "noutra ordem");
+    assert.deepEqual(achados(p, "FILTRO nova"), ["Trocar o filtro"], "uma no nome, outra na observação");
+    assert.deepEqual(achados(p, "cozinha trocar"), ["Trocar o filtro"], "uma no cômodo, outra no nome");
+    assert.deepEqual(achados(p, "o filtro"), ["Trocar o filtro"], "a frase, como sempre");
+    assert.deepEqual(achados(p, "filtro luz"), [], "falta uma");
+    assert.match(text(p._renderSearch()), /Nada com esse nome\. Tente outra palavra\./);
+    assert.equal(achados(p, "").length, 7, "sem nada escrito, todas");
+  });
+
+  it("cada palavra achada fica marcada; a frase inteira, onde ela está", () => {
+    const p = casa();
+    p._query = "filtro trocar";
+    assert.match(html(p._renderSearch()), /<mark>Trocar<\/mark> o <mark>filtro<\/mark>/);
+    p._query = "o filtro";
+    assert.match(html(p._renderSearch()), /Trocar <mark>o filtro<\/mark>/);
+    assert.deepEqual(marcado("A cidade da vó, com bolo de lá", "bolo vó de"), ["vó", "bolo", "de"], "a palavra de até duas letras, só sozinha");
+    assert.deepEqual(marcado("Bolinhos", "bolinho linhos"), ["Bolinhos"], "duas no mesmo lugar: uma marca só");
+    assert.deepEqual(marcado("🛒🐶 Ração do Rex", "rex ração"), ["Ração", "Rex"], "um emoji antes não empurra a marca");
+    assert.deepEqual([marcado("Bolo", "pão"), marcado("Bolo", "")], [[], []]);
+  });
+});
+
+describe("Integrações: sem resposta do Home Assistant, os cartões dizem isso, sem os passos de instalar", () => {
+  const PASSOS = /Como configurar/;
+  const tela = (o = {}) =>
+    Object.assign(telaDe({}, { mais: ["_renderVoicePanel", "_renderAiPanel", "_aiInfo", "_loadVoice", "_refreshAi"] }), { _secHead: (ic, nome) => nome, _aiOn: () => true }, o);
+
+  it("o Falar: sem a resposta, o porquê e o Verificar de novo; sem nenhum motor, os passos", async () => {
+    const p = tela({ _voice: { ready: false, fora: true, reason: "O Home Assistant não respondeu. Espere um pouco e tente de novo.", options: [] } });
+    assert.match(text(p._renderVoicePanel()), /Sem fala para texto O Home Assistant não respondeu\. Espere um pouco e tente de novo\. Verificar de novo$/);
+    p._voice = { ready: false, reason: "Crie um assistente de voz.", options: [] };
+    assert.match(text(p._renderVoicePanel()), PASSOS);
+    p._hass.resolvia = { voiceStatus: async () => Promise.reject(new TypeError("Failed to fetch")) };
+    await p._loadVoice(true);
+    assert.deepEqual(p._voice, { ready: false, fora: true, reason: "Sem conexão com o Home Assistant. Tente de novo." });
+    assert.doesNotMatch(text(p._renderVoicePanel()), PASSOS);
+  });
+
+  it("a IA: «Não configurada» e os passos só sem nenhuma IA na casa", () => {
+    const cartao = (ai) => text(tela({ _aiState: { entities: [], ...ai } })._renderAiPanel());
+    const nenhuma = cartao({ ready: false, sem_ia: true, reason: "Sem IA configurada." });
+    assert.match(nenhuma, /Não configurada Nenhuma IA no Home Assistant\. Siga os passos abaixo\./);
+    assert.match(nenhuma, PASSOS);
+    const fora = cartao({ ready: false, reason: "O Home Assistant não respondeu. Espere um pouco e tente de novo." });
+    assert.match(fora, /A IA não está pronta O Home Assistant não respondeu\. Espere um pouco e tente de novo\./);
+    assert.doesNotMatch(fora, PASSOS);
+    const saiu = cartao({ ready: false, reason: "O Claude pelo CorrerIA não está disponível." });
+    assert.doesNotMatch(saiu, PASSOS, "a escolhida saiu: o porquê basta");
+    const texto = cartao({ ready: true, images: false, using: { id: "ai_task.a", name: "Casa" }, reason: "Nenhuma IA do Home Assistant lê fotos." });
+    assert.match(texto, /Só lê mensagens/);
+    assert.match(texto, PASSOS, "sem quem leia fotos, os passos dizem qual modelo escolher");
+    assert.doesNotMatch(cartao({ ready: true, images: true, using: { id: "ai_task.a", name: "Casa" } }), PASSOS);
   });
 });

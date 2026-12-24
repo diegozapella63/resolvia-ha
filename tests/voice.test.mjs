@@ -54,7 +54,7 @@ function voice({ states = STATES, pipes = PIPES, pick = "", statesFail = false, 
         return states;
       }
       if (msg.type === "assist_pipeline/pipeline/list") {
-        if (pipesFail) throw new Error("unknown command");
+        if (pipesFail) throw Object.assign(new Error("unknown command"), typeof pipesFail === "string" ? { code: pipesFail } : {});
         return pipes;
       }
       throw new Error(msg.type);
@@ -234,6 +234,23 @@ describe("Voice.engine and status", () => {
     assert.match(s.reason, /assistente de voz com fala para texto/);
     assert.deepEqual(s.options, []);
     assert.equal(s.auto, null);
+  });
+
+  it("Home Assistant away: it is not known (no steps to set it up), and the next time it is asked again", async () => {
+    const h = voice({ states: [], pipes: {}, statesFail: true, pipesFail: true });
+    const s = await h.v.status();
+    assert.deepEqual([s.ready, s.fora, s.reason, s.options], [false, true, "O Home Assistant não respondeu. Espere um pouco e tente de novo.", []]);
+    const n = h.calls.length;
+    await h.v.status();
+    assert.equal(h.calls.length, n * 2, "nothing is remembered of an answer that did not come");
+    await assert.rejects(h.v.text(Buffer.alloc(VOICE_RATE * 2)), { code: "no_stt", message: /O Home Assistant não respondeu/ });
+  });
+
+  it("only the engines without an answer: not known either; an old Home Assistant without assistants does say so", async () => {
+    assert.equal((await voice({ pipes: { pipelines: [] }, statesFail: true }).v.status()).fora, true);
+    const velho = await voice({ states: [], pipesFail: "unknown_command" }).v.status();
+    assert.deepEqual([velho.fora, /assistente de voz com fala para texto/.test(velho.reason)], [undefined, true]);
+    assert.equal((await voice({ pipesFail: true }).v.status()).ready, true, "one of the two answers is enough to find an engine");
   });
 
   it("status({fresh: true}) asks Home Assistant again", async () => {

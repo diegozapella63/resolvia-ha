@@ -148,15 +148,24 @@ describe("semcorte: os passos da fileira", () => {
     assert.deepEqual(cortados(document), []);
   });
 
-  it("3: sem o ícone, a fileira toda, só depois da letra em 80%", () => {
+  it("3: sem o ícone, a fileira toda, só depois da letra em 80%; sem ele, a letra volta ao maior tamanho que cabe", () => {
     pagina();
-    // «Lançamentos» em 96: com o ícone, nem com 80% (84,48 + 20); sem ele, cabe
-    p.html(fileira(["Lançamentos", "Fluxo"], { w: 96 }));
+    // «Categoria» em 88: com o ícone, nem com 80% (69,12 + 20); sem ele, cabe com a letra de sempre (86,4)
+    const cat = p.html(fileira(["Categoria", "Cômodo"], { w: 88 }));
+    // «Lançamentos» em 96: com o ícone, nem com 80% (84,48 + 20); sem ele, cabe com 90% (95,04)
+    const lan = p.html(fileira(["Lançamentos", "Fluxo"], { w: 96 }));
     semCorte.conferir(document);
-    const [b] = botoes(document);
-    assert.equal(b.style.getPropertyValue("font-size"), "12.80px");
+    const letras = (f) => f.querySelectorAll("button").map((b) => b.style.getPropertyValue("font-size"));
+    assert.deepEqual(letras(cat), ["16.00px", "16.00px"], "a letra de sempre: ficava em 12,8 px sem precisar");
+    assert.deepEqual(letras(lan), ["14.40px", "14.40px"]);
     assert.ok(botoes(document).every((x) => x.classList.contains("sc-sem-ic")), "a fileira toda sem o ícone");
-    assert.ok(!b.classList.contains("sc-parte"));
+    assert.ok(!botoes(document).some((x) => x.classList.contains("sc-parte")));
+    assert.deepEqual(cortados(document), []);
+    // só subindo: um nome maior entrou na fileira sem os ícones: a letra desce de novo antes de a palavra quebrar
+    p.html(`<button w="96" fs="16"><svg></svg>Recebimentos</button>`, lan);
+    semCorte.conferir(document, false);
+    assert.deepEqual(letras(lan), ["12.80px", "12.80px", "12.80px"], "a 12,8 px, «Recebimentos» (92,16) cabe");
+    assert.ok(lan.querySelectorAll("button").every((x) => x.classList.contains("sc-sem-ic") && !x.classList.contains("sc-parte")));
     assert.deepEqual(cortados(document), []);
   });
 

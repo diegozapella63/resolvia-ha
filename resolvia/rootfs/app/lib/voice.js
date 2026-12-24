@@ -11,6 +11,7 @@ import http from "node:http";
 import https from "node:https";
 
 const coded = (code, message) => Object.assign(new Error(message), { code });
+const SEM_RESPOSTA = "O Home Assistant não respondeu. Espere um pouco e tente de novo.";
 
 /**
  * POST with the header names exactly as written. The Supervisor's proxy (http://supervisor/core/api)
@@ -63,17 +64,20 @@ export class Voice {
     if (this.optCache && Date.now() - this.optCache.at < 60000) return this.optCache.value;
     let pipes = [];
     let preferred = null;
+    let mudo = false; // Home Assistant did not answer: what it has is not known
     try {
       const r = await this.ha.send({ type: "assist_pipeline/pipeline/list" });
       pipes = (r && r.pipelines) || [];
       preferred = r && r.preferred_pipeline;
     } catch (err) {
+      mudo = err.code !== "unknown_command"; // without the assistants in it, it says so
       this.log.warn(`Assistentes de voz: ${err.message}`);
     }
     let states = [];
     try {
       states = (await this.ha.send({ type: "get_states" }, 15000)) || [];
     } catch (err) {
+      mudo = true;
       this.log.warn(`Fala para texto: ${err.message}`);
     }
     const list = [];
@@ -95,8 +99,8 @@ export class Voice {
       const e = list.find((x) => x.id === p.stt_engine);
       auto = { engine: p.stt_engine, language: p.stt_language || p.language || null, name: (e && !/\(assistente de voz\)$/.test(e.name) && e.name) || p.name || p.stt_engine };
     } else if (list[0]) auto = { engine: list[0].id, language: list[0].language, name: list[0].name };
-    const value = { list, auto };
-    this.optCache = { at: Date.now(), value };
+    const value = { list, auto, fora: mudo && !list.length };
+    if (!mudo) this.optCache = { at: Date.now(), value };
     return value;
   }
 
@@ -125,7 +129,7 @@ export class Voice {
     let value = null;
     if (chosen) value = { engine: chosen.id, language: chosen.language || (await this.languageFor(chosen.id)), name: chosen.name, chosen: true };
     else if (o.auto) value = { ...o.auto, language: o.auto.language || (await this.languageFor(o.auto.engine)), chosen: false };
-    this.cache = { at: Date.now(), want, value };
+    if (!o.fora) this.cache = { at: Date.now(), want, value };
     return value;
   }
 
@@ -141,6 +145,8 @@ export class Voice {
       options: o.list.map(({ id, name }) => ({ id, name })),
       auto: o.auto ? { engine: o.auto.engine, name: o.auto.name } : null,
     };
+    // fora: not known; the steps to set it up would not help
+    if (!e && o.fora) return { ready: false, fora: true, reason: SEM_RESPOSTA, ...base };
     if (!e) return { ready: false, reason: "Para falar em vez de digitar, o Home Assistant precisa de um assistente de voz com fala para texto. Crie um no Home Assistant, em Configurações › Assistentes de voz. Com o Home Assistant Cloud, ele já vem pronto.", ...base };
     return { ready: true, engine: e.engine, language: e.language, name: e.name, chosen: e.chosen, ...base };
   }
@@ -167,7 +173,7 @@ export class Voice {
     } catch (err) {
       this.forget();
       this.log.warn(`Fala para texto (${e.engine}): ${err.message}`);
-      throw coded("failed", "O Home Assistant não respondeu. Espere um pouco e tente de novo.");
+      throw coded("failed", SEM_RESPOSTA);
     }
     if (res.status < 200 || res.status >= 300) {
       this.forget();

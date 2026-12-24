@@ -476,7 +476,8 @@ export class AI {
     try {
       ents = await this.entities();
     } catch (err) {
-      return { ...base, reason: `Não deu para consultar o Home Assistant: ${err.message}` };
+      this.log.warn(`IA: ${err.message}`);
+      return { ...base, reason: "O Home Assistant não respondeu. Espere um pouco e tente de novo." };
     }
     const out = { ...base, entities: [...ents, ...this.centrais()].map(({ id, name, images, available }) => ({ id, name, images, available })) };
     let text;

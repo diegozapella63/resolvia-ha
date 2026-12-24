@@ -91,6 +91,12 @@ export const naoVeio = (e, app) => (e instanceof TypeError || (e && e.code === "
 export const deNovo = (texto, fn) =>
   html`<div class="panel nao-veio" role="status"><p>${texto}</p><button type="button" class="btn outline" @click=${fn}>${icon("rotate-ccw")}Tentar de novo</button></div>`;
 
+/** O texto tem todas as palavras procuradas, em qualquer ordem («bolo vó» acha «Bolo da vó»); sem nada escrito, tem. */
+export const temTudo = (texto, q) => {
+  const t = dobra(texto);
+  return dobra(q).split(" ").every((p) => t.includes(p));
+};
+
 // espera a tela parar de mudar antes de marcar: cada render com a busca refaz uma vez, não a cada tecla
 export const REALCE_MS = 150;
 
@@ -112,8 +118,7 @@ export const BuscaMixin = (Base) =>
 
     /** O texto casa com a busca (sem nada escrito, tudo casa). */
     _casa(k, ...txt) {
-      if (!this._buscando(k)) return true;
-      return dobra(txt.join(" ")).includes(dobra(this._busca[k]));
+      return !this._buscando(k) || temTudo(txt.join(" "), this._busca[k]);
     }
 
     /** O campo, no alto da lista; ph: o nome dele para o leitor de tela («Procurar item»); dentro, só «Procurar» (o
@@ -187,9 +192,8 @@ export const BuscaMixin = (Base) =>
     _buscaCartoes(raiz, k) {
       const cards = [...raiz.querySelectorAll(".panel")].filter((c) => !c.parentElement.closest(".panel"));
       let algum = false;
-      const q = this._buscando(k) ? dobra(this._busca[k]) : "";
       for (const c of cards) {
-        const v = !q || dobra(c.textContent).includes(q);
+        const v = !this._buscando(k) || temTudo(c.textContent, this._busca[k]);
         if (v) {
           c.removeAttribute("data-busca-fora");
           algum = true;

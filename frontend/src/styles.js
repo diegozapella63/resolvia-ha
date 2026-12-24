@@ -3607,19 +3607,17 @@ export const styles = css`
   .btn.primary.sm {
     color: #fff;
   }
-  /* Exportar (like the InventarIA): one line per file, with a border between them */
+  /* Exportar: one line per file (as in the GerencIA: no line between the options of a card) */
   .opts {
     list-style: none;
-    margin: 0 0 6px;
+    margin: 0 0 4px;
     padding: 0;
-    border-top: 1px solid var(--rv-line);
   }
   .opts > li {
     display: flex;
     align-items: center;
-    gap: 14px;
-    padding: 14px 0;
-    border-bottom: 1px solid var(--rv-line);
+    gap: 10px 14px;
+    padding: 10px 0;
   }
   .opts .ot {
     flex: 1;

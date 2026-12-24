@@ -12,7 +12,7 @@ import { ExternalMixin } from "../frontend/src/external.js";
 import { PhotosMixin } from "../frontend/src/photos.js";
 import { SalvarMixin } from "../frontend/src/salvar.js";
 import { SuggestMixin, DUE_GROUPS } from "../frontend/src/suggest.js";
-import { BuscaMixin, altoFechado } from "../frontend/src/busca.js";
+import { BuscaMixin, altoFechado, temTudo } from "../frontend/src/busca.js";
 
 const src = readFileSync(new URL("../frontend/src/resolvia-panel.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
@@ -111,6 +111,7 @@ export function painel(store = new Map(), { telas = [] } = {}) {
     repeat,
     DUE_GROUPS,
     altoFechado,
+    temTudo,
     icon: (nome) => html`<svg data-i=${nome}></svg>`,
     ...util,
     ...repete,

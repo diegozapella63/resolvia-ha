@@ -34,6 +34,10 @@ describe("busca: o texto e o que casa", () => {
     assert.equal(p._buscando("itens"), true);
     assert.equal(p._casa("itens", "Trocar a lâmpada", "da Sala"), true, "nos textos juntos, sem acento nem maiúscula");
     assert.equal(p._casa("itens", "Trocar a lâmpada da cozinha"), false);
+    // 2.175.0: as palavras em qualquer ordem e lugar; faltando uma, não casa
+    p._busca = { itens: "sala lampada" };
+    assert.equal(p._casa("itens", "Trocar a lâmpada", "da Sala"), true, "noutra ordem");
+    assert.equal(p._casa("itens", "Trocar a lâmpada"), false, "falta a sala");
     assert.equal(p._buscando("listas"), false, "cada chave é uma busca");
   });
 });
@@ -137,6 +141,9 @@ describe("busca: os cartões das Configurações", () => {
     assert.deepEqual([fora("tema"), fora("dados"), fora("dentro")], [false, true, false]);
     p._busca = { config: "cor do dia" };
     assert.equal(p._buscaCartoes(raiz, "config"), true, "o de dentro casa: o de fora fica");
+    assert.deepEqual([fora("tema"), fora("dados")], [false, true]);
+    p._busca = { config: "escuro tema" };
+    assert.equal(p._buscaCartoes(raiz, "config"), true, "2.175.0: as palavras em qualquer ordem");
     assert.deepEqual([fora("tema"), fora("dados")], [false, true]);
     p._busca = { config: "nada disso" };
     assert.equal(p._buscaCartoes(raiz, "config"), false, "nenhum ficou");

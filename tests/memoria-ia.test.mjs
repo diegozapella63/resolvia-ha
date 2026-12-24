@@ -52,7 +52,7 @@ describe("Memória da IA: o arquivo da casa", () => {
     assert.throws(() => M.lembrar("mais uma frase", "ResolvIA", "", arq), /já tem 60 frases/);
     const preso = path.join(path.dirname(arq), "arquivo.txt");
     fs.writeFileSync(preso, "x");
-    assert.throws(() => M.lembrar("não tem onde gravar", "ResolvIA", "", path.join(preso, "memoria_ia.json")), /Não consegui gravar a memória na pasta share/);
+    assert.throws(() => M.lembrar("não tem onde gravar", "ResolvIA", "", path.join(preso, "memoria_ia.json")), { message: "Não consegui gravar a memória na pasta share. Veja o motivo no Registro do app." });
   });
 
   it("o que outro app escreveu vale aqui; o estragado é ignorado; a leitura fica guardada por meio minuto", () => {
@@ -66,6 +66,36 @@ describe("Memória da IA: o arquivo da casa", () => {
     assert.deepEqual(M.ler(arq, 40000), [], "depois de meio minuto, lê de novo");
     fs.writeFileSync(arq, JSON.stringify(["não é objeto"]));
     assert.deepEqual(M.ler(arq, 0, true), []);
+  });
+
+  it("revisão: o arquivo que existe e não abre não é gravado por cima (lembrar não apaga as frases que estão nele)", (t) => {
+    const arq = novo();
+    fs.mkdirSync(path.dirname(arq), { recursive: true });
+    // o motivo (o código do programa) vai para o Registro, e não para a tela
+    const naoLi = "Não consegui ler a memória na pasta share. Nada mudou. Veja o motivo no Registro do app.";
+    const registro = [];
+    const antes = console.error;
+    console.error = (t) => registro.push(t);
+    t.after(() => { console.error = antes; });
+    const cortado = '{"versao": 1, "lista": [{"id": "a1", "texto": "A feira é no sábado"}, {"id": "a2", "texto": "O ca';
+    for (const ruim of [cortado, "", JSON.stringify({ versao: 2, frases: ["outro formato"] }), "null"]) {
+      fs.writeFileSync(arq, ruim);
+      assert.deepEqual(M.ler(arq, Date.now(), true), [], "a leitura: nada (a IA segue sem a memória)");
+      assert.throws(() => M.lembrar("O café é o da marca azul", "ResolvIA", "Ana", arq), (e) => e instanceof M.ErroMemoria && e.message === naoLi);
+      assert.equal(registro.at(-1), `[memória da IA] não abri ${arq}: arquivo estragado`);
+      assert.throws(() => M.esquecer("a1", arq), /Nada mudou/);
+      assert.throws(() => M.comando("add", { texto: "O café é o da marca azul" }, "ResolvIA", "", arq), M.ErroMemoria);
+      assert.equal(fs.readFileSync(arq, "utf8"), ruim, "o arquivo fica como estava");
+    }
+    assert.deepEqual(fs.readdirSync(path.dirname(arq)), ["memoria_ia.json"], "sem trava nem temporário");
+    // uma pasta no lugar do arquivo (EISDIR): o código do erro, no Registro
+    const pasta = novo();
+    fs.mkdirSync(pasta, { recursive: true });
+    assert.throws(() => M.lembrar("O café é o da marca azul", "ResolvIA", "", pasta), { message: naoLi });
+    assert.match(registro.at(-1), /não abri .*: E[A-Z]+$/);
+    // sem o arquivo, grava como sempre
+    fs.rmSync(arq);
+    assert.equal(M.lembrar("O café é o da marca azul", "ResolvIA", "", arq).length, 1);
   });
 
   it("os comandos da tela: get, add e del", () => {

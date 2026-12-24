@@ -11,7 +11,7 @@ import {
 } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
 import { MemoriaIaMixin, memoriaIaStyles } from "./memoria-ia.js";
-import { BUSCA_NADA, BuscaMixin, altoFechado, buscaStyles, deNovo, naoVeio } from "./busca.js";
+import { BUSCA_NADA, BuscaMixin, altoFechado, buscaStyles, deNovo, naoVeio, temTudo } from "./busca.js";
 import { GuardaMixin, guardaStyles } from "./guarda.js";
 import { DadosAvisoMixin, dadosAvisoStyles } from "./dados-aviso.js"; // os dados que não abriram ou não estão sendo guardados
 import { JanelaMixin } from "./janela.js"; // 2.126.0: a janela de cadastro sozinha, no Adicionar do CorrerIA
@@ -56,7 +56,6 @@ import {
   colorVars,
   hexToRgba,
   fold,
-  foldKeepLength,
   plural,
   listasGrupos,
   gruposDeQuem,
@@ -79,6 +78,8 @@ import {
   keyOf,
   isDone,
   naoSalvou,
+  porque,
+  marcas,
   semConexao,
   SEM_CONEXAO,
 } from "./util.js";
@@ -1768,7 +1769,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
     try {
       this._voice = await this.hass.resolvia.voiceStatus(fresh);
     } catch (err) {
-      this._voice = { ready: false, reason: err.message };
+      this._voice = { ready: false, fora: true, reason: porque(err) };
     }
     this.requestUpdate();
   }
@@ -1813,7 +1814,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
           </label>`
         : nothing}
       <div class="ai-actions"><button class="btn outline" ?disabled=${checking} @click=${again}>${icon("rotate-ccw")}Verificar de novo</button></div>
-      ${v && !v.ready
+      ${v && !v.ready && !v.fora
         ? html`<div class="steps-box">
             <b>Como configurar</b>
             <ol class="steps">
@@ -2743,7 +2744,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
   _renderSide(view, atencao = this._agoraAtencao()) {
     const lists = this._byPending(this._visible());
     const sideQ = fold((this._sideQ || "").trim());
-    const sideShown = sideQ ? lists.filter((l) => fold(l.name).includes(sideQ)) : lists;
+    const sideShown = lists.filter((l) => temTudo(l.name, sideQ));
     const cur = view.name === "graficos" || view.name === "relatorio" ? view.name : IN_MORE.includes(view.name) ? "more" : view.name;
     // 2.113.0 (o dono: "Só pressionar Scroll do meio no menu lateral deveria abrir uma nova página"): o data-caminho do abanova.js
     const item = (name, path, label, ic, badge = 0, key = "") => html`<button class="side-link" data-caminho=${path || "/"} aria-current=${cur === name ? "page" : "false"} @click=${() => this._goTab(path)}>
@@ -3312,17 +3313,14 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
   }
 
   _highlight(text, query) {
-    if (!query) return text;
-    const hay = foldKeepLength(text);
-    const needle = fold(query);
-    if (!needle) return text;
+    const onde = query ? marcas(text, query) : [];
+    if (!onde.length) return text;
     const out = [];
     let from = 0;
-    let at;
-    while ((at = hay.indexOf(needle, from)) !== -1) {
-      if (at > from) out.push(text.slice(from, at));
-      out.push(html`<mark>${text.slice(at, at + needle.length)}</mark>`);
-      from = at + needle.length;
+    for (const [de, ate] of onde) {
+      if (de > from) out.push(text.slice(from, de));
+      out.push(html`<mark>${text.slice(de, ate)}</mark>`);
+      from = ate;
     }
     if (from < text.length) out.push(text.slice(from));
     return out;
@@ -3638,9 +3636,14 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
     const byRoom = this._roomsOn() && this._searchRooms;
     const byEquip = this._equipsOn() && this._searchEquips;
     const byExt = this._extOn() && this._searchExt;
-    const place = (l, i) => (byRoom || byEquip ? fold(this._placeText(l.id, i.summary, { rooms: byRoom, equips: byEquip })).includes(needle) : false);
+    // 2.175.0: as palavras em qualquer ordem, como nas outras buscas, cada uma no nome, na observação, no cômodo, no equipamento
+    // ou em quem faz («cozinha torneira»)
     const hit = (l, i) =>
-      !needle || fold(i.summary).includes(needle) || fold(i.description).includes(needle) || place(l, i) || (byExt && fold(this._externalText(l.id, i.summary)).includes(needle));
+      !needle ||
+      temTudo(
+        [i.summary, stripMark(i.description), byRoom || byEquip ? this._placeText(l.id, i.summary, { rooms: byRoom, equips: byEquip }) : "", byExt ? this._externalText(l.id, i.summary) : ""].join(" "),
+        q,
+      );
     // like the InventarIA: everything pending from the start (only the lists that are on, Mais › Listas), and a word
     // narrows it, also by the room or the item of the InventarIA ("cozinha", "fogão"); selecting, only what is pending
     for (const l of this._searchLists()) {
@@ -4458,7 +4461,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
     const sel = this._app("ai_entity", "");
     const selPhotos = this._app("ai_photos", "");
     const tone = this._aiChecking ? "off" : ai.ready && ai.images ? "ok" : ai.ready ? "warn" : "bad";
-    const title = this._aiChecking ? "Verificando…" : ai.ready && ai.images ? "Pronta para ler fotos" : ai.ready ? "Só lê mensagens" : "Não configurada";
+    const title = this._aiChecking ? "Verificando…" : ai.ready && ai.images ? "Pronta para ler fotos" : ai.ready ? "Só lê mensagens" : ai.sem_ia ? "Não configurada" : "A IA não está pronta";
     let detail = "";
     if (ai.ready && ai.using) {
       detail = `Usando ${ai.using.name}${sel ? "" : ", a IA padrão do Home Assistant"}.`;
@@ -4490,7 +4493,8 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
               </select>
             </label>`
         : nothing}
-      ${ai.ready && ai.images
+      ${/* 2.175.0: sem resposta do Home Assistant, ou com a escolhida que saiu, os passos não ajudam: o porquê está em cima */ ""}
+      ${!ai.sem_ia && !(ai.ready && !ai.images)
         ? nothing
         : html`<div class="steps-box">
             <b>Como configurar</b>

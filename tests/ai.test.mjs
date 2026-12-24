@@ -439,7 +439,9 @@ describe("AI: which AI reads", () => {
 
   it("status() explains a disconnected or failing Home Assistant, and a missing media folder", async () => {
     assert.match((await newAI({ ready: false }).ai.status()).reason, /Sem conexão/);
-    assert.match((await newAI({ states: new Error("boom") }).ai.status()).reason, /Não deu para consultar o Home Assistant: boom/);
+    const quebrada = newAI({ states: new Error("boom") }).ai;
+    assert.equal((await quebrada.status()).reason, "O Home Assistant não respondeu. Espere um pouco e tente de novo.");
+    assert.match(quebrada.log.of("warn").join(), /boom/, "the text of the program goes to the log");
     const blocked = path.join(tmpDir(), "media-is-a-file");
     fs.writeFileSync(blocked, "x");
     const st = await newAI({ mediaDir: blocked }).ai.status();

@@ -11,6 +11,7 @@
 - **Casa sem lista**: o app começa pelo **Crie a primeira lista**.
 - **Lista**: abre na cor do app, e a cor dela fica no ícone e na linha do progresso. Os **Concluídos** são o último grupo, com o **Limpar** dentro. No Catálogo, o cartão mostra o nome inteiro, os atrasados e os de hoje.
 - **Selecionar**: os mesmos botões, no mesmo lugar, na lista e em **Tarefas**.
+- **Procurar** em **Tarefas**: acha as palavras em qualquer ordem, também quando uma está no nome do item e a outra na observação, no cômodo ou no equipamento. Cada palavra achada fica marcada.
 - **Prazos**: o **Agora**, os **Gráficos** e o **Relatório** contam do mesmo jeito. Com o **Controlar prazos** desligado, a data não conta mais no **Comece por aqui**.
 - **Pessoas**: cada uma aparece na cor que tem no CronologIA, nos **Gráficos**, no **Relatório** e no PDF.
 - **Nomes**: um só para cada coisa: item, **Concluído**, **Atrasado** e **Equipamento**. No Catálogo, as listas se agrupam por **De onde vem**.
@@ -20,6 +21,7 @@
 - **Foto grande**: o Voltar do celular e o Esc fecham só a foto. Antes, fechavam a janela toda.
 - **Sobre**: os cartões ficam sempre abertos, como nos outros apps.
 - **Falar**: quando a gravação falha, o aviso diz o que houve e o que fazer, em vez do texto técnico do programa.
+- **IA** e **Falar** nas Integrações: quando o Home Assistant não responde, o cartão diz isso. Antes, mandava instalar o que a casa já tem.
 - **Uso da IA**: a frase do dia embaixo do gráfico só aparece quando você toca em outro dia. Os números de hoje já estão nos quadros.
 
 ## 2.174.0

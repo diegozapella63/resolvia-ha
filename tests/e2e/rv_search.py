@@ -70,6 +70,10 @@ async def main():
         await search("yesterday")
         check(await hits() == ["Luz do Banheiro: unavailable"], "a word of the notes finds the item")
         check(await pg.locator(".page .it-desc mark").inner_text() == "yesterday", "highlighted in the notes")
+        # 2.175.0: the words in any order, each one marked
+        await search("luz conta")
+        marks = await pg.locator(".page mark").all_inner_texts()
+        check(await hits() == ["Pagar conta de luz"] and marks == ["conta", "luz"], f"the words in any order, each one marked ({await hits()}, {marks})")
         # a link inside an item is searched by its text
         await search("home-assistant.io")
         check(len(await hits()) == 1 and "Ver sobre" in (await hits())[0], "the text of a link is searched too")

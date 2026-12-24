@@ -56,8 +56,9 @@ async def main():
         check(len(texts) == 3 and all(len(t) > 20 for t in texts), "each line explains its file")
         btns = [t.strip() for t in await rows.locator("a.btn").all_inner_texts()]
         check(btns == ["Baixar CSV", "Baixar JSON", "Baixar ZIP"], f"a button on each line ({btns})")
-        borders = [await rows.nth(i).evaluate("e => getComputedStyle(e).borderBottomWidth + ' ' + getComputedStyle(e).borderBottomStyle") for i in range(3)]
-        check(all(x == "1px solid" for x in borders), f"a border on each line ({borders})")
+        # 2.175.0: nenhuma linha entre as opções de um cartão, como no GerencIA
+        borders = await panel.locator(".opts, .opts > li").evaluate_all("els => els.map((e) => getComputedStyle(e).borderTopWidth + ' ' + getComputedStyle(e).borderBottomWidth)")
+        check(len(borders) == 4 and all(x == "0px 0px" for x in borders), f"no line between the formats ({borders})")
         boxes = [await rows.nth(i).locator("a.btn").bounding_box() for i in range(3)]
         tb = [await rows.nth(i).locator(".ot").bounding_box() for i in range(3)]
         check(all(bb["y"] >= t["y"] + t["height"] - 1 and abs(bb["x"] - t["x"]) < 2 for bb, t in zip(boxes, tb)) and len({round(bb["width"]) for bb in boxes}) == 1, "phone: each button under its text, all the same width, lined up")
