@@ -42,6 +42,15 @@ class Base extends hostOf(PointsMixin, RoomsMixin, ExternalMixin) {
   _visible() {
     return this.lists.filter((l) => !l.hidden);
   }
+  get _L() {
+    return this.lists;
+  }
+  _canNewList() {
+    return this.admin !== false;
+  }
+  _renderNewList() {
+    return this._canNewList() ? html`<button @click=${() => (this.nova = true)}>Nova lista</button>` : "";
+  }
   _list(id) {
     return this.lists.find((l) => l.id === id);
   }
@@ -147,6 +156,17 @@ describe("suggest: the reasons", () => {
     p._pts = { on: false, espelho: { "todo.a": { "todo.a-0": { tipo: "rotina", pontos: 5 }, "todo.a-1": { tipo: "manutencao", pontos: 0 } } } };
     assert.deepEqual(top(p).slice(0, 2), ["r: Rotina do CronologIA atrasada", "m: Manutenção do CronologIA para hoje"]);
   });
+  it("2.175.0 (RE-T23): with Controlar prazos off (in the app or in the list) the date is no reason: not in the words, not in the order, not to the AI", async () => {
+    const itens = [{ summary: "sem data" }, { summary: "atrasado", due: ymd(-2) }, { summary: "hoje", due: ymd(0) }];
+    const p = new Panel([list("todo.a", itens, { noDue: true })], { "resolvia/ai/suggest": { picks: [] } });
+    assert.deepEqual(top(p), ["sem data: Primeiro da lista", "atrasado: 2º da lista", "hoje: 3º da lista"], "the order of the list");
+    await p._askAi();
+    assert.deepEqual(p.hass.calls[0].items.map((i) => [i.texto, i.prazo, i.dias]), [["sem data", null, null], ["atrasado", null, null], ["hoje", null, null]]);
+    const q = new Panel([list("todo.a", itens)], { "resolvia/ai/suggest": { picks: [] } });
+    assert.equal(top(q)[0], "atrasado: A data já passou", "with it on, as always");
+    await q._askAi();
+    assert.deepEqual(q.hass.calls[0].items.map((i) => i.prazo), [null, -2, 0]);
+  });
   it("a list without deadlines: the date is since when (Assim há …)", () => {
     const p = new Panel([list("todo.quebrados", [{ summary: "torneira", due: ymd(-21) }, "b", "c"], { canDue: false })]);
     assert.equal(p._ageOf(p.lists[0], p.lists[0].items[0]), 21);
@@ -245,9 +265,24 @@ describe("suggest: the AI", () => {
 });
 
 describe("suggest: the page", () => {
-  it("nothing pending: the notebook page says it (2.97.0), with the summary beside it (2.125.0), without Ordem dos cartões; without lists, Tudo em dia", () => {
+  it("nothing pending: the notebook page says it (2.97.0), with the summary beside it (2.125.0), without Ordem dos cartões", () => {
     assert.equal(text(new Panel([list("todo.a", [])])._renderSuggest()), `Agora Folha 0 Resumo ${SEM_PRAZOS} Mais cheia Tudo resolvido`);
-    assert.equal(text(new Panel([])._renderSuggest()), "Agora Nada pendente Tudo em dia");
+  });
+  it("2.175.0 (RE-T04): the house without lists: the first step is to create one (it said Tudo em dia); the numbers say when they come", () => {
+    const p = new Panel([]);
+    assert.equal(text(p._renderSuggest()), "Agora Crie a primeira lista Nova lista");
+    click(p._renderSuggest(), "Nova lista");
+    assert.equal(p.nova, true);
+    assert.equal(text(p._semLista("chart-column")), "Nenhuma lista ainda Os números aparecem com a primeira lista.");
+    p.admin = false;
+    assert.equal(text(p._renderSuggest()), "Agora Crie a primeira lista Quem administra o Home Assistant pode criar.");
+    p.hass.ha = false; // o app abriu com o Home Assistant fora: as listas ainda não vieram, e a faixa do alto já diz
+    assert.equal(text(p._renderSuggest()), "Agora");
+    const q = new Panel([list("todo.a", ["x"], { hidden: true })]);
+    assert.match(text(q._renderSuggest()), /^Agora Nenhuma lista ativa /);
+    click(q._renderSuggest(), "Listas");
+    assert.equal(q.went, "/listas");
+    assert.equal(new Panel([list("todo.a", [])])._semLista(), null);
   });
   it("Comece por aqui with the reasons; no card Compras (2.106.0): the shopping items there like the others", () => {
     const p = new Panel([list("todo.casa", ["Varrer", "Lavar"]), list("todo.mercado", ["leite", "ovos"], { icon: "shopping-cart" }), list("todo.feira", ["alface"], { icon: "shopping-cart" })]);

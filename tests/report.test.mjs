@@ -335,7 +335,7 @@ describe("Gráficos do histórico no relatório (2.159.0)", () => {
     assert.deepEqual([g.semanas.kind, g.semanas.serie.length, g.semanas.sinal], ["colunas", 5, "ruim"]);
     assert.deepEqual(g.idades.rows.map((x) => [x.key, x.n]), [["novas", 2], ["meio", 1], ["late", 2]]);
     assert.equal(g.idades.foot, `Desde ${curto(dia(-40))}: 2 já estavam nas listas quando o app começou a contar.`);
-    assert.deepEqual(g.pessoas.rows, [{ name: "Ana", n: 2 }, { name: "Beto", n: 1 }]);
+    assert.deepEqual(g.pessoas.rows, [{ name: "Ana", n: 2, color: "#FF5A4F" }, { name: "Beto", n: 1, color: "#FF8A65" }]); // 2.175.0: as cores das pessoas
     assert.deepEqual([g.pessoas.none, g.pessoas.lead], [4, "Nas últimas 4 semanas."]);
     assert.deepEqual(g.repetidas.rows.map((x) => [x.name, x.ok, x.late, x.sub]), [["Regar as plantas", 1, 1, "1 em dia · 1 atrasada"], ["Tirar o lixo", 0, 0, "1 sem prazo"]]);
     assert.deepEqual(g.lists.rows.map((x) => [x.name, x.late, x.sub]), [["Casa", 1, "1 atrasada"], ["Mercado", 0, ""]], "Mercado: its dates are no deadlines");
@@ -346,6 +346,17 @@ describe("Gráficos do histórico no relatório (2.159.0)", () => {
     sem.tend = tendencias({ hist: HIST(30), ids: IDS, now: NOW, repete: false });
     const gs = graficos(sem);
     assert.deepEqual([gs.lists, gs.idades, gs.repetidas, !!gs.semanas, !!gs.pessoas], [null, null, null, true, true], "nothing pending: the history still shows");
+  });
+
+  it("2.175.0 (FA-X09): each person's bar in their color, on the page and in the PDF", () => {
+    const r = rep(30, { pessoas: [{ nome: "Ana Lima", pet: false, cor: "menta" }] });
+    const h = reportHtml(r, { itens: false });
+    assert.match(h, /<b>Ana<\/b><\/span><span class="v">2<\/span><span class="bar"><i style="width:100%;background:#4ED3A6">/);
+    assert.match(h, /<b>Beto<\/b><\/span><span class="v">1<\/span><span class="bar"><i style="width:50%;background:#FF5A4F">/);
+    const s = reportPdf(r, { itens: false }).toString("latin1");
+    for (const c of ["#4ED3A6", "#FF5A4F"]) assert.ok(s.includes(`${rgb(c)} rg`), `${c} in the PDF`);
+    r.tend.pessoas.linhas[0].cor = "cor que não existe";
+    assert.match(reportHtml(r, { itens: false }), /<b>Ana<\/b><\/span><span class="v">2<\/span><span class="bar"><i style="width:100%;background:var\(--a\)">/);
   });
 
   it("the change in 7 days beside each list", () => {

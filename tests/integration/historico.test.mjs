@@ -14,6 +14,8 @@ let beto;
 
 before(async () => {
   stack = new Stack();
+  // 2.175.0 (FA-X09): as pessoas da CronologIA, com a cor de Mais › Família (o placar dela desligado)
+  stack.writeShare("cronologia/integracao.json", { app: "CronologIA", versao: "1.221.0", gravado_em: new Date().toISOString(), placar: { ativo: false, participantes: [] }, pessoas: [{ nome: "Beto Souza", pet: false, cor: "indigo" }] });
   await stack.start();
   c = await stack.client();
   beto = await stack.client({ "x-remote-user-id": "u-beto", "x-remote-user-name": "beto" });
@@ -42,7 +44,7 @@ describe("the history (2.159.0)", () => {
       const x = await hist();
       return x.pessoas.linhas.length ? x : null;
     }, { what: "the completion" });
-    assert.deepEqual(h.pessoas.linhas, [{ nome: "Beto", n: 1, semana: 1 }]);
+    assert.deepEqual(h.pessoas.linhas, [{ nome: "Beto", n: 1, semana: 1, cor: "indigo" }]); // 2.175.0 (FA-X09): na cor dele
     assert.equal(h.feitas7, 1);
     const arq = path.join(stack.dirs.data, "historico_itens.json");
     const disco = await waitFor(() => fs.existsSync(arq) && JSON.parse(fs.readFileSync(arq, "utf8")), { what: "historico_itens.json", timeout: 8000 });
@@ -68,6 +70,8 @@ describe("the history (2.159.0)", () => {
     const res = await fetch(`${stack.appUrl}/relatorio?itens=0`);
     const page = await res.text();
     assert.match(page, /Atrasadas ao longo do tempo/);
+    assert.match(page, /<b>Beto<\/b>[\s\S]{0,120}background:#8F9BFF/, "2.175.0 (FA-X09): Beto in his color");
+    assert.match(page, /<b>Ana<\/b>[\s\S]{0,120}background:#FF5A4F/, "Ana, who has none: the first free");
     assert.match(page, /Ainda juntando dados: o gráfico aparece com 1 semana de histórico\./);
     assert.match(page, /Concluídas por pessoa/);
     assert.match(page, /<b>Beto<\/b>/);

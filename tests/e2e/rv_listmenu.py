@@ -139,18 +139,19 @@ async def main():
 
         # ---- Limpar concluídos asks first
         await a.locator(".items .item:not(.done)", has_text="Passar pano").locator(".check").click(); await pg.wait_for_timeout(1400)
-        lim = a.locator(".done-head .text-btn", has_text="Limpar")
+        await a.locator(".feitos > .grp-h").click(); await pg.wait_for_timeout(300)
+        lim = a.locator(".feitos .limpar")
         check(await lim.count() == 1, "with one done: Limpar at the end of the list")
         await lim.click(); await pg.wait_for_timeout(300)
         conf = await sheet.inner_text()
         check("Limpar concluídos?" in conf and "1 item concluído vai ser apagado de “Casa”." in conf, f"asks first ({conf[:90]!r})")
         await sheet.screenshot(path=f"{SP}/shots/rvm-confirm.png")
         await sheet.locator(".btn", has_text="Cancelar").click(); await pg.wait_for_timeout(300)
-        check(await a.locator(".item.done").count() + await a.locator(".done-toggle").count() >= 1, "Cancelar keeps it")
-        await a.locator(".done-head .text-btn", has_text="Limpar").click(); await pg.wait_for_timeout(300)
+        check(await a.locator(".item.done").count() + await a.locator(".feitos > .grp-h").count() >= 1, "Cancelar keeps it")
+        await a.locator(".feitos .limpar").click(); await pg.wait_for_timeout(300)
         await sheet.locator(".btn.primary", has_text="Limpar").click(); await pg.wait_for_timeout(900)
         check("Concluídos apagados" in await a.locator(".toast").inner_text(), "Concluídos apagados")
-        check(await a.locator(".done-toggle").count() == 0, "no done section any more")
+        check(await a.locator(".feitos > .grp-h").count() == 0, "no done section any more")
 
         # ---- deleting an item, with Desfazer
         await a.locator(".items .item", has_text="Trocar filtro").locator(".it-body").click(); await pg.wait_for_timeout(400)

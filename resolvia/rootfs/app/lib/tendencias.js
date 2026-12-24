@@ -2,6 +2,7 @@
 // (resolvia/historico/get), no Relatório (a página e o PDF) e na ferramenta indicadores do CorrerIA. Só conta: nada aqui
 // lê arquivo nem relógio (o agora vem de fora).
 import { DIA, ymd } from "./historico.js";
+import { CORES_PESSOAS, corDaPessoa } from "./cor-pessoas.js";
 
 /** O dia de "2026-12-13" ao meio-dia (sem pular nem repetir dia no horário de verão). */
 const meioDia = (dia) => {
@@ -28,6 +29,24 @@ export const FAIXAS = [
   { key: "late", nome: "Mais de 30 dias", ate: Infinity },
 ];
 
+/**
+ * 2.175.0 (FA-X09; o dono: "também termos cores para as pessoas e pets … em todos os apps"): a cor de cada nome de Concluídas
+ * por pessoa, a da família no CronologIA (daCasa: [{nome, cor}]). Quem não tem uma fica com a primeira livre da paleta, pela
+ * ordem dos nomes (passar na frente no gráfico não troca a cor de ninguém). Map nome → id da paleta.
+ */
+export function coresDosNomes(nomes, daCasa = []) {
+  const cores = new Map(nomes.map((n) => [n, corDaPessoa(daCasa, n)]));
+  const usadas = new Set([...daCasa.map((p) => p.cor), ...cores.values()]);
+  let k = 0;
+  for (const n of [...nomes].sort((a, b) => a.localeCompare(b, "pt-BR"))) {
+    if (cores.get(n)) continue;
+    const cor = CORES_PESSOAS.find((c) => !usadas.has(c)) || CORES_PESSOAS[k++ % CORES_PESSOAS.length];
+    usadas.add(cor);
+    cores.set(n, cor);
+  }
+  return cores;
+}
+
 /** As listas de ids num dia: {p, a, h, c, f, retrato (alguma tem o retrato)}. */
 function doDia(d, ids) {
   const out = { p: 0, a: 0, h: 0, c: 0, f: 0, retrato: false };
@@ -49,10 +68,10 @@ function doDia(d, ids) {
 
 /**
  * Tudo o que os gráficos de tendência mostram, das listas ids: hist {inicio, dias, feitas}; idades {todo.x: {uid: ms}}
- * e idadesInicio (ms: desde quando o app anota as idades); repete: a repetição ligada. Devolve {hoje, inicio, historico
- * (os dias de histórico), atrasadas, semanas, idades, pessoas, repetidas, listas, feitas7, criadas7}.
+ * e idadesInicio (ms: desde quando o app anota as idades); repete: a repetição ligada; pessoas: as da casa, com a cor
+ * [{nome, cor}]. Devolve {hoje, inicio, historico (os dias de histórico), atrasadas, semanas, idades, pessoas, repetidas, listas, feitas7, criadas7}.
  */
-export function tendencias({ hist, idades = {}, idadesInicio = 0, ids = [], now = Date.now(), repete = true }) {
+export function tendencias({ hist, idades = {}, idadesInicio = 0, ids = [], now = Date.now(), repete = true, pessoas: daCasa = [] }) {
   const hoje = ymd(now);
   const dias = (hist && hist.dias) || {};
   const inicio = (hist && hist.inicio) || hoje;
@@ -146,7 +165,13 @@ export function tendencias({ hist, idades = {}, idadesInicio = 0, ids = [], now 
     if (ymd(e.em) >= p7) p.semana++;
     quem.set(e.q, p);
   }
-  const pessoas = { linhas: [...quem.values()].sort((a, b) => b.n - a.n || a.nome.localeCompare(b.nome, "pt-BR")), sem: semQuem, dias: PESSOAS_DIAS, feitas30 };
+  const cores = coresDosNomes([...quem.keys()], daCasa);
+  const pessoas = {
+    linhas: [...quem.values()].map((p) => ({ ...p, cor: cores.get(p.nome) })).sort((a, b) => b.n - a.n || a.nome.localeCompare(b.nome, "pt-BR")),
+    sem: semQuem,
+    dias: PESSOAS_DIAS,
+    feitas30,
+  };
 
   let repetidas = null;
   if (repete) {

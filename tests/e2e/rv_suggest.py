@@ -107,7 +107,7 @@ async def main():
         check(cfg and "Na lista há 10 dias · Faltam 2 para zerar a lista" in cfg[0], "an item 10 days on the list that closes it")
         pano = [t for t in texts if "Passar pano" in t]
         check(pano and "Na lista há 2 semanas" in pano[0], "Passar pano: 2 semanas")
-        check(any("A data já passou" in t for t in texts), "a dated item whose date passed")
+        check(not any("A data já passou" in t or "Tem data para hoje" in t for t in texts), "2.175.0 (RE-T23): Controlar prazos off: the date is no reason here either")
         check(sum("Casa" in t for t in texts) <= 2, "at most 2 from the same list")
         # 2.106.0 (o dono: "essa parte de compras pode tirar do agora"; "a lista de compras é só uma lista normal")
         heads = [t.strip() for t in await pg.locator(".page .mais-head h2").all_inner_texts()]

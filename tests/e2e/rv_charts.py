@@ -203,10 +203,12 @@ async def main():
         fe = await faixa("g-equips")
         check(fe == ("Diminuindo em 7 dias: Chuveiro −2", "bom"), f"Por equipamento: going down, in green ({fe})")
         check((await a.locator("#g-equips .g-foot").inner_text()).strip() == "Sem equipamento: 19", "Sem equipamento: the others")
-        # ---- Por prazo: the lists with deadlines (Casa, Google Tasks and, since 2.58.0, the ones without dates, with the
-        # deadlines of the app: the Shopping lists and the Alexa one; not the Problem List, whose dates are information)
+        # ---- Por prazo: every pending item (2.175.0, RE-T06: the sum is the one of the Resumo, as in the Relatório; the items of
+        # the lists without deadlines, as the Problem List, whose dates are information, are in Sem prazo; before, out)
         dr = await rows("g-prazos")
-        check([r[:3] for r in dr] == [["Atrasados", 1, "5%"], ["Hoje", 1, "5%"], ["Próximos 7 dias", 2, "11%"], ["Mais adiante", 1, "5%"], ["Sem prazo", 14, "74%"]], f"Por prazo: late, today, 7 days, later, none, with the share ({dr})")
+        check([r[:3] for r in dr] == [["Atrasados", 1, "5%"], ["Hoje", 1, "5%"], ["Próximos 7 dias", 2, "9%"], ["Mais adiante", 1, "5%"], ["Sem prazo", 17, "77%"]], f"Por prazo: late, today, 7 days, later, none, with the share ({dr})")
+        pend = await a.evaluate("(el) => el._visible().reduce((n, l) => n + l.pending, 0)")
+        check(sum(r[1] for r in dr) == pend, f"the sum: every pending item ({sum(r[1] for r in dr)}, {pend})")
         late = await a.evaluate("(el) => [getComputedStyle(el.renderRoot.querySelector('#g-prazos .g-row.k-late .g-bar i')).backgroundColor, getComputedStyle(el.renderRoot.querySelector('#g-prazos .g-row.k-today .g-bar i')).backgroundColor]")
         check(late[0] != late[1], f"late and today in their colors ({late})")
         check(await a.locator("#g-prazos div.g-row").count() == 1 and await a.locator("#g-prazos button.g-row").count() == 4, "Sem prazo is not a button (nothing to open)")

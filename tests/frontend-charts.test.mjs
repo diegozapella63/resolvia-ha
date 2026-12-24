@@ -9,7 +9,7 @@ const text = (v) => textoTodo(v).replace(/ ?Ordem dos cartões$/, "");
 import { ChartsMixin, chartStyles, summarize, rank, foldTop, dueKey, DUE_PARTS, TOP, curto } from "../frontend/src/charts.js";
 import { RoomsMixin } from "../frontend/src/rooms.js";
 import { ExternalMixin } from "../frontend/src/external.js";
-import { colorById } from "../frontend/src/util.js";
+import { colorById, colorVars } from "../frontend/src/util.js";
 import { local } from "./_helpers.mjs";
 
 const NOW = local(2026, 11, 4, 15, 0); // a Wednesday afternoon
@@ -116,13 +116,13 @@ describe("charts: counting", () => {
     assert.deepEqual(e.equips.rows, [{ id: "x", name: "X", room: "", n: 1, late: 0 }]);
   });
 
-  it("by deadline: the lists with deadlines only; null with Controlar prazos off or nothing open in them", () => {
+  it("by deadline: every open item, a date that is no deadline in Sem prazo (2.175.0, RE-T06: the sum is the open ones, as in the Relatório); null with Controlar prazos off or nothing open in the lists with deadlines", () => {
     const lists = [
       list("todo.casa", [item("late", { due: ymd(-2) }), item("today", { due: ymd(0) }), item("week", { due: ymd(3) }), item("later", { due: ymd(30) }), item("none"), item("none2"), done("old", { due: ymd(-9) })]),
       list("todo.problemas", [item("unavailable since", { due: ymd(-60) })], { noDue: true }),
     ];
     const s = summarize({ lists, now: NOW });
-    assert.deepEqual(s.due.map((p) => [p.key, p.n]), [["late", 1], ["today", 1], ["week", 1], ["later", 1], ["none", 2]]);
+    assert.deepEqual(s.due.map((p) => [p.key, p.n]), [["late", 1], ["today", 1], ["week", 1], ["later", 1], ["none", 3]]);
     assert.equal(s.due[0].label, "Atrasados");
     assert.equal(s.due[0].icon, "circle-alert");
     assert.equal(summarize({ lists, due: false, now: NOW }).due, null, "Controlar prazos off");
@@ -165,8 +165,13 @@ class Panel extends hostOf(RoomsMixin, ExternalMixin, ChartsMixin) {
   _go(p) {
     this.went.push(p);
   }
+  // 2.175.0 (RE-T04): o que os Gráficos dizem na casa sem nenhuma lista (o _semLista do suggest.js; telas-2175.test.mjs)
+  _semLista(numeros) {
+    this.numeros = numeros;
+    return this.vazio || null;
+  }
   _renderPageHead(title, status, up) {
-    return html`<header><h1>${title}</h1><p class="status">${status.text}</p>${up ? "‹ Mais" : ""}</header>`;
+    return html`<header><h1>${title}</h1>${status ? html`<p class="status">${status.text}</p>` : ""}${up ? "‹ Mais" : ""}</header>`;
   }
   // 2.112.0: o Abrir tudo e o Fechar tudo do painel (resolvia-panel.js › _dobrarTudo), que os Gráficos põem no alto da grade
   // (como no tests/frontend-suggest.test.mjs, 2.117.0)
@@ -203,6 +208,14 @@ describe("charts: the screen", () => {
     assert.match(h, /class="g-row[^"]*" style="" aria-label="Sala/);
   });
 
+  it("2.175.0 (RE-T04): the house without lists: only the title and what the start of the app says", () => {
+    const p = new Panel([]);
+    p._histLoad = () => assert.fail("nothing to ask");
+    p.vazio = html`<div>Os números aparecem com a primeira lista.</div>`;
+    assert.equal(text(p._renderCharts()), "Gráficos ‹ Mais Os números aparecem com a primeira lista.");
+    assert.equal(p.numeros, "chart-column");
+  });
+
   it("the line of the menu says what is on", () => {
     assert.equal(new Panel([], { rooms: ROOMS_STATE() })._chartsLine(), "Pendências por lista, cômodo, equipamento e prazo.");
     assert.equal(new Panel([], { rooms: ROOMS_STATE({ on: false }) })._chartsLine(), "Pendências por lista, equipamento e prazo.");
@@ -220,7 +233,8 @@ describe("charts: the screen", () => {
     assert.match(t, /Por cômodo Cozinha 1 atrasada 3 Sala 1 atrasada 1 Sem cômodo: 3/, "the kitchen: the filter (two rooms), the fridge (from its item) and the sink");
     assert.match(t, /Por equipamento Geladeira Cozinha · 1 atrasada 2 Ar-condicionado Sala · 1 atrasada 1 Sem equipamento: 4/);
     // 2.162.0: Por prazo e Quem faz com o sinal no alto; sem histórico, Por lista e os lugares sem frase
-    assert.match(t, /Por prazo 1 atrasada: 33% das que têm prazo Atrasados 1 25% Hoje 1 25% Próximos 7 dias 1 25% Sem prazo 1 25% Quem faz/, "only the list with deadlines");
+    // 2.175.0 (RE-T06): as duas de Compras, que não tem prazos, em Sem prazo: a soma é a das 6 pendentes
+    assert.match(t, /Por prazo 1 atrasada: 33% das que têm prazo Atrasados 1 17% Hoje 1 17% Próximos 7 dias 1 17% Sem prazo 3 50% Quem faz/);
     assert.match(t, /Quem faz Nenhum serviço externo atrasado Nós mesmos 4 67% Serviço externo Eletricista 2 33%$/);
     assert.match(render(p._renderCharts()).html.split('id="g-prazos"')[1], /^[^]*?<p class="g-sinal ruim">/);
     const h = render(p._renderCharts()).html;
@@ -462,6 +476,18 @@ describe("charts: the history (2.159.0)", () => {
     assert.match(h, /<span class="g-n ruim">2<\/span>/);
     assert.match(h, /<i class="k-feitas" style="width:50%"><\/i><i class="k-late" style="width:50%"><\/i>/);
     assert.match(h, /class="g-row\s+with-pct k-late"/, "more than 30 days in red");
+  });
+
+  it("2.175.0 (FA-X09): each person in the color of the CronologIA, in the light and in the dark; without one, the first free of the palette", () => {
+    const p = panel(hist(30, {}, { pessoas: [{ nome: "Ana Lima", pet: false, cor: "menta" }, { nome: "Rex", pet: true, cor: "vermelho" }] }));
+    const barra = (nome) => new RegExp(`<div class="g-row[^"]*" style="([^"]*)">\\s*<span class="g-name"><b>${nome}</b>`).exec(render(p._renderCharts()).html)[1];
+    for (const escuro of [false, true]) {
+      p._dark = escuro;
+      assert.equal(barra("Ana"), colorVars(colorById("menta"), escuro));
+      assert.equal(barra("Beto"), colorVars(colorById("coral"), escuro), "the red is Rex's");
+    }
+    p._hist = { ...p._hist, pessoas: { ...p._hist.pessoas, linhas: [{ nome: "Ana", n: 2, semana: 1 }] } };
+    assert.equal(barra("Ana"), "", "a server from before (the screen updates first): the color of the app");
   });
 
   it("the Resumo: the done of 7 days and the created beside; green when the queue moves; since when, at the start", () => {

@@ -93,7 +93,7 @@ async def main():
         check(toast == "Resolvido: Passar pano na casa · volta amanhã", f"toast ({toast})")
         await pg.wait_for_timeout(1200)
         # the toast (4.5 s, with Desfazer) sits over the Concluídos line: the click goes straight to it
-        await pg.locator(".done-toggle").dispatch_event("click"); await pg.wait_for_timeout(300)
+        await pg.locator(".feitos > .grp-h").dispatch_event("click"); await pg.wait_for_timeout(300)
         chips = await pg.locator(".item.done", has_text="Passar pano").locator(".tag").all_inner_texts()
         check(chips == ["volta hoje"], f"done: 'volta hoje' ({chips})")
         await pg.screenshot(path=f"{SP}/shots/rve-done-rule.png")
@@ -104,15 +104,15 @@ async def main():
         it = (await casa())["Passar pano na casa"]
         check(it["uid"] == uid0 and it["status"] == "needs_action", "the same item was reopened (not a new one)")
 
-        # complete again, clear the completed (confirmed): it is gone, then created again
+        # complete again, clear the completed (confirmed; 2.175.0: the Limpar is inside the open group): it is gone, then created again
         await pg.locator(".items .item:not(.done)", has_text="Passar pano").locator(".check").click(); await pg.wait_for_timeout(1500)
-        await pg.locator(".done-head .text-btn", has_text="Limpar").click(); await pg.wait_for_timeout(300)
+        await pg.locator(".feitos .limpar").click(); await pg.wait_for_timeout(300)
         check("Limpar concluídos?" in await pg.locator(".sheet h3").inner_text() and "1 item concluído vai ser apagado de “Casa”" in await pg.locator(".sheet .confirm-text").inner_text(), "Limpar asks first")
         await pg.locator(".sheet .btn.primary", has_text="Limpar").click(); await pg.wait_for_timeout(800)
         now = await casa()
         check("Passar pano na casa" not in now, f"cleared in Home Assistant ({sorted(now)})")
         on_screen = await texts(".items .item .it-text")
-        check(not any("Passar pano" in t for t in on_screen) and await pg.locator(".done-head").count() == 0, f"cleared on the screen ({on_screen})")
+        check(not any("Passar pano" in t for t in on_screen) and await pg.locator(".feitos").count() == 0, f"cleared on the screen ({on_screen})")
         check(await wait_until(lambda: casa_pending(pend), 9), "created again after the clear")
         chips = await pg.locator(".items .item:not(.done)", has_text="Passar pano").locator(".tag").all_inner_texts()
         check(chips == ["Hoje", "todo dia"], f"the rule follows the new item ({chips})")
@@ -121,7 +121,7 @@ async def main():
         check(await wait_until(lambda: asyncio.sleep(0, list(stored()["rules"].values())[0]["uid"] == it["uid"]), 3), "the rule is bound to it (saved)")
         # and completing the new item counts: it comes back once more
         await pg.locator(".items .item:not(.done)", has_text="Passar pano").locator(".check").click(); await pg.wait_for_timeout(1300)
-        if await pg.locator(".items .item.done").count() == 0: await pg.locator(".done-toggle").dispatch_event("click"); await pg.wait_for_timeout(300)
+        if await pg.locator(".items .item.done").count() == 0: await pg.locator(".feitos > .grp-h").dispatch_event("click"); await pg.wait_for_timeout(300)
         chips = await pg.locator(".item.done", has_text="Passar pano").locator(".tag").all_inner_texts()
         check(chips == ["volta hoje"], f"the new item, completed, is scheduled ({chips})")
         check(await wait_until(lambda: casa_pending(pend), 9), "and comes back again")

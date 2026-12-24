@@ -823,7 +823,7 @@ const listasQueAparecem = () => [...dueLists()].filter(([, l]) => !l.prefs.hidde
 function tendenciasDe(ids = listasQueAparecem()) {
   const app = store.prefs.app;
   const regras = Object.values(store.rules || {});
-  return tendencias({ hist: historico.ler(), idades: ages.all(), idadesInicio: ages.inicio, ids, now: Date.now(), repete: app.repeat_on === undefined ? regras.length > 0 : app.repeat_on === true });
+  return tendencias({ hist: historico.ler(), idades: ages.all(), idadesInicio: ages.inicio, ids, now: Date.now(), repete: app.repeat_on === undefined ? regras.length > 0 : app.repeat_on === true, pessoas: (placar.read() || {}).pessoas });
 }
 /** Os sinais ruins de agora (Atrasadas crescendo, Paradas há mais de 30 dias): o agora do CorrerIA e as rondas. */
 function sinaisAgora() {

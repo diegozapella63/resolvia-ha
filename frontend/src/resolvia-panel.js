@@ -1125,6 +1125,8 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
 
   /** A tela do relatório (como a do InventarIA): o alto de toda tela com o ‹ Mais, a lista e o Baixar PDF, e o relatório. */
   _renderReport() {
+    const sem = this._semLista("clipboard-list");
+    if (sem) return html`<section class="page relatorio-tela">${this._renderPageHead("Relatório", null, "lateral")}${sem}</section>`;
     const r = this.hass && this.hass.resolvia;
     const marked = this._L.filter((l) => !l.hidden);
     const pdf = r && r.report ? r.report(this._repQuery(false)).replace(/\/relatorio\?/, "/relatorio.pdf?") : "#";
@@ -1619,6 +1621,8 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
   _openAdd(listId, extra = {}) {
     const target = this._listaPraNovo(listId);
     if (!target) {
+      // 2.175.0 (RE-T04): sem nenhuma lista, o primeiro passo é criar uma (a janela aberta por outro app só avisa)
+      if (!this._janela && this._addLista(this._view())) return this._newList();
       this._showToast("Nenhuma lista aceita itens novos");
       return;
     }
@@ -2613,11 +2617,11 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
     const dark = this._dark;
     const accent = this._accent();
     const view = this._view();
-    const viewList = view.name === "list" ? this._list(view.id) : null;
-    const local = viewList ? viewList.color : accent;
+    // 2.175.0 (RE-T08; o PADROES.md, «O tema prevalece»): sempre a cor do app, também dentro de uma lista; a da lista fica no
+    // ícone do título, na linha do progresso e nas etiquetas (o _renderList)
     const style =
-      `--rv-accent:${local.fill};--rv-accent-ink:${dark ? local.fill : local.ink};` +
-      `--rv-accent-soft:${hexToRgba(local.fill, dark ? 0.18 : 0.14)};--rv-accent-ink-light:${local.ink};`;
+      `--rv-accent:${accent.fill};--rv-accent-ink:${dark ? accent.fill : accent.ink};` +
+      `--rv-accent-soft:${hexToRgba(accent.fill, dark ? 0.18 : 0.14)};--rv-accent-ink-light:${accent.ink};`;
     const atencao = this._janela ? 0 : this._agoraAtencao(); // 2.173.0: uma conta só para as duas barras
     const extras = html`${this._renderSheet()} ${this._renderToast()} ${this._renderCamera()} ${this._renderPhotoView()}
         ${this._canImport()
@@ -2689,13 +2693,18 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
   /** O Adicionar do meio (e o da barra lateral): o app sabe onde está; em Mais › Listas, uma lista nova (o dono: "se estou na
    *  tela de lista e clico no adicionar principal ele deve funcionar também"); no resto, um item. */
   _addHere(view) {
-    if (view.name === "listas" && this._canNewList()) return this._newList();
+    if (this._addLista(view)) return this._newList();
     return this._openAdd(view.name === "list" ? view.id : null);
+  }
+
+  /** O + cria uma lista: em Mais › Listas e (2.175.0, RE-T04) em toda tela, enquanto a casa não tem nenhuma. */
+  _addLista(view) {
+    return (view.name === "listas" || !this._L.length) && this._canNewList();
   }
 
   /** O que o _addHere cria na tela (o title do Adicionar do alto e do + da barra). */
   _addNome(view) {
-    return view.name === "listas" && this._canNewList() ? "Nova lista" : "Novo item";
+    return this._addLista(view) ? "Nova lista" : "Novo item";
   }
 
   /** 2.163.4 (o dono: «na verdade em todos os apps o botão de adicionar lá do topo não pode ficar sendo renomeado, deve
@@ -2884,6 +2893,8 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
   }
 
   _renderLists() {
+    const sem = this._semLista();
+    if (sem) return html`<section class="page">${this._renderPageHead("Catálogo", null)}${sem}</section>`;
     // 2.135.0 (o dono: "o procurar daqui deve procurar só dentro do minhas listas"): o Procurar filtra as listas aqui
     // mesmo, pelo nome, e não leva mais às Tarefas
     const casa = (l) => this._casa("minhas", l.name);
@@ -2900,40 +2911,29 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
         ${this._renderPageHead("Catálogo", null)}
 
         ${/* 2.125.0: o resumo (Atrasados, Para hoje, Próximo prazo, Mais cheia) foi para o Agora, ao lado do caderno */ ""}
-        ${this._L.length ? this._buscaCampo("minhas", "Procurar nas listas", !lists.length, this._dobrarTudo(".panel.grp > .grp-head", false)) : nothing}
-        ${this._L.length && ops.length > 1 ? html`<div class="panel alto-lista">${this._renderListasAgrupar(ops, how)}</div>` : nothing}
-
-        ${this._L.length === 0
-          ? html`<div class="panel">
-              <div class="empty">
-                <div class="em-icon">${icon("clipboard-list")}</div>
-                <h3>Nenhuma lista</h3>
-                <p>Crie uma lista em Configurações › Dispositivos e serviços › Adicionar integração › “Lista de tarefas local”.</p>
-              </div>
-            </div>`
-          : html`
-              <div class="groups ${groups.length > 1 ? "two" : ""}" data-resultados>
-              ${groups.map((g) => {
-                // the heading: on the phone only when there are groups; on the computer always, with its icon
-                const shown = groups.length > 1 || (how === "dispositivo" && g.key);
-                const id = `${how}:${g.key}`;
-                const fechado = shutGrps.has(id);
-                return html`
-                  <div class="panel grp ${fechado ? "fechada" : ""}" data-grupo=${id}>
-                    <button type="button" class="grp-head ${shown ? "" : "desk-only"}" tabindex="-1" aria-expanded=${fechado ? "false" : "true"} @click=${() => {
-                      this._haptic("light");
-                      fechado ? shutGrps.delete(id) : shutGrps.add(id);
-                      store.set(LISTAS_GRUPOS_KEY, [...shutGrps]);
-                      this.requestUpdate();
-                    }}><span class="sec-ic" aria-hidden="true">${icon(g.icon)}</span><h2>${g.name}</h2><small>${plural(g.lists.length, "lista", "listas")}</small></button>
-                    ${fechado
-                      ? nothing
-                      : html`${g.lists.map((l) => this._renderListCard(l, how !== "dispositivo"))}`}
-                  </div>
-                `;
-              })}
-              </div>
-            `}
+        ${this._buscaCampo("minhas", "Procurar nas listas", !lists.length, this._dobrarTudo(".panel.grp > .grp-head", false))}
+        ${ops.length > 1 ? html`<div class="panel alto-lista">${this._renderListasAgrupar(ops, how)}</div>` : nothing}
+        <div class="groups ${groups.length > 1 ? "two" : ""}" data-resultados>
+        ${groups.map((g) => {
+          // the heading: on the phone only when there are groups; on the computer always, with its icon
+          const shown = groups.length > 1 || (how === "dispositivo" && g.key);
+          const id = `${how}:${g.key}`;
+          const fechado = shutGrps.has(id);
+          return html`
+            <div class="panel grp ${fechado ? "fechada" : ""}" data-grupo=${id}>
+              <button type="button" class="grp-head ${shown ? "" : "desk-only"}" tabindex="-1" aria-expanded=${fechado ? "false" : "true"} @click=${() => {
+                this._haptic("light");
+                fechado ? shutGrps.delete(id) : shutGrps.add(id);
+                store.set(LISTAS_GRUPOS_KEY, [...shutGrps]);
+                this.requestUpdate();
+              }}><span class="sec-ic" aria-hidden="true">${icon(g.icon)}</span><h2>${g.name}</h2><small>${plural(g.lists.length, "lista", "listas")}</small></button>
+              ${fechado
+                ? nothing
+                : html`${g.lists.map((l) => this._renderListCard(l, how !== "dispositivo"))}`}
+            </div>
+          `;
+        })}
+        </div>
       </section>
     `;
   }
@@ -2970,24 +2970,29 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
     const total = l.pending + l.done;
     const pct = total ? Math.round((l.done / total) * 100) : 0;
     const meta = [];
-    if (l.unavailable) meta.push(html`<span>Indisponível</span>`);
-    else if (!l.items) meta.push(html`<span>Carregando…</span>`);
+    // 2.175.0 (RE-T16): os pendentes só no número da direita; o ponto entre as palavras, nunca sozinho numa linha
+    const textos = [showGroup && l.group];
+    if (l.unavailable) textos.push("Indisponível");
+    else if (!l.items) textos.push("Carregando…");
     else {
-      meta.push(html`<span>${l.pending ? plural(l.pending, "pendente", "pendentes") : "Tudo resolvido"}${l.done ? ` · ${l.done} ${l.done === 1 ? "feito" : "feitos"}` : ""}</span>`);
-      if (l.late) meta.push(html`<span class="tag late">${icon("circle-alert")}${l.late}</span>`);
+      textos.push(l.pending ? "" : "Tudo resolvido", l.done ? `${l.done} ${l.done === 1 ? "feito" : "feitos"}` : "");
+      if (l.late) meta.push(html`<span class="tag late">${icon("circle-alert")}${plural(l.late, "atrasado", "atrasados")}</span>`);
       // 2.163.4 (o dono: «ele mostra o 2 ali de vencido, coloca também em amarelo o que vence hoje a quantidade»): o de hoje
       // também quando há atrasados, ao lado do vermelho
       if (l.today) meta.push(html`<span class="tag today">${icon("clock")}${l.today} hoje</span>`);
     }
+    const texto = textos.filter(Boolean).join("\u00a0·\u00a0");
+    if (texto) meta.unshift(html`<span>${texto}</span>`);
+    const n = l.unavailable ? "–" : l.pending || (l.items ? "" : "–"); // o ✓ só quando se sabe que não falta nada
     return html`
       <button class="list-card ${l.unavailable ? "off" : ""}" data-resultado style=${colorVars(l.color, this._dark)} aria-label=${this._listCardLabel(l, showGroup)} @click=${() => this._go(`/lista/${l.id}`)}>
         ${l.icon ? html`<span class="tile">${icon(l.icon)}</span>` : nothing}
         <span class="lc-main">
           <span class="lc-title">${l.name}</span>
-          <span class="lc-meta">${showGroup && l.group ? html`<span>${l.group} ·</span>` : nothing}${meta}</span>
+          ${meta.length ? html`<span class="lc-meta">${meta}</span>` : nothing}
           ${total ? html`<span class="bar"><i style="width:${pct}%"></i></span>` : nothing}
         </span>
-        <span class="lc-num ${l.pending ? "" : "zero"}">${l.pending || icon("circle-check")}</span>
+        <span class="lc-num ${n ? "" : "zero"}">${n || icon("circle-check")}</span>
       </button>
     `;
   }
@@ -3015,19 +3020,26 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
     // 2.108.0 (o dono: "botões de busca rápida no ResolvIA"; "deixar o buscar igual os outros apps, direto num campo em
     // cima"): o campo no alto filtra os itens pelo nome e pelas notas
     const items = l.items ? l.items.filter((i) => this._casa("itens", i.summary, stripMark(i.description || ""))) : l.items;
-    const pending = items ? items.filter((i) => !isDone(i) || this._recent.has(keyOf(i))) : [];
-    const done = items ? items.filter((i) => isDone(i) && !this._recent.has(keyOf(i))) : [];
+    // 2.175.0 (RE-T13; o PADROES.md, «Selecionar»): selecionando, a mesma tela, com os grupos e as etiquetas, como em Tarefas
+    const sel = this._selOn(id) && !!l.items && l.items.some((i) => !isDone(i));
+    const pending = items ? items.filter((i) => !isDone(i) || (!sel && this._recent.has(keyOf(i)))) : [];
+    const done = items && !sel ? items.filter((i) => isDone(i) && !this._recent.has(keyOf(i))) : [];
     const total = l.items ? l.items.length : 0;
     const doneOpen = this._doneOpen[id] !== undefined ? this._doneOpen[id] : this._app("show_done", false);
-    const sel = this._selOn(id);
-    if (sel) return this._renderSelecting(l, pending.filter((i) => !isDone(i)));
+    const cor = colorVars(l.color, this._dark);
+    const arrasta = canMove && canUpdate && !this._buscando("itens");
+    const linha = (i, naOrdem = true) =>
+      sel
+        ? this._renderItem(l, i, { selecting: true, selected: this._sel.keys.has(keyOf(i)), locked: this._bulkLocked(l, i) })
+        : this._renderItem(l, i, { draggable: arrasta && naOrdem && !isDone(i), selectable: canDelete && !isDone(i) && !this._bulkLocked(l, i) });
+    const dobrar = () => (sel ? nothing : this._dobrarTudo(".grp-h", false, 1));
 
     return html`
-      <section class="page" style=${colorVars(l.color, this._dark)}>
+      <section class="page ${sel ? "selecting-page" : ""}">
         <header class="brand-head list-brand">${this._renderBrandRow(((this.hass.user && this.hass.user.name) || "").trim().split(/\s+/)[0], l.id)}</header>
         <div class="detail-head">
           <button class="icon-btn" @click=${() => this._back()} aria-label="Voltar">${icon("chevron-left")}</button>
-          ${l.icon ? html`<span class="mais-ic page-ic" aria-hidden="true">${icon(l.icon)}</span>` : nothing}
+          ${l.icon ? html`<span class="mais-ic page-ic" style=${cor} aria-hidden="true">${icon(l.icon)}</span>` : nothing}
           <div class="dh-text">
             ${/* 2.110.3 (o dono: "deixar somente o nome principal e não como ele veio do home assistant"): sem o nome do HA em cima */ ""}
             <h1 class="display">${l.name}</h1>
@@ -3035,7 +3047,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
         </div>
         ${/* 2.138.0 (o dono: "Gostei dessa linha abaixo do título principal lá em cima, só pode tirar aquele texto onde 4
              resolvidos, coloca esse divisor do título em todos os apps"): só a linha, que aqui é a barra do que já foi resolvido */ ""}
-        <div class="progress" role="img" aria-label=${total ? `${l.done} de ${total} resolvidos` : "Nenhum item"}>
+        <div class="progress" role="img" style=${cor} aria-label=${total ? `${l.done} de ${total} resolvidos` : "Nenhum item"}>
           <span class="bar"><i style="width:${total ? Math.round((l.done / total) * 100) : 0}%"></i></span>
         </div>
         ${/* 2.108.1 (o dono: "procurar item deixar abaixo do 0 de 18 resolvidos"; "tirar o adicionar item lá de cima, já tem o
@@ -3045,22 +3057,29 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
              grupos e dos concluídos saem da linha da busca e vão para a linha da contagem, como no Buscar; já com um grupo */ ""}
         ${/* 2.136.0 (o dono: "Em todos os buscar e selecionar que tem padroniza o fechar e abrir ao lado do campo procurar"):
              com a busca, o Abrir tudo e o Fechar tudo ficam à direita dela; sem a busca (um item só), na linha da contagem */ ""}
-        ${l.items && l.items.length > 1 ? this._buscaCampo("itens", "Procurar item", !!items && !items.length, this._dobrarTudo(".grp-h, .done-toggle", false, 1)) : nothing}
+        ${l.items && l.items.length > 1 ? this._buscaCampo("itens", "Procurar item", !!items && !items.length, dobrar()) : nothing}
         ${l.unavailable
           ? html`<div class="panel"><div class="empty"><div class="em-icon">${icon("circle-alert")}</div><h3>Lista indisponível</h3><p>O Home Assistant não está conseguindo falar com a integração desta lista agora. Confira a integração em Configurações › Dispositivos e serviços do Home Assistant.</p></div></div>`
           : !items
             ? html`<div class="panel">${[70, 52, 84].map((w) => html`<div class="skeleton" style="width:${w}%"></div>`)}</div>`
             : pending.length
               ? html`${this._renderListAgrupar(l, pending)}
-                  <div class="res-head">
+                  ${sel
+                    ? this._renderSelHead(this._sel.keys, pending.filter((i) => !this._bulkLocked(l, i)).map(keyOf), (keys) => (this._sel = { ...this._sel, keys }), () => this._endSelect())
+                    : html`<div class="res-head">
                     <p class="page-sub">${plural(pending.filter((i) => !isDone(i)).length, "pendente", "pendentes")}</p>
-                    ${l.items && l.items.length > 1 ? nothing : this._dobrarTudo(".grp-h, .done-toggle", false, 1)}
+                    ${l.items && l.items.length > 1 ? nothing : dobrar()}
                     ${canDelete ? html`<button class="text-btn" @click=${() => this._startSelect(l)}>${icon("list-checks")}Selecionar</button>` : nothing}
-                  </div>${this._listGroupNow(pending)
-                  ? this._renderListGroups(l, pending, { selectable: canDelete, drag: canMove && canUpdate && !this._buscando("itens") })
-                  : html`<div class="panel items" data-resultados>
-                  ${repeat(pending, keyOf, (i) => this._renderItem(l, i, { draggable: canMove && canUpdate && !isDone(i) && !this._buscando("itens"), selectable: canDelete && !isDone(i) }))}
-                </div>`}`
+                  </div>`}${this._listGroupNow(pending)
+                  ? this._renderListGroups(l, pending, linha)
+                  : html`<div class="panel items" data-resultados>${repeat(pending, keyOf, (i) => linha(i))}</div>`}
+                  ${sel
+                    ? html`<div class="sel-bar ${canDelete ? "tres" : "dois"}">
+                        ${canDelete ? this._renderSelApagar() : nothing}
+                        <button class="btn outline" ?disabled=${!this._bulkRows().length} @click=${() => this._openSheet("move", { listId: l.id })}>${icon("arrow-right-left")}Mover</button>
+                        ${this._renderSelAlterar()}
+                      </div>`
+                    : nothing}`
               : this._buscando("itens")
                 ? nothing
                 : html`<div class="panel">
@@ -3073,16 +3092,19 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
                           <p>${canCreate ? "Toque em Adicionar para pôr o primeiro item." :"Esta lista não aceita itens novos por aqui."}</p>`}
                   </div>
                 </div>`}
+        ${/* 2.175.0 (RE-T22; o PADROES.md, «O alto das listas»: cada grupo é um cartão): os Concluídos são o último grupo, com o
+             Limpar no fim dele, aberto */ ""}
         ${done.length
-          ? html`
-              <div class="done-head">
-                <button class="done-toggle ${doneOpen ? "open" : ""}" @click=${() => (this._doneOpen = { ...this._doneOpen, [id]: !doneOpen })} aria-expanded=${doneOpen ? "true" : "false"}>
-                  Concluídos <span class="count">(${done.length})</span>${icon("chevron-down")}
-                </button>
-                ${canDelete ? html`<button class="text-btn perigo" @click=${() => this._confirmClearDone(l)}>${icon("trash")}Limpar</button>` : nothing}
-              </div>
-              ${doneOpen ? html`<div class="panel items" data-resultados>${repeat(done, keyOf, (i) => this._renderItem(l, i))}</div>` : nothing}
-            `
+          ? html`<div class="panel items search-list list-grp feitos" data-resultados data-group="feitos">
+              <button type="button" class="grp-h" tabindex="-1" aria-expanded=${doneOpen ? "true" : "false"} @click=${() => {
+                this._haptic("light");
+                this._doneOpen = { ...this._doneOpen, [id]: !doneOpen };
+              }}><span class="tile">${icon("circle-check")}</span><b>Concluídos</b><span class="grp-n">${plural(done.length, "item", "itens")}</span></button>
+              ${doneOpen
+                ? html`${repeat(done, keyOf, (i) => this._renderItem(l, i))}
+                    ${canDelete ? html`<button class="btn outline danger limpar" @click=${() => this._confirmClearDone(l)}>${icon("trash")}Limpar</button>` : nothing}`
+                : nothing}
+            </div>`
           : nothing}
         ${!canUpdate && items && items.length
           ? html`<p class="foot">Esta lista é só leitura: o Home Assistant não deixa editar os itens dela.</p>`
@@ -3145,7 +3167,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
     if (how === "prazo") {
       const now = new Date();
       for (const i of rows) {
-        const d = dueInfo(i.due, now);
+        const d = l.noDue ? null : dueInfo(i.due, now); // 2.175.0 (RE-T05): como no _byDue
         put(d ? DUE_GROUPS.find((g) => g.test(d)).id : "none", { i, at: d ? d.at.getTime() : 0 });
       }
       const all = [...DUE_GROUPS.map((g) => [g.id, g.title, g.icon]), ["none", "Sem prazo", "calendar-off"]];
@@ -3172,7 +3194,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
   }
 
   /** The groups of a list: each a card with the icon, the name and how many, folding by its title (kept on the device). */
-  _renderListGroups(l, rows, { selectable, drag = false }) {
+  _renderListGroups(l, rows, linha) {
     const shut = new Set(store.get(LISTA_GRUPOS_KEY, []) || []);
     const how = this._listGroupNow(rows);
     return this._listGroups(l, rows, how).map((g) => {
@@ -3180,14 +3202,14 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
       const inOrder = how !== "prazo" || g.id === "prazo:none";
       const id = `${l.id}|${g.id}`;
       const off = shut.has(id);
-      return html`<div class="panel items search-list list-grp" data-resultados data-group=${g.id} style=${colorVars(l.color, this._dark)}>
+      return html`<div class="panel items search-list list-grp" data-resultados data-group=${g.id}>
         <button type="button" class="grp-h" tabindex="-1" aria-expanded=${off ? "false" : "true"} @click=${() => {
           this._haptic("light");
           off ? shut.delete(id) : shut.add(id);
           store.set(LISTA_GRUPOS_KEY, [...shut]);
           this.requestUpdate();
         }}><span class="tile" style=${g.tile || ""}>${icon(g.icon)}</span><b>${g.name}</b><span class="grp-n">${plural(g.rows.length, "item", "itens")}</span></button>
-        ${off ? nothing : repeat(g.rows, keyOf, (i) => this._renderItem(l, i, { draggable: drag && inOrder && !isDone(i), selectable: selectable && !isDone(i) }))}
+        ${off ? nothing : repeat(g.rows, keyOf, (i) => linha(i, inOrder))}
       </div>`;
     });
   }
@@ -3241,34 +3263,33 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
   }
 
   /** The list while selecting: a head with how many and Todos, the pending items, and Mover para… */
-  _renderSelecting(l, rows) {
-    const n = rows.filter((i) => this._sel.keys.has(keyOf(i))).length;
-    const all = n === rows.length && rows.length > 0;
-    return html`
-      <section class="page selecting-page">
-        <div class="detail-head sel-head">
-          <button class="icon-btn" @click=${() => this._endSelect()} aria-label="Cancelar seleção">${icon("x")}</button>
-          <div class="dh-text">
-            <div class="overline">${l.name}</div>
-            <h1 class="display">${n ? `${n} ${n === 1 ? "selecionado" : "selecionados"}` : "Selecionar"}</h1>
-          </div>
-          <button class="text-btn" @click=${() => (this._sel = { ...this._sel, keys: all ? new Set() : new Set(rows.map(keyOf)) })}>${icon(all ? "x" : "list-checks")}${all ? "Nenhum" : "Todos"}</button>
-        </div>
-        <div class="panel items">${repeat(rows, keyOf, (i) => this._renderItem(l, i, { selecting: true, selected: this._sel.keys.has(keyOf(i)) }))}</div>
-        <div class="sel-bar ${has(l.features, F.DELETE) ? "tres" : "dois"}">
-          ${has(l.features, F.DELETE) ? html`<button class="btn outline danger sel-apagar" ?disabled=${!this._apagaveis().length} @click=${() => this._confirmApagarSel()}>${icon("trash")}Apagar</button>` : nothing}
-          <button class="btn outline" ?disabled=${!n} @click=${() => this._openSheet("move", { listId: l.id })}>${icon("arrow-right-left")}Mover</button>
-          <button class="btn primary" ?disabled=${!n} @click=${() => this._openBulk()}>${icon("pencil")}${n ? `Alterar ${n} ${n === 1 ? "item" : "itens"}` : "Alterar"}</button>
-        </div>
-      </section>
-    `;
+  /**
+   * 2.175.0 (RE-T13; o PADROES.md, «Selecionar»: um modelo só): em Tarefas e na tela de uma lista, em cima, o X, quantos e
+   * o Todos. tem: as chaves marcadas; daqui: as das linhas à vista que dá para marcar (sem as que vêm do CronologIA).
+   */
+  _renderSelHead(tem, daqui, marca, sai) {
+    const n = this._bulkRows().length;
+    const all = daqui.length > 0 && daqui.every((k) => tem.has(k));
+    return html`<div class="res-head sel-head">
+      <button class="icon-btn" @click=${sai} aria-label="Cancelar seleção">${icon("x")}</button>
+      <b class="res-n">${n ? `${n} ${n === 1 ? "selecionado" : "selecionados"}` : "Selecionar"}</b>
+      <button class="text-btn" ?disabled=${!daqui.length} @click=${() => marca(all ? new Set() : new Set([...tem, ...daqui]))}>${icon(all ? "x" : "list-checks")}${all ? "Nenhum" : "Todos"}</button>
+    </div>`;
+  }
+
+  /** Os botões de baixo do Selecionar (quantos já está em cima). */
+  _renderSelApagar() {
+    return html`<button class="btn outline danger sel-apagar" ?disabled=${!this._apagaveis().length} @click=${() => this._confirmApagarSel()}>${icon("trash")}Apagar</button>`;
+  }
+  _renderSelAlterar() {
+    return html`<button class="btn primary" ?disabled=${!this._bulkRows().length} @click=${() => this._openBulk()}>${icon("pencil")}Alterar</button>`;
   }
 
   /** Mover N itens para: the other lists that take new items. */
   _renderMoveSheet() {
     const l = this._list(this._form.listId);
     if (!l || !this._sel) return nothing;
-    const n = this._sel.keys.size;
+    const n = this._bulkRows().length;
     const targets = this._L.filter((t) => t.id !== l.id && has(t.features, F.CREATE) && !t.unavailable && !t.hidden);
     return html`
       <div class="sheet-head">
@@ -3326,6 +3347,19 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
         ? html`<span class="tag rep">${icon("repeat")}${this._voltaDe(rule)}</span>`
         : html`<span class="tag rep">${icon("repeat")}${rotulo(rule)}</span>`
       : nothing;
+    const etiquetas =
+      due || opts.showList || rule || this._roomIdOf(l.id, item.summary) || this._equipIdOf(l.id, item.summary) || this._externalOf(l.id, item.summary) || this._photosOf(l.id, item.summary).length
+        ? html`<div class="chips">
+            ${opts.showList ? html`<span class="tag list">${l.icon ? icon(l.icon) : nothing}${l.name}</span>` : nothing}
+            ${this._renderExternalTag(l.id, item)} ${this._renderRoomTag(l.id, item)} ${this._renderEquipTag(l.id, item)} ${this._renderPhotoTag(l.id, item)}
+            ${due
+              ? l.noDue
+                ? html`<span class="tag info" title=${l.canDue ? "Prazos desligados: a data é só informação" : "Data da integração, não é prazo"}>${icon("clock-fading")}${due.text}</span>`
+                : html`<span class="tag ${due.tone === "late" ? "late" : due.tone === "today" ? "today" : ""}">${icon(due.time ? "clock" : "calendar")}${due.text}</span>`
+              : nothing}
+            ${rep}
+          </div>`
+        : nothing;
     if (opts.selecting) {
       const on = !!opts.selected;
       const marca = () => (opts.locked ? this._showToast(opts.locked) : opts.onToggle ? opts.onToggle() : this._toggleSel(item));
@@ -3335,8 +3369,10 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
           @click=${marca} @keydown=${(e) => this._tecla(e, marca)}>
           <span class="sel-mark ${on ? "on" : ""}" aria-hidden="true">${icon(opts.locked ? "lock" : "check")}</span>
           <div class="it-body">
+            ${/* 2.175.0 (RE-T13): a mesma linha de antes (as notas, sem o link, e todas as etiquetas), só com a marca no lugar do círculo */ ""}
             <div class="it-text">${item.summary || ""}</div>
-            ${this._roomIdOf(l.id, item.summary) || this._equipIdOf(l.id, item.summary) || this._externalOf(l.id, item.summary) ? html`<div class="chips">${this._renderExternalTag(l.id, item)} ${this._renderRoomTag(l.id, item)} ${this._renderEquipTag(l.id, item)}</div>` : nothing}
+            ${stripMark(item.description) ? html`<div class="it-desc">${stripMark(item.description)}</div>` : nothing}
+            ${etiquetas}
           </div>
           ${this._renderPointsTag(l.id, item)}
         </div>
@@ -3355,18 +3391,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
           <div class="it-text" ?data-abre=${!!abre} role=${abre ? (link ? "group" : "button") : nothing} tabindex=${abre ? "0" : nothing} aria-label=${link ? `Abrir ${item.summary}` : nothing} @keydown=${(e) => abre && this._tecla(e, abre)}>${this._renderText(item.summary || "", opts.query)}</div>
           ${stripMark(item.description) ? html`<div class="it-desc">${this._renderText(stripMark(item.description), opts.query)}</div>` : nothing}
           ${opts.why ? html`<div class="it-why">${icon(opts.whyIcon || "lightbulb")}<span>${opts.why}</span></div>` : nothing}
-          ${due || opts.showList || rule || this._roomIdOf(l.id, item.summary) || this._equipIdOf(l.id, item.summary) || this._externalOf(l.id, item.summary) || this._photosOf(l.id, item.summary).length
-            ? html`<div class="chips">
-                ${opts.showList ? html`<span class="tag list">${l.icon ? icon(l.icon) : nothing}${l.name}</span>` : nothing}
-                ${this._renderExternalTag(l.id, item)} ${this._renderRoomTag(l.id, item)} ${this._renderEquipTag(l.id, item)} ${this._renderPhotoTag(l.id, item)}
-                ${due
-                  ? l.noDue
-                    ? html`<span class="tag info" title=${l.canDue ? "Prazos desligados: a data é só informação" : "Data da integração, não é prazo"}>${icon("clock-fading")}${due.text}</span>`
-                    : html`<span class="tag ${due.tone === "late" ? "late" : due.tone === "today" ? "today" : ""}">${icon(due.time ? "clock" : "calendar")}${due.text}</span>`
-                  : nothing}
-                ${rep}
-              </div>`
-            : nothing}
+          ${etiquetas}
         </div>
         ${/* 2.125.1: os pontos do lado do nome, antes da alça, como na CronologIA */ ""}${this._renderPointsTag(l.id, item)}
         ${opts.draggable
@@ -3536,7 +3561,8 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
     const put = (id, row) => (by.has(id) ? by.get(id) : by.set(id, []).get(id)).push(row);
     for (const { l, hits } of results) {
       for (const i of hits) {
-        const d = isDone(i) ? null : dueInfo(i.due, now);
+        // 2.175.0 (RE-T05): na lista em que a data não é prazo, ela é só informação: Sem prazo, como no Agora e nos Gráficos
+        const d = isDone(i) || l.noDue ? null : dueInfo(i.due, now);
         put(isDone(i) ? "done" : d ? DUE_GROUPS.find((g) => g.test(d)).id : "none", { l, i, at: d ? d.at.getTime() : 0 });
       }
     }
@@ -3601,6 +3627,8 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
   }
 
   _renderSearch() {
+    const sem = this._semLista();
+    if (sem) return html`<section class="page">${this._renderPageHead("Tarefas", null)}${sem}</section>`;
     const q = this._query.trim();
     const needle = fold(q);
     const selecting = this._bselOn();
@@ -3630,14 +3658,10 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
     // the rooms of the InventarIA arrive little by little: a set of closed ids made in one render would miss the later ones)
     const only = this._openRoom && how === "comodo" && groups.some((x) => fold(x.name) === fold(this._openRoom)) ? fold(this._openRoom) : "";
     const shown = results.flatMap(({ l, hits }) => hits.filter((i) => !this._bulkLocked(l, i)).map((i) => this._bkey(l, i)));
-    const n = selecting ? this._bulkRows().length : 0;
-    const all = selecting && shown.length > 0 && shown.every((k) => this._bsel.keys.has(k));
+    // 2.175.0 (RE-T14): fora do agrupar por Lista, cada linha diz de que lista é, como no Agora
+    const showList = how !== "lista";
     const head = selecting
-      ? html`<div class="res-head sel-head">
-          <button class="icon-btn" @click=${() => this._endBulk()} aria-label="Cancelar seleção">${icon("x")}</button>
-          <b class="res-n">${n ? `${n} ${n === 1 ? "selecionado" : "selecionados"}` : "Selecionar"}</b>
-          <button class="text-btn" ?disabled=${!shown.length} @click=${() => (this._bsel = { ...this._bsel, keys: all ? new Set() : new Set([...this._bsel.keys, ...shown]) })}>${icon(all ? "x" : "list-checks")}${all ? "Nenhum" : "Todos"}</button>
-        </div>`
+      ? this._renderSelHead(this._bsel.keys, shown, (keys) => (this._bsel = { ...this._bsel, keys }), () => this._endBulk())
       : html`<div class="res-head">
           <p class="page-sub">${needle ? plural(count, "resultado", "resultados") : this._searchDone ? plural(count, "item", "itens") : plural(count, "pendente", "pendentes")}</p>
           ${count ? html`<button class="text-btn" @click=${() => this._startBulk()}>${icon("list-checks")}Selecionar</button>` : nothing}
@@ -3695,18 +3719,15 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
                     }}><span class="tile" style=${g.tile || ""}>${icon(g.icon)}</span><b>${g.name}</b><span class="grp-n">${plural(g.rows.length, "item", "itens")}</span></button>
                     ${shut ? nothing : repeat(g.rows, ({ l, i }) => this._bkey(l, i), ({ l, i }) =>
                       selecting
-                        ? this._renderItem(l, i, { selecting: true, selected: this._bsel.keys.has(this._bkey(l, i)), locked: this._bulkLocked(l, i), onToggle: () => this._toggleBulk(l, i) })
-                        : this._renderItem(l, i, { query: q, onHold: isDone(i) || this._bulkLocked(l, i) ? null : () => this._startBulk(l, i) }),
+                        ? this._renderItem(l, i, { showList, selecting: true, selected: this._bsel.keys.has(this._bkey(l, i)), locked: this._bulkLocked(l, i), onToggle: () => this._toggleBulk(l, i) })
+                        : this._renderItem(l, i, { showList, query: q, onHold: isDone(i) || this._bulkLocked(l, i) ? null : () => this._startBulk(l, i) }),
                     )}
                   </div>
                 `;
                 },
               )}</div>
               ${selecting
-                ? html`<div class="sel-bar dois">
-                    <button class="btn outline danger sel-apagar" ?disabled=${!this._apagaveis().length} @click=${() => this._confirmApagarSel()}>${icon("trash")}Apagar</button>
-                    <button class="btn primary" ?disabled=${!n} @click=${() => this._openBulk()}>${icon("pencil")}${n ? `Alterar ${n} ${n === 1 ? "item" : "itens"}` : "Alterar"}</button>
-                  </div>`
+                ? html`<div class="sel-bar dois">${this._renderSelApagar()}${this._renderSelAlterar()}</div>`
                 : nothing}`
           : needle
             ? this._buscaNada("", "", () => (this._query = ""))

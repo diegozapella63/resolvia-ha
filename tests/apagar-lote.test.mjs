@@ -112,8 +112,10 @@ describe("2.154.0: o Apagar do Selecionar", () => {
   });
 
   it("o botão: na lista que apaga, Apagar, Mover e Alterar lado a lado; em Tarefas, Apagar e Alterar", () => {
-    assert.match(src, /<div class="sel-bar \$\{has\(l\.features, F\.DELETE\) \? "tres" : "dois"\}">\n\s*\$\{has\(l\.features, F\.DELETE\) \? html`<button class="btn outline danger sel-apagar" \?disabled=\$\{!this\._apagaveis\(\)\.length\} @click=\$\{\(\) => this\._confirmApagarSel\(\)\}>\$\{icon\("trash"\)\}Apagar<\/button>`/);
-    assert.match(src, /<div class="sel-bar dois">\n\s*<button class="btn outline danger sel-apagar" \?disabled=\$\{!this\._apagaveis\(\)\.length\} @click=\$\{\(\) => this\._confirmApagarSel\(\)\}>/);
+    // 2.175.0 (RE-T13): os botões são os mesmos nas duas telas, cada um escrito uma vez só; a lista também tem o Mover
+    assert.match(src, /_renderSelApagar\(\) \{\n\s*return html`<button class="btn outline danger sel-apagar" \?disabled=\$\{!this\._apagaveis\(\)\.length\} @click=\$\{\(\) => this\._confirmApagarSel\(\)\}>\$\{icon\("trash"\)\}Apagar<\/button>`/);
+    assert.match(src, /<div class="sel-bar \$\{canDelete \? "tres" : "dois"\}">\n\s*\$\{canDelete \? this\._renderSelApagar\(\) : nothing\}\n\s*<button class="btn outline" [^\n]*Mover<\/button>\n\s*\$\{this\._renderSelAlterar\(\)\}/);
+    assert.match(src, /<div class="sel-bar dois">\$\{this\._renderSelApagar\(\)\}\$\{this\._renderSelAlterar\(\)\}<\/div>/);
     // 2.174.0: a barra é a do busca.js, igual nos três: com fundo, encostada na de baixo
   const busca = readFileSync(new URL("../frontend/src/busca.js", import.meta.url), "utf8");
   assert.match(busca, /\.sel-bar\.tres \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); \}/);

@@ -54,6 +54,14 @@ async def main():
             await home()
             await pg.locator(".list-card", has=pg.locator(".lc-title", has_text=name)).click(); await pg.wait_for_timeout(500)
             return await pg.locator(".detail-head h1").inner_text()
+        async def limpar():  # 2.175.0 (RE-T22): inside the Concluídos group, open
+            g = pg.locator(".feitos > .grp-h")
+            if not await g.count(): return 0
+            fechado = await g.get_attribute("aria-expanded") == "false"
+            if fechado: await g.click(); await pg.wait_for_timeout(150)
+            n = await pg.locator(".feitos .limpar").count()
+            if fechado: await g.click(); await pg.wait_for_timeout(150)
+            return n
         async def facts():
             return {
                 # 2.108.1: no field at the top any more; the list takes new items (the + of the bar adds to it)
@@ -61,7 +69,7 @@ async def main():
                 "grips": await pg.locator(".panel.items .grip").count(),
                 "rows": await pg.locator(".panel.items").first.locator(".item").count(),
                 "disabled": await pg.locator(".panel.items .item .check[disabled]").count(),
-                "limpar": await pg.locator(".done-head .text-btn", has_text="Limpar").count(),
+                "limpar": await limpar(),
                 "foot": " ".join(await pg.locator("p.foot").all_inner_texts()),
             }
         async def sheet_of(text):
@@ -188,8 +196,8 @@ async def main():
         check(await pg.locator(".sheet").count() == 0, "tapping an item opens nothing")
         await pg.locator(".items .item", has_text="Assembleia").locator(".check").click(force=True); await pg.wait_for_timeout(400)
         check((await item(AVISOS, "Assembleia na quinta"))["status"] == "needs_action", "and it cannot be completed")
-        await pg.locator(".done-toggle").click(); await pg.wait_for_timeout(200)
-        check(f["limpar"] == 0 and await pg.locator(".item.done", has_text="Dedetização").count() == 1, "its done items show, without Limpar")
+        await pg.locator(".feitos > .grp-h").click(); await pg.wait_for_timeout(200)
+        check(await pg.locator(".feitos .limpar").count() == 0 and await pg.locator(".item.done", has_text="Dedetização").count() == 1, "its done items show, without Limpar")
         await pg.screenshot(path=f"{SP}/shots/rvf-readonly.png")
 
         # ---- no new items: complete, edit and delete, but no field
@@ -208,7 +216,7 @@ async def main():
         await pg.locator(".items .item", has_text="Ligar para o síndico").locator(".check").click(); await pg.wait_for_timeout(500)
         check((await item(CHAMADOS, "Ligar para o síndico"))["status"] == "completed", "completed in Home Assistant")
         await pg.wait_for_timeout(1000)
-        await pg.locator(".done-toggle").click(); await pg.wait_for_timeout(300)
+        await pg.locator(".feitos > .grp-h").click(); await pg.wait_for_timeout(300)
         await pg.locator(".item.done", has_text="Ligar para o síndico").locator(".it-body").click(); await pg.wait_for_timeout(300)
         await pg.locator(".sheet .btn.danger").click(); await pg.wait_for_timeout(700)
         check(await item(CHAMADOS, "Ligar para o síndico") is None, "deleted in Home Assistant")

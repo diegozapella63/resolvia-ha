@@ -12,7 +12,8 @@ const corpo = app.slice(app.indexOf("  _listCardLabel(l, showGroup) {") + "  _li
 const label = new Function("plural", `return (l, showGroup) => {${corpo.slice(0, corpo.lastIndexOf("}"))}};`)(plural);
 
 test("o amarelo do que vence hoje também quando há atrasados, cada um com o seu número", () => {
-  assert.match(card, /if \(l\.late\) meta\.push\(html`<span class="tag late">\$\{icon\("circle-alert"\)\}\$\{l\.late\}<\/span>`\);/);
+  // 2.175.0 (RE-T16): o vermelho em palavras («2 atrasados»), como o «3 hoje» ao lado
+  assert.match(card, /if \(l\.late\) meta\.push\(html`<span class="tag late">\$\{icon\("circle-alert"\)\}\$\{plural\(l\.late, "atrasado", "atrasados"\)\}<\/span>`\);/);
   assert.match(card, /\n      if \(l\.today\) meta\.push\(html`<span class="tag today">\$\{icon\("clock"\)\}\$\{l\.today\} hoje<\/span>`\);/, "não é mais um else");
   assert.doesNotMatch(card, /else if \(l\.today\)/);
   assert.match(app, /<button class="list-card [^>]*aria-label=\$\{this\._listCardLabel\(l, showGroup\)\}/);

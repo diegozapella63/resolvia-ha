@@ -1,0 +1,227 @@
+// ResolvIA 2.175.0 (o dono: "Tudo que é big e padrão pode ajustar"): as telas de uma lista, de Tarefas e do Catálogo, com
+// listas inventadas: os atrasados contados do mesmo jeito em todo lugar (RE-T05, RE-T06), a cor da lista só no que é dela
+// (RE-T08), um Selecionar só (RE-T13), de que lista é cada linha (RE-T14), o cartão do Catálogo (RE-T16), os Concluídos como
+// o último grupo (RE-T22) e a casa sem nenhuma lista (RE-T04).
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { telaDe, doPainel } from "./_painel.mjs";
+import { render, text, click, controls, labels } from "./_lit.mjs";
+import { summarize } from "../frontend/src/charts.js";
+import { F, ymd } from "../frontend/src/util.js";
+import { pendencias, graficos } from "../resolvia/rootfs/app/lib/report.js";
+
+const HOJE = new Date();
+const dia = (n) => ymd(new Date(HOJE.getFullYear(), HOJE.getMonth(), HOJE.getDate() + n));
+const feito = (summary, x = {}) => ({ summary, status: "completed", ...x });
+const SEM_DATA = 127 & ~(F.DUE_DATE | F.DUE_DATETIME); // a lista que não aceita prazo: a data vem da integração
+const CASA = () => ({
+  "todo.casa": { nome: "Casa", itens: [{ summary: "Pagar a luz", due: dia(-2) }, { summary: "Trocar o filtro", due: dia(0) }, { summary: "Varrer" }, { summary: "Podar", due: dia(20) }, feito("Lavar o carro"), feito("Regar")] },
+  "todo.estudo": { nome: "Estudo", itens: [{ summary: "Ler o livro", due: dia(-3) }, { summary: "Rever as notas" }] },
+  "todo.avisos": { nome: "Avisos", faz: SEM_DATA, itens: [{ summary: "Sensor fora do ar", due: dia(-60) }] },
+});
+/** As datas de Estudo são só informação (Personalizar › Controlar prazos desligado). */
+const PREFS = { "todo.estudo": { dates_info: true, color: "menta" }, "todo.casa": { color: "azul" } };
+const casa = (o = {}) => telaDe(CASA(), { prefs: PREFS, ...o });
+const html = (v) => render(v).html;
+const grupo = (h, id) => {
+  const i = h.indexOf(`data-group="${id}"`);
+  return i < 0 ? "" : h.slice(h.lastIndexOf("<div", i), (h.indexOf("data-group=", i + 12) + 1 || h.length + 1) - 1);
+};
+
+describe("RE-T05 e RE-T06: os atrasados são os mesmos em toda tela", () => {
+  const total = 7; // as pendentes das três listas
+  const doServidor = (p) => pendencias({ lists: p._L.map((l) => ({ id: l.id, name: l.name, owner: "", hidden: false, due: !l.noDue })), items: new Map(p._L.map((l) => [l.id, l.items])), now: Date.now() });
+
+  it("no Agora, em Tarefas, dentro das listas, no Catálogo, nos Gráficos e no Relatório", () => {
+    const p = casa();
+    const agora = p._dueRows().filter((r) => r.d.overdue).length;
+    assert.equal(agora, 1, "só o Pagar a luz: a data de Estudo é só informação, e a de Avisos é da integração");
+    const tarefas = p._byDue(p._L.map((l) => ({ l, hits: l.items })));
+    assert.equal(tarefas.find((g) => g.id === "prazo:late").rows.length, agora, "Tarefas, por prazo");
+    assert.equal(p._L.flatMap((l) => p._listGroups(l, l.items.filter((i) => i.status !== "completed"), "prazo").filter((g) => g.id === "prazo:late").flatMap((g) => g.rows)).length, agora, "dentro de cada lista");
+    assert.equal(p._L.reduce((n, l) => n + l.late, 0), agora, "as etiquetas do Catálogo");
+    assert.equal(summarize({ lists: p._L }).due.find((x) => x.key === "late").n, agora, "os Gráficos");
+    assert.equal(doServidor(p).late, agora, "o Relatório");
+    assert.deepEqual(tarefas.find((g) => g.id === "prazo:none").rows.map((r) => r.i.summary).sort(), ["Ler o livro", "Rever as notas", "Sensor fora do ar", "Varrer"], "a data que não é prazo: Sem prazo");
+  });
+
+  it("Por prazo: a soma dos Gráficos é a das pendentes, e os números são os do Relatório", () => {
+    const p = casa();
+    const tela = summarize({ lists: p._L }).due;
+    assert.equal(tela.reduce((n, x) => n + x.n, 0), total);
+    assert.deepEqual(tela.map((x) => x.n), graficos(doServidor(p)).due.rows.map((x) => x.n));
+  });
+});
+
+describe("RE-T08: dentro de uma lista o app continua na cor dele", () => {
+  it("a cor da lista no ícone do título e na linha do progresso; a tela, os grupos e as linhas sem ela", () => {
+    const h = html(casa()._renderList("todo.casa"));
+    const azul = /--c:#[0-9A-Fa-f]{6}/;
+    assert.match(h, /<section class="page ">/, "a tela inteira sem a cor da lista");
+    assert.match(/<span class="mais-ic page-ic"[^>]*>/.exec(h)[0], azul);
+    assert.match(/<div class="progress"[^>]*>/.exec(h)[0], azul);
+    for (const m of h.matchAll(/<div class="(?:panel|item)[^>]*>/g)) assert.doesNotMatch(m[0], azul, m[0]);
+  });
+  it("a moldura não olha mais a lista aberta: a cor e a letra de cima são sempre as do app", () => {
+    const moldura = doPainel("render");
+    assert.doesNotMatch(moldura, /_list\(view\.id\)|local\.fill/);
+    assert.match(moldura, /`--rv-accent:\$\{accent\.fill\};/);
+  });
+});
+
+describe("RE-T13: um Selecionar só", () => {
+  const abre = (o) => {
+    const p = casa(o);
+    p._startSelect(p._list("todo.casa"));
+    return p;
+  };
+  it("a mesma tela: o título, o Agrupar por, os grupos e as etiquetas; em cima o X, quantos e o Todos; embaixo Apagar, Mover e Alterar", () => {
+    const p = abre();
+    const h = html(p._renderList("todo.casa"));
+    assert.match(h, /<h1 class="display">Casa<\/h1>/);
+    assert.match(h, /id="lista-agrupar"/);
+    assert.deepEqual([...h.matchAll(/data-group="([^"]+)"/g)].map((m) => m[1]), ["prazo:late", "prazo:today", "prazo:later", "prazo:none"], "os grupos por prazo, sem os Concluídos");
+    assert.match(grupo(h, "prazo:late"), /item selecting[\s\S]*Pagar a luz[\s\S]*tag late/, "a linha com a etiqueta do prazo");
+    assert.doesNotMatch(h, /dobrar-tudo/, "selecionando, sem o Abrir tudo, como em Tarefas");
+    const v = p._renderList("todo.casa");
+    click(v, "Todos");
+    assert.match(text(p._renderList("todo.casa")), /4 selecionados/);
+    const barra = h.slice(h.indexOf('class="sel-bar'));
+    assert.match(barra, /^class="sel-bar tres"/);
+    assert.deepEqual(labels(p._renderList("todo.casa")).slice(-3), ["Apagar", "Mover", "Alterar"], "quantos já está em cima");
+    click(p._renderList("todo.casa"), "Nenhum");
+    assert.equal(p._sel.keys.size, 0);
+    click(p._renderList("todo.casa"), "Cancelar seleção");
+    assert.equal(p._sel, null);
+    assert.match(html(p._renderList("todo.casa")), /data-group="feitos"/, "de volta: os Concluídos no fim");
+  });
+  it("a que vem do CronologIA fica com o cadeado e não entra no Todos, como em Tarefas", () => {
+    const p = casa();
+    p._pts = { on: false, espelho: { "todo.casa": { "todo.casa-2": { pontos: 10, tipo: "rotina" } } } };
+    const l = p._list("todo.casa");
+    const segura = (k) => typeof controls(p._renderList(l.id)).find((c) => c.attrs.includes(`data-key="todo.casa-${k}"`)).on.contextmenu;
+    assert.deepEqual([segura(1), segura(2)], ["function", "object"], "segurar o dedo nela não começa a seleção");
+    p._startSelect(l);
+    const h = html(p._renderList(l.id));
+    assert.match(/<div class="item[^>]*data-key="todo\.casa-2"[^>]*>/.exec(h)[0], /locked/);
+    click(p._renderList(l.id), "Todos");
+    assert.deepEqual([...p._sel.keys].sort(), ["todo.casa-0", "todo.casa-1", "todo.casa-3"]);
+    p._toggleSel(l.items[2]); // marcada antes de virar uma tarefa de lá: fica fora da conta, do Mover e do Alterar
+    assert.match(text(p._renderList(l.id)), /3 selecionados/);
+    p._form = { listId: l.id };
+    assert.match(text(p._renderMoveSheet()), /Mover 3 itens para/);
+  });
+  it("Tarefas e a lista com o mesmo alto; a lista que não apaga, só Mover e Alterar", () => {
+    const p = abre();
+    const alto = (v) => /<div class="res-head sel-head">[\s\S]*?<\/div>/.exec(html(v))[0].replace(/data-on-click="\d+"/g, "");
+    const lista = alto(p._renderList("todo.casa"));
+    p._sel = null;
+    p._startBulk();
+    assert.equal(alto(p._renderSearch()), lista);
+    const so = telaDe({ "todo.casa": { nome: "Casa", faz: 127 & ~F.DELETE, itens: [{ summary: "Varrer" }] } });
+    so._startSelect(so._list("todo.casa"));
+    assert.match(html(so._renderList("todo.casa")), /class="sel-bar dois"/);
+  });
+});
+
+describe("RE-T14: em Tarefas, cada linha diz de que lista é", () => {
+  it("por Prazo e por Cômodo, a etiqueta da lista com a cor dela; por Lista, não (o grupo já diz)", () => {
+    const p = casa();
+    p._searchGroup = "prazo";
+    const h = html(p._renderSearch());
+    assert.match(grupo(h, "prazo:late"), /--c:#[0-9A-Fa-f]{6}[\s\S]*Pagar a luz[\s\S]*<span class="tag list">[\s\S]*?Casa<\/span>/);
+    p._startBulk();
+    assert.equal([...html(p._renderSearch()).matchAll(/class="tag list"/g)].length, 7, "selecionando também");
+    p._bsel = null;
+    p._searchGroup = "lista";
+    assert.doesNotMatch(html(p._renderSearch()), /class="tag list"/);
+  });
+});
+
+describe("RE-T16: o cartão da lista no Catálogo", () => {
+  const cartao = (l, o) => {
+    const p = telaDe({ "todo.x": { nome: "Casa", itens: [], ...l } }, o);
+    const v = p._renderListCard(p._L[0], false);
+    return { h: html(v), t: text(v), num: text(/<span class="lc-num[\s\S]*?<\/span>\s*<\/button>/.exec(html(v))[0]) };
+  };
+  it("os pendentes só no número; quantos atrasados em palavras; sem nada a dizer, sem a linha", () => {
+    const c = cartao({ itens: [{ summary: "a", due: dia(-1) }, { summary: "b", due: dia(-2) }, { summary: "c", due: dia(0) }, feito("d")] });
+    assert.equal(c.num, "3");
+    assert.doesNotMatch(c.t, /pendente/);
+    assert.match(c.t, /2 atrasados 1 hoje/);
+    assert.match(cartao({ itens: [{ summary: "a", due: dia(-1) }] }).t, /1 atrasado /);
+    assert.doesNotMatch(cartao({ itens: [{ summary: "a" }] }).h, /lc-meta/);
+  });
+  it("o que não responde e o que ainda carrega: um traço, nunca o ✓ de tudo resolvido", () => {
+    const fora = cartao({ fora: true });
+    assert.deepEqual([fora.num, /Indisponível/.test(fora.t), /list-card off/.test(fora.h)], ["–", true, true]);
+    assert.deepEqual([cartao({ itens: null }).num, /Carregando/.test(cartao({ itens: null }).t)], ["–", true]);
+    const pronta = cartao({ itens: [feito("a")] });
+    assert.match(pronta.h, /lc-num zero[\s\S]*data-i="circle-check"/);
+    assert.match(pronta.t, /Tudo resolvido/);
+  });
+  it("o ponto entre as palavras não fica sozinho no fim da linha", () => {
+    const p = casa();
+    const l = { ...p._L.find((x) => x.id === "todo.casa"), group: "Notas da Alexa", pending: 0, late: 0, today: 0 };
+    assert.match(html(p._renderListCard(l, true)), /Notas da Alexa\u00a0·\u00a0Tudo resolvido\u00a0·\u00a02 /);
+  });
+});
+
+describe("RE-T22: os Concluídos são o último grupo", () => {
+  it("o cabeçalho dos outros grupos, fechado de início; aberto, os itens e o Limpar no fim", () => {
+    const p = casa();
+    const fechado = grupo(html(p._renderList("todo.casa")), "feitos");
+    assert.match(fechado, /^<div class="panel items search-list list-grp feitos"[^>]*>\s*<button type="button" class="grp-h"[^>]*aria-expanded="false"/);
+    assert.match(text(fechado), /Concluídos 2 itens/);
+    assert.doesNotMatch(fechado, /Limpar|class="item/);
+    click(p._renderList("todo.casa"), /^Concluídos/);
+    const aberto = grupo(html(p._renderList("todo.casa")), "feitos");
+    assert.ok(aberto.indexOf("Regar") > 0 && aberto.indexOf("Limpar") > aberto.indexOf("Regar"), "o Limpar embaixo dos itens");
+    p._confirmClearDone = (l) => (p.limpa = l.id);
+    click(p._renderList("todo.casa"), "Limpar");
+    assert.equal(p.limpa, "todo.casa");
+    const so = telaDe({ "todo.casa": { nome: "Casa", faz: 127 & ~F.DELETE, itens: [feito("a")] } }, { app: { show_done: true } });
+    assert.match(html(so._renderList("todo.casa")), /aria-expanded="true"/, "Mostrar os concluídos: já aberto");
+    assert.doesNotMatch(text(so._renderList("todo.casa")), /Limpar/, "a lista que não apaga");
+  });
+});
+
+describe("RE-T04: a casa sem nenhuma lista", () => {
+  const novas = (p) => (Object.assign(p, { _openNovaLista: () => (p.nova = (p.nova || 0) + 1) }), p);
+  it("o Catálogo e Tarefas: Crie a primeira lista, com o Nova lista; o + cria a lista em qualquer tela", () => {
+    const p = novas(telaDe({}));
+    p._prefsRemote = true;
+    for (const v of [p._renderLists(), p._renderSearch()]) {
+      assert.match(text(v), /^(Catálogo|Tarefas) Crie a primeira lista Nova lista$/);
+      click(v, "Nova lista");
+    }
+    for (const name of ["agora", "buscar", "minhas-listas"]) {
+      assert.equal(p._addRotulo({ name }), "Adicionar: nova lista");
+      p._addHere({ name });
+    }
+    p._openAdd(); // o atalho do teclado
+    assert.equal(p.nova, 6);
+    assert.deepEqual(p.toasts, []);
+  });
+  it("quem não administra o Home Assistant sabe quem cria; o + avisa", () => {
+    const p = novas(telaDe({}, { user: { name: "Beto", is_admin: false } }));
+    assert.match(text(p._renderLists()), /^Catálogo Crie a primeira lista Quem administra o Home Assistant pode criar\.$/);
+    p._addHere({ name: "agora" });
+    assert.deepEqual([p.nova, p.toasts], [undefined, ["Nenhuma lista aceita itens novos"]]);
+  });
+  it("todas desligadas: onde se ligam; sem a conexão, nada (as listas ainda não vieram)", () => {
+    const p = telaDe(CASA(), { prefs: Object.fromEntries(Object.keys(CASA()).map((id) => [id, { hidden: true }])) });
+    const v = p._renderLists();
+    assert.match(text(v), /Nenhuma lista ativa Ligue as que você usa em Mais › Listas\. Listas$/);
+    click(v, "Listas");
+    assert.deepEqual(p.idas, ["/listas"]);
+    const fora = telaDe({});
+    fora._hass.connected = false;
+    assert.equal(text(fora._renderLists()), "Catálogo");
+  });
+  it("com uma lista que não aceita itens, o + continua avisando", () => {
+    const p = novas(telaDe({ "todo.a": { nome: "Avisos", faz: 0, itens: [] } }));
+    p._addHere({ name: "agora" });
+    assert.deepEqual([p.nova, p.toasts], [undefined, ["Nenhuma lista aceita itens novos"]]);
+  });
+});

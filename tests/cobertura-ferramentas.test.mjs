@@ -113,13 +113,16 @@ describe("ferramentas: comece_por_aqui", () => {
   it("de novo: as pendentes das listas ativas com o que cada opção liga (nada ligado: só o básico)", async () => {
     const lists = listas();
     lists[0].items.push(t_("   ", { uid: "c4" }), t_("Sem uid"));
+    lists.push({ id: "todo.avisos", name: "Avisos", features: F.UPDATE, items: [t_("Sensor fora do ar", { uid: "a1", due: "2026-10-29" })] });
     const pedidos = [];
     const { run, store } = montar({ on: NADA, lists, extras: { runSuggest: async (itens) => pedidos.push(itens), suggest: () => null } });
     store.setPoints("todo.casa", "Regar as plantas", 10);
     await run("comece_por_aqui", { de_novo: true });
     const [itens] = pedidos;
-    assert.deepEqual(itens.map((i) => i.texto), ["Regar as plantas", "Trocar a lâmpada", "Leite"], "a concluída, a sem nome e a sem uid ficam fora");
-    assert.deepEqual(itens[0], { key: "todo.casa|c1", lista: "Casa", texto: "Regar as plantas", dias: 0, pontos: 0, repete: 0, comodo: "", equipamento: "", externo: "", prazo: null }, "sem prazos, a data diz desde quando");
+    assert.deepEqual(itens.map((i) => i.texto), ["Regar as plantas", "Trocar a lâmpada", "Leite", "Sensor fora do ar"], "a concluída, a sem nome e a sem uid ficam fora");
+    // 2.175.0 (RE-T23): o Controlar prazos desligado: a data (daqui a 2 dias) não diz nada; antes ia como «há 0 dias»
+    assert.deepEqual(itens[0], { key: "todo.casa|c1", lista: "Casa", texto: "Regar as plantas", dias: null, pontos: 0, repete: 0, comodo: "", equipamento: "", externo: "", prazo: null });
+    assert.deepEqual([itens[3].dias, itens[3].prazo], [10, null], "na lista que não aceita prazo, a data diz desde quando");
   });
 
   it("de novo, tudo ligado: o cômodo, o equipamento que saiu do InventarIA, o serviço externo só como sim, os pontos e no máximo 150", async () => {

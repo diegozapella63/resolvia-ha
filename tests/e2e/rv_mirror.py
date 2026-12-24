@@ -91,7 +91,7 @@ async def main():
         await pg.locator(".toast button", has_text="Foi Aurora").click()
         await wait_for(lambda: any(e["data"].get("acao") == "trocar" and e["data"].get("chave") == KEY and e["data"].get("quem") == "Aurora" for e in events()), "Foi Aurora goes to the CronologIA")
         # reopen: the CronologIA undoes
-        await pg.locator(".done-toggle").click(); await pg.wait_for_timeout(300)
+        await pg.locator(".feitos > .grp-h").click(); await pg.wait_for_timeout(300)
         await pg.locator(".items .item.done", has_text="Passar pano").locator(".check").click()
         await wait_for(lambda: any(e["data"].get("acao") == "desfazer" and e["data"].get("chave") == KEY for e in events()), "reopening tells the CronologIA to undo")
         check(not errs, f"no page errors {errs}")

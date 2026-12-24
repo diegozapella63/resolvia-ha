@@ -2,7 +2,8 @@
 // indicadores tool of the CorrerIA.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { tendencias, mensal, sinais, indicadores, graficosCompactos, curto, FAIXAS, MIN_LINHA, MIN_SEMANAS, paradasDe } from "../resolvia/rootfs/app/lib/tendencias.js";
+import { tendencias, mensal, sinais, indicadores, graficosCompactos, curto, FAIXAS, MIN_LINHA, MIN_SEMANAS, paradasDe, coresDosNomes } from "../resolvia/rootfs/app/lib/tendencias.js";
+import { CORES_PESSOAS } from "../resolvia/rootfs/app/lib/cor-pessoas.js";
 import { ymd, DIA } from "../resolvia/rootfs/app/lib/historico.js";
 import { local } from "./_helpers.mjs";
 
@@ -105,10 +106,19 @@ describe("tendencias: who did them and the repeated ones", () => {
   it("the last 4 weeks per person (the most first) and how many without who; this week apart", () => {
     const t = tendencias({ hist: { inicio: dia(-90), dias: {}, feitas }, ids: IDS, now: NOW });
     assert.deepEqual(t.pessoas.linhas, [
-      { nome: "Ana", n: 2, semana: 1 },
-      { nome: "Beto", n: 2, semana: 2 },
+      { nome: "Ana", n: 2, semana: 1, cor: "vermelho" }, // 2.175.0 (FA-X09): sem a cor da CronologIA, a primeira livre
+      { nome: "Beto", n: 2, semana: 2, cor: "coral" },
     ]);
     assert.equal(t.pessoas.sem, 6, "without who: the ones of the repeated tasks too (not the one of 100 days ago)");
+  });
+  it("2.175.0 (FA-X09): the color of each person is the one of the CronologIA; who has none, the first nobody uses, always the same", () => {
+    const casa = [{ nome: "Ana Lima", pet: false, cor: "menta" }, { nome: "Rex", pet: true, cor: "vermelho" }];
+    const t = tendencias({ hist: { inicio: dia(-90), dias: {}, feitas }, ids: IDS, now: NOW, pessoas: casa });
+    assert.deepEqual(t.pessoas.linhas.map((x) => [x.nome, x.cor]), [["Ana", "menta"], ["Beto", "coral"]], "the red is Rex's");
+    assert.deepEqual([...coresDosNomes(["Zeca", "Caio", "ana"], casa)], [["Zeca", "laranja"], ["Caio", "coral"], ["ana", "menta"]], "in the order of the names: passing ahead changes nobody's color");
+    assert.deepEqual([...coresDosNomes(["Zeca", "Caio"])], [["Zeca", "coral"], ["Caio", "vermelho"]], "without the CronologIA");
+    const muitos = Array.from({ length: 14 }, (_, k) => `P${String(k).padStart(2, "0")}`);
+    assert.deepEqual([...coresDosNomes(muitos).values()], [...CORES_PESSOAS, ...CORES_PESSOAS.slice(0, 2)], "more people than colors: from the start again");
   });
   it("each repeated task of 90 days: on time × late, the most late first; the name of the last one", () => {
     const t = tendencias({ hist: { inicio: dia(-90), dias: {}, feitas }, ids: IDS, now: NOW });

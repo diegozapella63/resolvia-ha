@@ -133,8 +133,9 @@ export const SuggestMixin = (Base) =>
             score += 4;
             why.push("Voltou para fazer");
           }
-          // a date someone set (the CronologIA, or before the deadlines were turned off)
-          const d = l.canDue && i.due ? dueInfo(i.due, now) : null;
+          // a date is a reason only where it is a deadline (2.175.0, RE-T23; o PADROES.md, «Opção desligada some de tudo»):
+          // com o Controlar prazos desligado, no app ou na lista, ela não aparece na frase nem muda a ordem
+          const d = !l.noDue && l.canDue && i.due ? dueInfo(i.due, now) : null;
           if (d && d.diff <= 0) {
             score += d.diff < 0 ? 6 : 5;
             const m = this._mirrored(l.id, i.uid);
@@ -185,7 +186,7 @@ export const SuggestMixin = (Base) =>
             equipamento: this._equipIdsOf(l.id, i.summary).map((id) => (this._equipOf(id) || {}).nome).filter(Boolean).join(", "),
             externo: ((e) => (e === true ? "sim" : e || ""))(this._externalOf(l.id, i.summary)),
             // 2.90.0: os dias até o prazo (0 hoje, negativo atrasado); sem prazo, nada
-            prazo: l.canDue && i.due && parseDue(i.due) ? dayDiff(parseDue(i.due).date, now) : null,
+            prazo: !l.noDue && l.canDue && i.due && parseDue(i.due) ? dayDiff(parseDue(i.due).date, now) : null,
           });
         }
       }
@@ -473,17 +474,30 @@ export const SuggestMixin = (Base) =>
       card.scrollIntoView({ block: "start", behavior: "smooth" });
     }
 
+    /**
+     * 2.175.0 (RE-T04): a casa sem nenhuma lista (o Agora dizia «Tudo em dia» e o + não levava a lugar nenhum): o mesmo
+     * cartão no Agora, em Tarefas e no Catálogo, com o Nova lista; nos Gráficos e no Relatório (numeros: o ícone deles),
+     * quando os números aparecem. Com todas desligadas, onde se ligam. Com alguma lista à vista: null.
+     */
+    _semLista(numeros = "") {
+      if (this._visible().length) return null;
+      const vazio = (ic, titulo, texto, botao = nothing) => html`<div class="panel sem-lista">
+        <div class="empty"><div class="em-icon">${icon(ic)}</div><h3>${titulo}</h3>${texto ? html`<p>${texto}</p>` : nothing}</div>${botao}
+      </div>`;
+      if (this._L.length) return vazio("eye-off", "Nenhuma lista ativa", "Ligue as que você usa em Mais › Listas.", html`<div class="btn-row sec-actions"><button class="btn outline" @click=${() => this._go("/listas")}>${icon("list-checks")}Listas</button></div>`);
+      if (this.hass.connected === false || this.hass.ha === false) return nothing; // as listas ainda não vieram: a faixa do alto já diz
+      if (numeros) return vazio(numeros, "Nenhuma lista ainda", "Os números aparecem com a primeira lista.");
+      return vazio("list-plus", "Crie a primeira lista", this._canNewList() ? "" : "Quem administra o Home Assistant pode criar.", this._renderNewList());
+    }
+
     _renderSuggest() {
+      const sem = this._semLista();
+      if (sem) return html`<section class="page">${this._renderPageHead("Agora", null)}${sem}</section>`;
       const due = this._dueSections();
       const s = this._suggestions(new Set(due.rows.map((r) => r.i)));
-      const bits = [];
-      if (s.pending) bits.push(`${plural(s.pending, "pendente", "pendentes")} em ${plural(s.lists, "lista", "listas")}`);
-      if (due.late) bits.push(plural(due.late, "atrasado", "atrasados"));
-      if (due.today) bits.push(`${due.today} para hoje`);
       const any = s.pending || due.comingN;
       // 2.97.0: a folha do caderno (o olá e quantos pendentes) no alto, no lugar da linha embaixo do título; tudo resolvido,
       // a própria folha diz. 2.125.0: no computador, o resumo das listas ao lado dela (no celular, o .facts fica escondido)
-      const listed = this._visible().length > 0;
       const cards = due.cards || {};
       const parts = {
         ...cards,
@@ -495,26 +509,19 @@ export const SuggestMixin = (Base) =>
       const hidden = this._nowHidden(); // 2.165.3: os que a pessoa escondeu na Ordem dos cartões
       return html`
         <section class="page">
-          ${this._renderPageHead("Agora", listed ? null : { text: "Nada pendente" })}
+          ${this._renderPageHead("Agora", null)}
           ${/* 2.127.0 (o dono, com o print do Agora: "coloca o procurar aqui exatamente igual o inventaria faz"): o Procurar
             (o _renderHomeSearch das Listas, que leva ao Buscar) em cima do resumo, como o .homesearch do Início do InventarIA */ ""}
           ${/* 2.136.0 (o dono: "Em todos os buscar e selecionar que tem padroniza o fechar e abrir ao lado do campo procurar"):
             o Abrir tudo e o Fechar tudo dos cartões à direita do Procurar; sem o Procurar, no fim da linha fina */ ""}
-          ${listed ? html`<div class="home-top">${this._renderHero()}<div class="home-side">${any ? html`<div class="busca-linha agora-linha">${this._renderHomeSearch()}${this._dobrarTudo(".home-resumo > .mais-head, .now-cards .panel > .mais-head", false, 1)}</div>` : this._renderHomeSearch()}${this._renderHomeFacts(this._visible())}</div></div>` : nothing}
+          <div class="home-top">${this._renderHero()}<div class="home-side">${any ? html`<div class="busca-linha agora-linha">${this._renderHomeSearch()}${this._dobrarTudo(".home-resumo > .mais-head, .now-cards .panel > .mais-head", false, 1)}</div>` : this._renderHomeSearch()}${this._renderHomeFacts(this._visible())}</div></div>
           ${any
             ? html`${/* 2.120.0 (o dono, com o print do Agora com o Comece por aqui: "opção de abrir e fechar tudo aqui também"):
-                 já com um cartão */ ""}${listed ? nothing : this._dobrarTudo(".now-cards .panel > .mais-head", true, 1)}<div class="now-cards">${this._nowOrder()
+                 já com um cartão */ ""}<div class="now-cards">${this._nowOrder()
                   .filter((id) => !hidden.has(id))
                   .map((id) => parts[id] || nothing)}</div>
                 <button class="add-line now-order" @click=${() => this._openSheet("cards")}>${icon("sliders-horizontal")}Ordem dos cartões</button>`
-            : listed
-            ? nothing
-            : html`<div class="panel">
-                <div class="empty">
-                  <div class="em-icon">${icon("circle-check")}</div>
-                  <h3>Tudo em dia</h3>
-                </div>
-              </div>`}
+            : nothing}
         </section>
       `;
     }

@@ -577,11 +577,14 @@ export class Ferramentas {
     const out = [];
     const dia = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
     for (const l of (await this.lists()).filter((x) => !x.hidden && !x.unavailable && x.features & F.UPDATE)) {
+      const aceita = has(l.features, F.DUE_DATE) || has(l.features, F.DUE_DATETIME);
       for (const i of await this.items(l)) {
         if (i.status === "completed" || !i.uid || !String(i.summary || "").trim()) continue;
         const due = dueParts(i.due);
         const dueDay = due ? new Date(`${due.date}T00:00:00`) : null;
-        const desde = !l.due && dueDay; // numa lista sem prazos, a data é "desde quando"
+        // numa lista que não aceita prazo, a data é "desde quando"; com o Controlar prazos desligado (no app ou na lista), a de
+        // uma que aceita não diz nada (2.175.0, RE-T23), como na tela (o _sinceDate do suggest.js)
+        const desde = !aceita && dueDay;
         const visto = Number((ages[l.id] || {})[i.uid]) || 0;
         const dias = desde ? Math.max(0, Math.round((dia(now) - dueDay.getTime()) / 86400000)) : visto ? Math.max(0, Math.floor((now.getTime() - visto) / 86400000)) : null;
         const rule = on.repeat ? this.ruleOf(l.id, i) : null;

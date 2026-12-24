@@ -246,7 +246,7 @@ function tendencia(rep) {
       ? { title: "Idade das pendências", rows: faixas, max: Math.max(...faixas.map((f) => f.n)), total: d.total, pct: true, split: false, unit: ["faixa", "faixas"], sinal: d.sinal, frase: d.frase, foot: d.desde ? `Desde ${curto(d.desde.dia)}: ${d.desde.n} já estavam nas listas quando o app começou a contar.` : "" }
       : null,
     pessoas: p.linhas.length
-      ? { title: "Concluídas por pessoa", rows: p.linhas.map((x) => ({ name: x.nome, n: x.n })), max: p.linhas[0].n, total: 0, pct: false, split: false, unit: ["pessoa", "pessoas"], lead: "Nas últimas 4 semanas.", none: p.sem, noneLabel: "Sem saber quem" }
+      ? { title: "Concluídas por pessoa", rows: p.linhas.map((x) => ({ name: x.nome, n: x.n, color: PALETTE[x.cor] || "" })), max: p.linhas[0].n, total: 0, pct: false, split: false, unit: ["pessoa", "pessoas"], lead: "Nas últimas 4 semanas.", none: p.sem, noneLabel: "Sem saber quem" }
       : { title: "Concluídas por pessoa", ainda: AINDA.pessoas },
     repetidas: !r
       ? null

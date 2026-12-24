@@ -41,9 +41,11 @@ async def main():
         sel = a.locator(".res-head .sel-link, .res-head button", has_text="Selecionar")
         check(await sel.count() == 1, "the line of the count has Selecionar")
         await sel.click(); await pg.wait_for_timeout(400)
-        head = (await a.locator(".sel-head h1").inner_text()).strip()
+        head = (await a.locator(".sel-head .res-n").inner_text()).strip()
         rows = a.locator(".item.selecting")
-        check(head == "Selecionar" and await rows.count() == 3 and await a.locator(".progress").count() == 0, f"selecting: the pending items, nothing else ({head}, {await rows.count()})")
+        # 2.175.0 (RE-T13): the same page, as in Tarefas: the name, the search and Agrupar por stay; no Concluídos
+        check(head == "Selecionar" and await rows.count() == 3 and await a.locator(".items .item:not(.selecting)").count() == 0 and await a.locator(".feitos").count() == 0, f"selecting: only the pending items ({head}, {await rows.count()})")
+        check(await a.locator(".detail-head h1").inner_text() == "Casa" and await a.locator("#lista-agrupar").count() == 1 and await a.locator(".list-grp .grp-h").count() > 1 and await rows.locator(".tag").count() > 0, "and the page is the same: the name, Agrupar por, the groups and the tags")
         mover = a.locator(".sel-bar .btn.outline", has_text="Mover")
         alterar = a.locator(".sel-bar .btn.primary", has_text="Alterar")
         apagar = a.locator(".sel-bar .btn.danger.sel-apagar", has_text="Apagar")
@@ -54,7 +56,7 @@ async def main():
         check(abs(bm["width"] - ba["width"]) < 2 and abs(bp["width"] - ba["width"]) < 2 and abs(bm["y"] - ba["y"]) < 2 and abs(bp["y"] - ba["y"]) < 2 and bp["x"] < bm["x"] < ba["x"], f"Apagar, Mover and Alterar side by side, same width ({bp['width']:.0f}/{bm['width']:.0f}/{ba['width']:.0f})")
         await rows.filter(has_text="Pagar conta de luz").click(); await pg.wait_for_timeout(150)
         await rows.filter(has_text="Trocar filtro do ar").locator(".sel-mark").click(); await pg.wait_for_timeout(150)
-        check((await a.locator(".sel-head h1").inner_text()).strip() == "2 selecionados" and await a.locator(".item.selecting.picked").count() == 2 and await mover.is_enabled(), "two picked (row or circle): 2 selecionados, Mover on")
+        check((await a.locator(".sel-head .res-n").inner_text()).strip() == "2 selecionados" and await a.locator(".item.selecting.picked").count() == 2 and await mover.is_enabled(), "two picked (row or circle): 2 selecionados, Mover on")
         await pg.screenshot(path=f"{SP}/shots/rvs-select.png")
         # Todos / Nenhum
         await a.locator(".sel-head .text-btn", has_text="Todos").click(); await pg.wait_for_timeout(150)
@@ -63,10 +65,10 @@ async def main():
         check(await a.locator(".item.selecting.picked").count() == 0, "Nenhum unpicks all")
         # × cancels
         await a.locator(".sel-head .icon-btn[aria-label='Cancelar seleção']").click(); await pg.wait_for_timeout(300)
-        check(await a.locator(".item.selecting").count() == 0 and await a.locator(".progress").count() == 1, "× leaves the selection")
+        check(await a.locator(".item.selecting").count() == 0 and await a.locator(".sel-head, .sel-bar").count() == 0, "× leaves the selection")
         # holding an item (long press / right click) starts with it picked
         await a.locator(".item", has_text="Pagar conta de luz").locator(".it-body").click(button="right"); await pg.wait_for_timeout(300)
-        check(await a.locator(".item.selecting.picked", has_text="Pagar conta de luz").count() == 1 and (await a.locator(".sel-head h1").inner_text()).strip() == "1 selecionado", "holding an item starts selecting with it")
+        check(await a.locator(".item.selecting.picked", has_text="Pagar conta de luz").count() == 1 and (await a.locator(".sel-head .res-n").inner_text()).strip() == "1 selecionado", "holding an item starts selecting with it")
         await a.locator(".item.selecting", has_text="Trocar filtro do ar").click(); await pg.wait_for_timeout(150)
         await mover.click(); await pg.wait_for_timeout(300)
         title = (await sheet.locator(".sheet-head h3").inner_text()).strip()

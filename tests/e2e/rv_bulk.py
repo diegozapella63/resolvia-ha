@@ -82,7 +82,7 @@ async def main():
         for name in ("Passar pano na casa", "Trocar filtro do ar", "Renovar passaporte", "Pão"):
             await a.locator(".item.selecting", has_text=name).click(); await pg.wait_for_timeout(120)
         check((await a.locator(".res-head .res-n").inner_text()).strip() == "4 selecionados", "four, from three lists")
-        check((await a.locator(".sel-bar .btn.primary").inner_text()).strip() == "Alterar 4 itens", "Alterar 4 itens")
+        check((await a.locator(".sel-bar .btn.primary").inner_text()).strip() == "Alterar", "Alterar (2.175.0: how many is on top, as in a list)")
         check(await a.evaluate(OVER) == [], f"selecting: nothing out of the screen {await a.evaluate(OVER)}")
         await pg.screenshot(path=f"{SP}/shots/rvb-selecionando.png")
 

@@ -827,8 +827,13 @@ export const styles = css`
   .panel > .list-card:first-child {
     border-top: 0;
   }
-  .list-card.off {
+  /* 2.175.0 (RE-T25): a lista que não responde, apagada só no ícone; o texto continua legível */
+  .list-card.off .tile {
     opacity: 0.5;
+  }
+  .list-card.off .lc-title,
+  .list-card.off .lc-num {
+    color: var(--rv-muted);
   }
   .tile {
     width: 42px;
@@ -854,9 +859,8 @@ export const styles = css`
   .lc-title {
     font-size: 16px;
     font-weight: 600;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
   }
   .lc-meta {
     font-size: 14px;
@@ -1378,9 +1382,6 @@ export const styles = css`
     border-color: transparent;
     color: var(--rv-muted);
   }
-  .sel-head .text-btn {
-    align-self: center;
-  }
   /* Buscar: how many, and Selecionar (2.51.0); selecting: X, how many, Todos/Nenhum */
   /* 2.97.0 (PADROES.md): a contagem à esquerda, em 15 px, cinza; o Selecionar à direita, na cor do app */
   .res-head {
@@ -1520,38 +1521,24 @@ export const styles = css`
     cursor: grabbing;
   }
 
-  .done-head {
+  /* 2.175.0 (RE-T22): o Limpar, no fim do cartão dos Concluídos aberto */
+  .panel.items > .limpar {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin: 24px 2px 10px;
-  }
-  .done-toggle {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-family: var(--rv-display);
-    font-weight: 600;
-    font-size: 25px;
-    line-height: 1.1;
-  }
-  .done-toggle .count {
-    color: var(--rv-muted);
-  }
-  /* PADROES.md (setas): fechado, para o lado; aberto, para baixo */
-  .done-toggle .i {
-    transition: transform 0.2s;
-    color: var(--rv-muted);
-    transform: rotate(-90deg);
-  }
-  .done-toggle.open .i {
-    transform: none;
+    width: 100%;
+    margin: 12px 0 18px;
   }
 
   .empty {
     text-align: center;
     padding: 34px 20px 30px;
     color: var(--rv-muted);
+  }
+  /* 2.175.0 (RE-T04): a casa sem nenhuma lista: o botão logo embaixo do texto, no mesmo cartão */
+  .sem-lista .empty:not(:last-child) {
+    padding-bottom: 18px;
+  }
+  .sem-lista .btn-row {
+    margin: 0;
   }
   .empty .big-stamp {
     display: inline-block;
@@ -5256,6 +5243,8 @@ export const styles = css`
   /* 2.107.5 (PADROES.md, «O alto das telas»): a tela de uma lista com a linha do app no alto e o ícone dela num quadrado */
   .detail-head > .page-ic {
     margin: 2px 4px 0 0;
+    background: var(--cs);
+    color: var(--ci);
   }
   .detail-head > .page-ic .i {
     width: 23px;
@@ -5491,9 +5480,6 @@ export const styles = css`
   }
   .page > .progress {
     margin-bottom: 18px;
-  }
-  .page > .done-head {
-    margin-top: -10px;
   }
   .home-side > .busca-linha.agora-linha {
     margin-bottom: 18px;

@@ -9,7 +9,7 @@
 // created × done per week, the age of the pending ones, who did them and the repeated ones on time × late.
 import { html, svg, nothing, unsafeSVG } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
-import { plural, colorVars, dueInfo, fold } from "./util.js";
+import { plural, colorVars, colorById, dueInfo, fold } from "./util.js";
 import { deNovo, naoVeio } from "./busca.js";
 import { subLugar, somaD7, sinalLugares, sinalPrazo, sinalQuemFaz } from "../../resolvia/rootfs/app/lib/sinal-graficos.js";
 
@@ -166,7 +166,9 @@ export function summarize({ lists = [], due = true, rooms = null, equips = null,
           who.set(fold(e), w);
         }
       }
-      if (withDue) parts[dueKey(i.due, now)]++;
+      // 2.175.0 (RE-T06): a data que não é prazo (a lista sem prazos, a da integração) conta em Sem prazo, como no Relatório
+      // (lib/report.js): a soma fecha com as pendentes
+      if (due) parts[withDue ? dueKey(i.due, now) : "none"]++;
     }
     return { id: l.id, name: l.name, color: l.color, icon: l.icon, n, late };
   });
@@ -392,7 +394,7 @@ export const ChartsMixin = (Base) =>
       );
     }
 
-    /** Por prazo: the parts of the lists with deadlines, in the colors of Prazos (late red, today amber, the rest grey). */
+    /** Por prazo: the parts of all the pending ones, in the colors of Prazos (late red, today amber, the rest grey). */
     _gDue(parts) {
       const total = parts.reduce((n, p) => n + p.n, 0);
       const max = Math.max(...parts.map((p) => p.n));
@@ -547,7 +549,7 @@ export const ChartsMixin = (Base) =>
     /** Concluídas por pessoa, nas últimas 4 semanas: quem concluiu (pela tela, pelos pontos, pelo CorrerIA). */
     _gPessoas(h) {
       const p = h.pessoas;
-      const rows = p.linhas.map((x) => ({ name: x.nome, n: x.n }));
+      const rows = p.linhas.map((x) => ({ name: x.nome, n: x.n, style: x.cor ? colorVars(colorById(x.cor), this._dark) : "" })); // 2.175.0 (FA-X09): cada pessoa na cor dela
       if (!rows.length) return this._gPanel("pessoas", "users", "Concluídas por pessoa", this._gAinda("Ainda juntando dados: o gráfico aparece quando o app souber quem concluiu uma tarefa."));
       const f = foldTop(rows, this._chartsOpen("pessoas"));
       return this._gPanel(
@@ -555,7 +557,7 @@ export const ChartsMixin = (Base) =>
         "users",
         "Concluídas por pessoa",
         html`<p class="g-lead">Nas últimas 4 semanas.</p>
-          ${f.shown.map((x) => this._gRow({ name: x.name, n: x.n, max: rows[0].n }))}
+          ${f.shown.map((x) => this._gRow({ ...x, max: rows[0].n }))}
           ${this._gMore("pessoas", rows, f, ["pessoa", "pessoas"])}
           ${p.sem ? html`<p class="g-foot">Sem saber quem: <b>${p.sem}</b></p>` : nothing}`,
       );
@@ -586,6 +588,8 @@ export const ChartsMixin = (Base) =>
 
     /** Mais › Gráficos. */
     _renderCharts() {
+      const sem = this._semLista("chart-column");
+      if (sem) return html`<section class="page">${this._renderPageHead("Gráficos", null, "lateral")}${sem}</section>`;
       const s = this._chartsData();
       const h = this._hist;
       const status = { text: s.pending ? `${plural(s.pending, "pendente", "pendentes")} em ${plural(s.lists.length, "lista", "listas")}` : "Nada pendente" };

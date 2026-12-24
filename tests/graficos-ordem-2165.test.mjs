@@ -34,6 +34,9 @@ class Panel extends hostOf(RoomsMixin, ExternalMixin, ChartsMixin) {
   _visible() {
     return this.lists;
   }
+  _semLista() {
+    return null; // 2.175.0: só fala na casa sem nenhuma lista
+  }
   _go() {}
   _renderPageHead(title) {
     return html`<header><h1>${title}</h1></header>`;

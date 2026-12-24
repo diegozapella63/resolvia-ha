@@ -935,7 +935,9 @@ describe("2.101.0: what only the screen did", () => {
     assert.deepEqual(por["todo.casa|u5"], { key: "todo.casa|u5", lista: "Casa", texto: "Passar pano", dias: 10, pontos: 3, repete: 0, comodo: "", equipamento: "", externo: "", prazo: null });
     assert.equal(por["todo.casa|u1"].prazo, -1, "atrasada desde ontem");
     assert.equal(por["todo.casa|u4"].externo, "Calheiro");
-    assert.equal(por["todo.problemas|p1"].dias, 7, "numa lista sem prazos, a data é desde quando");
+    // 2.175.0 (RE-T23): a lista aceita prazo e está com o Controlar prazos desligado: a data não diz nada, como na tela (a
+    // que não aceita, em que a data é desde quando: cobertura-ferramentas.test.mjs)
+    assert.equal(por["todo.problemas|p1"].dias, null);
     assert.equal(por["todo.problemas|p1"].prazo, null);
     assert.ok(!por["todo.casa|u6"] && !por["todo.velha|v1"] && !por["todo.avisos|a1"], "sem as concluídas, as ocultas e as que não mudam");
     const semIa = setup({ extras: { runSuggest: async () => { throw new Error("a IA está desligada no ResolvIA."); } } });

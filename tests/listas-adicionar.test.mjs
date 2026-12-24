@@ -20,10 +20,13 @@ function metodo(assinatura) {
 describe("2.149.0: Mais › Listas, o Adicionar do alto cria a lista", () => {
   const addHere = metodo("_addHere(view)");
   const newList = metodo("_newList()");
+  const addLista = metodo("_addLista(view)");
   const falso = (admin = true, remoto = true) => {
     const feito = [];
     return {
       feito,
+      _L: [{ id: "todo.compras" }], // 2.175.0: sem nenhuma lista, toda tela cria a primeira (telas-2175.test.mjs)
+      _addLista(view) { return addLista.call(this, view); },
       _prefsRemote: remoto,
       _canNewList: () => admin,
       _openNovaLista: () => feito.push("janela"),
@@ -64,7 +67,7 @@ describe("2.149.0: Mais › Listas, o Adicionar do alto cria a lista", () => {
   it("2.163.4 (o dono: «… deve sempre se chamar Adicionar»): o nome do botão começa por Adicionar e o title diz o que ele cria", () => {
     const addNome = metodo("_addNome(view)");
     const addRotulo = metodo("_addRotulo(view)");
-    const t = (admin) => { const o = { _canNewList: () => admin }; o._addNome = (v) => addNome.call(o, v); return o; };
+    const t = (admin) => { const o = { ...falso(admin), _addNome: (v) => addNome.call(o, v) }; return o; };
     assert.equal(addNome.call(t(true), { name: "listas" }), "Nova lista");
     assert.equal(addRotulo.call(t(true), { name: "listas" }), "Adicionar: nova lista");
     assert.equal(addRotulo.call(t(false), { name: "listas" }), "Adicionar: novo item");

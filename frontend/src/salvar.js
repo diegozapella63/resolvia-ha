@@ -450,7 +450,7 @@ export const SalvarMixin = (Base) =>
       const list = this._list(this._sel.listId);
       const target = this._list(targetId);
       if (!list || !target) return;
-      const items = (list.items || []).filter((i) => this._sel.keys.has(keyOf(i)));
+      const items = this._bulkRows().map((r) => r.i); // sem as que vêm do CronologIA, como no Apagar e no Alterar
       this._closeSheet();
       this._endSelect();
       const s = this._salvaComeca();

@@ -2,6 +2,7 @@
 // tela inteira para a conta da cobertura: os métodos dele saem do código, pelo nome, e ficam por cima dos mixins de verdade
 // (o salvar, os pontos, os cômodos, quem faz e os anexos), como na tela.
 import { Host } from "./_lit.mjs";
+import { html, nothing, repeat } from "../frontend/vendor/lit-all.min.js";
 import { readFileSync } from "node:fs";
 import * as util from "../frontend/src/util.js";
 import * as repete from "../resolvia/rootfs/app/lib/repete.js";
@@ -10,6 +11,8 @@ import { RoomsMixin } from "../frontend/src/rooms.js";
 import { ExternalMixin } from "../frontend/src/external.js";
 import { PhotosMixin } from "../frontend/src/photos.js";
 import { SalvarMixin } from "../frontend/src/salvar.js";
+import { SuggestMixin, DUE_GROUPS } from "../frontend/src/suggest.js";
+import { BuscaMixin, altoFechado } from "../frontend/src/busca.js";
 
 const src = readFileSync(new URL("../frontend/src/resolvia-panel.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
@@ -24,6 +27,12 @@ const METODOS = `_list _setForm _openAdd _openEdit _listaPraNovo _ultimaLista _s
   _corMenosUsada _computeLists _loadPrefs _saveListPrefs _saveAppPrefs _bulkRows _bulkLocked _bkey _endBulk _endSelect _toggle _voltaTexto _todoIds _visible
   _repeatOn _dueOn _ownersOn _app _importListOf _importTargets _apagaveis`.split(/\s+/);
 const PICKS = /\nconst REPEAT_PICKS = \[[\s\S]*?\n\];/.exec(src)[0];
+// 2.175.0: as telas (o Catálogo, Tarefas e uma lista), para o teste que as desenha
+const TELAS = `_renderList _renderListCard _listCardLabel _renderItem _renderText _highlight _voltaDe _listGroupNow _listGroupOps _renderListAgrupar _listGroups
+  _renderListGroups _selOn _startSelect _toggleSel _selEntry _renderMoveSheet _renderSearch _searchLists _searchWhoNow _searchPeople _searchGroupNow _renderSearchWho
+  _renderSearchGroup _searchToggle _filtrosVal _byDue _byRoom _dueRows _bselOn _startBulk _toggleBulk _dobrarTudo _renderNewList _canNewList _newList _addHere _addLista
+  _addNome _addRotulo _renderSelHead _renderSelApagar _renderSelAlterar _renderLists _byPending _listasAgruparOps _listasAgruparNow _renderListasAgrupar`.split(/\s+/);
+const CHAVES = Object.fromEntries([...src.matchAll(/^const ([A-Z_]+_KEY) = "([^"]+)";/gm)].map((m) => [m[1], m[2]]));
 
 /** O que o painel dá aos métodos dele, com o registro do que a pessoa viu. */
 class Base extends Host {
@@ -94,8 +103,15 @@ class Base extends Host {
   }
 }
 
-export function painel(store = new Map()) {
+export function painel(store = new Map(), { telas = [] } = {}) {
   const fora = {
+    ...CHAVES,
+    html,
+    nothing,
+    repeat,
+    DUE_GROUPS,
+    altoFechado,
+    icon: (nome) => html`<svg data-i=${nome}></svg>`,
     ...util,
     ...repete,
     stripMark,
@@ -104,9 +120,24 @@ export function painel(store = new Map()) {
     LOCAL_PREFS_KEY: "prefs",
     store: { get: (k, d) => (store.has(k) ? store.get(k) : d), set: (k, v) => store.set(k, v) },
   };
-  const Mixins = SalvarMixin(PhotosMixin(ExternalMixin(RoomsMixin(PointsMixin(Base)))));
-  const Classe = new Function("Mixins", ...Object.keys(fora), `${PICKS}\nreturn class extends Mixins {\n${METODOS.map(doPainel).join("\n\n")}\n};`)(Mixins, ...Object.values(fora));
+  const Mixins = SalvarMixin(PhotosMixin(ExternalMixin(RoomsMixin(PointsMixin(SuggestMixin(BuscaMixin(Base)))))));
+  const Classe = new Function("Mixins", ...Object.keys(fora), `${PICKS}\nreturn class extends Mixins {\n${[...METODOS, ...telas].map(doPainel).join("\n\n")}\n};`)(Mixins, ...Object.values(fora));
   return new Classe();
+}
+
+/**
+ * O painel com as telas e as listas dadas ({id: {nome, itens, faz, ...attributes}}), sem servidor: o que ele desenha se lê com o
+ * render e o text do _lit.mjs. prefs e app: o que a casa escolheu.
+ */
+export function telaDe(listas, { prefs = {}, app = {}, user = { name: "Ana", is_admin: true }, mais = [] } = {}) {
+  const p = painel(new Map(), { telas: [...TELAS, ...mais] });
+  const states = Object.fromEntries(Object.entries(listas).map(([id, l]) => [id, { entity_id: id, state: l.fora ? "unavailable" : String((l.itens || []).filter((i) => i.status !== "completed").length), attributes: { friendly_name: l.nome, supported_features: l.faz ?? 127 } }]));
+  p.hass = { states, user, connected: true, resolvia: {}, callWS: async () => ({}), callService: async () => ({}) };
+  p._prefs = { lists: prefs, app };
+  for (const [id, l] of Object.entries(listas)) if (l.itens) p._items.set(id, l.itens.map((i, k) => ({ uid: `${id}-${k}`, status: "needs_action", ...i })));
+  Object.assign(p, { _doneOpen: {}, _query: "", _searchShut: new Set(), _path: "", _sel: null, _bsel: null, idas: [], _go: (x) => p.idas.push(x) });
+  Object.assign(p, { _renderPageHead: (nome) => html`<h1>${nome}</h1>`, _renderBrandRow: () => nothing, _buscaCampo: (k, ph, nada, lado) => html`<div class="busca">${ph}${lado}</div>` });
+  return p;
 }
 
 const abertos = [];

@@ -76,11 +76,12 @@ async def main():
         check(await late.locator(".it-text").inner_text() == "Pagar conta de luz" and await late.locator(".tag.late").count() == 1 and await late.locator(".tag.list").inner_text() == "Casa", "Atrasados: the item, in red, with its list")
         check("Luz do Banheiro" not in " ".join(await pg.locator(".page .panel.due-group").all_inner_texts()), "the dates of the Problem List are not deadlines")
         await pg.screenshot(path=f"{SP}/shots/rvp2-groups.png", full_page=True)
-        # 2.163.4 (o dono: «ele mostra o 2 ali de vencido, coloca também em amarelo o que vence hoje a quantidade»)
+        # 2.163.4 (o dono: «ele mostra o 2 ali de vencido, coloca também em amarelo o que vence hoje a quantidade»); 2.175.0
+        # (RE-T16): o vermelho diz o que é, como o amarelo já dizia (só o número não se explica)
         await pg.goto(LISTAS); await pg.wait_for_timeout(1300)
         casa = pg.locator(".list-card", has_text="Casa")
         tags = [await casa.locator(".tag.late").all_inner_texts(), await casa.locator(".tag.today").all_inner_texts(), await casa.get_attribute("aria-label")]
-        check([[t.strip() for t in x] for x in tags[:2]] == [["1"], ["1 hoje"]] and "1 atrasado, 1 vence hoje" in tags[2], f"Listas: the red and, beside it, the yellow of today ({tags})")
+        check([[t.strip() for t in x] for x in tags[:2]] == [["1 atrasado"], ["1 hoje"]] and "1 atrasado, 1 vence hoje" in tags[2], f"Listas: the red and, beside it, the yellow of today ({tags})")
         await casa.screenshot(path=f"{SP}/shots/rvp2-card-hoje.png")
         await prazos()
 
