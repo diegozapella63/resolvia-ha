@@ -506,6 +506,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
     const shut = this._closedCards();
     for (const head of root.querySelectorAll(".panel > .mais-head")) {
       const card = head.parentElement;
+      if (card.closest(".about")) continue; // 2.175.0 (o combinado dos 8 apps): os cartões do Sobre não dobram
       const key = foldKeyOf(card);
       if (!key) continue;
       // 2.153.0: um cartão com o data-inicio-fechado (as Inativas de Mais › Listas) começa fechado, e a chave guardada diz

@@ -6,13 +6,8 @@
    "letra|18px": 1,
    "maiúsculas|uppercase": 1
   },
-  "frontend/src/charts.js": {
-   "letra|18px": 1
-  },
   "frontend/src/styles.js": {
-   "letra|18px": 1,
-   "letra|25px": 6,
-   "letra|28px": 1,
+   "letra|25px": 2,
    "maiúsculas|uppercase": 1
   }
  }

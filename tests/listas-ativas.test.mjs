@@ -16,7 +16,7 @@ const fk = src.slice(src.indexOf("export const foldKeyOf = "), src.indexOf("\n};
 const foldKeyOf = new Function(`${fk.replace("export const ", "const ")}; return foldKeyOf;`)();
 
 /** Um cartão de mentira, com o id, o título e as classes. */
-function cartao(id, { inicio = false, buscando = false } = {}) {
+function cartao(id, { inicio = false, buscando = false, sobre = false } = {}) {
   const cls = new Set(buscando ? ["buscando"] : []);
   const attrs = {};
   const head = { setAttribute: (k, v) => (attrs[k] = v), attrs };
@@ -27,6 +27,7 @@ function cartao(id, { inicio = false, buscando = false } = {}) {
     classList: { add: (c) => cls.add(c), toggle: (c, on) => (on ? cls.add(c) : cls.delete(c)), contains: (c) => cls.has(c), cls },
     hasAttribute: (n) => n === "data-inicio-fechado" && inicio,
     querySelector: () => null,
+    closest: (s) => (sobre && s === ".about" ? {} : null),
   };
   head.parentElement = card;
   return card;
@@ -46,6 +47,14 @@ describe("2.153.0: Mais › Listas, os cartões Ativas e Inativas", () => {
     rodar([achou], []);
     assert.equal(achou.classList.contains("fechada"), false, "procurando: aberto, para ver o que casou");
     rodar([cartao("")], []);
+  });
+
+  it("2.175.0 (o combinado dos 8 apps): os cartões do Sobre não dobram, também com o fechado guardado de antes", () => {
+    const sobre = cartao("Por que CorrerIA?", { sobre: true });
+    const outro = cartao("falar");
+    rodar([sobre, outro], ["Por que CorrerIA?"]);
+    assert.deepEqual([[...sobre.classList.cls], sobre.head.attrs], [[], {}], "sem a seta, sem botão, aberto");
+    assert.deepEqual([outro.classList.contains("dobra"), outro.head.attrs["aria-expanded"]], [true, "true"]);
   });
 
   it("dois cartões com o título e quantas; o Inativas só com alguma desligada; o Abrir tudo ao lado do Procurar", () => {

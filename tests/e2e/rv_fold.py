@@ -69,6 +69,12 @@ async def main():
             await go("/graficos")
             g = await a.evaluate(HEADS)
             check(g and all(h["role"] == "button" for h in g), f"{scheme}: the charts fold too ({[h['t'] for h in g]})")
+            # ---- 2.175.0 (the same in the 8 apps): the cards of the Sobre never fold: no arrow, and a tap leaves them open
+            await go("/sobre")
+            sb = await a.evaluate(HEADS)
+            check(len(sb) == 2 and all(h["role"] is None and h["exp"] is None and not h["dobra"] and h["arrow"] != "20px" for h in sb), f"{scheme}: the cards of the Sobre without the arrow ({sb})")
+            await a.locator(".about-why > .mais-head").click(); await pg.wait_for_timeout(250)
+            check(await a.locator(".about-why > p").is_visible(), f"{scheme}: a tap on a title of the Sobre leaves it open")
 
             # ---- the icons of the Novo item window
             await go("/"); await pg.wait_for_timeout(300)  # 2.103.0: na tela Listas, o + cria uma lista (abre o Home Assistant)

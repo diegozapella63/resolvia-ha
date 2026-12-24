@@ -1,5 +1,27 @@
 # Mudanças
 
+## 2.175.0
+
+- **Salvar**: a janela só fecha depois que o Home Assistant guardou tudo. Se algo não foi, ela continua aberta com o que você escreveu e diz o motivo, e o **Salvar** manda só o que faltou. Antes, sem conexão, o texto se perdia.
+- **O mesmo item em dois celulares**: cada um grava só o que mudou. Se os dois mudaram o mesmo campo, o app mostra o que o outro escreveu antes de gravar por cima. Se o item foi apagado em outro aparelho, a janela oferece o **Adicionar de novo**.
+- **Apagar**: com o item, saem as fotos, os anexos, os pontos, o cômodo, o equipamento e a repetição. O **Desfazer** devolve tudo, também de vários itens.
+- **Importar**: aceita até 500 MB (eram 30), recusa o arquivo de outro programa, traz os itens de mesmo nome e mantém o **Somente dias úteis**.
+- **Repetição em dia fixo** (toda segunda, todo dia 5): o item concluído antes do dia volta na data seguinte. Antes, numa lista sem data, voltava na mesma. O concluído com semanas de atraso volta na próxima data que ainda não passou.
+- **Lista com outro ID no Home Assistant**: mantém o nome, a cor, os pontos, as repetições, as fotos e o histórico.
+- **Casa sem lista**: o app começa pelo **Crie a primeira lista**.
+- **Lista**: abre na cor do app, e a cor dela fica no ícone e na linha do progresso. Os **Concluídos** são o último grupo, com o **Limpar** dentro. No Catálogo, o cartão mostra o nome inteiro, os atrasados e os de hoje.
+- **Selecionar**: os mesmos botões, no mesmo lugar, na lista e em **Tarefas**.
+- **Prazos**: o **Agora**, os **Gráficos** e o **Relatório** contam do mesmo jeito. Com o **Controlar prazos** desligado, a data não conta mais no **Comece por aqui**.
+- **Pessoas**: cada uma aparece na cor que tem no CronologIA, nos **Gráficos**, no **Relatório** e no PDF.
+- **Nomes**: um só para cada coisa: item, **Concluído**, **Atrasado** e **Equipamento**. No Catálogo, as listas se agrupam por **De onde vem**.
+- **Fotos e mensagens** e **Anexos**: têm os mesmos botões das outras escolhas, no **Novo item** e no **Editar item**.
+- **Botões**: a última linha ocupa a largura toda, e nenhum nome é cortado no celular estreito.
+- **Mais fácil de ler**: o texto pequeno, os concluídos e as frases dos gráficos têm mais contraste, no claro e no escuro.
+- **Foto grande**: o Voltar do celular e o Esc fecham só a foto. Antes, fechavam a janela toda.
+- **Sobre**: os cartões ficam sempre abertos, como nos outros apps.
+- **Falar**: quando a gravação falha, o aviso diz o que houve e o que fazer, em vez do texto técnico do programa.
+- **Uso da IA**: a frase do dia embaixo do gráfico só aparece quando você toca em outro dia. Os números de hoje já estão nos quadros.
+
 ## 2.174.0
 
 - **Procurar pelo teclado**: no computador, a seta para baixo vai do **Procurar** ao primeiro item e passa por todos, de uma lista para a outra. As setas para o lado andam entre o nome e o círculo de resolver, e o **Enter** abre o item. O **Tab** pula os itens e vai para o que vem depois.
