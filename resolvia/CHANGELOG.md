@@ -1,5 +1,14 @@
 # Mudanças
 
+## 2.174.0
+
+- **Procurar pelo teclado**: no computador, a seta para baixo vai do **Procurar** ao primeiro item e passa por todos, de uma lista para a outra. As setas para o lado andam entre o nome e o círculo de resolver, e o **Enter** abre o item. O **Tab** pula os itens e vai para o que vem depois.
+- **Abrir um item pelo teclado**: o nome do item é um botão, também para o leitor de tela. Antes, só o mouse e o dedo abriam.
+- **Gráficos** e **Relatório** sem conexão: a tela diz o que houve e tem o **Tentar de novo**. Quando a conexão volta, os números aparecem sozinhos.
+- **Selecionar**: o círculo de marcar fica à esquerda, o item marcado ganha um fundo na cor do app, e a barra das ações fica encostada na de baixo.
+- **Filtros** fechado: diz também de quem são os itens.
+- **Agrupar por** e **Tema**: os botões têm o ícone também no celular estreito.
+
 ## 2.173.0
 
 - **Número do Agora**: sem nada atrasado nem de hoje, o número em vermelho mostra quantos itens esperam no **Comece por aqui**. Um cartão que você escondeu na **Ordem dos cartões** não conta.

@@ -167,6 +167,38 @@ async def main():
         # Back leaves Buscar
         await pg.go_back(); await pg.wait_for_timeout(500)
         check(await pg.locator(".page-title").inner_text() == "Agora", "Back goes to the start (Sugestões)")
+        # 2.174.0 (o dono: "quando eu escrevo tipo balança e aperto para seta para baixo, deveria navegar entre os itens, o tab não
+        # pode navegar dentro deles e sim somente ir para a próxima"): no computador, os resultados pelo teclado
+        pc = await b.new_context(viewport={"width": 1280, "height": 900}, color_scheme="light", timezone_id=TZ)
+        pc.set_default_timeout(8000)
+        k = await pc.new_page()
+        k.on("pageerror", lambda e: errs.append(str(e)))
+        await k.goto(URL + "?aba=buscar"); await k.wait_for_timeout(1300)
+        onde = lambda: k.evaluate("""() => { let a = document.activeElement;
+          while (a && a.shadowRoot && a.shadowRoot.activeElement) a = a.shadowRoot.activeElement;
+          const it = a.closest('.item');
+          return [a.matches('input[data-q="buscar"]') ? 'busca' : a.classList[0] || a.localName, it ? it.querySelector('.it-text').innerText : '']; }""")
+        async def aperta(*teclas):
+            for t in teclas: await k.keyboard.press(t); await k.wait_for_timeout(60)
+            return await onde()
+        await k.locator(".who-filter .pick", has_text="Todos").click(); await k.wait_for_timeout(200)
+        await k.locator("input[data-q='buscar']").fill("luz"); await k.wait_for_timeout(300)
+        nomes = await k.locator(".page .panel.items .item .it-text").all_inner_texts()
+        check(await aperta("ArrowDown") == ["it-text", nomes[0]] and await aperta("ArrowDown") == ["it-text", nomes[1]], f"da busca, a seta para baixo passa pelos resultados, também de uma lista para a outra ({nomes})")
+        check((await aperta("ArrowLeft"))[0] == "check" and await aperta("ArrowRight") == ["it-text", nomes[1]], "para o lado, o círculo de resolver da mesma tarefa, e de volta")
+        await k.screenshot(path=f"{SP}/shots/rvs-setas.png")
+        check(await aperta("ArrowUp", "ArrowUp") == ["busca", ""], "para cima no primeiro, a busca")
+        depois = await aperta("Tab")
+        check(depois[1] == "" and depois[0] != "busca", f"o Tab pula os resultados ({depois})")
+        await k.locator("input[data-q='buscar']").focus()
+        await aperta("ArrowDown", "Enter"); await k.wait_for_timeout(500)
+        check(await k.locator(".sheet").count() == 1 and await k.locator(".sheet textarea").first.input_value() == nomes[0], "o Enter abre a tarefa")
+        await k.keyboard.press("Escape"); await k.wait_for_timeout(500)
+        check(await k.locator(".sheet").count() == 0, "o Esc fecha")
+        await k.locator(".res-head .text-btn", has_text="Selecionar").click(); await k.wait_for_timeout(300)
+        await k.locator("input[data-q='buscar']").focus()
+        await aperta("ArrowDown", " ")
+        check(await k.locator(".item.selecting.picked").count() == 1 and (await k.locator(".res-head .res-n").inner_text()).strip() == "1 selecionado", "no Selecionar, a seta e o Espaço marcam a linha")
         check(not errs, f"no page errors {errs[:3]}")
         await b.close()
 try:

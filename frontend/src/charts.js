@@ -10,6 +10,7 @@
 import { html, svg, nothing, unsafeSVG } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
 import { plural, colorVars, dueInfo, fold } from "./util.js";
+import { deNovo, naoVeio } from "./busca.js";
 import { subLugar, somaD7, sinalLugares, sinalPrazo, sinalQuemFaz } from "../../resolvia/rootfs/app/lib/sinal-graficos.js";
 
 const icon = (name, cls = "") =>
@@ -46,6 +47,8 @@ export const CHART_CARDS = [
   { id: "repetidas", ic: "repeat", name: "Repetidas: em dia × atrasadas" },
   { id: "quem", ic: "hard-hat", name: "Quem faz" },
 ];
+/** Os que saem do histórico do servidor. */
+const DO_SERVIDOR = ["atrasadas-tempo", "semanas", "idades", "pessoas", "repetidas"];
 
 /** A ordem guardada primeiro (sem repetir e sem os que não existem mais); um cartão que ela não tem, um novo, no fim. */
 export function chartOrder(saved, all = CHART_CARDS.map((c) => c.id)) {
@@ -431,25 +434,35 @@ export const ChartsMixin = (Base) =>
     /**
      * 2.159.0 (o dono: «gráficos que realmente importam, que tragam coisas boas ou ruins»): os gráficos de tendência vêm
      * do servidor (resolvia/historico/get, das listas da tela), de novo a cada minuto com a tela aberta; enquanto isso, o
-     * que já está na tela fica (o PADROES.md, «Trocar o filtro não pisca»).
+     * que já está na tela fica (o PADROES.md, «Trocar o filtro não pisca»). 2.174.0: o que não veio espera o mesmo minuto
+     * (antes, sem nenhum histórico, pedia outra vez a cada desenho da tela), o Tentar de novo ou a volta da conexão.
      */
     _histLoad(now = Date.now()) {
       const ids = this._visible().map((l) => l.id);
       const key = ids.join(",");
-      if (this._histBusy || (this._hist && this._histIds === key && now - this._histAt < 60000)) return;
+      if (this._histBusy || (this._histIds === key && now - this._histAt < 60000)) return;
       this._histBusy = true;
       this.hass
         .callWS({ type: "resolvia/historico/get", ids })
         .then((h) => {
           this._hist = h;
+          this._histErro = "";
         })
-        .catch(() => {})
+        .catch((e) => {
+          this._histErro = naoVeio(e, "ResolvIA");
+        })
         .finally(() => {
           this._histBusy = false;
           this._histAt = Date.now();
           this._histIds = key;
           this.requestUpdate();
         });
+    }
+
+    _histDeNovo() {
+      this._histErro = "";
+      this._histAt = 0;
+      this.requestUpdate();
     }
 
     /** Ainda sem o bastante: a frase de juntando dados, nunca um gráfico vazio ou reto. */
@@ -598,8 +611,11 @@ export const ChartsMixin = (Base) =>
       };
       const hidden = this._chartsHidden();
       const cards = chartOrder(this._chartsPref("charts_order")).filter((id) => !hidden.has(id)).map((id) => draw[id]());
+      // 2.174.0: os que vêm do servidor não vieram (sem conexão): a frase e o Tentar de novo, no alto dos outros
+      const falta = !h && this._histErro && DO_SERVIDOR.some((id) => !hidden.has(id));
       return html`<section class="page">
         ${this._renderPageHead("Gráficos", status, "lateral")}
+        ${falta ? deNovo(`Alguns gráficos não abriram. ${this._histErro}`, () => this._histDeNovo()) : nothing}
         ${s.pending
           ? html`${this._dobrarTudo(".g-grid > .panel > .mais-head")}<div class="g-grid">${cards}</div>`
           : html`<div class="panel">

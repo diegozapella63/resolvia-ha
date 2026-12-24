@@ -421,6 +421,27 @@ describe("charts: the history (2.159.0)", () => {
     assert.equal(p._hist.historico, 3);
   });
 
+  it("2.174.0: the server does not answer and there is no history: one request a minute, the reason and Tentar de novo", async () => {
+    let answer = new TypeError("Failed to fetch");
+    const p = new Panel(LISTS());
+    p.hass = fakeHass({ "resolvia/historico/get": () => (answer instanceof Error ? Promise.reject(answer) : answer) });
+    const espera = () => new Promise((r) => setImmediate(r));
+    p._histLoad(T);
+    await espera();
+    p._histLoad(T + 1000);
+    await espera();
+    assert.equal(p.hass.calls.length, 1, "drawing the screen again asks nothing");
+    assert.match(text(p._renderCharts()), /Alguns gráficos não abriram\. Sem conexão com o Home Assistant\. ?Tentar de novo/);
+    assert.ok(sections(p).includes("Por lista"), "the ones made here are there");
+    click(p._renderCharts(), "Tentar de novo");
+    answer = hist(30);
+    p._histLoad(T + 2000);
+    await espera();
+    assert.equal(p.hass.calls.length, 2, "the tap asks at once");
+    assert.doesNotMatch(text(p._renderCharts()), /não abriram/);
+    assert.ok(sections(p).includes("Criadas × concluídas por semana"));
+  });
+
   it("the trend first, then where the pending are; who did it and the repeated ones after Por prazo", () => {
     const p = panel(hist(30), { rooms: ROOMS_STATE(), ext: { "todo.casa": { "chamar o eletricista": "Eletricista" } } });
     assert.deepEqual(sections(p), ["Resumo", "Atrasadas ao longo do tempo", "Criadas × concluídas por semana", "Idade das pendências", "Por lista", "Por cômodo", "Por equipamento", "Por prazo", "Concluídas por pessoa", "Repetidas: em dia × atrasadas", "Quem faz"]);

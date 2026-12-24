@@ -11,7 +11,7 @@ import {
 } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
 import { MemoriaIaMixin, memoriaIaStyles } from "./memoria-ia.js";
-import { BUSCA_NADA, BuscaMixin, altoFechado, buscaStyles } from "./busca.js";
+import { BUSCA_NADA, BuscaMixin, altoFechado, buscaStyles, deNovo, naoVeio } from "./busca.js";
 import { GuardaMixin, guardaStyles } from "./guarda.js";
 import { DadosAvisoMixin, dadosAvisoStyles } from "./dados-aviso.js"; // os dados que não abriram ou não estão sendo guardados
 import { JanelaMixin } from "./janela.js"; // 2.126.0: a janela de cadastro sozinha, no Adicionar do CorrerIA
@@ -398,6 +398,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
         this._refreshAi();
         this._loadVoice(true);
       }
+      if (antes && ((antes.ha === false && this.hass.ha) || (antes.connected === false && this.hass.connected))) this._voltou();
     }
     this._dark = this._isDark();
     this._L = this.hass ? this._computeLists() : [];
@@ -1089,6 +1090,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
   _repLoad() {
     if (this._view().name !== "relatorio") {
       this._repChave = null;
+      this._repErro = "";
       return;
     }
     const r = this.hass && this.hass.resolvia;
@@ -1108,15 +1110,29 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
       .then((res) => (res.ok ? res.text() : Promise.reject(new Error(String(res.status)))))
       .then((t) => {
         if (this._repChave !== key) return;
+        this._repErro = "";
         this._repHtml = t;
         this.requestUpdate();
       })
-      .catch(() => {
+      .catch((e) => {
         if (this._repChave !== key) return;
-        this._repChave = null;
-        this._repHtml = repAviso("Não deu para abrir o relatório. Tente de novo.");
+        // 2.174.0: a chave fica (sem ela, cada desenho da tela pedia o relatório outra vez, sem parar)
+        this._repErro = naoVeio(e, "ResolvIA");
         this.requestUpdate();
       });
+  }
+
+  /** 2.174.0: o Tentar de novo do relatório; a volta da conexão faz o mesmo. */
+  _repDeNovo() {
+    this._repErro = "";
+    this._repChave = null;
+    this.requestUpdate();
+  }
+
+  /** 2.174.0: a conexão voltou: o relatório e os gráficos que não tinham carregado, sozinhos. */
+  _voltou() {
+    if (this._repErro) this._repDeNovo();
+    if (this._histErro) this._histDeNovo();
   }
 
   /** O Baixar PDF: pela página do Home Assistant (o app do Android); na prévia, o aviso. */
@@ -1146,7 +1162,9 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
         <label class="btn outline rep-sw"><span class="rep-sw-l">${icon("list")}<span>Mostrar itens</span></span><span class="switch"><input type="checkbox" switch role="switch" .checked=${this._repItens()} @change=${(e) => this._setRepItens(e.target.checked)} aria-label="Mostrar itens" /><span class="track"></span></span></label>
         <a class="btn primary" href=${pdf} download=${nomeDoDia("pendencias")} @click=${(e) => this._baixarPdf(e)}>${icon("download")}Baixar PDF</a>
       </div>
-      <rel-corpo class="rep-corpo" .html=${this._repHtml || ""}></rel-corpo>
+      ${this._repErro
+        ? deNovo(this._repErro, () => this._repDeNovo())
+        : html`<rel-corpo class="rep-corpo" .html=${this._repHtml || ""}></rel-corpo>`}
     </section>`;
   }
 
@@ -2963,10 +2981,10 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
                conteudos"; "mesma coisa aqui no resolvia"): o Procurar das listas; 2.120.0 (o dono: "se ter só uma lista o
                procurar vai ficar visivel? se não, pode alterar e deixar visivel"): à vista também com uma lista só */}
             <label class="side-busca">${icon("search")}<input type="search" placeholder="Procurar" aria-label="Procurar lista" .value=${this._sideQ || ""} @input=${(e) => (this._sideQ = e.target.value)} /></label>
-            <div class="side-lists">
+            <div class="side-lists" data-resultados>
               ${sideShown.length ? nothing : html`<p class="side-vazio">${BUSCA_NADA}</p>`}
               ${sideShown.map(
-                (l) => html`<button class="side-list" data-caminho=${`/lista/${l.id}`} aria-current=${view.name === "list" && view.id === l.id ? "page" : "false"} style=${colorVars(l.color, this._dark)} @click=${() => this._go(`/lista/${l.id}`)}>
+                (l) => html`<button class="side-list" data-resultado data-caminho=${`/lista/${l.id}`} aria-current=${view.name === "list" && view.id === l.id ? "page" : "false"} style=${colorVars(l.color, this._dark)} @click=${() => this._go(`/lista/${l.id}`)}>
                   ${l.icon ? html`<span class="side-tile">${icon(l.icon)}</span>` : html`<span class="side-tile sem"></span>`}<span class="sl-name">${l.name}</span><span class="sl-num">${l.pending || ""}</span>
                 </button>`,
               )}
@@ -3120,7 +3138,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
               </div>
             </div>`
           : html`
-              <div class="groups ${groups.length > 1 ? "two" : ""}">
+              <div class="groups ${groups.length > 1 ? "two" : ""}" data-resultados>
               ${groups.map((g) => {
                 // the heading: on the phone only when there are groups; on the computer always, with its icon
                 const shown = groups.length > 1 || (how === "dispositivo" && g.key);
@@ -3188,7 +3206,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
       if (l.today) meta.push(html`<span class="tag today">${icon("clock")}${l.today} hoje</span>`);
     }
     return html`
-      <button class="list-card ${l.unavailable ? "off" : ""}" style=${colorVars(l.color, this._dark)} aria-label=${this._listCardLabel(l, showGroup)} @click=${() => this._go(`/lista/${l.id}`)}>
+      <button class="list-card ${l.unavailable ? "off" : ""}" data-resultado style=${colorVars(l.color, this._dark)} aria-label=${this._listCardLabel(l, showGroup)} @click=${() => this._go(`/lista/${l.id}`)}>
         ${l.icon ? html`<span class="tile">${icon(l.icon)}</span>` : nothing}
         <span class="lc-main">
           <span class="lc-title">${l.name}</span>
@@ -3266,7 +3284,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
                     ${canDelete ? html`<button class="text-btn" @click=${() => this._startSelect(l)}>${icon("list-checks")}Selecionar</button>` : nothing}
                   </div>${this._listGroupNow(pending)
                   ? this._renderListGroups(l, pending, { selectable: canDelete, drag: canMove && canUpdate && !this._buscando("itens") })
-                  : html`<div class="panel items">
+                  : html`<div class="panel items" data-resultados>
                   ${repeat(pending, keyOf, (i) => this._renderItem(l, i, { draggable: canMove && canUpdate && !isDone(i) && !this._buscando("itens"), selectable: canDelete && !isDone(i) }))}
                 </div>`}`
               : this._buscando("itens")
@@ -3289,7 +3307,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
                 </button>
                 ${canDelete ? html`<button class="text-btn perigo" @click=${() => this._confirmClearDone(l)}>${icon("trash")}Limpar</button>` : nothing}
               </div>
-              ${doneOpen ? html`<div class="panel items">${repeat(done, keyOf, (i) => this._renderItem(l, i))}</div>` : nothing}
+              ${doneOpen ? html`<div class="panel items" data-resultados>${repeat(done, keyOf, (i) => this._renderItem(l, i))}</div>` : nothing}
             `
           : nothing}
         ${!canUpdate && items && items.length
@@ -3388,7 +3406,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
       const inOrder = how !== "prazo" || g.id === "prazo:none";
       const id = `${l.id}|${g.id}`;
       const off = shut.has(id);
-      return html`<div class="panel items search-list list-grp" data-group=${g.id} style=${colorVars(l.color, this._dark)}>
+      return html`<div class="panel items search-list list-grp" data-resultados data-group=${g.id} style=${colorVars(l.color, this._dark)}>
         <button type="button" class="grp-h" tabindex="-1" aria-expanded=${off ? "false" : "true"} @click=${() => {
           this._haptic("light");
           off ? shut.delete(id) : shut.add(id);
@@ -3558,6 +3576,14 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
     return out;
   }
 
+  /** Enter e Espaço no que é botão sem ser <button> (o nome da tarefa, que pode ter um link dentro; a linha do Selecionar). */
+  _tecla(e, fn) {
+    if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
+    e.preventDefault();
+    e.stopPropagation();
+    fn();
+  }
+
   _renderItem(l, item, opts = {}) {
     const done = isDone(item);
     // 2.104.0 (o dono: "não faz sentido mostrar o prazo ali se está desmarcado o controle de prazos"): sem o Controlar prazos,
@@ -3572,10 +3598,12 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
       : nothing;
     if (opts.selecting) {
       const on = !!opts.selected;
+      const marca = () => (opts.locked ? this._showToast(opts.locked) : opts.onToggle ? opts.onToggle() : this._toggleSel(item));
       return html`
-        <div class="item selecting ${on ? "picked" : ""} ${opts.locked ? "locked" : ""}" data-key=${keyOf(item)} style=${opts.showList ? colorVars(l.color, this._dark) : ""} title=${opts.locked || ""}
-          @click=${() => (opts.locked ? this._showToast(opts.locked) : opts.onToggle ? opts.onToggle() : this._toggleSel(item))}>
-          <span class="check sel ${on ? "on" : ""}" role="checkbox" aria-checked=${on ? "true" : "false"} aria-disabled=${opts.locked ? "true" : "false"} aria-label="Selecionar ${item.summary || ""}">${icon(opts.locked ? "lock" : "check")}</span>
+        <div class="item selecting ${on ? "picked" : ""} ${opts.locked ? "locked" : ""}" data-resultado data-key=${keyOf(item)} style=${opts.showList ? colorVars(l.color, this._dark) : ""} title=${opts.locked || ""}
+          role="checkbox" tabindex="0" aria-checked=${on ? "true" : "false"} aria-disabled=${opts.locked ? "true" : "false"} aria-label="Selecionar ${item.summary || ""}"
+          @click=${marca} @keydown=${(e) => this._tecla(e, marca)}>
+          <span class="sel-mark ${on ? "on" : ""}" aria-hidden="true">${icon(opts.locked ? "lock" : "check")}</span>
           <div class="it-body">
             <div class="it-text">${item.summary || ""}</div>
             ${this._roomIdOf(l.id, item.summary) || this._equipIdOf(l.id, item.summary) || this._externalOf(l.id, item.summary) ? html`<div class="chips">${this._renderExternalTag(l.id, item)} ${this._renderRoomTag(l.id, item)} ${this._renderEquipTag(l.id, item)}</div>` : nothing}
@@ -3584,13 +3612,17 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
         </div>
       `;
     }
+    // 2.174.0: o nome é o botão que abre a tarefa (antes, pelo teclado só se chegava ao círculo de resolver); com um link no
+    // nome, que é clicável, ele é um grupo com o mesmo Enter. O toque no resto da linha continua igual
+    const abre = canUpdate ? () => this._openEdit(l, item) : null;
+    const link = !!abre && splitLinks(item.summary || "").some((s) => s.url);
     return html`
-      <div class="item ${done ? "done" : ""}" data-key=${keyOf(item)} ?data-drag=${opts.draggable} style=${opts.showList ? colorVars(l.color, this._dark) : ""} @contextmenu=${opts.onHold ? (e) => (e.preventDefault(), opts.onHold()) : opts.selectable ? (e) => (e.preventDefault(), this._startSelect(l, item)) : null}>
+      <div class="item ${done ? "done" : ""}" data-resultado data-key=${keyOf(item)} ?data-drag=${opts.draggable} style=${opts.showList ? colorVars(l.color, this._dark) : ""} @contextmenu=${opts.onHold ? (e) => (e.preventDefault(), opts.onHold()) : opts.selectable ? (e) => (e.preventDefault(), this._startSelect(l, item)) : null}>
         <button class="check ${done ? "on" : ""}" role="checkbox" aria-checked=${done ? "true" : "false"} aria-label=${done ? "Marcar como pendente" : "Marcar como resolvido"} ?disabled=${!canUpdate} @click=${() => this._toggle(l, item)}>
           ${icon("check")}
         </button>
-        <div class="it-body" @click=${() => canUpdate && this._openEdit(l, item)}>
-          <div class="it-text">${this._renderText(item.summary || "", opts.query)}</div>
+        <div class="it-body" @click=${() => abre && abre()}>
+          <div class="it-text" ?data-abre=${!!abre} role=${abre ? (link ? "group" : "button") : nothing} tabindex=${abre ? "0" : nothing} aria-label=${link ? `Abrir ${item.summary}` : nothing} @keydown=${(e) => abre && this._tecla(e, abre)}>${this._renderText(item.summary || "", opts.query)}</div>
           ${stripMark(item.description) ? html`<div class="it-desc">${this._renderText(stripMark(item.description), opts.query)}</div>` : nothing}
           ${opts.why ? html`<div class="it-why">${icon(opts.whyIcon || "lightbulb")}<span>${opts.why}</span></div>` : nothing}
           ${due || opts.showList || rule || this._roomIdOf(l.id, item.summary) || this._equipIdOf(l.id, item.summary) || this._externalOf(l.id, item.summary) || this._photosOf(l.id, item.summary).length
@@ -3801,6 +3833,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
   _filtrosVal(selecting) {
     const r = this._rooms && this._rooms.encontrado;
     const on = [
+      this._searchWhoNow(), // 2.174.0: de quem são as tarefas: sem isso, a lista parecia incompleta
       !selecting && this._searchDone && "Concluídos",
       this._extOn() && this._searchExt && "Serviços externos",
       r && this._roomsOn() && this._searchRooms && "Cômodos",
@@ -3915,7 +3948,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
         </div>
         ${results.length
           ? html`${head}
-              <div class="grp-cols">${groups.map((g) => {
+              <div class="grp-cols" data-resultados>${groups.map((g) => {
                   // 2.67.1: each group folds with a tap on its name (open again each time Buscar is entered)
                   const shut = only ? fold(g.name) !== only : this._searchShut.has(g.id);
                   return html`
@@ -4429,9 +4462,9 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
     const off = this._L.filter((l) => l.hidden && acha(l));
     const on = this._L.filter((l) => !l.hidden && acha(l));
     const row = (l) => html`
-      <div class="row ${l.hidden ? "inact" : ""}" style=${colorVars(l.color, this._dark)}>
+      <div class="row ${l.hidden ? "inact" : ""}" data-resultado style=${colorVars(l.color, this._dark)}>
         <button class="tile ${l.icon ? "" : "sem"}" @click=${() => this._openCustomize(l)} aria-label="Personalizar ${l.name}">${l.icon ? icon(l.icon) : nothing}</button>
-        <button class="grow" style="text-align:left" @click=${() => this._openCustomize(l)}>
+        <button class="grow" data-abre style="text-align:left" @click=${() => this._openCustomize(l)}>
           <div class="label">${l.name}</div>
           <div class="hint">${l.group || l.id}</div>
         </button>
@@ -4448,7 +4481,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
     return html`
         ${this._L.length > 1 ? this._buscaCampo("listas", "Procurar lista", !on.length && !off.length, dobrar) : dobrar}
         ${on.length || !buscando
-          ? html`<section class="panel lists-panel" id="listas-ativas">
+          ? html`<section class="panel lists-panel" id="listas-ativas" data-resultados>
               ${cab("list-checks", "Ativas", on.length)}
               ${on.length ? repeat(on, (l) => l.id, row) : html`<div class="row"><div class="hint">${this._L.length ? "Nenhuma lista ativa." : "Nenhuma lista encontrada."}</div></div>`}
               ${/* 2.112.0 (o dono: "O botão nova lista deve sair da parte de Minhas listas e ir para listas"); 2.149.0 (o dono:
@@ -4458,7 +4491,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
             </section>`
           : nothing}
         ${off.length
-          ? html`<section class="panel lists-panel inativas ${buscando ? "buscando" : ""}" id="listas-inativas" data-inicio-fechado>${cab("eye-off", "Inativas", off.length)}${repeat(off, (l) => l.id, row)}</section>`
+          ? html`<section class="panel lists-panel inativas ${buscando ? "buscando" : ""}" id="listas-inativas" data-inicio-fechado data-resultados>${cab("eye-off", "Inativas", off.length)}${repeat(off, (l) => l.id, row)}</section>`
           : nothing}
 
         ${this.hass.user && this.hass.user.is_admin
@@ -4499,18 +4532,18 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
                           <div class="btn-row sec-actions"><button class="btn danger sm" @click=${() => this._confirmClearRules(false)}>${icon("trash")}Apagar ${plural(n, "repetição", "repetições")}</button></div>`
                       : nothing}
                     ${n
-                      ? this._rules.map((r) => {
+                      ? html`<div data-resultados>${this._rules.map((r) => {
                           const l = this._list(r.entity_id);
                           if (!l || !this._casa("repete", r.summary || r.match, l.name)) return nothing;
-                          return html`<div class="row" style=${colorVars(l.color, this._dark)}>
+                          return html`<div class="row" data-resultado style=${colorVars(l.color, this._dark)}>
                             <span class="tile">${icon("repeat")}</span>
-                            <button class="grow" style="text-align:left" @click=${() => this._go(`/lista/${l.id}`)}>
+                            <button class="grow" data-abre style="text-align:left" @click=${() => this._go(`/lista/${l.id}`)}>
                               <div class="label">${r.summary || r.match}</div>
                               <div class="hint">${l.name} · ${rotulo(r)}${!on ? " · desligada" : r.reopen_at ? ` · ${this._voltaDe(r)}` : ""}</div>
                             </button>
                             <button class="icon-btn" style="color:var(--rv-muted)" aria-label="Parar de repetir" @click=${() => this._setRule(r.entity_id, { uid: r.uid, summary: r.match || r.summary, days: null })}>${icon("x")}</button>
                           </div>`;
-                        })
+                        })}</div>`
                       : html`<div class="row"><div class="hint" style="white-space:normal">Nenhum item se repete. Abra um item e escolha em Repetir.</div></div>`}
                   </div></div>`}
             </div>`;

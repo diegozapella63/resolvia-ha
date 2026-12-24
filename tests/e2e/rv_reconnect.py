@@ -71,8 +71,23 @@ async def main():
         await pg.locator(".tab", has_text="Catálogo").click(); await pg.wait_for_timeout(300)
         check(await pg.locator(".page-title").inner_text() == "Catálogo" and await pg.evaluate("document.querySelector('resolvia-panel').renderRoot.textContent.split('Reconectando').length") == 2, "in the other screens too, said once")
         await pg.screenshot(path=f"{SP}/shots/rvc-offline-home.png")
+        # 2.174.0: the Relatório and the Gráficos opened without the app: the reason and Tentar de novo; back, they open by themselves
+        painel, falta = pg.locator("resolvia-panel"), pg.locator(".nao-veio")
+        await painel.evaluate("(el) => el._go('/graficos')"); await falta.wait_for()
+        check((await falta.locator("p").inner_text()) == "Alguns gráficos não abriram. Sem conexão com o Home Assistant.", f"Gráficos without the app: the reason ({await falta.locator('p').inner_text()})")
+        await pg.screenshot(path=f"{SP}/shots/rvc-offline-graficos.png")
+        await painel.evaluate("(el) => el._go('/relatorio')"); await pg.wait_for_timeout(300); await falta.wait_for()
+        check((await falta.inner_text()).split("\n")[0] == "Sem conexão com o Home Assistant." and await falta.locator(".btn", has_text="Tentar de novo").count() == 1, f"Relatório without the app: the reason and the button ({await falta.inner_text()!r})")
+        pedidos = []
+        pg.on("request", lambda r: pedidos.append(r.url) if "/relatorio?" in r.url else None)
+        await pg.wait_for_timeout(1500)
+        check(len(pedidos) <= 1, f"it does not ask again and again ({len(pedidos)})")
+        await pg.screenshot(path=f"{SP}/shots/rvc-offline-relatorio.png")
         procs["app"] = start_app()
         check(await wait_until(lambda: offline_gone(offline)), "the app is back: the warning goes away by itself")
+        check(await wait_until(lambda: count_is(falta, 0), 8) and await wait_until(lambda: count_is(pg.locator("rel-corpo .cab"), 1), 8), "and the Relatório opens by itself")
+        await pg.screenshot(path=f"{SP}/shots/rvc-back-relatorio.png")
+        await pg.locator(".tab", has_text="Catálogo").click(); await pg.wait_for_timeout(300)
         # it goes when the connection comes back; a try that failed before that refuses it, and the screen undoes the mark
         # (Windows takes 2 s to refuse a connection): never one thing on the screen and another in Home Assistant
         await pg.locator(".list-card", has_text="Casa").click(); await pg.wait_for_timeout(400)

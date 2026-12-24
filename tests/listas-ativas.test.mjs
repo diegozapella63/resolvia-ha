@@ -50,8 +50,8 @@ describe("2.153.0: Mais › Listas, os cartões Ativas e Inativas", () => {
 
   it("dois cartões com o título e quantas; o Inativas só com alguma desligada; o Abrir tudo ao lado do Procurar", () => {
     const fn = src.slice(src.indexOf("  _renderListsTab() {"), src.indexOf("  _renderRulesPanels() {"));
-    assert.match(fn, /<section class="panel lists-panel" id="listas-ativas">\s*\$\{cab\("list-checks", "Ativas", on\.length\)\}/);
-    assert.match(fn, /off\.length\s*\? html`<section class="panel lists-panel inativas \$\{buscando \? "buscando" : ""\}" id="listas-inativas" data-inicio-fechado>\$\{cab\("eye-off", "Inativas", off\.length\)\}/);
+    assert.match(fn, /<section class="panel lists-panel" id="listas-ativas" data-resultados>\s*\$\{cab\("list-checks", "Ativas", on\.length\)\}/);
+    assert.match(fn, /off\.length\s*\? html`<section class="panel lists-panel inativas \$\{buscando \? "buscando" : ""\}" id="listas-inativas" data-inicio-fechado data-resultados>\$\{cab\("eye-off", "Inativas", off\.length\)\}/);
     assert.match(fn, /this\._dobrarTudo\("\.lists-panel > \.mais-head", this\._L\.length < 2\)/);
     assert.match(fn, /this\._buscaCampo\("listas", "Procurar lista", !on\.length && !off\.length, dobrar\)/);
     assert.doesNotMatch(src, /offFold|_renderFold|inact-head/, "saiu a linha Inativas (n)");

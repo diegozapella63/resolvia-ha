@@ -53,7 +53,7 @@ async def main():
         bp, bm, ba = await apagar.bounding_box(), await mover.bounding_box(), await alterar.bounding_box()
         check(abs(bm["width"] - ba["width"]) < 2 and abs(bp["width"] - ba["width"]) < 2 and abs(bm["y"] - ba["y"]) < 2 and abs(bp["y"] - ba["y"]) < 2 and bp["x"] < bm["x"] < ba["x"], f"Apagar, Mover and Alterar side by side, same width ({bp['width']:.0f}/{bm['width']:.0f}/{ba['width']:.0f})")
         await rows.filter(has_text="Pagar conta de luz").click(); await pg.wait_for_timeout(150)
-        await rows.filter(has_text="Trocar filtro do ar").locator(".check").click(); await pg.wait_for_timeout(150)
+        await rows.filter(has_text="Trocar filtro do ar").locator(".sel-mark").click(); await pg.wait_for_timeout(150)
         check((await a.locator(".sel-head h1").inner_text()).strip() == "2 selecionados" and await a.locator(".item.selecting.picked").count() == 2 and await mover.is_enabled(), "two picked (row or circle): 2 selecionados, Mover on")
         await pg.screenshot(path=f"{SP}/shots/rvs-select.png")
         # Todos / Nenhum

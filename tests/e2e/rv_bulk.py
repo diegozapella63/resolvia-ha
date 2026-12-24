@@ -142,6 +142,7 @@ async def main():
         await sheet.locator("[data-f=lista] .pick", has_text="Google Tasks").click(); await pg.wait_for_timeout(150)
         await sheet.locator("[data-f=comodo] .pick", has_text="Banheiro").click()
         await sheet.locator(".btn.primary", has_text="Aplicar").click()
+        toast = (await a.locator(".toast", has_text="2 itens").inner_text()).strip()  # assim que aparece: ele some sozinho
         await pg.wait_for_timeout(2500)
         casa, google = await items("todo.casa"), await items("todo.google_tasks")
         alexa = await items("todo.notas_e_rotinas_do_alexa_shopping_list")
@@ -149,7 +150,7 @@ async def main():
         check(google["Pagar conta de luz"].get("due"), f"its deadline went along ({google['Pagar conta de luz'].get('due')})")
         r = stored()["rooms"]
         check(r.get("todo.google_tasks", {}).get("pagar conta de luz") == "banheiro" and "pagar conta de luz" not in r.get("todo.casa", {}), f"the room set and moved along ({r})")
-        check((await a.locator(".toast").inner_text()).strip() == "2 itens alterados", f"2 itens alterados ({await a.locator('.toast').inner_text()})")
+        check(toast == "2 itens alterados", f"2 itens alterados ({toast})")
 
         # equipment: the room comes from it (locked)
         await a.locator(".res-head .text-btn", has_text="Selecionar").click(); await pg.wait_for_timeout(200)

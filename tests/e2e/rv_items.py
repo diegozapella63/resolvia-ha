@@ -60,6 +60,9 @@ HIT = """(el) => { const r = el.getBoundingClientRect(); const x = r.x + r.width
 local_now = lambda: datetime.now(ZoneInfo(TZ))
 ymd = lambda d: d.strftime("%Y-%m-%d")
 
+def sem_feriado(t):
+    """O dia sem o nome do feriado: na véspera do Natal, «Amanhã · Natal»."""
+    return t.split(" · ")[0]
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
@@ -174,7 +177,7 @@ async def main():
         check(it and it.get("description") == "Duracell, 4 unidades", "renamed, with its notes, in Home Assistant")
         check(due and due.date() == tomorrow and due.strftime("%H:%M") == "14:30", f"due tomorrow at 14:30 ({it and it.get('due')})")
         r = row("Comprar pilhas AA")
-        check(await r.locator(".it-desc").inner_text() == "Duracell, 4 unidades" and await r.locator(".tag").inner_text() == "Amanhã, 14:30", f"the row shows the notes and 'Amanhã, 14:30' ({await r.locator('.tag').all_inner_texts()})")
+        check(await r.locator(".it-desc").inner_text() == "Duracell, 4 unidades" and sem_feriado(await r.locator(".tag").inner_text()) == "Amanhã, 14:30", f"the row shows the notes and 'Amanhã, 14:30' ({await r.locator('.tag').all_inner_texts()})")
         # ---- 2.44.0: Mais › Configurações › Opções › Exibição › Notas off: no Notas field, unless the item already has notes
         flabels = lambda: pg.locator(".sheet .flabel").all_inner_texts()
         async def notes_switch():
@@ -212,7 +215,7 @@ async def main():
         await pg.locator(".sheet .pick", has_text="Dia todo").click(); await pg.wait_for_timeout(150)
         await pg.locator(".sheet .btn.primary").click(); await pg.wait_for_timeout(700)
         check((await item("Comprar pilhas AA")).get("due") == ymd(tomorrow), "Dia todo: a date without time")
-        check(await row("Comprar pilhas AA").locator(".tag").inner_text() == "Amanhã", "chip 'Amanhã'")
+        check(sem_feriado(await row("Comprar pilhas AA").locator(".tag").inner_text()) == "Amanhã", "chip 'Amanhã'")
         # Outra data
         later = local_now().date() + timedelta(days=12)
         await open_edit("Comprar pilhas AA")
@@ -291,7 +294,7 @@ async def main():
         it = await item("Consertar a torneira")
         check(it and it.get("description") == "Vazando na cozinha" and it.get("due") == ymd(tomorrow), f"added with notes and deadline ({it})")
         toast = await pg.locator(".toast span").all_inner_texts()
-        check(not any(t.startswith("Adicionado em") for t in toast) and await row("Consertar a torneira").locator(".tag").inner_text() == "Amanhã", f"no 'Adicionado em' toast inside the list itself; the row shows it ({toast})")
+        check(not any(t.startswith("Adicionado em") for t in toast) and sem_feriado(await row("Consertar a torneira").locator(".tag").inner_text()) == "Amanhã", f"no 'Adicionado em' toast inside the list itself; the row shows it ({toast})")
 
         # ---- delete, and Desfazer brings it back with its notes and deadline
         await open_edit("Consertar a torneira")

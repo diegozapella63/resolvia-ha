@@ -1346,17 +1346,37 @@ export const styles = css`
       transform: scale(1.18);
     }
   }
-  /* Selecionar: round marks, the row tinted when picked, Mover at the bottom */
-  .check.sel {
-    border-radius: 50%;
-  }
+  /* Selecionar (a marca e a barra: busca.js): a linha marcada tem o fundo suave, de cantos redondos, 10 px além do texto;
+     nas duas colunas do computador, ele para antes da linha em pé (--sel-e e --sel-d) */
   .item.selecting {
+    isolation: isolate;
     cursor: pointer;
     -webkit-user-select: none;
     user-select: none;
   }
+  .item.selecting > .sel-mark {
+    margin: -2px 0;
+  }
   .item.selecting.picked {
-    background: color-mix(in srgb, var(--c, var(--rv-accent)) 10%, transparent);
+    border-top-color: transparent;
+  }
+  .item.selecting.picked::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0 var(--sel-d, -10px) 0 var(--sel-e, -10px);
+    border-radius: 14px;
+    background: var(--rv-accent-soft);
+  }
+  @media (max-width: 999px) {
+    .item.selecting.picked + .item {
+      border-top-color: transparent;
+    }
+  }
+  /* o cadeado de quem não entra na seleção (a lista não deixa mudar) */
+  .item.selecting.locked > .sel-mark {
+    border-color: transparent;
+    color: var(--rv-muted);
   }
   .sel-head .text-btn {
     align-self: center;
@@ -1406,32 +1426,6 @@ export const styles = css`
   }
   .chip-row.ext-row.bulk-ext .keep {
     grid-column: 1 / -1;
-  }
-  .sel-bar {
-    position: sticky;
-    bottom: calc(var(--rv-nav-h) + 12px + env(safe-area-inset-bottom, 0px));
-    z-index: 5;
-    padding-top: 12px;
-  }
-  .sel-bar .btn {
-    width: 100%;
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
-  }
-  /* 2.127.0: na seleção de uma lista, o Mover e o Alterar lado a lado, do mesmo tamanho */
-  .sel-bar.dois {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-  }
-  .sel-bar.dois .btn.outline,
-  .sel-bar.tres .btn.outline {
-    background: var(--rv-surface);
-  }
-  /* 2.154.0: na lista, o Apagar, o Mover e o Alterar lado a lado, do mesmo tamanho */
-  .sel-bar.tres {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 10px;
   }
   .it-body {
     flex: 1;
@@ -1709,12 +1703,8 @@ export const styles = css`
   }
   /* 2.117.0 (PADROES.md, «O alto das listas»; o dono: "colocar os filtros e o agrupar por dentro de algum card para ficar
      com as bordas padrões dos apps"): o Filtros e o Agrupar por num cartão só, o .panel, com o que abrem dentro dele */
-  .panel.alto-lista {
-    padding: 4px 14px;
-    margin: 0 0 14px;
-  }
-  .panel.alto-lista > .incluir:last-child:not(.shut) {
-    margin-bottom: 12px;
+  .panel.alto-lista > .incluir > :last-child {
+    margin-bottom: 0; /* 2.174.0: o último bloco aberto sem o vão dele: embaixo sobrava o triplo do respiro de cima */
   }
   /* 2.117.0: o Procurar das listas da barra lateral (o dono: "um botão procurar aqui igual no correria") */
   /* 2.123.0 («Toda busca igual»): o fundo cinza, a borda e os cantos do Procurar das Configurações */
@@ -1863,11 +1853,6 @@ export const styles = css`
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  @media (max-width: 380px) {
-    .seg.agrupar-seg button .i {
-      display: none;
-    }
   }
   .panel.search-list > .grp-h {
     display: flex;
@@ -4665,6 +4650,13 @@ export const styles = css`
     .panel.grp > .list-card:nth-child(even of .list-card) {
       padding-left: 14px;
     }
+    /* no Selecionar, o fundo da linha marcada para antes da linha em pé */
+    .item.selecting:nth-child(odd of .item) {
+      --sel-d: 3px;
+    }
+    .item.selecting:nth-child(even of .item) {
+      --sel-e: 3px;
+    }
     /* 2.121.0 (o dono, com o print de uma lista: "ali no ultimo item a linha deveria ir até o final, mesmo não tendo"; e no
        Agora: "veja no agora também"): o último item sozinho na linha, a linha de cima vai também por cima da coluna vazia */
     .grp-cols > .panel.search-list > .item:nth-child(odd of .item):nth-last-child(1 of .item):not(:nth-child(1 of .item))::after,
@@ -5177,7 +5169,8 @@ export const styles = css`
   .filters .pick {
     min-height: 50px;
   }
-  .chip-row.grid .pick {
+  .chip-row.grid .pick,
+  .filters .pick {
     padding-top: 6px;
     padding-bottom: 6px;
   }
@@ -5341,28 +5334,29 @@ export const styles = css`
     color: var(--rv-muted);
   }
   .sub-tit + .row,
+  .sub-tit + [data-resultados] > .row:first-child,
   .sub-tit + .panel-lead {
     border-top: 0;
   }
   .sub-box.rep-list > .panel-lead {
     margin: 0 0 10px;
   }
-  .sub-box.paused > .row {
+  .sub-box.paused .row {
     opacity: 0.55;
   }
-  .sub-box.rep-list > .row {
+  .sub-box.rep-list .row {
     gap: 12px;
   }
-  .sub-box.rep-list > .row .tile {
+  .sub-box.rep-list .row .tile {
     width: 34px;
     height: 34px;
     border-radius: 10px;
   }
-  .sub-box.rep-list > .row .tile .i {
+  .sub-box.rep-list .row .tile .i {
     width: 18px;
     height: 18px;
   }
-  .sub-box.rep-list > .row .hint {
+  .sub-box.rep-list .row .hint {
     white-space: normal;
   }
 
@@ -5385,8 +5379,13 @@ export const styles = css`
   .side-link:focus-visible,
   .side-list:focus-visible,
   .eq-row:focus-visible,
+  .item.selecting:focus-visible,
   .grp-h:focus-visible {
     outline-offset: -2px;
+  }
+  .it-text:focus-visible {
+    outline-offset: 4px;
+    border-radius: 6px;
   }
   :host(:not([data-foco="teclado"])) :focus-visible,
   :host(:not([data-foco="teclado"])) .switch input:focus-visible + .track {
@@ -5583,13 +5582,6 @@ export const styles = css`
     margin-left: 0;
   }
 
-  /* 2.138.0: com três escolhas ou mais no Agrupar por, no celular, sem o ícone (o PADROES.md: «com o ícone; sem ele onde não
-     cabe»); com ele, o «Dispositivo» saía cortado em 390 px */
-  @media (max-width: 430px) {
-    .seg.agrupar-seg:not([style*="--n:1"]):not([style*="--n:2"]) button .i {
-      display: none;
-    }
-  }
   :host {
     accent-color: var(--rv-accent, #FF5A4F);
   }
