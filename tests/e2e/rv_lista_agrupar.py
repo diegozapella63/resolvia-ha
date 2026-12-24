@@ -43,6 +43,9 @@ async def main():
             lid = await a.evaluate("(el) => el._visible().filter((l) => l.items).map((l) => [l.id, l.items.filter((i) => i.status !== 'completed').length]).sort((x, y) => y[1] - x[1])[0][0]")
             await a.evaluate("(el, p) => el._go(p)", "/lista/" + lid); await pg.wait_for_timeout(600)
             pend = await a.locator(".panel.items .item").count()
+            # 2.173.0: na primeira vez, no celular, começa fechado, com o escolhido ao lado
+            check((await a.locator("#lista-agrupar").inner_text()).split() == ["Agrupar", "por", "·", "Prazo"], f"{w}: na primeira vez, fechado, com o escolhido ao lado")
+            await a.locator("#lista-agrupar").click(); await pg.wait_for_timeout(200)
             ops = [t.strip() for t in await a.locator(".agrupar-seg button").all_inner_texts()]
             check(ops[0] == "Prazo" and ops[-1] == "Quem faz" and "Nenhum" not in ops, f"{w}: Prazo… e Quem faz, sem o Nenhum ({ops})")
             check(await a.locator(".agrupar-seg button[aria-checked=true]").inner_text() == "Prazo" and await a.locator(".list-grp").count() > 0, f"{w}: Prazo de início")
@@ -93,6 +96,7 @@ async def main():
             gs = [g[0] for g in await a.evaluate(GRUPOS)]
             check("Prazo" not in ops and not any(g in PRAZOS for g in gs), f"{w}: sem prazos, sem o Prazo ({ops}, {gs})")
             await a.evaluate("(el, p) => el._go(p)", "/buscar"); await pg.wait_for_timeout(500)
+            if await a.locator("#agrupar-por[aria-expanded=false]").count(): await a.locator("#agrupar-por").click(); await pg.wait_for_timeout(200)
             bops = [t.strip() for t in await a.locator("#agrupar-por + .incluir .agrupar-seg button").all_inner_texts()] if await a.locator("#agrupar-por").count() else []
             check("Prazo" not in bops, f"{w}: nem no Buscar ({bops})")
             await ctx.close()

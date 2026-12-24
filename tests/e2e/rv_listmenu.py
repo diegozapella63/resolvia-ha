@@ -40,6 +40,9 @@ async def main():
         async def personalizar(lid="todo.casa"):  # Mais › Listas › the list (the same sheet)
             await a.evaluate("(el, id) => el._openCustomize(el._list(id))", lid); await pg.wait_for_timeout(350)
         labels = lambda: a.locator(".lists-panel .row .label").all_inner_texts()
+        # 2.173.0: as cores em botões com o nome (o colorPicker do look.js), e o Sem cor em cima delas
+        async def cor():
+            return [t.strip() for t in await sheet.locator(".field:has(> .tag-swatches) :is(.tsw.on, .pick.on)").all_inner_texts()]
 
         # ---- the list page has no ⋯ any more
         await a.locator(".list-card", has_text="Casa").first.click(); await pg.wait_for_timeout(500)
@@ -50,7 +53,7 @@ async def main():
         await go("/listas")
         await a.locator(".lists-panel .row .grow", has_text="Casa").first.click(); await pg.wait_for_timeout(350)
         # 2.76.0: Cor and Ícone fold by the title, like the other fields of choices (kept on the device)
-        for nome, grade in (("Cor", ".swatches"), ("Ícone", ".icon-grid")):
+        for nome, grade in (("Cor", ".tag-swatches"), ("Ícone", ".icon-grid")):
             f = sheet.locator(f".field:has(> .flabel:text-is('{nome}'))")
             lab = f.locator(":scope > .flabel")
             check(await lab.get_attribute("role") == "button" and await lab.get_attribute("aria-expanded") == "true", f"{nome} folds, open at first")
@@ -61,12 +64,12 @@ async def main():
         await sheet.screenshot(path=f"{SP}/shots/rvm-personalizar-fechado.png")
         for nome in ("Cor", "Ícone"):
             await sheet.locator(f".field > .flabel:text-is('{nome}')").click(); await pg.wait_for_timeout(150)
-        check(await sheet.locator(".swatches").is_visible() and await sheet.locator(".icon-grid").is_visible(), "open again")
+        check(await sheet.locator(".tag-swatches").is_visible() and await sheet.locator(".icon-grid").is_visible(), "open again")
         await sheet.locator(".field textarea").fill("Casa da praia")
-        await sheet.get_by_label("Azul", exact=True).click()
+        await sheet.get_by_role("radio", name="Azul", exact=True).click()
         await sheet.locator(".icon-grid .ig").nth(3).click(); await pg.wait_for_timeout(200)
         check(await sheet.locator(".preview-tile").count() == 0, "no card repeating the name")
-        check(await sheet.locator(".sw.on").get_attribute("aria-label") == "Azul", "the chosen color is checked")
+        check(await cor() == ["Azul"] and await sheet.locator(".tsw.on").get_attribute("aria-checked") == "true", f"the chosen color is checked ({await cor()})")
         await sheet.screenshot(path=f"{SP}/shots/rvm-customize.png")
         await sheet.locator(".btn.primary", has_text="Salvar").click(); await pg.wait_for_timeout(600)
         check("Casa da praia" in await labels(), f"Mais › Listas shows the new name ({await labels()})")
@@ -83,9 +86,9 @@ async def main():
         # 2.103.0 (o PADROES.md, Itens dentro de um campo): the options in the recessed box, a line between them
         box = await sheet.locator(".opt-rows").evaluate("(e) => { const s = getComputedStyle(e); const rows = [...e.querySelectorAll(':scope > .row')]; return [parseFloat(s.borderTopWidth), parseFloat(s.marginLeft), rows.length, rows.slice(1).every((r) => parseFloat(getComputedStyle(r).borderTopWidth) === 1)]; }")
         check(box[0] == 1 and box[1] == 26 and box[2] >= 2 and box[3], f"Opções: the items in the recessed box ({box})")
-        await sheet.get_by_label("Sem cor", exact=True).click()
+        await sheet.get_by_role("button", name="Sem cor", exact=True).click()
         await sheet.get_by_label("Sem ícone", exact=True).click(); await pg.wait_for_timeout(200)
-        check(await sheet.locator(".sw.on").get_attribute("aria-label") == "Sem cor", "Sem cor is checked")
+        check(await cor() == ["Sem cor"], f"Sem cor is checked ({await cor()})")
         check(await sheet.locator(".ig.on").get_attribute("aria-label") == "Sem ícone", "Sem ícone is checked")
         await sheet.screenshot(path=f"{SP}/shots/rvm-sem.png")
         await sheet.locator(".btn.primary", has_text="Salvar").click(); await pg.wait_for_timeout(600)
@@ -96,11 +99,11 @@ async def main():
         check("var(--rv-text-2)" in style and "#" not in style, f"nor a color of the palette ({style[:60]})")
         await card.click(); await pg.wait_for_timeout(500)
         await personalizar()
-        check(await sheet.locator(".sw.on").get_attribute("aria-label") == "Sem cor" and await sheet.locator(".ig.on").get_attribute("aria-label") == "Sem ícone", "reopened: Sem cor and Sem ícone")
+        check(await cor() == ["Sem cor"] and await sheet.locator(".ig.on").get_attribute("aria-label") == "Sem ícone", "reopened: Sem cor and Sem ícone")
 
         # ---- Padrão: back to the name of the Home Assistant (and the color and icon of before)
         await sheet.locator(".btn", has_text="Padrão").click(); await pg.wait_for_timeout(150)
-        check(await sheet.locator(".sw.on").get_attribute("aria-label") not in (None, "Sem cor") and await sheet.locator(".ig.on").get_attribute("aria-label") != "Sem ícone", "Padrão gives back a color and the icon")
+        check(len(await cor()) == 1 and await cor() != ["Sem cor"] and await sheet.locator(".ig.on").get_attribute("aria-label") != "Sem ícone", "Padrão gives back a color and the icon")
         await sheet.locator(".btn.primary", has_text="Salvar").click(); await pg.wait_for_timeout(600)
         await personalizar()
         await sheet.locator(".btn", has_text="Padrão").click(); await pg.wait_for_timeout(150)

@@ -230,14 +230,34 @@ export const SuggestMixin = (Base) =>
       return rows;
     }
 
+    /** O que está no Comece por aqui: a escolha da IA, enquanto há algo dela na lista; senão, a automática. */
+    _startRows(s) {
+      const aiRows = this._aiOn() && this.hass.resolvia && this._aiPick ? this._aiRows() : [];
+      return { byAi: aiRows.length > 0, rows: aiRows.length ? aiRows : s.top };
+    }
+
+    /**
+     * O número em vermelho ao lado do Agora, na barra lateral e na de baixo: os atrasados e os de hoje. 2.173.0 (o dono:
+     * "quando nada tem porazo, o agora do resolvia deve mostrar a quantidade do comece por aqui que tem disponivel lá
+     * pendente, ou seja, 5"): sem nenhum deles, os pendentes do Comece por aqui. O cartão que a pessoa escondeu na Ordem
+     * dos cartões não conta (o PADROES.md, **O número do Agora**).
+     */
+    _agoraAtencao() {
+      const fora = this._nowHidden();
+      const lists = this._visible();
+      const due = this._dueOn();
+      const n = due ? lists.reduce((k, l) => k + (fora.has("late") ? 0 : l.late || 0) + (fora.has("today") ? 0 : l.today || 0), 0) : 0;
+      if (n || fora.has("start")) return n;
+      const s = this._suggestions(new Set(due ? this._dueRows(lists).map((r) => r.i) : []));
+      return this._startRows(s).rows.filter((r) => r.i.status !== "completed").length;
+    }
+
     /** Comece por aqui: the automatic pick, or the one of the AI with why; Sugerir com IA at the bottom. */
     _renderStart(s) {
       const aiOn = this._aiOn() && !!this.hass.resolvia;
       const ai = aiOn ? this._aiInfo() : null;
       const pick = aiOn ? this._aiPick : null;
-      const aiRows = pick ? this._aiRows() : [];
-      const byAi = aiRows.length > 0;
-      const rows = byAi ? aiRows : s.top;
+      const { byAi, rows } = this._startRows(s);
       if (!rows.length && !aiOn) return nothing;
       const busy = !!this._aiBusy;
       return html`<div class="panel items start ${byAi ? "by-ai" : ""}">

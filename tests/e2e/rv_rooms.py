@@ -46,6 +46,8 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
         pg = await b.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=2, color_scheme="dark")
+        # 2.173.0: na primeira vez, no celular, os Filtros e o Agrupar por começam fechados: aqui, abertos
+        await pg.add_init_script("try{for(const k of ['incluir','agrupar','lista-agrupar','listas-agrupar'])if(localStorage.getItem(`resolvia-${k}-fechado`)===null)localStorage.setItem(`resolvia-${k}-fechado`,'false')}catch(e){}")
         pg.set_default_timeout(8000)
         errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
         await pg.goto("http://127.0.0.1:8099/?aba=listas"); await pg.wait_for_timeout(2000)
@@ -251,6 +253,7 @@ async def main():
         await a.locator(".agrupar-seg button", has_text="Lista").click(); await pg.wait_for_timeout(300)
         # 2.86.0: the link of a round of the CorrerIA: ?aba=buscar&comodo=<name> opens the Buscar by room, only that room open
         pg2 = await b.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=2, color_scheme="dark")
+        await pg2.add_init_script("try{for(const k of ['incluir','agrupar','lista-agrupar','listas-agrupar'])if(localStorage.getItem(`resolvia-${k}-fechado`)===null)localStorage.setItem(`resolvia-${k}-fechado`,'false')}catch(e){}")
         pg2.set_default_timeout(8000)
         await pg2.goto("http://127.0.0.1:8099/?aba=buscar&comodo=cozinha"); await pg2.wait_for_timeout(2500)
         a2 = pg2.locator("resolvia-panel")

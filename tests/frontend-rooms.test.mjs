@@ -111,9 +111,9 @@ describe("rooms: saving", () => {
 });
 
 describe("rooms: on the screen", () => {
-  it("the tags clip long names", () => {
+  it("the tags show the whole name, however long (2.173.0; the CSS cuts it only where there is no room)", () => {
     const p = panel({ ...ROOMS(), map: { "todo.casa": { a: "quarto" } }, emap: { "todo.casa": { a: "ar" } } });
-    assert.equal(text(p._renderRoomTag("todo.casa", { summary: "A" })), "Quarto de hóspedes co…");
+    assert.equal(text(p._renderRoomTag("todo.casa", { summary: "A" })), "Quarto de hóspedes com um nome bem comprido");
     assert.equal(text(p._renderEquipTag("todo.casa", { summary: "A" })), "Ar-condicionado");
     assert.equal(text(p._renderRoomTag("todo.casa", { summary: "B" })), "");
   });
@@ -121,7 +121,7 @@ describe("rooms: on the screen", () => {
     const p = panel();
     p._form = { room: null, equip: null };
     let f = p._renderRoomField(p._form);
-    assert.deepEqual(labels(f), ["Nenhum", "Todos", "Cozinha", "Quarto de hóspedes co…"]);
+    assert.deepEqual(labels(f), ["Nenhum", "Todos", "Cozinha", "Quarto de hóspedes com um nome bem comprido"]);
     click(f, "Cozinha");
     assert.equal(p._form.room, "cozinha");
     click(p._renderRoomField(p._form), "Cozinha");
@@ -161,7 +161,7 @@ describe("rooms: on the screen", () => {
     click(p._renderRoomField(p._form), "Todos");
     assert.deepEqual([p._form.rooms, p._form.room], [[], null]);
     assert.equal(text(p._renderRoomTag("todo.casa", { summary: "A" })), "Todos os cômodos");
-    assert.equal(text(p._renderRoomTag("todo.casa", { summary: "B" })), "Quarto de hóspedes co…");
+    assert.equal(text(p._renderRoomTag("todo.casa", { summary: "B" })), "Quarto de hóspedes com um nome bem comprido");
     p._form = { room: null, equips: ["geladeira", "ar"] };
     assert.equal(todosOn(p._renderRoomField(p._form)), false, "locked by the equipments: Todos stays off");
   });
@@ -245,7 +245,7 @@ describe("rooms: Casa ou Bens (2.62.0)", () => {
     click(f, "Casa");
     assert.equal(p._form.where, "casa");
     f = p._renderRoomField(p._form);
-    assert.deepEqual(labels(f), ["Nenhum", "Casa", "Bens", "Nenhum", "Todos", "Cozinha", "Quarto de hóspedes co…"]);
+    assert.deepEqual(labels(f), ["Nenhum", "Casa", "Bens", "Nenhum", "Todos", "Cozinha", "Quarto de hóspedes com um nome bem comprido"]);
     assert.match(text(f), /^Onde Nenhum Casa Bens Cômodo/);
     assert.match(text(p._renderEquipField(p._form)), /^Equipamento/);
     click(f, "Todos");

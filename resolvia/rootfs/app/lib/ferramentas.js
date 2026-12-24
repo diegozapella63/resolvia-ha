@@ -1274,7 +1274,7 @@ export class Ferramentas {
       ? "CronologIA não encontrado: as tarefas não dão pontos agora."
       : !p.ativo
         ? `Placar desligado no CronologIA${p.desligado ? " (a integração com o ResolvIA está desligada lá)" : ""}: as tarefas não dão pontos agora.`
-        : { participantes: p.participantes, fecha: period[p.periodo] || "toda semana", voce: await this.whoIs(pessoa) };
+        : { participantes: p.participantes, fecha: period[p.periodo] || (p.cada ? `a cada ${p.cada}` : "toda semana"), voce: await this.whoIs(pessoa) };
     const lists = await this.lists();
     const tasks = [];
     for (const l of lists) {

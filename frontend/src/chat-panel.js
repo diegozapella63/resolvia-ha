@@ -213,7 +213,7 @@ export const ChatMixin = (Base) =>
       const v = this._view();
       const { examples, models } = this._chatPool();
       const l = v.name === "list" ? this._list(v.id) : null;
-      const first = l ? [`O que é mais urgente em ${clip(l.name, 24)}?`] : [];
+      const first = l ? [`O que é mais urgente em ${l.name}?`] : [];
       return [...new Set([...first, ...examples, ...models])].slice(0, 6);
     }
 

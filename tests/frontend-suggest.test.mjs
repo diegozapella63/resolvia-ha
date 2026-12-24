@@ -498,6 +498,47 @@ describe("suggest: the page", () => {
     p._moveNowCard("start", "late");
     assert.deepEqual(p._nowOrder().slice(0, 3), ["start", "today", "late"]);
   });
+  // 2.173.0: o número em vermelho ao lado do Agora
+  const SEIS = ["Trocar a lâmpada", "Doar as roupas", "Pintar o portão", "Arrumar a estante", "Limpar a calha", "Lavar o tapete"];
+  it("2.173.0 (o dono: \"quando nada tem porazo, o agora do resolvia deve mostrar a quantidade do comece por aqui que tem disponivel lá pendente, ou seja, 5\"): sem nada atrasado nem de hoje, os do Comece por aqui", () => {
+    const p = new Panel([list("todo.casa", SEIS), list("todo.fora", [{ summary: "feita", status: "completed" }])]);
+    assert.equal(p._agoraAtencao(), 5);
+    assert.match(text(p._renderStart(p._suggestions())), /Comece por aqui 5/, "o mesmo número do cartão");
+    assert.equal(new Panel([list("todo.casa", ["Varrer"])])._agoraAtencao(), 1);
+    assert.equal(new Panel([list("todo.casa", [{ summary: "feita", status: "completed" }])])._agoraAtencao(), 0, "nada pendente");
+    assert.equal(new Panel([])._agoraAtencao(), 0);
+    // uma com prazo mais adiante está no cartão dela, e não no Comece por aqui
+    assert.equal(new Panel([list("todo.casa", ["Varrer", { summary: "Vacina", due: ymd(5) }])])._agoraAtencao(), 1);
+  });
+  it("2.173.0: com algo atrasado ou de hoje, só eles; um cartão escondido na Ordem dos cartões não conta", () => {
+    const p = new Panel([list("todo.casa", SEIS, { late: 2, today: 1 }), list("todo.b", ["x"], { late: 1, today: 0 }), list("todo.c", ["y"], { late: 9, today: 9, hidden: true })]);
+    p.hass.user = { id: "u-ana", name: "Ana" };
+    const esconde = (...ids) => (p._app_.now_hidden = { "u-ana": ids });
+    assert.equal(p._agoraAtencao(), 4);
+    esconde("late");
+    assert.equal(p._agoraAtencao(), 1);
+    esconde("late", "today");
+    assert.equal(p._agoraAtencao(), 5, "sem os dois cartões, o Comece por aqui");
+    esconde("late", "today", "start");
+    assert.equal(p._agoraAtencao(), 0);
+    esconde("start");
+    assert.equal(p._agoraAtencao(), 4);
+    // o Controlar prazos desligado: os prazos não contam
+    esconde();
+    p._app_.due_off = true;
+    assert.equal(p._agoraAtencao(), 5);
+  });
+  it("2.173.0: a escolha da IA: os que ela pôs no Comece por aqui, sem o que já foi feito", () => {
+    const p = new Panel([list("todo.casa", ["Varrer", "Lavar", { summary: "Secar", status: "completed" }, "Passar"])]);
+    p._aiPick = { picks: [0, 1, 2].map((k) => ({ key: `todo.casa|todo.casa-${k}`, motivo: "Rápida" })) };
+    assert.equal(p._agoraAtencao(), 3, "a IA desligada: a automática");
+    p.aiOn = true;
+    p._recent = new Set(["todo.casa-2"]);
+    assert.equal(p._startRows(p._suggestions()).byAi, true);
+    assert.equal(p._agoraAtencao(), 2);
+    p._aiPick = { picks: [{ key: "todo.casa|sumiu" }] };
+    assert.equal(p._agoraAtencao(), 3, "tudo dela foi resolvido: a automática");
+  });
   it("with the AI on: Sugerir com IA (off while the AI isn't ready, saying why)", () => {
     const p = new Panel([list("todo.casa", ["Varrer"])]);
     p.aiOn = true;

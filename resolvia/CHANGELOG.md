@@ -1,5 +1,14 @@
 # Mudanças
 
+## 2.173.0
+
+- **Número do Agora**: sem nada atrasado nem de hoje, o número em vermelho mostra quantos itens esperam no **Comece por aqui**. Um cartão que você escondeu na **Ordem dos cartões** não conta.
+- **Novo item** e **Editar item**: o **Item** vem primeiro, e as fotos ficam logo abaixo.
+- **Nomes inteiros**: listas, cômodos e equipamentos aparecem com o nome todo nos botões e nas etiquetas. Antes, o nome era cortado mesmo com espaço sobrando.
+- **Cor da lista**: cada cor é um botão com o nome dela.
+- **No celular**: os **Filtros** e o **Agrupar por** começam fechados, com o escolhido ao lado. O aparelho lembra se você abrir.
+- **Recompensas**: se o placar do CronologIA fecha num prazo seu, como 10 dias, o cartão mostra esse prazo.
+
 ## 2.172.1
 
 - **Cômodo e equipamento da tarefa**: continuam nela quando você muda o nome ou a lista. Antes, sumiam se o InventarIA estivesse fora do ar.

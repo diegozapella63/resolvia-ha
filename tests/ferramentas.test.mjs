@@ -366,6 +366,9 @@ describe("ferramentas: repeticoes and pontos", () => {
     assert.match((await setup().read("pontos", {})).placar, /^CronologIA não encontrado/);
     const odd = await setup({ placar: { placar: { ativo: true, periodo: "ano", participantes: ["Ana"], usuarios: {} } } }).read("pontos", {}, { pessoa: { id: "person.zeca", nome: "Zeca" } });
     assert.deepEqual(odd.placar, { participantes: ["Ana"], fecha: "toda semana", voce: null });
+    // 2.173.0: o Outro do O placar fecha (o CronologIA 1.219.0)
+    const outro = await setup({ placar: { placar: { ativo: true, periodo: "outro", cada: "10 dias", participantes: ["Ana"], usuarios: {} } } }).read("pontos", {}, { pessoa: { id: "person.zeca", nome: "Zeca" } });
+    assert.equal(outro.placar.fecha, "a cada 10 dias");
     assert.equal((await setup({ placar: PLACAR }).read("pontos", {})).placar.voce, null);
     await setup({ on: OFF }).fails("pontos", {}, /Usar recompensas está desligado/);
   });

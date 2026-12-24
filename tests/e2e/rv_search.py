@@ -34,6 +34,8 @@ async def main():
         b = await p.chromium.launch()
         ctx = await b.new_context(viewport={"width": 412, "height": 892}, device_scale_factor=2, color_scheme="light", has_touch=True, is_mobile=True, timezone_id=TZ)
         ctx.set_default_timeout(8000)
+        # 2.173.0: na primeira vez, no celular, os Filtros e o Agrupar por começam fechados: aqui, abertos
+        await ctx.add_init_script("try{for(const k of ['incluir','agrupar','lista-agrupar','listas-agrupar'])if(localStorage.getItem(`resolvia-${k}-fechado`)===null)localStorage.setItem(`resolvia-${k}-fechado`,'false')}catch(e){}")
         pg = await ctx.new_page()
         errs = []
         pg.on("pageerror", lambda e: errs.append(str(e)))

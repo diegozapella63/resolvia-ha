@@ -75,8 +75,9 @@ async def main():
         check(await name.input_value() == "" and await name.get_attribute("placeholder") == "Casa", "the name is empty, Home Assistant's name as placeholder")
         await name.fill("Casa da Praia"); await pg.wait_for_timeout(150)
         check(await pg.locator(".sheet .preview-tile").count() == 0, "2.89.6: no card repeating the name above the Nome field")
-        await pg.locator(".sheet .sw[aria-label='Azul']").click(); await pg.wait_for_timeout(150)
-        check("on" in await pg.locator(".sheet .sw[aria-label='Azul']").get_attribute("class") , "Azul chosen")
+        azul = pg.locator(".sheet").get_by_role("radio", name="Azul", exact=True)  # 2.173.0: a cor em botões com o nome
+        await azul.click(); await pg.wait_for_timeout(150)
+        check(await azul.get_attribute("aria-checked") == "true", "Azul chosen")
         # 2.107.4: o nome de cada ícone em português (o ICON_NOMES do util.js)
         await pg.locator(".sheet .ig[aria-label='Viagem']").click(); await pg.wait_for_timeout(150)
         check(await pg.locator(".sheet .ig.on").get_attribute("aria-label") == "Viagem", "the plane icon (Viagem) chosen")

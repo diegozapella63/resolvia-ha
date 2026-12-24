@@ -6,7 +6,7 @@
 // Mixed into <resolvia-panel>.
 import { html, nothing, unsafeSVG } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
-import { plural, clip, colorById, colorVars } from "./util.js";
+import { plural, colorById, colorVars } from "./util.js";
 import { renderEquipPicker } from "./equip-picker.js";
 
 const icon = (name, cls = "") =>
@@ -152,12 +152,12 @@ export const RoomsMixin = (Base) =>
       }
     }
 
-    /** The items of a task as a tag: one, its name cut short; several, "Vários equipamentos" (which ones: opening the item). */
+    /** The items of a task as a tag: one, its name; several, "Vários equipamentos" (which ones: opening the item). */
     _renderEquipTag(listId, item) {
       const es = this._equipIdsOf(listId, item.summary).map((id) => this._equipOf(id));
       if (!es.length) return nothing;
       if (es.length > 1) return html`<span class="tag room" title=${es.map((e) => e.nome).join(", ")}>${icon("package")}Vários equipamentos</span>`;
-      return html`<span class="tag room" title=${es[0].nome}>${icon("package")}${clip(es[0].nome, 26)}</span>`;
+      return html`<span class="tag room" title=${es[0].nome}>${icon("package")}${es[0].nome}</span>`;
     }
 
     /** The items for the picker: with the name of their room; with `f`, only those of its side (Casa or Bens). */
@@ -281,7 +281,7 @@ export const RoomsMixin = (Base) =>
     /** 2.169.0: o botão de um cômodo (o Cômodo do item e o do Alterar N itens): com a cor, o pontinho dela; marcado, tingido. */
     _roomPick(c, on, locked, click) {
       const cor = this._comodoCor(c.id);
-      return html`<button class="pick room ${cor ? "list" : ""} ${on ? "on" : ""}" style=${cor} aria-pressed=${on ? "true" : "false"} ?disabled=${locked} @click=${click}>${cor ? html`<span class="dot"></span>` : icon("door-open")}<span>${clip(c.nome, 22)}</span></button>`;
+      return html`<button class="pick room ${cor ? "list" : ""} ${on ? "on" : ""}" style=${cor} aria-pressed=${on ? "true" : "false"} ?disabled=${locked} @click=${click}>${cor ? html`<span class="dot"></span>` : icon("door-open")}<span>${c.nome}</span></button>`;
     }
 
     /** Every room of the house (2 or more; Bens is not one) is in ids? (Todos: a task of the whole house.) */
@@ -312,7 +312,7 @@ export const RoomsMixin = (Base) =>
       if (!ids.length) return nothing;
       // 2.169.0 (o dono: "colocar tipo em lugares assim a cor do comodo, igual a lista ao lado"): na cor do cômodo, como a lista
       const cor = this._comodoCor(ids[0]);
-      return html`<span class="tag room ${cor ? "cor" : ""}" style=${cor}>${icon(ids[0] === this._bensId() ? "car" : "door-open")}${clip(this._roomName(ids[0]), 22)}</span>`;
+      return html`<span class="tag room ${cor ? "cor" : ""}" style=${cor}>${icon(ids[0] === this._bensId() ? "car" : "door-open")}${this._roomName(ids[0])}</span>`;
     }
 
     /** Item sheet: Cômodo (when on). With equipment, the rooms are those of the items, locked. */

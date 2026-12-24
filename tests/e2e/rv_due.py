@@ -127,14 +127,16 @@ async def main():
         await pg.evaluate("() => history.replaceState(null, '')"); await pg.reload(); await pg.wait_for_timeout(1300)
         g = await groups()
         check(nogroups(g) and "atrasado" not in await status() and await pg.locator(".panel.start").count() == 1, f"deadlines off in the lists: no group of what is due, Comece por aqui stays ({g})")
-        check(await badge.count() == 0, "no badge")
+        # 2.173.0: sem nada atrasado nem de hoje, o número é o do Comece por aqui (o dono)
+        comece = lambda: pg.locator(".panel.start .mh-count").inner_text()
+        check(await badge.inner_text() == (await comece()).strip() != "0", f"the badge is the count of Comece por aqui ({await badge.inner_text()})")
         await pg.screenshot(path=f"{SP}/shots/rvp2-prazos-desligados.png")
         await ws({"type": "resolvia/prefs/set_list", "entity_id": CASA, "prefs": {"dates_info": None}})
         for i in (await ws({"type": "todo/item/list", "entity_id": CASA}))["items"]:
             if i.get("due"):
                 await ws({"type": "call_service", "domain": "todo", "service": "update_item", "service_data": {"item": i["uid"], ("due_datetime" if "T" in i["due"] else "due_date"): None}, "target": {"entity_id": CASA}})
         await pg.reload(); await pg.wait_for_timeout(1300)
-        check(nogroups(await groups()) and await badge.count() == 0, "no deadline set: no group, no badge")
+        check(nogroups(await groups()) and await badge.inner_text() == (await comece()).strip() != "0", "no deadline set: no group, the badge is the count of Comece por aqui")
         # Controlar prazos off: the tab stays Sugestões (up to 2.47 the Prazos tab became Sugestões)
         await ws({"type": "resolvia/prefs/set_app", "prefs": {"due_off": True}})
         await pg.reload(); await pg.wait_for_timeout(1300)

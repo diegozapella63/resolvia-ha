@@ -64,7 +64,8 @@ async def main():
         await sheet.locator(".chip-row.grid .pick", has_text="Casa").click(); await pg.wait_for_timeout(300)
         r = await rows()
         check(all(d == "Casa" for _, d in r), f"Todos em Casa: all of them in Casa ({r})")
-        check("em Casa" in await btn.inner_text(), f"button: em Casa ({await btn.inner_text()!r})")
+        # 2.173.0: a lista já está marcada logo acima (Todos em): o botão diz só quantos
+        check((await btn.inner_text()).strip() == "Adicionar 3 itens", f"button: how many ({await btn.inner_text()!r})")
         check(await sheet.locator(".chip-row.grid .pick.on").count() == 1, "the Casa chip is on")
         # one by one
         sel = sheet.locator(".imp-row select")

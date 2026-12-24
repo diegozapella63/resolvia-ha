@@ -39,6 +39,10 @@ async def main():
             async def go(path):
                 await a.evaluate("(el, p) => el._go(p)", path); await pg.wait_for_timeout(500)
             await go("/buscar")
+            # 2.173.0: na primeira vez, no celular, os dois começam fechados, com o escolhido ao lado
+            check((await a.locator("#agrupar-por").inner_text()).split() == ["Agrupar", "por", "·", "Lista"] and not await a.locator(".agrupar-seg").is_visible(), f"{w}: na primeira vez, o Agrupar por fechado, com o escolhido ao lado")
+            for q in ("#incluir", "#agrupar-por"):
+                await a.locator(q).click(); await pg.wait_for_timeout(200)
             ops = [t.strip() for t in await a.locator(".agrupar-seg button").all_inner_texts()]
             check(ops == ["Lista", "Prazo"], f"{w}: Agrupar por: Lista e Prazo (sem os cômodos, sem Cômodo) ({ops})")
             check((await a.locator("#agrupar-por").inner_text()).strip() == "Agrupar por" and await a.locator("#agrupar-por svg").count() == 1 and await a.locator(".agrupar-seg button svg").count() == 2, f"{w}: o título e os botões com ícone")

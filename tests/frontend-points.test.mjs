@@ -239,6 +239,8 @@ describe("points: Mais › Configurações › Integrações › Recompensas", (
     assert.match(text(panel()._renderRewardsPanel()), /2 tarefas valem pontos\. Conectado ao placar do CronologIA 1\.37\.2 Ana × Beto · fecha a cada 15 dias\. Para você, os pontos vão para Ana\./);
     assert.match(text(panel(pts({ points: {} }))._renderRewardsPanel()), /Abra um item e escolha “Pontos para quem concluir”\./);
     assert.match(text(panel(pts({ points: { a: { x: 1 } }, placar: { ...PLACAR, eu: null, periodo: "?" } }))._renderRewardsPanel()), /1 tarefa vale pontos\..*fecha toda semana\. Você não está no placar/);
+    // 2.173.0: o Outro do O placar fecha (o CronologIA 1.219.0)
+    assert.match(text(panel(pts({ placar: { ...PLACAR, periodo: "outro", cada: "10 dias" } }))._renderRewardsPanel()), /Ana × Beto · fecha a cada 10 dias\. Para você/);
     assert.match(text(panel(pts({ placar: null }))._renderRewardsPanel()), /CronologIA não encontrado/);
     assert.match(text(panel(pts({ placar: { desligado: true, versao: "1.30" } }))._renderRewardsPanel()), /Integração desligada no CronologIA 1\.30 Ligue em CronologIA › Mais › Configurações › Integrações › Tarefas do ResolvIA › Usar a integração/);
     assert.match(text(panel(pts({ placar: { ativo: false, versao: "" } }))._renderRewardsPanel()), /Placar desligado no CronologIA Ligue o placar/);

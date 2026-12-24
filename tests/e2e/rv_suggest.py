@@ -66,13 +66,18 @@ async def main():
         await pg.screenshot(path=f"{SP}/shots/rvs-opcoes.png")
         t = " ".join(await nav())
         check("Agora" in t and "Prazos" not in t, f"off: the same tabs ({t})")
-        check(await pg.locator("nav .tab .badge").count() == 0, "no late badge")
+        # 2.173.0 (o dono: "quando nada tem porazo, o agora do resolvia deve mostrar a quantidade do comece por aqui"): sem os
+        # prazos, o número é o do Comece por aqui, conferido no Agora, logo abaixo
+        num = (await pg.locator("nav .tab", has_text="Agora").locator(".badge").inner_text()).strip()
 
         # home and list: dates are information only
         for _ in range(3):
             if await pg.locator(".now-hero").count(): break
             await pg.locator("nav .tab", has_text="Agora").click(); await pg.wait_for_timeout(500)
         check("atrasado" not in await pg.locator(".now-hero").inner_text(), "Agora: nothing late on the notebook page")
+        comece = pg.locator(".page .panel", has=pg.locator("h2", has_text="Comece por aqui"))
+        cont = (await comece.locator(".mh-count").first.inner_text()).strip()
+        check(num.isdigit() and int(num) > 0 and num == cont, f"the red number beside Agora is the one of Comece por aqui ({num}, {cont})")
         for _ in range(3):
             if await pg.locator(".list-card", has_text="Casa").count(): break
             await pg.locator("nav .tab", has_text="Catálogo").click(); await pg.wait_for_timeout(500)

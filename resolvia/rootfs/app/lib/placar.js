@@ -21,7 +21,8 @@ export class Placar {
   }
 
   /**
-   * {versao, ativo, desligado, periodo, participantes, usuarios, espelho} or null (no CronologIA).
+   * {versao, ativo, desligado, periodo, cada, participantes, usuarios, espelho} or null (no CronologIA).
+   * cada (CronologIA 1.219.0+): the Outro of O placar fecha, in words («10 dias»), with periodo "outro".
    * desligado: the CronologIA turned its ResolvIA integration off (1.16.0+), so no points and nothing kept here.
    */
   read(now = Date.now()) {
@@ -54,7 +55,7 @@ export class Placar {
         const donos = j.donos_listas && typeof j.donos_listas === "object" && !Array.isArray(j.donos_listas) ? j.donos_listas : null;
         // pessoas (CronologIA 1.213.0+): cada pessoa e pet de lá com a sua cor (Mais › Família), para os botões daqui
         const pessoas = pessoasDaCronologia(j);
-        value = { versao: String(j.versao || "").slice(0, 20), ativo: !desligado && !!p.ativo && participantes.length > 0, desligado, periodo: String(p.periodo || "semana"), participantes, usuarios, espelho: desligado ? {} : espelho, donos, tela, pessoas };
+        value = { versao: String(j.versao || "").slice(0, 20), ativo: !desligado && !!p.ativo && participantes.length > 0, desligado, periodo: String(p.periodo || "semana"), ...(typeof p.cada === "string" && p.cada.trim() ? { cada: p.cada.trim().slice(0, 30) } : {}), participantes, usuarios, espelho: desligado ? {} : espelho, donos, tela, pessoas };
       }
     } catch (e) {
       /* no CronologIA here */

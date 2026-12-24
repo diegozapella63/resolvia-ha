@@ -19,6 +19,7 @@ describe("2.165.10: a cor da lista só no botão, a janela com a cor do app", ()
     assert.match(src, /<button class="pick list \$\{f\.target === t\.id \? "on" : ""\}" style=\$\{colorVars\(t\.color, this\._dark\)\}/);
     assert.match(src, /<label class="imp-dest" style=\$\{colorVars\(dest\.color, this\._dark\)\}>/);
     assert.match(src, /<div class="icon-grid" style=\$\{colorVars\(color, this\._dark\)\}>/);
-    assert.match(src, /class="sw \$\{color\.id === c\.id \? "on" : ""\}" style="--c:\$\{c\.fill\}"/);
+    // 2.173.0: as cores em botões com o nome (o colorPicker do look.js), cada um com a sua
+    assert.match(src, /\$\{colorPicker\(\{ palette: PALETTE, value: color\.none \? "" : color\.id, rotulo: "Cor"/);
   });
 });

@@ -324,7 +324,7 @@ export const PhotosMixin = (Base) =>
               ${Array.from({ length: f.photosBusy || 0 }, () => html`<div class="anexo busy" aria-label="Enviando">${icon("loader-circle", "ai-spin")}<span>Enviando…</span></div>`)}
             </div>`
           : nothing;
-      // 2.83.0: in Novo item, inside the block at the top (Fotos e mensagens), as a second row of tiles: only to keep the
+      // 2.83.0: in Novo item, inside the block under the name (Fotos e mensagens), as a second row of tiles: only to keep the
       // file with the task, without the AI reading it
       if (inline) {
         return html`<div class="imp-sub photos-sub">${icon("paperclip", "lbl-ic")}Anexar na tarefa${list.length ? html` <span class="count">(${list.length})</span>` : nothing}</div>

@@ -2245,30 +2245,6 @@ export const styles = css`
     outline: 2px solid var(--rv-accent-ink);
     outline-offset: 2px;
   }
-  .swatches {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-  }
-  .sw {
-    width: 38px;
-    height: 38px;
-    border-radius: 50%;
-    background: var(--c);
-    display: grid;
-    place-items: center;
-    color: var(--rv-on-accent);
-    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
-    transition: transform 0.12s;
-  }
-  .sw.on {
-    box-shadow: 0 0 0 3px var(--rv-surface), 0 0 0 5px var(--c);
-  }
-  .sw .i {
-    width: 19px;
-    height: 19px;
-    stroke-width: 3;
-  }
   .icon-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(46px, 1fr));
@@ -2286,17 +2262,6 @@ export const styles = css`
     background: var(--cs);
     color: var(--ci);
     box-shadow: inset 0 0 0 2px var(--c);
-  }
-  /* 2.70.0: Sem cor and Sem ícone, the first choice of each */
-  .sw.none {
-    background: var(--rv-surface-2);
-    color: var(--rv-muted);
-    --c: var(--rv-text-2);
-  }
-  .sw.none .i {
-    stroke-width: 2;
-    width: 22px;
-    height: 22px;
   }
   .side-tile.sem {
     background: none;
@@ -3209,6 +3174,10 @@ export const styles = css`
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
+  }
+  .ro-tags .tag {
+    max-width: 100%;
+    white-space: normal;
   }
   .ro-item p {
     margin: 0;

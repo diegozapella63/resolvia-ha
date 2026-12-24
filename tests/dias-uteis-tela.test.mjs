@@ -71,4 +71,10 @@ describe("2.163.4 (o dono: \"repetir coloca acima do prazo\"): a ordem na janela
     const [rep, prazo, hora, comodo] = ["Repetir", "Prazo", "Horário"].map(em).concat(m[1].indexOf("this._renderRoomField(f, false)"));
     assert.ok(rep > 0 && prazo > rep && hora > prazo && comodo > hora, `Repetir ${rep}, Prazo ${prazo}, Horário ${hora}, Cômodo ${comodo}`);
   });
+  it("2.173.0 (o dono: \"deixar o nome por primeiro ,fazer isso no resolvia também\"): o Item antes das fotos, no Novo item e no Editar item", () => {
+    const m = /\n  _renderItemSheet\(\) \{([\s\S]*?)\n  \}\n/.exec(src)[1];
+    const [item, ler, fotos, repetir] = [`"lbl-ic")}Item</span>`, "this._renderImportTiles(", ": this._renderPhotosField(f)}", `"lbl-ic")}Repetir</span>`].map((x) => m.indexOf(x));
+    assert.ok(item > 0 && ler > item && fotos > ler && repetir > fotos, `Item ${item}, Fotos e mensagens ${ler}, Anexos ${fotos}, Repetir ${repetir}`);
+    assert.equal(m.split(`"lbl-ic")}Item</span>`).length, 2, "um campo só");
+  });
 });

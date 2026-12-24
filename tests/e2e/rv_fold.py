@@ -109,6 +109,9 @@ async def main():
             # ---- Buscar › Incluir folds, kept on the device (2.68.0); the lists of the results open again on each visit
             await go("/buscar")
             inc = a.locator("#incluir")
+            # 2.173.0: na primeira vez, no celular, começa fechado, para a lista aparecer; um toque abre
+            check(await inc.get_attribute("aria-expanded") == "false" and await a.locator("#agrupar-por").get_attribute("aria-expanded") == "false" and await a.locator(".filters .pick:visible").count() == 0, f"{scheme}: the first time on the phone, Filtros and Agrupar por closed")
+            await inc.click(); await pg.wait_for_timeout(250)
             check((await inc.inner_text()).strip() == "Filtros", f"{scheme}: the heading of the filters is Filtros, as in every app ({await inc.inner_text()})")
             check(await inc.get_attribute("aria-expanded") == "true" and await inc.locator("svg.lbl-ic").count() == 1, f"{scheme}: Filtros (2.78.0; before, Incluir) with its icon, open")
             await inc.click(); await pg.wait_for_timeout(250)

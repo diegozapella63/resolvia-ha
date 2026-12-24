@@ -63,11 +63,14 @@ async def main():
         sw = pg.locator(".sheet .switch input[aria-label='Controlar prazos']")
         check(await sw.count() == 1 and await sw.is_checked(), "Casa (accepts deadlines) has the switch, on")
         await sw.uncheck(); await pg.locator(".sheet .btn.primary", has_text="Salvar").click(); await pg.wait_for_timeout(800)
-        check(await badge.count() == 0, "with deadlines off, no badge")
         check(await pg.locator(".item", has_text="Pagar conta de luz").locator(".tag.info").count() == 1, "Casa dates now information")
         prefs = json.load(open(f"{DATA}/resolvia.json"))["prefs"]["lists"]
         check(prefs.get("todo.casa", {}).get("dates_info") is True, "saved")
         check("todo.casa" in presence()["sem_prazo"], "presence file updated right away")
+        # 2.173.0: sem nada atrasado nem de hoje, o número é o do Comece por aqui (o dono)
+        await pg.locator(".tab", has_text="Agora").click(); await pg.wait_for_timeout(500)
+        comece = (await pg.locator(".panel.start .mh-count").inner_text()).strip()
+        check(await badge.inner_text() == comece != "0", f"with deadlines off, the badge is the count of Comece por aqui ({await badge.inner_text()}, {comece})")
         # and back on
         await pg.locator("resolvia-panel").evaluate("(el, id) => el._openCustomize(el._list(id))", "todo.casa"); await pg.wait_for_timeout(300)
         await pg.locator(".sheet .switch input[aria-label='Controlar prazos']").check(); await pg.locator(".sheet .btn.primary", has_text="Salvar").click(); await pg.wait_for_timeout(800)

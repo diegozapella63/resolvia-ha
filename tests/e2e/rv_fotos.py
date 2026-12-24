@@ -62,9 +62,10 @@ async def main():
         await pg.goto("http://127.0.0.1:8099/?aba=listas"); await pg.wait_for_timeout(1800)
         a = pg.locator("resolvia-panel"); sheet = a.locator(".sheet")
         await a.evaluate("(el) => el._openAdd('todo.casa')"); await pg.wait_for_timeout(500)
-        # 2.83.0: no Novo item, as fotos ficam no bloco de cima (Fotos e mensagens): ler com a IA numa linha, anexar na outra
+        # 2.83.0: no Novo item, as fotos ficam num bloco (Fotos e mensagens): ler com a IA numa linha, anexar na outra; 2.173.0
+        # (o dono: "deixar o nome por primeiro ,fazer isso no resolvia também"): logo abaixo do Item
         campo = sheet.locator(".field.imp-field")
-        check(await sheet.locator(".photos-field").count() == 0 and (await campo.locator(":scope > .flabel").inner_text()).strip() == "Fotos e mensagens", "Novo item: um bloco só em cima, Fotos e mensagens (sem outro campo Fotos embaixo)")
+        check(await sheet.locator(".photos-field").count() == 0 and (await campo.locator(":scope > .flabel").inner_text()).strip() == "Fotos e mensagens", "Novo item: um bloco só, Fotos e mensagens (sem outro campo Fotos embaixo)")
         subs = [t.strip() for t in await campo.locator(".imp-sub").all_inner_texts()]
         check(subs == ["Ler com a IA", "Anexar na tarefa"], f"as duas linhas com o nome do que cada uma faz, sem maiúsculas ({subs})")
         # 2.167.0 (a skill padroes-tela): cada um com o ícone e a medida do título de campo
@@ -72,7 +73,7 @@ async def main():
             r = await pg.evaluate(REGUA + "(%r, %r)" % (s, ".field.imp-field > .flabel"))
             check(r == [], f"{s}: a régua contra o título do campo ({r})")
         ordem = await sheet.evaluate("(s) => [...s.querySelectorAll(':scope .field > .flabel, :scope label.field > .flabel')].map((l) => l.textContent.trim())")
-        check(ordem[:2] == ["Fotos e mensagens", "Item"], f"em cima, antes do Item ({ordem[:3]})")
+        check(ordem[:2] == ["Item", "Fotos e mensagens"], f"o Item primeiro, e as fotos logo abaixo ({ordem[:3]})")
         bts = campo.locator(".photo-tiles .imp-tile")
         check([t.strip() for t in await bts.all_inner_texts()] == ["Tirar foto", "Escolher arquivo"], "Tirar foto e Escolher arquivo")
         cx = await bts.evaluate_all("(bs) => bs.map((b) => { const r = b.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), Math.round(r.top), !!b.querySelector('svg'), b.scrollWidth > b.clientWidth + 1]; })")
@@ -91,7 +92,7 @@ async def main():
         ch = await fc.value
         check(ch.is_multiple(), "Escolher arquivo aceita várias (fora do app do Android)")
         await ch.set_files([FOTO1, FOTO2]); await pg.wait_for_timeout(1500)
-        check(await campo.locator(".anexo img").count() == 2 and (await campo.locator(".photos-sub").inner_text()).upper().split() == ["ANEXAR", "NA", "TAREFA", "(2)"], "as duas fotos no bloco de cima, e a contagem na linha")
+        check(await campo.locator(".anexo img").count() == 2 and (await campo.locator(".photos-sub").inner_text()).upper().split() == ["ANEXAR", "NA", "TAREFA", "(2)"], "as duas fotos no bloco, e a contagem na linha")
         ok = await campo.locator(".anexo img").evaluate_all("(is) => is.map((i) => i.complete && i.naturalWidth > 0)")
         check(ok == [True, True], f"as fotos carregam do servidor ({ok})")
         fs = arquivos()

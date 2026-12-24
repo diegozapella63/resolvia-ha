@@ -11,7 +11,7 @@ import {
 } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
 import { MemoriaIaMixin, memoriaIaStyles } from "./memoria-ia.js";
-import { BUSCA_NADA, BuscaMixin, buscaStyles } from "./busca.js";
+import { BUSCA_NADA, BuscaMixin, altoFechado, buscaStyles } from "./busca.js";
 import { GuardaMixin, guardaStyles } from "./guarda.js";
 import { DadosAvisoMixin, dadosAvisoStyles } from "./dados-aviso.js"; // os dados que não abriram ou não estão sendo guardados
 import { JanelaMixin } from "./janela.js"; // 2.126.0: a janela de cadastro sozinha, no Adicionar do CorrerIA
@@ -135,6 +135,8 @@ const REPEAT_MODOS = [
 ];
 const SEMANA_LETRA = ["D", "S", "T", "Q", "Q", "S", "S"];
 const keyOf = (item) => item.uid || item.summary;
+/** O que o número em vermelho do Agora diz a quem ouve a tela. */
+const precisam = (n) => `${plural(n, "item precisa", "itens precisam")} de atenção`;
 // 2.65.0 (padrão da família): toda escolha com texto tem o ícone: Hoje, Amanhã, os dias da semana, Próx. semana, Ontem
 /** Where the closed sections of this device are kept, and the name of each one: its id, its card or its title. */
 const FOLD_KEY = "resolvia-fechadas";
@@ -232,8 +234,8 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
     /** Buscar: the lists folded on this visit (open again each time Buscar is entered) */
     this._searchShut = new Set();
     // Buscar › Incluir: closed or open (kept), and De quem é ("" = everyone's lists)
-    this._incluirShut = store.get(INCLUIR_KEY, false) === true;
-    this._agruparShut = store.get(AGRUPAR_FECHADO_KEY, false) === true;
+    this._incluirShut = altoFechado(store.get(INCLUIR_KEY));
+    this._agruparShut = altoFechado(store.get(AGRUPAR_FECHADO_KEY));
     // 2.72.0: o app abre sempre em quem está usando (null); outra escolha vale até fechar o app
     this._searchWho = null;
     store.set(WHO_KEY, null); // (a escolha guardada antes da 2.72.0 sai do aparelho)
@@ -533,7 +535,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
       const lab = field.querySelector(":scope > .flabel");
       // 2.76.0: a Cor e o Ícone do Personalizar também
       // 2.78.0: as Notas também (o textarea marcado com data-fold); 2.93.0: e o Onde (Nenhum, Casa ou Bens: o .seg)
-      if (!lab || !field.querySelector(":scope > .chip-row, :scope > .imp-tiles, :scope > .eq-pick, :scope > .swatches, :scope > .icon-grid, :scope > .opt-rows, :scope > .seg, :scope > textarea[data-fold]")) continue;
+      if (!lab || !field.querySelector(":scope > .chip-row, :scope > .imp-tiles, :scope > .eq-pick, :scope > .tag-swatches, :scope > .icon-grid, :scope > .opt-rows, :scope > .seg, :scope > textarea[data-fold]")) continue;
       const key = fieldKeyOf(field);
       if (!key) continue;
       const off = shut.has(key);
@@ -2824,6 +2826,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
     const style =
       `--rv-accent:${local.fill};--rv-accent-ink:${dark ? local.fill : local.ink};` +
       `--rv-accent-soft:${hexToRgba(local.fill, dark ? 0.18 : 0.14)};--rv-accent-ink-light:${local.ink};`;
+    const atencao = this._janela ? 0 : this._agoraAtencao(); // 2.173.0: uma conta só para as duas barras
     const extras = html`${this._renderSheet()} ${this._renderToast()} ${this._renderCamera()} ${this._renderPhotoView()}
         ${this._canImport()
           ? html`<input id="rv-photos" class="sr" type="file" accept="image/*,application/pdf" ?multiple=${!this._isHaAndroid()} tabindex="-1" aria-hidden="true" @change=${(e) => this._onFiles(e)} @cancel=${() => this._sobraSai()} />
@@ -2855,9 +2858,9 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
           ${this.hass.connected === false || this.hass.ha === false
             ? html`<div class="offline" role="status">${icon("wifi-off")}<span>Sem conexão com o Home Assistant. Reconectando…</span></div>`
             : this._dadosFaixa()}
-          ${this._renderSide(view)}
+          ${this._renderSide(view, atencao)}
           <main @touchstart=${(e) => this._onSwipeStart(e)} @touchend=${(e) => this._onSwipeEnd(e)}>${page}</main>
-          ${this._renderNav(view)}
+          ${this._renderNav(view, atencao)}
         </div>
         ${extras}
       </div>
@@ -2910,11 +2913,10 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
     return `Adicionar: ${this._addNome(view).toLowerCase()}`;
   }
 
-  _renderNav(view) {
-    const lateCount = this._dueOn() ? this._visible().reduce((n, l) => n + l.late + l.today, 0) : 0;
+  _renderNav(view, atencao = this._agoraAtencao()) {
     const cur = view.name === "list" ? "lists" : IN_MORE.includes(view.name) ? "more" : view.name;
     const tab = (name, path, label, ic, badge = 0) => html`
-      <button class="tab ${cur === name ? "on" : ""}" @click=${() => this._goTab(path)} aria-label=${label}>
+      <button class="tab ${cur === name ? "on" : ""}" @click=${() => this._goTab(path)} aria-label=${badge ? `${label}: ${precisam(badge)}` : label}>
         ${icon(ic)}<span>${label}</span>
         ${badge ? html`<span class="badge">${badge > 99 ? "99+" : badge}</span>` : nothing}
       </button>
@@ -2922,7 +2924,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
     return html`
       <nav>
         <div class="tabs">
-          ${tab("home", "", "Agora", "clock", lateCount)} ${tab("search", "/buscar", "Tarefas", "square-check-big")}
+          ${tab("home", "", "Agora", "clock", atencao)} ${tab("search", "/buscar", "Tarefas", "square-check-big")}
           <button class="tab fab" @click=${() => this._addHere(view)} aria-label=${this._addRotulo(view)} title=${this._addNome(view)}>
             <span class="pill">${icon("plus")}</span>
           </button>
@@ -2936,20 +2938,19 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
    * Computador (1000 px ou mais): a barra lateral no lugar das abas de baixo, como no
    * InventarIA. Adicionar, as seções e as listas com o que falta em cada uma.
    */
-  _renderSide(view) {
+  _renderSide(view, atencao = this._agoraAtencao()) {
     const lists = this._byPending(this._visible());
     const sideQ = fold((this._sideQ || "").trim());
     const sideShown = sideQ ? lists.filter((l) => fold(l.name).includes(sideQ)) : lists;
-    const lateCount = this._dueOn() ? lists.reduce((n, l) => n + l.late + l.today, 0) : 0;
     const cur = view.name === "graficos" || view.name === "relatorio" ? view.name : IN_MORE.includes(view.name) ? "more" : view.name;
     // 2.113.0 (o dono: "Só pressionar Scroll do meio no menu lateral deveria abrir uma nova página"): o data-caminho do abanova.js
     const item = (name, path, label, ic, badge = 0, key = "") => html`<button class="side-link" data-caminho=${path || "/"} aria-current=${cur === name ? "page" : "false"} @click=${() => this._goTab(path)}>
-      ${icon(ic)}<span>${label}</span>${badge ? html`<span class="side-badge">${badge > 99 ? "99+" : badge}</span>` : nothing}${key ? html`<kbd>${key}</kbd>` : nothing}
+      ${icon(ic)}<span>${label}</span>${badge ? html`<span class="side-badge" aria-label=${precisam(badge)}>${badge > 99 ? "99+" : badge}</span>` : nothing}${key ? html`<kbd>${key}</kbd>` : nothing}
     </button>`;
     return html`<aside class="side" aria-label="Navegação">
       ${this._marca("side-brand")}
       <div class="side-nav">
-        ${item("home", "", "Agora", "clock", lateCount)} ${item("search", "/buscar", "Tarefas", "square-check-big", 0, "/")}
+        ${item("home", "", "Agora", "clock", atencao)} ${item("search", "/buscar", "Tarefas", "square-check-big", 0, "/")}
         ${item("lists", "/minhas-listas", "Catálogo", "list-checks")}
         ${'' /* 2.109.0 (o dono: "no caso do resolvia, mostrar os gráficos e o relatório"): na barra lateral também */}
         ${item("graficos", "/graficos", "Gráficos", "chart-column")}
@@ -3071,7 +3072,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
   /** The Agrupar por block of Minhas listas (the one of Buscar and of a list), only with two choices or more. */
   _renderListasAgrupar(ops, cur) {
     if (ops.length < 2) return nothing;
-    const shut = store.get(LISTAS_AGRUPAR_FECHADO_KEY, false) === true;
+    const shut = altoFechado(store.get(LISTAS_AGRUPAR_FECHADO_KEY));
     const nome = (ops.find(([k]) => k === cur) || ops[0])[1];
     const pick = (k) => {
       this._haptic("light");
@@ -3325,7 +3326,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
     // 2.112.0 (o dono: "O agrupar por deve sempre aparecer, mesmo quando só tem 1 item")
     if (!rows.length || ops.length < 2) return nothing;
     const cur = this._listGroupNow(rows);
-    const shut = store.get(LISTA_AGRUPAR_FECHADO_KEY, false) === true;
+    const shut = altoFechado(store.get(LISTA_AGRUPAR_FECHADO_KEY));
     const nome = (ops.find(([k]) => k === cur) || ops[0])[1];
     const pick = (k) => {
       this._haptic("light");
@@ -3483,7 +3484,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
         <button class="icon-btn" tabindex="-1" @click=${() => this._fechar()} aria-label="Fechar">${icon("x")}</button>
       </div>
       ${targets.length
-        ? html`<div class="chip-row grid">${targets.map((t) => html`<button class="pick list" style=${colorVars(t.color, this._dark)} @click=${() => this._moveSelected(t.id)}><span class="dot"></span><span>${clip(t.name, 26)}</span></button>`)}</div>`
+        ? html`<div class="chip-row grid">${targets.map((t) => html`<button class="pick list" style=${colorVars(t.color, this._dark)} @click=${() => this._moveSelected(t.id)}><span class="dot"></span><span>${t.name}</span></button>`)}</div>`
         : html`<p class="page-sub">Nenhuma outra lista aceita itens novos.</p>`}
     `;
   }
@@ -3594,7 +3595,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
           ${opts.why ? html`<div class="it-why">${icon(opts.whyIcon || "lightbulb")}<span>${opts.why}</span></div>` : nothing}
           ${due || opts.showList || rule || this._roomIdOf(l.id, item.summary) || this._equipIdOf(l.id, item.summary) || this._externalOf(l.id, item.summary) || this._photosOf(l.id, item.summary).length
             ? html`<div class="chips">
-                ${opts.showList ? html`<span class="tag list">${l.icon ? icon(l.icon) : nothing}${clip(l.name, 24)}</span>` : nothing}
+                ${opts.showList ? html`<span class="tag list">${l.icon ? icon(l.icon) : nothing}${l.name}</span>` : nothing}
                 ${this._renderExternalTag(l.id, item)} ${this._renderRoomTag(l.id, item)} ${this._renderEquipTag(l.id, item)} ${this._renderPhotoTag(l.id, item)}
                 ${due
                   ? l.noDue
@@ -3681,7 +3682,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
                     <div class="it-body" @click=${() => this._go(`/lista/${x.l.id}`)}>
                       <div class="it-text">${x.r.summary}</div>
                       <div class="chips">
-                        <span class="tag list">${x.l.icon ? icon(x.l.icon) : nothing}${clip(x.l.name, 24)}</span>
+                        <span class="tag list">${x.l.icon ? icon(x.l.icon) : nothing}${x.l.name}</span>
                         <span class="tag rep">${icon("repeat")}${this._voltaDe(x.r)}</span>
                       </div>
                     </div>
@@ -4209,7 +4210,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
             <span class="flabel">${icon("list-todo", "lbl-ic")}Lista</span>
             <div class="chip-row grid">
               ${keep(!f.target, () => this._setForm({ target: null }))}
-              ${targets.map((t) => html`<button class="pick list ${f.target === t.id ? "on" : ""}" style=${colorVars(t.color, this._dark)} @click=${() => this._setForm({ target: t.id })}><span class="dot"></span><span>${clip(t.name, 26)}</span></button>`)}
+              ${targets.map((t) => html`<button class="pick list ${f.target === t.id ? "on" : ""}" style=${colorVars(t.color, this._dark)} @click=${() => this._setForm({ target: t.id })}><span class="dot"></span><span>${t.name}</span></button>`)}
             </div>
           </div>`
         : nothing}
@@ -4896,9 +4897,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
       </label>
       <div class="field">
         <span class="flabel">${icon("palette", "lbl-ic")}Cor</span>
-        <div class="swatches">
-          ${PALETTE.map((c) => html`<button class="sw ${f.color === c.id ? "on" : ""}" style="--c:${c.fill}" aria-label=${c.label} @click=${() => this._setForm({ color: c.id })}>${f.color === c.id ? icon("check") : nothing}</button>`)}
-        </div>
+        ${colorPicker({ palette: PALETTE, value: f.color, rotulo: "Cor", onPick: (id) => this._setForm({ color: id }) })}
       </div>
       <div class="sheet-actions">
         <button class="btn outline outro" @click=${() => this._saveNovaLista(true)}>${icon("plus")}Adicionar e abrir outro</button>
@@ -4933,7 +4932,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
         <div class="ro-tags">
           ${due ? html`<span class="tag ${src.noDue ? "info" : due.tone}">${icon("calendar")}${due.text}</span>` : nothing}
           ${pts ? html`<span class="tag pts">${icon("trophy")}+${pts}</span>` : nothing}
-          <span class="tag">${clip(src.name, 24)}</span>
+          <span class="tag">${src.name}</span>
         </div>
         ${f.description ? html`<p>${f.description}</p>` : nothing}
       </div>
@@ -5019,8 +5018,14 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
         <h3 class="display">${icon(f.mode === "add" ? "plus" : "pencil", "sh-ic")}${f.mode === "add" ? "Novo item" : "Editar item"}</h3>
         <button class="icon-btn" tabindex="-1" @click=${() => this._fechar()} aria-label="Fechar">${icon("x")}</button>
       </div>
+      <label class="field">
+        <span class="flabel">${icon("pencil", "lbl-ic")}Item</span>
+        <textarea rows="2" data-obrigatorio="summary" aria-required="true" aria-invalid=${this._falta === "summary" ? "true" : "false"} .value=${f.summary} @input=${(e) => ((this._falta = ""), this._setForm({ summary: e.target.value }))} @keydown=${(e) => e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && (e.preventDefault(), this._saveItem())} placeholder="O que precisa ser resolvido?"></textarea>
+      </label>
+      ${/* 2.173.0 (o dono, com o Novo item do InventarIA: "deixar o nome por primeiro ,fazer isso no resolvia também"): o Item é
+        o primeiro campo da janela, e as fotos vêm logo abaixo dele, no Novo item e no Editar item */ ""}
       ${f.mode === "add" && this._canImport()
-        ? // 2.83.0: as fotos da tarefa ficam aqui em cima, no mesmo bloco: ler com a IA numa linha, anexar na outra
+        ? // 2.83.0: as fotos da tarefa ficam no mesmo bloco: ler com a IA numa linha, anexar na outra
           this._renderImportTiles(
             {
               // 2.114.2 (o dono: "o PDF e o tirar foto não"): as fotos e a câmera abrem daqui; o Ler com IA só abre por cima
@@ -5031,12 +5036,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
             },
             { anexar: this._renderPhotosField(f, { inline: true }) },
           )
-        : nothing}
-      <label class="field">
-        <span class="flabel">${icon("pencil", "lbl-ic")}Item</span>
-        <textarea rows="2" data-obrigatorio="summary" aria-required="true" aria-invalid=${this._falta === "summary" ? "true" : "false"} .value=${f.summary} @input=${(e) => ((this._falta = ""), this._setForm({ summary: e.target.value }))} @keydown=${(e) => e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && (e.preventDefault(), this._saveItem())} placeholder="O que precisa ser resolvido?"></textarea>
-      </label>
-      ${f.mode === "add" && this._canImport() ? nothing : this._renderPhotosField(f)}
+        : this._renderPhotosField(f)}
       ${this._renderWhere(f)}
       ${/* 2.163.4 (o dono: "repetir coloca acima do prazo"): o Repetir antes do Prazo; o Horário, que só aparece com um prazo, logo depois do Prazo */ ""}
       ${this._rulesOk && this._repeatOn() && !f.mirrored && (has(feat, F.UPDATE) || has(feat, F.CREATE))
@@ -5052,7 +5052,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
                     ${REPEAT_PICKS.map(
                       (p) => html`<button class="pick ${f.repeat === p.days && !f.repeatCustom ? "on" : ""}" @click=${() => this._setForm({ repeat: p.days, repeatCustom: false })}>${icon("repeat")}<span>${p.label}</span></button>`,
                     )}
-                    <button class="pick ${f.repeatCustom ? "on" : ""}" @click=${() => this._setForm({ repeatCustom: true, repeat: f.repeat || 4 })}>${icon("repeat")}<span>Outro</span></button>
+                    <button class="pick ${f.repeatCustom ? "on" : ""}" @click=${() => this._setForm({ repeatCustom: true, repeat: f.repeat || 4 })}>${icon("pencil")}<span>Outro</span></button>
                   </div>
                   ${f.repeatCustom
                     ? html`<div class="time-row">
@@ -5128,7 +5128,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
         ? html`<div class="field">
             <span class="flabel">${icon("list-todo", "lbl-ic")}Lista</span>
             <div class="chip-row grid">
-              ${targets.map((t) => html`<button class="pick list ${f.target === t.id ? "on" : ""}" style=${colorVars(t.color, this._dark)} @click=${() => this._setForm({ target: t.id })}><span class="dot"></span><span>${clip(t.name, 26)}</span></button>`)}
+              ${targets.map((t) => html`<button class="pick list ${f.target === t.id ? "on" : ""}" style=${colorVars(t.color, this._dark)} @click=${() => this._setForm({ target: t.id })}><span class="dot"></span><span>${t.name}</span></button>`)}
             </div>
           </div>`
         : nothing}
@@ -5235,7 +5235,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
                 ? html`<div class="imp-chips">
               ${many && dest
                 ? html`<label class="imp-dest" style=${colorVars(dest.color, this._dark)}>
-                    <span class="dot"></span><span class="dname">${clip(dest.name, 30)}</span>${icon("chevron-down")}
+                    <span class="dot"></span><span class="dname">${dest.name}</span>${icon("chevron-down")}
                     <select aria-label="Lista de ${it.text}" @change=${(e) => this._setImportItem(i, { list: e.target.value })}>
                       ${targets.map((t) => html`<option value=${t.id} ?selected=${t.id === dest.id}>${t.name}</option>`)}
                     </select>
@@ -5243,7 +5243,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
                 : nothing}
               ${this._roomsOn()
                 ? html`<label class="imp-dest imp-room ${it.room ? "" : "none"}" style=${this._comodoCor(it.room)}>
-                    ${this._comodoCor(it.room) ? html`<span class="dot"></span>` : icon(it.room === "*" ? "house" : "door-open")}<span class="dname">${it.room === "*" ? "Todos os cômodos" : it.room ? clip(this._roomName(it.room) || "", 30) : "Cômodo"}</span>${icon("chevron-down")}
+                    ${this._comodoCor(it.room) ? html`<span class="dot"></span>` : icon(it.room === "*" ? "house" : "door-open")}<span class="dname">${it.room === "*" ? "Todos os cômodos" : it.room ? this._roomName(it.room) || "" : "Cômodo"}</span>${icon("chevron-down")}
                     <select aria-label="Cômodo de ${it.text}" @change=${(e) => this._setImportItem(i, { room: e.target.value || null })}>
                       <option value="" ?selected=${!it.room}>Nenhum</option>
                       ${this._houseRooms().length > 1 ? html`<option value="*" ?selected=${it.room === "*"}>Todos os cômodos</option>` : nothing}
@@ -5253,7 +5253,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
                 : nothing}
               ${this._equipsOn()
                 ? html`<button type="button" class="imp-dest imp-room imp-equip ${it.equip ? "" : "none"} ${f.eqFor === i ? "open" : ""}" aria-expanded=${f.eqFor === i ? "true" : "false"} aria-label="Equipamento de ${it.text}" @click=${() => this._setForm({ eqFor: f.eqFor === i ? null : i, eqQ: "", eqMore: false })}>
-                    ${icon("package")}<span class="dname">${it.equip ? clip((this._equipOf(it.equip) || {}).nome || "", 30) : "Equipamento"}</span>${icon("chevron-down")}
+                    ${icon("package")}<span class="dname">${it.equip ? (this._equipOf(it.equip) || {}).nome || "" : "Equipamento"}</span>${icon("chevron-down")}
                   </button>`
                 : nothing}
                   </div>`
@@ -5302,14 +5302,14 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
           ? html`<div class="field">
               <span class="flabel">${icon("list-todo", "lbl-ic")}Todos em</span>
               <div class="chip-row grid">
-                ${targets.map((t) => html`<button class="pick list ${dests.size === 1 && dests.has(t.id) ? "on" : ""}" style=${colorVars(t.color, this._dark)} @click=${() => this._setForm({ target: t.id, items: f.items.map((it) => ({ ...it, list: t.id })) })}><span class="dot"></span><span>${clip(t.name, 26)}</span></button>`)}
+                ${targets.map((t) => html`<button class="pick list ${dests.size === 1 && dests.has(t.id) ? "on" : ""}" style=${colorVars(t.color, this._dark)} @click=${() => this._setForm({ target: t.id, items: f.items.map((it) => ({ ...it, list: t.id })) })}><span class="dot"></span><span>${t.name}</span></button>`)}
               </div>
             </div>`
           : nothing}
         <div class="sheet-actions">
           ${this._parentSheet ? nothing : html`<button class="btn outline outro" ?disabled=${!chosen} @click=${() => this._importAdd(true)}>${icon("plus")}Adicionar e abrir outro</button>`}
           <button class="btn primary" ?disabled=${!chosen} @click=${() => this._importAdd()}>
-            ${icon("plus")}${chosen ? `Adicionar ${plural(chosen, "item", "itens")}` : "Nenhum item marcado"}${chosen && dests.size > 1 ? ` em ${dests.size} listas` : chosen && dests.size === 1 && this._list([...dests][0]) ? ` em ${clip(this._list([...dests][0]).name, 18)}` : ""}
+            ${icon("plus")}${chosen ? `Adicionar ${plural(chosen, "item", "itens")}` : "Nenhum item marcado"}${chosen && dests.size > 1 ? ` em ${dests.size} listas` : ""}
           </button>
         </div>
       `;
@@ -5352,12 +5352,8 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
       </label>
       <div class="field">
         <span class="flabel">${icon("palette", "lbl-ic")}Cor</span>
-        <div class="swatches">
-          <button class="sw none ${color.none ? "on" : ""}" aria-label="Sem cor" title="Sem cor" @click=${() => this._setForm({ color: "sem" })}>${icon("ban")}</button>
-          ${PALETTE.map(
-            (c) => html`<button class="sw ${color.id === c.id ? "on" : ""}" style="--c:${c.fill}" aria-label=${c.label} @click=${() => this._setForm({ color: c.id })}>${color.id === c.id ? icon("check") : nothing}</button>`,
-          )}
-        </div>
+        <div class="chip-row grid"><button type="button" class="pick ${color.none ? "on" : ""}" aria-pressed=${color.none ? "true" : "false"} @click=${() => this._setForm({ color: "sem" })}>${icon("ban")}<span>Sem cor</span></button></div>
+        ${colorPicker({ palette: PALETTE, value: color.none ? "" : color.id, rotulo: "Cor", onPick: (id) => this._setForm({ color: id }) })}
       </div>
       <div class="field">
         <span class="flabel">${icon("blocks", "lbl-ic")}Ícone</span>
