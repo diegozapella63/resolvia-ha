@@ -1810,12 +1810,15 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
     const opts = (v && v.options) || [];
     const checking = !v || this._voiceChecking;
     const tone = checking ? "off" : v.ready && !v.missing ? "ok" : v.ready ? "warn" : "bad";
-    const title = checking ? "Verificando…" : v.ready ? "Pronto para ouvir" : "Sem fala para texto";
+    // 2.177.0: o Home Assistant só não respondeu: o cartão diz isso, com o Tentar de novo (dizia «Sem fala para texto»)
+    const fora = !checking && !v.ready && v.fora;
+    const [, oque, fazer] = (fora && v.reason.match(/^(.+?)\. (.+)$/)) || [];
+    const title = checking ? "Verificando…" : v.ready ? "Pronto para ouvir" : oque || "Sem fala para texto";
     const detail = checking
       ? ""
       : v.ready
         ? `Transcreve com ${v.name}.${v.missing ? " O escolhido não foi encontrado: usando o automático." : ""}`
-        : v.reason || "";
+        : fazer || v.reason || "";
     const again = async () => {
       this._voiceChecking = true;
       this.requestUpdate();
@@ -1836,7 +1839,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
             </select>
           </label>`
         : nothing}
-      <div class="ai-actions"><button class="btn outline" ?disabled=${checking} @click=${again}>${icon("rotate-ccw")}Verificar de novo</button></div>
+      <div class="ai-actions"><button class="btn outline" ?disabled=${checking} @click=${again}>${icon("rotate-ccw")}${fora ? "Tentar de novo" : "Verificar de novo"}</button></div>
       ${v && !v.ready && !v.fora
         ? html`<div class="steps-box">
             <b>Como configurar</b>

@@ -1,8 +1,8 @@
 // 2.176.0 (RE-T36): lib/frase.js, o que vai para a tela quando um pedido não dá certo e o que vai só para o registro.
-import { describe, it } from "node:test";
+import { describe, it, mock } from "node:test";
 import assert from "node:assert/strict";
 import { HomeAssistant, paraTela, HA_RECUSOU, NAO_DEU } from "../resolvia/rootfs/app/lib/frase.js";
-import { HA_FORA } from "../resolvia/rootfs/app/lib/ha.js";
+import { HA_FORA, ESPERA_DA_TELA } from "../resolvia/rootfs/app/lib/ha.js";
 
 const erro = (message, mais = {}) => Object.assign(new Error(message), mais);
 
@@ -52,5 +52,66 @@ describe("lib/frase.js: a marca do que o Home Assistant recusou", () => {
     ha.stopped = true; // não tenta de novo
     ha._onClose();
     await assert.rejects(p, semMarca("disconnected"));
+  });
+});
+
+describe("2.177.0: o pedido de uma tela que chega com o Home Assistant fora não grava quando ele volta", () => {
+  const novo = () => {
+    const ha = new HomeAssistant("ws://casa", "x", { info() {}, warn() {}, error() {} });
+    const foram = [];
+    ha.ws = { send: (t) => foram.push(JSON.parse(t).type), close() {} };
+    return { ha, foram };
+  };
+  const GRAVA = { type: "call_service", domain: "todo", service: "add_item" };
+  const responde = (ha) => {
+    for (const id of [...ha.pending.keys()]) ha._onMessage({ type: "result", id, success: true, result: id });
+  };
+  const volta = (ha) => {
+    ha.ready = true;
+    for (const w of ha.waiters.splice(0)) w();
+  };
+
+  it("o que grava falha na hora; o que só lê, e o serviço que devolve uma resposta, esperam a volta", async () => {
+    const { ha, foram } = novo();
+    for (const m of [GRAVA, { type: "todo/item/move" }]) await assert.rejects(ha.pedido(() => ha.send(m)), { code: "disconnected", message: HA_FORA }, m.type);
+    const leem = [{ type: "todo/item/list" }, { type: "call_service", domain: "ai_task", return_response: true }].map((m) => ha.pedido(() => ha.send(m)));
+    await new Promise(setImmediate);
+    assert.deepEqual(foram, []);
+    volta(ha);
+    await new Promise(setImmediate);
+    assert.deepEqual(foram, ["todo/item/list", "call_service"], "o que grava não vai depois");
+    responde(ha);
+    assert.equal((await Promise.all(leem)).length, 2);
+  });
+
+  it("o pedido que chegou com ele no ar espera uma queda curta; o que o app faz sozinho espera o quanto for preciso", async () => {
+    mock.timers.enable({ apis: ["setTimeout"] });
+    try {
+      const { ha, foram } = novo();
+      ha.ready = true;
+      const p = ha.pedido(async () => {
+        ha.ready = false; // cai no meio
+        return ha.send(GRAVA);
+      });
+      const sozinho = ha.send(GRAVA);
+      // o trabalho que um pedido começou e segue depois da resposta também é do app
+      let depois;
+      ha.ready = false;
+      await ha.pedido(async () => {
+        depois = new Promise((ok) => setImmediate(() => ok(ha.send(GRAVA))));
+      });
+      const falha = assert.rejects(p, { code: "ha_fora", message: HA_FORA });
+      await new Promise(setImmediate);
+      mock.timers.tick(ESPERA_DA_TELA);
+      await falha;
+      assert.deepEqual(foram, []);
+      volta(ha);
+      await new Promise(setImmediate);
+      assert.deepEqual(foram, ["call_service", "call_service"]);
+      responde(ha);
+      assert.equal((await Promise.all([sozinho, depois])).length, 2);
+    } finally {
+      mock.timers.reset();
+    }
   });
 });

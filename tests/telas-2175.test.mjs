@@ -264,15 +264,16 @@ describe("Integrações: sem resposta do Home Assistant, os cartões dizem isso,
   const tela = (o = {}) =>
     Object.assign(telaDe({}, { mais: ["_renderVoicePanel", "_renderAiPanel", "_aiInfo", "_loadVoice", "_refreshAi"] }), { _secHead: (ic, nome) => nome, _aiOn: () => true }, o);
 
-  it("o Falar: sem a resposta, o porquê e o Verificar de novo; sem nenhum motor, os passos", async () => {
+  it("o Falar: sem a resposta, o porquê e o Tentar de novo; sem nenhum motor, os passos", async () => {
     const p = tela({ _voice: { ready: false, fora: true, reason: "O Home Assistant não respondeu. Espere um pouco e tente de novo.", options: [] } });
-    assert.match(text(p._renderVoicePanel()), /Sem fala para texto O Home Assistant não respondeu\. Espere um pouco e tente de novo\. Verificar de novo$/);
+    // 2.177.0: o cartão diz quem não respondeu, e não «Sem fala para texto»
+    assert.match(text(p._renderVoicePanel()), /^Falar O Home Assistant não respondeu Espere um pouco e tente de novo\. Tentar de novo$/);
     p._voice = { ready: false, reason: "Crie um assistente de voz.", options: [] };
-    assert.match(text(p._renderVoicePanel()), PASSOS);
+    assert.match(text(p._renderVoicePanel()), /^Falar Sem fala para texto Crie um assistente de voz\. Verificar de novo Como configurar/);
     p._hass.resolvia = { voiceStatus: async () => Promise.reject(new TypeError("Failed to fetch")) };
     await p._loadVoice(true);
     assert.deepEqual(p._voice, { ready: false, fora: true, reason: "Sem conexão com o Home Assistant. Tente de novo." });
-    assert.doesNotMatch(text(p._renderVoicePanel()), PASSOS);
+    assert.match(text(p._renderVoicePanel()), /^Falar Sem conexão com o Home Assistant Tente de novo\. Tentar de novo$/);
   });
 
   it("a IA: «Não configurada» e os passos só sem nenhuma IA na casa", () => {

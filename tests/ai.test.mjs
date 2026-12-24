@@ -462,7 +462,7 @@ describe("AI.extract: what is asked", () => {
   });
 
   it("refuses when Home Assistant is not connected", async () => {
-    await assert.rejects(newAI({ ready: false }).ai.extract({ text: "leite" }), { code: "no_ai" });
+    await assert.rejects(newAI({ ready: false }).ai.extract({ text: "leite" }), { code: "no_ai", message: "Sem conexão com o Home Assistant. Tente de novo." });
   });
 
   it("with one list: only the items field, and the list named in the prompt", async () => {
@@ -593,7 +593,7 @@ describe("AI.extract: photos", () => {
         throw new Error("model overloaded");
       },
     });
-    await assert.rejects(ai.extract({ images: [{ data: "AA==" }] }), { code: "ha_error", message: "A IA não respondeu. Tente de novo." });
+    await assert.rejects(ai.extract({ images: [{ data: "AA==" }] }), { code: "ha_error", message: "A IA está fora do ar ou sobrecarregada agora. Tente de novo daqui a pouco." });
     assert.deepEqual(await emptied(path.join(mediaDir, "resolvia", "ia-temp")), []);
   });
 });

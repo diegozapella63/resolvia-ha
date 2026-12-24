@@ -57,7 +57,7 @@ describe("features and colors", () => {
   it("colorVars: the ink color in light mode, the fill in dark mode", () => {
     const c = U.colorById("vermelho");
     assert.equal(U.colorVars(c, false), "--c:#FF5A4F;--ci:#C42A1F;--cs:rgba(255, 90, 79, 0.15);");
-    assert.equal(U.colorVars(c, true, "x"), "--x:#FF5A4F;--xi:#FF5A4F;--xs:rgba(255, 90, 79, 0.17);");
+    assert.equal(U.colorVars(c, true, "x"), "--x:#FF5A4F;--xi:#FF5A4F;--xs:rgba(255, 90, 79, 0.15);");
   });
 });
 

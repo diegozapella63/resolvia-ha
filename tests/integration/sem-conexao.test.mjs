@@ -553,6 +553,25 @@ describe("2.175.0: as outras janelas que salvam", () => {
   });
 });
 
+describe("2.177.0: o mesmo item posto de novo enquanto o primeiro ainda está indo", () => {
+  it("entra uma vez só; com outra nota, é outro item", async () => {
+    const t = nome("Comprar café");
+    const adiciona = (campos = {}) => {
+      c._openAdd(CASA);
+      c._setForm({ summary: t, ...campos });
+      return c._saveItem();
+    };
+    const um = adiciona();
+    c._closeSheet(); // a pessoa fecha no «Salvando…» e põe de novo
+    const dois = adiciona();
+    await Promise.all([um, dois]);
+    await vem(CASA, t);
+    assert.deepEqual([c._sheet, vezes(CASA, t), mandou("add_item").filter((d) => d.item === t).length], [null, 1, 1]);
+    await Promise.all([adiciona({ description: "Em grãos" }), (c._closeSheet(), adiciona())]);
+    await waitFor(() => vezes(CASA, t) === 3, { what: "os outros dois" });
+  });
+});
+
 describe("2.175.0: com o Home Assistant fora, ninguém espera sem fim (RE-F06)", () => {
   it("o Adicionar diz em alguns segundos, com a janela aberta; na volta, nada entra sozinho, e de novo entra uma vez só", { timeout: 60_000 }, async () => {
     const quedas = stack.app.count(/Disconnected from Home Assistant/);
@@ -584,5 +603,54 @@ describe("2.175.0: com o Home Assistant fora, ninguém espera sem fim (RE-F06)",
     await c._saveItem();
     assert.equal(c._sheet, null, c.aviso);
     assert.equal(await la(), 1);
+  });
+
+  it("2.177.0: dois Salvar com ele fora não viram dois itens quando ele volta: cada um diz na hora que não foi", { timeout: 60_000 }, async () => {
+    const x = await stack.client();
+    const queda = async () => {
+      const quedas = stack.app.count(/Disconnected from Home Assistant/);
+      await stack.fake.stop();
+      await waitFor(() => stack.app.count(/Disconnected from Home Assistant/) > quedas, { what: "o app vê a queda" });
+    };
+    const volta = async () => {
+      const lidas = stack.app.count(/listas de tarefas encontradas/);
+      await stack.startFake();
+      await waitFor(() => stack.app.count(/listas de tarefas encontradas/) > lidas, { what: "o app lê as listas de novo", timeout: 20_000 });
+      await pausa(500);
+    };
+    const t = nome("Comprar gás");
+    const la = async () => (await x.call("todo/item/list", { entity_id: CASA })).items.filter((i) => i.summary === t).length;
+    await queda();
+    // a pessoa lê «Salvando…», fecha a janela e põe de novo, antes dos 8 s
+    const adiciona = () => {
+      c._openAdd(CASA);
+      c._setForm({ summary: t });
+      return c._saveItem();
+    };
+    const um = adiciona();
+    c._closeSheet();
+    const dois = adiciona();
+    await volta();
+    await Promise.all([um, dois]);
+    assert.equal(await la(), 0, "nada entra sozinho na volta");
+    assert.deepEqual([c._sheet, c._form.summary, c.aviso], ["item", t, SEM_CONEXAO]);
+    await c._saveItem();
+    assert.deepEqual([c._sheet, await la()], [null, 1]);
+
+    // o concluir, o apagar e o mudar de lugar também dizem na hora; a leitura espera a volta
+    const { uid } = (await x.call("todo/item/list", { entity_id: CASA })).items.find((i) => i.summary === t);
+    await queda();
+    const de = Date.now();
+    const alvo = { domain: "todo", target: { entity_id: [CASA] } };
+    for (const [tipo, d] of [
+      ["call_service", { ...alvo, service: "update_item", service_data: { item: uid, status: "completed" } }],
+      ["call_service", { ...alvo, service: "remove_item", service_data: { item: [uid] } }],
+      ["todo/item/move", { entity_id: CASA, uid }],
+    ])
+      await assert.rejects(x.call(tipo, d), { code: "disconnected" }, tipo);
+    assert.ok(Date.now() - de < 2000, "na hora");
+    const leitura = x.call("todo/item/list", { entity_id: CASA });
+    await volta();
+    assert.ok(Array.isArray((await leitura).items));
   });
 });

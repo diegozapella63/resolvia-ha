@@ -2,7 +2,7 @@
 // choice and its language, and the whole path voice -> text -> items.
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { Stack, rawPost } from "./_harness.mjs";
+import { Stack, rawPost, waitFor } from "./_harness.mjs";
 
 const SPOKEN = "Comprar pilhas, trocar a lâmpada da sala e ligar para o encanador";
 const pcm = (seconds) => Buffer.alloc(Math.round(16000 * 2 * seconds), 7);
@@ -84,6 +84,29 @@ describe("with the voice assistant of Home Assistant Cloud", () => {
       assert.equal(r, 'HTTP 413 {"error":"Fale até 2 minutos de cada vez.","code":"too_big"}');
     },
   );
+});
+
+// 2.177.0: speaking with Home Assistant away waited without end (the window said «Transcrevendo…»); the status said there was no
+// speech-to-text, with the steps to install one
+describe("with Home Assistant away", () => {
+  let stack;
+  before(async () => {
+    stack = await new Stack().start();
+  });
+  after(() => stack && stack.stop());
+
+  it("speaking and the status answer in some seconds, both saying who did not answer", { timeout: 40_000 }, async () => {
+    const x = await stack.client();
+    const quedas = stack.app.count(/Disconnected from Home Assistant/);
+    await stack.fake.stop();
+    await waitFor(() => stack.app.count(/Disconnected from Home Assistant/) > quedas, { what: "the app sees it go" });
+    const FORA = "O Home Assistant não respondeu. Espere um pouco e tente de novo.";
+    const de = Date.now();
+    const [voz, s] = await Promise.all([post(stack, "/api/voice", pcm(1)), x.call("resolvia/voice/status", { fresh: true })]);
+    assert.ok(Date.now() - de < 12_000, `${Date.now() - de} ms`);
+    assert.deepEqual(voz, { status: 502, body: { error: FORA, code: "failed" } });
+    assert.deepEqual([s.ready, s.fora, s.reason], [false, true, FORA]);
+  });
 });
 
 describe("a Home Assistant without speech-to-text", () => {

@@ -243,7 +243,20 @@ describe("Voice.engine and status", () => {
     const n = h.calls.length;
     await h.v.status();
     assert.equal(h.calls.length, n * 2, "nothing is remembered of an answer that did not come");
-    await assert.rejects(h.v.text(Buffer.alloc(VOICE_RATE * 2)), { code: "no_stt", message: /O Home Assistant não respondeu/ });
+    // 2.177.0: falar também pergunta uma vez só, e não é «sem fala para texto»
+    await assert.rejects(h.v.text(Buffer.alloc(VOICE_RATE * 2)), { code: "failed", message: "O Home Assistant não respondeu. Espere um pouco e tente de novo." });
+    assert.deepEqual([n, h.calls.length], [2, n * 3]);
+  });
+
+  it("2.177.0: as duas perguntas vão juntas: com o Home Assistant fora, a espera é uma só", async () => {
+    const h = voice();
+    const solta = [];
+    h.v.ha = { send: (m) => new Promise((ok) => solta.push([m.type, ok])) };
+    const o = h.v.options();
+    assert.deepEqual(solta.map(([t]) => t), ["assist_pipeline/pipeline/list", "get_states"]);
+    solta[1][1](STATES);
+    solta[0][1](PIPES);
+    assert.equal((await o).auto.engine, "stt.home_assistant_cloud");
   });
 
   it("only the engines without an answer: not known either; an old Home Assistant without assistants does say so", async () => {
@@ -323,6 +336,16 @@ describe("Voice.text: audio to text", () => {
     answer = () => [200, { result: "success", text: "ok" }];
     await v.text(pcm(1));
     assert.ok(calls.length > n, "asked Home Assistant again");
+  });
+
+  it("2.177.0: 502, 503 and 504 are of the proxy in front of it: Home Assistant is the one that did not answer", async () => {
+    for (const status of [502, 503, 504]) {
+      answer = () => [status, "Bad Gateway"];
+      const { v, log } = voice();
+      await assert.rejects(v.text(pcm(1)), { code: "failed", message: "O Home Assistant não respondeu. Espere um pouco e tente de novo." }, String(status));
+      assert.match(log.of("warn")[0], new RegExp(`${status} Bad Gateway`));
+      assert.equal(v.cache, null, "asked again the next time");
+    }
   });
 
   it("no answer from Home Assistant: what to do on the screen, the technical text only in the log", async () => {

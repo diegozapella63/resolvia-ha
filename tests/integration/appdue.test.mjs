@@ -68,6 +68,31 @@ describe("Prazo no ResolvIA: the lists that take no date", () => {
     assert.equal((await byName("Pilhas AAA")).due, "2026-12-05");
   });
 
+  // 2.177.0: the deadline and the notes went to the new name before Home Assistant said yes: refused, or with it away, the task
+  // stayed with the old name and without them
+  it("2.177.0: a rename that did not go leaves the deadline and the notes where they were", async () => {
+    const it = await byName("Pilhas AAA");
+    const daqui = () => [saved()[SHOP], (JSON.parse(fs.readFileSync(path.join(stack.dirs.data, "resolvia.json"), "utf8")).notas || {})[SHOP]];
+    await c.call("call_service", svc("update_item", { item: it.uid, description: "Duas cartelas" }));
+    const era = [{ "pilhas aaa": "2026-12-05" }, { "pilhas aaa": "Duas cartelas" }];
+    await waitFor(() => JSON.stringify(daqui()) === JSON.stringify(era), { what: "saved" });
+    // Home Assistant refuses it (a task that is not there), with the name of one that is
+    await assert.rejects(c.call("call_service", svc("update_item", { item: "Nada com este nome", rename: "Pilhas AAA" })));
+    assert.deepEqual([(await byName("Pilhas AAA")).due, (await byName("Pilhas AAA")).description], ["2026-12-05", "Duas cartelas"]);
+    const quedas = stack.app.count(/Disconnected from Home Assistant/);
+    await stack.fake.stop();
+    await waitFor(() => stack.app.count(/Disconnected from Home Assistant/) > quedas, { what: "the app sees it go away" });
+    await assert.rejects(c.call("call_service", svc("update_item", { item: it.uid, rename: "Pilhas palito" })), { code: "disconnected" });
+    await new Promise((r) => setTimeout(r, 600));
+    assert.deepEqual(daqui(), era);
+    // the fake starts again with its first lists: the task comes back
+    const lidas = stack.app.count(/listas de tarefas encontradas/);
+    await stack.startFake();
+    await waitFor(() => stack.app.count(/listas de tarefas encontradas/) > lidas, { what: "the app reads the lists again", timeout: 20_000 });
+    await c.call("call_service", svc("add_item", { item: "Pilhas AAA", due_date: "2026-12-05" }));
+    await waitFor(async () => ((await byName("Pilhas AAA")) || {}).due === "2026-12-05", { what: "the task again" });
+  });
+
   // 2.176.0: until then the task opened again came back without its deadline: Concluir and Desfazer lost it, and in the
   // lists with dates of their own Home Assistant keeps it
   it("2.176.0: a task done shows no deadline; opened again (the Desfazer), it has it back", async () => {

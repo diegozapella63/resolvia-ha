@@ -16,7 +16,7 @@ export const styles = css`
     --rv-text: #231a1b;
     --rv-text-2: #4a3f40;
     --rv-muted: #766869; /* 2.175.0 (RE-T25): 4,8:1 também sobre o --rv-surface-2 (era 4,47) */
-    --rv-faint: #ab9c9d;
+    --rv-faint: #ab9c9d; /* só ícones: como letra não se lê (2,6:1) */
     --rv-nav: var(--rv-surface);
     --rv-scrim: rgba(35, 20, 22, 0.42);
     --rv-shadow: 0 18px 50px rgba(70, 25, 25, 0.18);
@@ -1179,7 +1179,8 @@ export const styles = css`
     padding: 10px 0;
   }
   .quick input::placeholder {
-    color: var(--rv-faint);
+    color: var(--rv-muted);
+    opacity: 1;
   }
   .add-btn {
     width: 42px;

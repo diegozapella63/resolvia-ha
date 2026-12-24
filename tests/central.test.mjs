@@ -318,6 +318,10 @@ describe("Central do CorrerIA: gerarDados, o caminho único", () => {
     const fora = Object.assign(new Error("O Home Assistant não respondeu. Espere um pouco e tente de novo."), { code: "ha_fora" });
     await assert.rejects(gerarDados({ ha: { log, send: async () => { throw fora; } }, entity: "ai_task.gemini", pedido: PEDIDO }), { code: "ha_fora", message: fora.message });
     assert.equal(avisos.length, 2);
+    // 2.177.0: 500, 503 e 529: quem está fora do ar é a IA (o número no meio de outro, não)
+    for (const m of ["Error generating content due to: 503 UNAVAILABLE. The model is overloaded.", "Error 529 overloaded_error", "HTTP 500: Internal server error", "model overloaded"])
+      await assert.rejects(gerarDados({ ha: { log, send: async () => { throw new Error(m); } }, entity: "ai_task.gemini", pedido: PEDIDO }), { code: "ha_error", message: "A IA está fora do ar ou sobrecarregada agora. Tente de novo daqui a pouco." }, m);
+    await assert.rejects(gerarDados({ ha: { log, send: async () => { throw new Error("A lista tem 5000 itens"); } }, entity: "ai_task.gemini", pedido: PEDIDO }), { code: "ha_error", message: "A IA não respondeu. Tente de novo." });
     assert.deepEqual(await gerarDados({ ha: { send: async () => null }, entity: "conversation.perplexity", pedido: PEDIDO }), { data: "", uso: null });
   });
 });

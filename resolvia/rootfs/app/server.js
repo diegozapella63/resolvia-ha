@@ -11,7 +11,7 @@ import path from "node:path";
 import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { acceptUpgrade } from "./lib/ws.js";
-import { ESPERA_DA_TELA, pedidoDaTela } from "./lib/ha.js";
+import { ESPERA_DA_TELA } from "./lib/ha.js";
 import { HomeAssistant, paraTela, NAO_DEU } from "./lib/frase.js";
 import { Store, datesInfo, taskKey, PHOTO_RE, photoList } from "./lib/store.js";
 import { TaskSensors } from "./lib/sensors.js";
@@ -263,6 +263,24 @@ function limparApagadas(id) {
   avisarDados({ apagadas: true });
   publishPresence();
 }
+/**
+ * A rename takes the deadline and the notes the app keeps along before Home Assistant tells the old name is gone (it sends the
+ * list before it answers). 2.177.0: refused, or with Home Assistant away, the function returned puts them back (the task, with
+ * the name it had, lost them); without an answer the new name keeps them too, and the next list says which one is right.
+ */
+function levarAoNome(id, de, para) {
+  if (taskKey(de) === taskKey(para)) return () => {};
+  const era = [de, para].map((n) => [n, store.dueFor(id, n), store.notaFor(id, n)]);
+  const noAr = ha.ready;
+  if (appDueIds.has(id)) store.renameDue(id, de, para);
+  if (appDescIds.has(id)) store.renameNota(id, de, para);
+  return (err) => {
+    for (const [n, due, nota] of noAr && !err.doHA ? era.slice(0, 1) : era) {
+      if (appDueIds.has(id)) store.setDue(id, n, due);
+      if (appDescIds.has(id)) store.setNota(id, n, nota);
+    }
+  };
+}
 /** ha.send for the parts that change tasks: the date of a list without dates and the notes of a list without notes stay in the app. */
 async function appSend(msg, timeout) {
   if (msg && msg.type === "todo/item/list") {
@@ -305,16 +323,21 @@ async function appSend(msg, timeout) {
   }
   if (appDesc) delete data.description;
   let summary = msg.service === "add_item" ? String(data.item || "") : null;
+  let volta = () => {};
   if (msg.service === "update_item") {
     const it = (rawItems.get(id) || []).find((i) => i.uid === data.item || i.summary === data.item);
     const before = it ? it.summary : String(data.item || "");
     summary = data.rename ? String(data.rename) : before;
-    // a rename takes its deadline and its notes along before Home Assistant tells the old name is gone
-    if (data.rename && before && appDue) store.renameDue(id, before, data.rename);
-    if (data.rename && before && appDesc) store.renameNota(id, before, data.rename);
+    if (data.rename && before) volta = levarAoNome(id, before, data.rename);
   }
   // only the date or the notes changed: nothing for Home Assistant
-  const out = msg.service === "update_item" && Object.keys(data).length <= 1 ? {} : await ha.send({ ...msg, service_data: data }, timeout);
+  const soAqui = msg.service === "update_item" && Object.keys(data).length <= 1;
+  const out = soAqui
+    ? {}
+    : await ha.send({ ...msg, service_data: data }, timeout).catch((err) => {
+        volta(err);
+        throw err;
+      });
   if (hasDue && summary) store.setDue(id, summary, due);
   let novaSem = false;
   if (summary && hasDesc) store.setNota(id, summary, nota);
@@ -1221,7 +1244,7 @@ class Session {
     const { id, type } = msg || {};
     if (!Number.isInteger(id)) return;
     try {
-      await pedidoDaTela(() => this.handle(id, type, msg));
+      await ha.pedido(() => this.handle(id, type, msg));
     } catch (err) {
       const f = paraTela(err);
       if (f.crua) log.warn(`${err && err.doHA ? "O Home Assistant recusou" : "Não deu certo:"} ${String(type).slice(0, 60)}: ${f.crua}`);
@@ -1703,7 +1726,7 @@ function mandar(res, b) {
  */
 async function handleImport(req, res) {
   // 2.176.0: only who administers Home Assistant; asked before reading the file, which is then thrown away as it comes
-  const nao = await pedidoDaTela(() => soQuemAdministra(usuarioDe(req.headers), "importar"));
+  const nao = await ha.pedido(() => soQuemAdministra(usuarioDe(req.headers), "importar"));
   if (nao) {
     req.resume();
     return sendJson(res, nao.status, { error: nao.message, code: nao.code });
@@ -2023,7 +2046,7 @@ async function handleTools(req, res) {
 }
 
 const server = http.createServer((req, res) => {
-  const safeAsync = (fn) => pedidoDaTela(fn).catch((err) => { log.warn(`HTTP: ${err.message}`); if (!res.headersSent) sendJson(res, 500, { error: NAO_DEU, erro: NAO_DEU }); });
+  const safeAsync = (fn) => ha.pedido(fn).catch((err) => { log.warn(`HTTP: ${err.message}`); if (!res.headersSent) sendJson(res, 500, { error: NAO_DEU, erro: NAO_DEU }); });
   const url = parseUrl(req.url);
   if (!url) { res.writeHead(400, { "Content-Type": "text/plain; charset=utf-8" }).end("Endereço inválido."); return; }
   // the CorrerIA comes from another app (not the ingress): its key says who it is
@@ -2039,7 +2062,7 @@ const server = http.createServer((req, res) => {
   }
   if (url.pathname === "/api/extract" && req.method === "POST") return handleExtract(req, res);
   if (url.pathname === "/api/chat" && req.method === "POST") return handleChat(req, res);
-  if (url.pathname === "/api/voice" && req.method === "POST") return handleVoice(req, res);
+  if (url.pathname === "/api/voice" && req.method === "POST") return safeAsync(() => handleVoice(req, res));
   if (url.pathname === "/api/photo" && req.method === "POST") return handlePhotoUp(req, res);
   const foto = url.pathname.match(/^\/api\/photo\/([a-f0-9]{16}\.(?:jpg|png|pdf))$/);
   if (foto && (req.method === "GET" || req.method === "HEAD")) return handlePhotoGet(foto[1], req, res, url.searchParams.get("baixar") === "1");
@@ -2047,7 +2070,7 @@ const server = http.createServer((req, res) => {
   if (exp && req.method === "GET") return safeAsync(() => handleData(exp[1], res));
   if (url.pathname === "/api/import" && req.method === "POST") return handleImport(req, res);
   if ((url.pathname === "/relatorio" || url.pathname === "/relatorio.pdf") && req.method === "GET") {
-    return pedidoDaTela(() => handleReport(url, res, url.pathname.endsWith(".pdf"))).catch((err) => {
+    return ha.pedido(() => handleReport(url, res, url.pathname.endsWith(".pdf"))).catch((err) => {
       const naoAbriu = err.code === "nao_abriu";
       log.warn(`Relatório: ${err.message}`);
       if (!res.headersSent) res.writeHead(naoAbriu ? 502 : 500, { "Content-Type": "text/plain; charset=utf-8" }).end(naoAbriu ? err.message : "Não deu para montar o relatório.");

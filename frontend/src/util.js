@@ -74,7 +74,8 @@ export const NO_COLOR = { id: "sem", label: "Sem cor", fill: "", ink: "", none: 
 
 export function colorVars(color, dark, prefix = "c") {
   if (color && color.none) return `--${prefix}:var(--rv-text-2);--${prefix}i:var(--rv-text-2);--${prefix}s:var(--rv-surface-2);`;
-  return `--${prefix}:${color.fill};--${prefix}i:${dark ? color.fill : color.ink};--${prefix}s:${hexToRgba(color.fill, dark ? 0.17 : 0.15)};`;
+  // 2.177.0: no escuro também 0,15 (era 0,17): o vermelho na etiqueta de uma lista tinha 4,4:1, e a letra precisa de 4,5
+  return `--${prefix}:${color.fill};--${prefix}i:${dark ? color.fill : color.ink};--${prefix}s:${hexToRgba(color.fill, 0.15)};`;
 }
 
 // ---------- text ----------

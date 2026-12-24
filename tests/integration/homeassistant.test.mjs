@@ -84,17 +84,20 @@ describe("Home Assistant restarts", () => {
     await waitFor(() => sub.events.at(-1).items.some((i) => i.summary === "Depois do reinício"), { what: "changes after the restart" });
   });
 
-  it("a command sent while Home Assistant is down is carried out when it is back", async () => {
+  it("2.177.0: a change sent while Home Assistant is down is refused at once (it is not carried out later); a read waits for it", async () => {
     const drops = stack.app.count(/Disconnected from Home Assistant/);
     await stack.fake.stop();
     await waitFor(() => stack.app.count(/Disconnected from Home Assistant/) > drops, { what: "the app sees Home Assistant go" });
+    // the person reads it in the window and taps again: carried out later too, it would be there twice
+    await assert.rejects(c.call("call_service", svc("add_item", { item: "Feito durante a queda" })), { message: "O Home Assistant não respondeu. Espere um pouco e tente de novo." });
     let done = false;
-    const pending = c.call("call_service", svc("add_item", { item: "Feito durante a queda" })).then((r) => ((done = true), r));
+    const pending = items(c, CASA).then((r) => ((done = true), r));
     await new Promise((r) => setTimeout(r, 300));
-    assert.equal(done, false, "waits for Home Assistant");
+    assert.equal(done, false, "the read waits for Home Assistant");
     await stack.startFake();
-    await pending;
-    assert.ok((await items(c, CASA)).some((i) => i.summary === "Feito durante a queda"));
+    assert.ok(!(await pending).some((i) => i.summary === "Feito durante a queda"), "refused is refused");
+    await c.call("call_service", svc("add_item", { item: "Feito durante a queda" }));
+    assert.equal((await items(c, CASA)).filter((i) => i.summary === "Feito durante a queda").length, 1);
   });
 
   it("down for longer than the first retry (a real restart): the app still gets back, and reads the lists again", async () => {

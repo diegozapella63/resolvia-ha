@@ -141,11 +141,22 @@ export const SalvarMixin = (Base) =>
     }
 
     /**
+     * 2.177.0: o mesmo item ainda está indo (quem fechou a janela no meio do salvar e o pôs de novo): a resposta dele vale
+     * para os dois, e ele entra uma vez só.
+     */
+    async _poe(t, list, novo) {
+      const k = JSON.stringify([list.id, novo]);
+      const indo = (this._indo = this._indo || new Map());
+      if (!indo.has(k)) indo.set(k, this._poeUm(t, list, novo).finally(() => indo.delete(k)));
+      return indo.get(k);
+    }
+
+    /**
      * Põe um item na lista. t.tentou: as chaves que ela tinha antes da primeira tentativa ({"todo.casa|Comprar gás": [...]}).
      * Sem resposta da outra vez, o item pode ter entrado assim mesmo: a lista é perguntada antes de mandar de novo, e o que já
      * está lá não vai em dobro.
      */
-    async _poe(t, list, novo) {
+    async _poeUm(t, list, novo) {
       const k = `${list.id}|${novo.summary}`;
       const antes = (t.tentou || {})[k];
       if (antes) {

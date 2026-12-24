@@ -46,6 +46,8 @@ const ATTACHMENTS = 2;
 const TMP_REL = "resolvia/ia-temp";
 
 const coded = (code, message) => Object.assign(new Error(message), { code });
+/** A IA fica do outro lado do Home Assistant: sem ele, a mesma frase das telas, com o que fazer. */
+const SEM_HA = "Sem conexão com o Home Assistant. Tente de novo.";
 const MAX_ITEMS = 150;
 
 const STRUCTURE = {
@@ -516,7 +518,7 @@ export class AI {
     images = Array.isArray(images) ? images.slice(0, 6) : [];
     text = typeof text === "string" ? text.trim() : "";
     if (!text && !images.length) return { items: [], provider: null };
-    if (!this.ha.ready) throw coded("no_ai", "Sem conexão com o Home Assistant.");
+    if (!this.ha.ready) throw coded("no_ai", SEM_HA);
     const entity = await this.resolve(images.length > 0);
     if (images.length && !entity.central && !this.mediaWritable()) throw coded("no_media", "O app não consegue gravar na pasta de mídia do Home Assistant, por onde os arquivos vão à IA. Confira se há espaço livre e reinicie o ResolvIA em Configurações › Aplicativos do Home Assistant.");
     const name = typeof listName === "string" ? listName.slice(0, 120) : "";
@@ -551,7 +553,7 @@ export class AI {
     const ext = this.external();
     const items = cleanSuggestItems(rawItems).map((i) => (ext ? i : { ...i, externo: "" }));
     if (!items.length) return { picks: [], provider: null };
-    if (!this.ha.ready) throw coded("no_ai", "Sem conexão com o Home Assistant.");
+    if (!this.ha.ready) throw coded("no_ai", SEM_HA);
     const entity = await this.resolve(false);
     const prompt = soMaterial(suggestInstructions(items));
     const started = Date.now();
@@ -593,7 +595,7 @@ export class AI {
     const last = payload.messages[payload.messages.length - 1];
     if (!last || last.role !== "user") throw coded("invalid_format", "Escreva alguma coisa.");
     if (files.length) last.anexos = files.map((f) => f.nome);
-    if (!this.ha.ready) throw coded("no_ai", "Sem conexão com o Home Assistant.");
+    if (!this.ha.ready) throw coded("no_ai", SEM_HA);
     const entity = await this.resolve(files.length > 0);
     if (files.length && !entity.central && !this.mediaWritable()) throw coded("no_media", "O app não consegue gravar na pasta de mídia do Home Assistant, por onde os arquivos vão à IA. Confira se há espaço livre e reinicie o ResolvIA em Configurações › Aplicativos do Home Assistant.");
     const prompt = soMaterial(chatInstructions({ ...payload, arquivos: files.length }, now));
@@ -628,7 +630,7 @@ export class AI {
   /** 2.161.0: Ler com a IA um anexo da tarefa ({mime, data: Buffer}) -> {sugestoes: {titulo?, prazo?}, provider}. */
   async lerAnexo({ mime, data }) {
     if (!MIMES[mime] || !Buffer.isBuffer(data)) throw coded("invalid_format", "Esse anexo não é uma foto nem um PDF.");
-    if (!this.ha.ready) throw coded("no_ai", "Sem conexão com o Home Assistant.");
+    if (!this.ha.ready) throw coded("no_ai", SEM_HA);
     const entity = await this.resolve(true);
     if (!entity.central && !this.mediaWritable()) throw coded("no_media", "O app não consegue gravar na pasta de mídia do Home Assistant, por onde os arquivos vão à IA. Confira se há espaço livre e reinicie o ResolvIA em Configurações › Aplicativos do Home Assistant.");
     const prompt = soMaterial(ANEXO_INSTRUCOES);
