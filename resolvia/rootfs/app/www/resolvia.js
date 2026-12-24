@@ -79,7 +79,7 @@ html:not([data-foco="teclado"]) .ss-wrap :focus-visible{outline:none}
     text-align: center;
     padding: 30px 20px 26px;
     margin-bottom: 18px;
-    border-radius: 22px;
+    border-radius: var(--rv-r-card, 20px);
     border: 1px solid var(--rv-line);
     background:
       radial-gradient(120% 90% at 50% 0%, var(--rv-accent-soft), transparent 70%),
@@ -6319,9 +6319,9 @@ html:not([data-foco="teclado"]) .ss-wrap :focus-visible{outline:none}
   .chat-error { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; color: var(--rv-late, #e5484d); }
   .chat-error .i { width: 18px; height: 18px; flex: none; }
   .chat-input { display: flex; align-items: flex-end; gap: 8px; padding-top: 10px; border-top: 1px solid var(--rv-line); }
-  .chat-input textarea { flex: 1; min-width: 0; resize: none; max-height: 120px; min-height: 46px; padding: 12px 14px; border-radius: 16px; border: 1.5px solid var(--rv-line-strong, var(--rv-line)); background: var(--rv-input-bg, transparent); color: var(--rv-text); font: inherit; font-size: 16px; line-height: 1.35; field-sizing: content; }
+  .chat-input textarea { flex: 1; min-width: 0; resize: none; max-height: 120px; min-height: 46px; padding: 12px 14px; border-radius: var(--rv-r-ctl, 12px); border: 1.5px solid var(--rv-line-strong, var(--rv-line)); background: var(--rv-input-bg, transparent); color: var(--rv-text); font: inherit; font-size: 16px; line-height: 1.35; field-sizing: content; }
   .chat-input textarea:focus { outline: none; border-color: var(--rv-accent); }
-  .chat-input .icon-btn { width: 46px; height: 46px; flex: none; border-radius: 14px; }
+  .chat-input .icon-btn { width: 46px; height: 46px; flex: none; border-radius: var(--rv-r-ctl, 12px); }
   /* PADROES.md (o dono, com o print da barra da Conversa larga: "em modo tela cheia pode colocar os labels nos bot\xF5es, isso vale para
      todos os apps"): com a barra larga (600 px ou mais), cada bot\xE3o com o nome ao lado do \xEDcone; estreita (o celular, a
      Conversa na lateral do computador), s\xF3 o \xEDcone */
