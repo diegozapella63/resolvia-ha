@@ -8,6 +8,7 @@
 - **Falar**: quando o Home Assistant não responde, o app diz isso e mostra o **Tentar de novo**. Antes, mostrava os passos para instalar.
 - **IA fora do ar**: o aviso diz que ela está fora do ar ou sobrecarregada.
 - **Agora, no computador**: o **Procurar** e o **Abrir tudo** ficam numa linha no alto, e a folha do caderno tem a altura do **Resumo**. As janelas, as escolhas e as perguntas abrem no mesmo lugar.
+- **Botões de escolha**: o último, quando sobra sozinho numa linha, ocupa a largura toda.
 - **Mais fácil de tocar**: o círculo de concluir e, ao revisar os itens, a lista e o cômodo de cada um.
 - **Foto aberta**: cabe inteira na tela, também a que está em pé. Se ela não está mais guardada, o app avisa.
 - **Gráficos** e **Relatório**: as porcentagens de um cartão somam 100%, e cada cômodo tem a cor dele.
