@@ -1,9 +1,11 @@
-// A revisão completa, na tela (o resolvia-panel.js não abre no node: os métodos saem do código, como no
-// tests/janela-editar.test.mjs). Concluir usa os pontos de agora; apagar uma tarefa tira a repetição dela.
+// A revisão completa, na tela (o resolvia-panel.js não abre no node: os métodos dele saem do código; o apagar é o do
+// salvar.js). Concluir usa os pontos de agora; apagar uma tarefa tira a repetição dela.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import "./_lit.mjs";
 import { F, has, clip, parseDue } from "../frontend/src/util.js";
+import { SalvarMixin } from "../frontend/src/salvar.js";
 
 const src = readFileSync(new URL("../frontend/src/resolvia-panel.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const metodo = (nome, args) => {
@@ -17,7 +19,7 @@ const metodo = (nome, args) => {
 /** Uma tela de mentira: o que o _toggle e o _deleteItem chamam, com o registro do que fizeram. */
 function tela({ pts, novos, regra = null, ok = true } = {}) {
   const feito = [];
-  const t = {
+  const t = Object.assign(new (SalvarMixin(class {}))(), {
     feito,
     _pts: pts,
     _recent: new Map(),
@@ -48,7 +50,11 @@ function tela({ pts, novos, regra = null, ok = true } = {}) {
     _janelaSalvou: () => false,
     _openEdit() {},
     _addFull() {},
-  };
+    // 2.175.0: o que o app guarda da tarefa é lido antes de apagar, para o Desfazer
+    _relerDados: async () => {},
+    _dadosDe: () => ({}),
+    _ruleSpec: () => ({ days: 3 }),
+  });
   return t;
 }
 
@@ -82,7 +88,7 @@ describe("revisão: concluir dá os pontos de agora, não os de quando a tela ab
 });
 
 describe("revisão: apagar uma tarefa tira a repetição dela (como o apagar_tarefa)", () => {
-  const apagar = metodo("_deleteItem", "");
+  const apagar = SalvarMixin(class {}).prototype._deleteItem;
   const item = { uid: "u1", summary: "Regar as plantas", status: "completed" };
   it("a concluída que se repete: a regra sai, e a tarefa apagada não volta sozinha", async () => {
     const t = tela({ regra: { id: "r1", entity_id: "todo.casa", uid: "u1", match: null, summary: "Regar as plantas", days: 3 } });

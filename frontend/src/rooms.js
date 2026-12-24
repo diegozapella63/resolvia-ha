@@ -6,7 +6,7 @@
 // Mixed into <resolvia-panel>.
 import { html, nothing, unsafeSVG } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
-import { plural, colorById, colorVars } from "./util.js";
+import { plural, colorById, colorVars, naoSalvou } from "./util.js";
 import { renderEquipPicker } from "./equip-picker.js";
 
 const icon = (name, cls = "") =>
@@ -148,7 +148,7 @@ export const RoomsMixin = (Base) =>
         this._rooms = await this.hass.callWS({ type: "resolvia/equips/set", entity_id: listId, summary, equips: asIds(equips) });
         this.requestUpdate();
       } catch (err) {
-        this._showToast(err.message || "Não consegui guardar o equipamento");
+        naoSalvou(this, err, "o equipamento", err.message || "Não consegui guardar o equipamento");
       }
     }
 
@@ -230,7 +230,7 @@ export const RoomsMixin = (Base) =>
         this._rooms = await this.hass.callWS({ type: "resolvia/place/move", entity_id: from, summary: fromSummary, to_entity_id: to, to_summary: summary });
         this.requestUpdate();
       } catch (err) {
-        this._showToast(err.message || "Não consegui guardar o cômodo");
+        naoSalvou(this, err, "o cômodo", err.message || "Não consegui guardar o cômodo");
       }
     }
 
@@ -297,7 +297,7 @@ export const RoomsMixin = (Base) =>
         this._rooms = await this.hass.callWS({ type: "resolvia/rooms/set", entity_id: listId, summary, rooms: asIds(room) });
         this.requestUpdate();
       } catch (err) {
-        this._showToast(err.message || "Não consegui guardar o cômodo");
+        naoSalvou(this, err, "o cômodo", err.message || "Não consegui guardar o cômodo");
       }
     }
 

@@ -65,7 +65,7 @@ test("2.123.0: toda busca com o fundo cinza, a borda fina e os cantos do Procura
 test("2.123.0: o Item é obrigatório: a borda na cor do app; recusado, a vermelha, até escrever", () => {
   const p = ler("frontend/src/resolvia-panel.js");
   assert.match(p, /<textarea rows="2" data-obrigatorio="summary" aria-required="true" aria-invalid=\$\{this\._falta === "summary" \? "true" : "false"\}/);
-  assert.match(p, /if \(!summary\) return this\._recusar\("summary"\);/);
+  assert.match(ler("frontend/src/salvar.js"), /if \(!summary\) return this\._recusar\("summary"\);/); // 2.175.0: o salvar num arquivo só dele
   assert.match(p, /@input=\$\{\(e\) => \(\(this\._falta = ""\), this\._setForm\(\{ summary: e\.target\.value \}\)\)\}/, "escrever tira o vermelho");
   assert.match(p, /this\._form = form;\s+this\._falta = "";/, "uma janela nova começa sem o vermelho");
   assert.match(regra(css, '.field input[aria-required="true"]'), /border-color: color-mix\(in srgb, var\(--rv-accent\) 55%, var\(--rv-line-strong\)\)/);

@@ -77,7 +77,7 @@ describe("app-hass: a Conversa com arquivos e as fotos da tarefa", () => {
     assert.equal(await hass.resolvia.uploadPhoto({ size: 10 }), "0123456789abcdef.jpg");
     assert.deepEqual([globalThis.fetch.ultimo.url, globalThis.fetch.ultimo.opts.headers["content-type"]], ["https://casa.example/api/hassio_ingress/abc/api/photo", "image/jpeg"]);
     globalThis.fetch = resposta(200, {});
-    await assert.rejects(hass.resolvia.uploadPhoto({}), /^Error: Erro 200$/);
+    await assert.rejects(hass.resolvia.uploadPhoto({}), /^Error: Não consegui guardar o arquivo\. Tente de novo\.$/); // 2.175.0: dizia «Erro 200»
     globalThis.fetch = resposta(400, { error: "Não é uma foto" });
     await assert.rejects(hass.resolvia.uploadPhoto({}), /Não é uma foto/);
     globalThis.fetch = resposta(500);

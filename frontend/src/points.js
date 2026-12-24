@@ -4,7 +4,7 @@
 // Mixed into <resolvia-panel>.
 import { html, nothing, unsafeSVG } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
-import { plural, clip, taskKey, soNumero, colorById, colorVars } from "./util.js";
+import { plural, clip, taskKey, soNumero, colorById, colorVars, naoSalvou } from "./util.js";
 import { corDaPessoa } from "../../resolvia/rootfs/app/lib/cor-pessoas.js";
 
 const icon = (name, cls = "") =>
@@ -79,7 +79,7 @@ export const PointsMixin = (Base) =>
         this._pts = await this.hass.callWS({ type: "resolvia/points/set", entity_id: listId, summary, points: points || 0, ...(previous != null ? { previous_summary: previous } : {}) });
         this.requestUpdate();
       } catch (err) {
-        this._showToast(`Não consegui salvar os pontos: ${err.message}`);
+        naoSalvou(this, err, "os pontos", `Não consegui salvar os pontos: ${err.message}`);
       }
     }
 

@@ -1,9 +1,31 @@
 // Builds a `hass`-like object on top of the app's own websocket (/ws),
 // so the same panel component runs inside the Home Assistant app (ingress).
 import { definir as definirFeriados } from "../../resolvia/rootfs/app/lib/feriados.js";
+import { SEM_CONEXAO, SEM_RESPOSTA } from "./util.js";
 
 /** Home Assistant away from the app for this long, the screen says so (a short drop is not noticed). */
 const HA_FORA_MS = 3000;
+/** 2.175.0: sem a conexão, um pedido espera a volta por este tempo; depois a tela ouve que não foi (esperava sem fim). */
+const FILA_MS = 5000;
+/** Com alguém esperando, a conexão é tentada de novo em até 1 s (e não nos 15 s de quem ficou fora). */
+const VOLTA_MS = 1000;
+/** O que grava, ou lê os dados da tela, mandado e sem resposta (a rede do celular que morreu sem avisar). */
+const RESPOSTA_MS = 15000;
+const COM_LIMITE = /^(call_service|todo\/item\/list|resolvia\/(lists\/create|place\/move|points\/done|[a-z]+\/(get|set(_app|_list)?)))$/;
+const falha = (texto, code) => Object.assign(new Error(texto), { code });
+
+/** Um pedido por HTTP (o que leva um arquivo): sem a rede, a frase da família; senão, o erro que o servidor disse. */
+async function pedir(caminho, opts) {
+  let res;
+  try {
+    res = await fetch(new URL(caminho, location.href), { method: "POST", ...opts });
+  } catch (e) {
+    throw falha(SEM_CONEXAO, "disconnected");
+  }
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw falha(body.error || `Erro ${res.status}`, body.code);
+  return body;
+}
 
 class AppConnection {
   constructor(url, onStatus, onHa, onDados) {
@@ -25,6 +47,7 @@ class AppConnection {
   }
 
   _connect() {
+    this._volta = null;
     const ws = new WebSocket(this.url);
     this.ws = ws;
     ws.onopen = () => {
@@ -33,7 +56,10 @@ class AppConnection {
       const again = this.everOpened;
       this.everOpened = true;
       for (const sub of this.subs) this._startSub(sub);
-      for (const q of this.queue.splice(0)) ws.send(q.text);
+      for (const q of this.queue.splice(0)) {
+        ws.send(q.text);
+        this._limite(q.id);
+      }
       // the server says right away when Home Assistant is still away: a second without that, it is back
       if (!this.haUp) this._haT = setTimeout(() => this._ha(true), 1000);
       if (this.onDados) this.onDados(null); // the server says it again, if there still is something to say
@@ -51,12 +77,9 @@ class AppConnection {
         const p = this.pending.get(msg.id);
         if (!p) return;
         this.pending.delete(msg.id);
+        clearTimeout(p.t);
         if (msg.success) p.resolve(msg.result);
-        else {
-          const err = new Error((msg.error && msg.error.message) || "Falhou");
-          err.code = msg.error && msg.error.code;
-          p.reject(err);
-        }
+        else p.reject(falha((msg.error && msg.error.message) || "Falhou", msg.error && msg.error.code));
       } else if (msg.type === "event") {
         const sub = this.byId.get(msg.id);
         if (sub) sub.cb(msg.event);
@@ -72,15 +95,21 @@ class AppConnection {
       // (concluir sem rede: a tela desfazia a marca e os pontos, e o update_item ia depois; o add_item ia em dobro)
       this.queue = this.queue.filter((q) => !this.pending.has(q.id));
       for (const [, p] of this.pending) {
-        const err = new Error("Sem conexão com o ResolvIA");
-        err.code = "disconnected";
-        p.reject(err);
+        clearTimeout(p.t);
+        p.reject(falha(SEM_CONEXAO, "disconnected"));
       }
       this.pending.clear();
       if (was && this.onStatus) this.onStatus(false);
-      setTimeout(() => this._connect(), this.backoff);
+      this._espera(this.backoff);
       this.backoff = Math.min(this.backoff * 2, 15000);
     };
+  }
+
+  /** A próxima tentativa de conexão, daqui a ms. */
+  _espera(ms) {
+    clearTimeout(this._volta);
+    this._voltaMs = ms;
+    this._volta = setTimeout(() => this._connect(), ms);
   }
 
   onReconnect(fn) {
@@ -102,15 +131,39 @@ class AppConnection {
   _send(obj) {
     const text = JSON.stringify(obj);
     if (this.open) this.ws.send(text);
-    else this.queue.push({ id: obj.id, text });
+    else {
+      this.queue.push({ id: obj.id, text });
+      if (this._volta && this._voltaMs > VOLTA_MS) this._espera(VOLTA_MS);
+    }
   }
 
   sendMessagePromise(msg) {
     const id = this.nextId++;
     return new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
+      const p = { resolve, reject, type: msg.type, t: null };
+      this.pending.set(id, p);
       this._send({ ...msg, id });
+      if (this.open) this._limite(id);
+      // (antes da primeira conexão, o bootstrap espera: a tela diz que está abrindo)
+      else if (this.everOpened) p.t = setTimeout(() => this._desiste(id, falha(SEM_CONEXAO, "disconnected")), FILA_MS);
     });
+  }
+
+  /** Mandado: a resposta também tem um limite. */
+  _limite(id) {
+    const p = this.pending.get(id);
+    if (!p) return;
+    clearTimeout(p.t);
+    p.t = COM_LIMITE.test(p.type) ? setTimeout(() => this._desiste(id, falha(SEM_RESPOSTA, "timeout")), RESPOSTA_MS) : null;
+  }
+
+  /** A tela ouve que não foi: o pedido sai também da fila (nunca vai depois). */
+  _desiste(id, err) {
+    const p = this.pending.get(id);
+    if (!p) return;
+    this.pending.delete(id);
+    this.queue = this.queue.filter((q) => q.id !== id);
+    p.reject(err);
   }
 
   subscribeMessage(cb, msg) {
@@ -240,58 +293,18 @@ export async function createAppHass(onChange, onEspera) {
       aiStatus: () => conn.sendMessagePromise({ type: "resolvia/ai/status" }),
       // Falar: the speech-to-text of Home Assistant
       voiceStatus: (fresh = false) => conn.sendMessagePromise({ type: "resolvia/voice/status", ...(fresh ? { fresh: true } : {}) }),
-      async voiceText(pcm) {
-        const res = await fetch(new URL("api/voice", location.href), {
-          method: "POST",
-          headers: { "content-type": "application/octet-stream" },
-          body: pcm.buffer.slice(pcm.byteOffset, pcm.byteOffset + pcm.byteLength),
-        });
-        const body = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          const err = new Error(body.error || `Erro ${res.status}`);
-          err.code = body.code;
-          throw err;
-        }
-        return body;
-      },
+      voiceText: (pcm) => pedir("api/voice", { headers: { "content-type": "application/octet-stream" }, body: pcm.buffer.slice(pcm.byteOffset, pcm.byteOffset + pcm.byteLength) }),
       // Conversa with the clip (2.71.0): the files go by POST
-      async chat(payload) {
-        const res = await fetch(new URL("api/chat", location.href), {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(payload),
-        });
-        const body = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          const err = new Error(body.error || `Erro ${res.status}`);
-          err.code = body.code;
-          throw err;
-        }
-        return body;
-      },
-      async extract(payload) {
-        const res = await fetch(new URL("api/extract", location.href), {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(payload),
-        });
-        const body = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          const err = new Error(body.error || `Erro ${res.status}`);
-          err.code = body.code;
-          throw err;
-        }
-        return body;
-      },
+      chat: (payload) => pedir("api/chat", { headers: { "content-type": "application/json" }, body: JSON.stringify(payload) }),
+      extract: (payload) => pedir("api/extract", { headers: { "content-type": "application/json" }, body: JSON.stringify(payload) }),
       // 2.81.0: the photos of a task: the file goes by POST (a JPEG already made small); the address to show one
       // 2.161.0 (Anexos): or a PDF, as it is; the name it had goes in X-Nome (only for the screen and for Baixar)
       async uploadPhoto(blob, nome = "") {
         const headers = { "content-type": (blob && blob.type) || "image/jpeg" };
         if (nome) headers["x-nome"] = encodeURIComponent(String(nome).slice(0, 120));
-        const res = await fetch(new URL("api/photo", location.href), { method: "POST", headers, body: blob });
-        const body = await res.json().catch(() => ({}));
-        if (!res.ok || !body.file) throw new Error(body.error || `Erro ${res.status}`);
-        return body.file;
+        const { file } = await pedir("api/photo", { headers, body: blob });
+        if (!file) throw new Error("Não consegui guardar o arquivo. Tente de novo.");
+        return file;
       },
       photoUrl: (file) => new URL(`api/photo/${encodeURIComponent(file)}`, location.href).href,
       // Mais › Relatório: a page of the server, to print or save as PDF
@@ -300,16 +313,7 @@ export async function createAppHass(onChange, onEspera) {
       data: {
         url: (fmt) => new URL(`api/export/${fmt}`, location.href).href,
         entendi: () => conn.sendMessagePromise({ type: "resolvia/dados/entendi" }), // the card «Os dados não abriram», read
-        async import(file) {
-          const res = await fetch(new URL("api/import", location.href), {
-            method: "POST",
-            headers: { "content-type": "application/octet-stream", "x-file-name": encodeURIComponent(file.name || "") },
-            body: file,
-          });
-          const body = await res.json().catch(() => ({}));
-          if (!res.ok) throw new Error(body.error || `Erro ${res.status}`);
-          return body;
-        },
+        import: (file) => pedir("api/import", { headers: { "content-type": "application/octet-stream", "x-file-name": encodeURIComponent(file.name || "") }, body: file }),
         versions: () => conn.sendMessagePromise({ type: "resolvia/versions/list" }),
         restoreVersion: (name) => conn.sendMessagePromise({ type: "resolvia/versions/restore", name }),
         backups: () => conn.sendMessagePromise({ type: "resolvia/backups/list" }),

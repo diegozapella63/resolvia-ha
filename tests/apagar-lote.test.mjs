@@ -4,21 +4,21 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
+import "./_lit.mjs";
 import { F, has, plural, clip, parseDue } from "../frontend/src/util.js";
+import { SalvarMixin } from "../frontend/src/salvar.js"; // 2.175.0: o apagar e o Desfazer moram aqui
 
 const src = readFileSync(new URL("../frontend/src/resolvia-panel.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const css = readFileSync(new URL("../frontend/src/styles.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const keyOf = (item) => item.uid || item.summary;
-const AsyncFunction = (async () => {}).constructor;
 
 /** Um método do painel, para rodar com um this de mentira (com o que ele usa de fora). */
-function metodo(assinatura, async = false) {
-  const i = src.indexOf(`  ${async ? "async " : ""}${assinatura} {`);
+function metodo(assinatura) {
+  const i = src.indexOf(`  ${assinatura} {`);
   assert.ok(i > 0, assinatura);
   const corpo = src.slice(src.indexOf("{", i) + 1, src.indexOf("\n  }\n", i));
   const args = assinatura.slice(assinatura.indexOf("(") + 1, assinatura.lastIndexOf(")")).split(",").map((a) => a.trim()).filter(Boolean);
-  const Fn = async ? AsyncFunction : Function;
-  const f = new Fn("F", "has", "plural", "clip", "parseDue", "keyOf", ...args, corpo);
+  const f = new Function("F", "has", "plural", "clip", "parseDue", "keyOf", ...args, corpo);
   return function (...a) {
     return f.call(this, F, has, plural, clip, parseDue, keyOf, ...a);
   };
@@ -29,7 +29,7 @@ const casa = () => ({ id: "todo.casa", name: "Casa", features: APAGA, items: [{ 
 const alexa = () => ({ id: "todo.alexa", name: "Alexa", features: F.CREATE, items: [{ uid: "x", summary: "Comprar pilhas" }] });
 
 function falso(rows, { falha = [] } = {}) {
-  const t = {
+  const t = Object.assign(new (SalvarMixin(class {}))(), {
     feito: [],
     listas: {},
     toast: null,
@@ -43,13 +43,17 @@ function falso(rows, { falha = [] } = {}) {
     _setItems: (id, items) => (t.listas[id] = items.map(keyOf)),
     _call: async (servico, dados, id) => (t.feito.push([servico, dados.item, id]), !falha.includes(id)),
     _ruleFor: (id, item) => (item.uid === "a" ? { uid: "a", match: "regar a horta" } : null),
-    _setRule: async (id, r) => t.feito.push(["regra", id, r.uid, r.days]),
+    _ruleSpec: () => ({ days: 3 }),
+    _setRule: async (id, r) => t.feito.push(["regra", id, r.uid || r.summary, r.days]),
     _list: (id) => null,
     _addFull: async (l, f) => t.feito.push(["volta", l.id, f.summary, f.date]),
     _showToast: (texto, acao) => (t.toast = { texto, acao }),
-  };
+    // o que o app guarda pelo nome (tests/integration/dois-celulares.test.mjs, com o servidor de verdade)
+    _relerDados: async () => {},
+    _dadosDe: () => ({ points: 5 }),
+    _gravaDados: async (id, summary, g) => t.feito.push(["dados", id, summary, g.points]),
+  });
   t._apagaveis = metodo("_apagaveis()").bind(t);
-  t._apagarSel = metodo("_apagarSel(rows)", true).bind(t);
   return t;
 }
 
@@ -88,6 +92,9 @@ describe("2.154.0: o Apagar do Selecionar", () => {
     assert.equal(t.toast.acao.label, "Desfazer");
     await t.toast.acao.run();
     assert.deepEqual(t.feito.filter((x) => x[0] === "volta"), [["volta", "todo.casa", "Regar a horta", "2026-12-20"], ["volta", "todo.casa", "Lavar o carro", null]], "a lista Depois não aceita item novo");
+    // 2.175.0 (RE-F04): a repetição e o que o app guarda também voltam
+    assert.deepEqual(t.feito.filter((x) => x[0] === "regra").at(-1), ["regra", "todo.casa", "Regar a horta", 3]);
+    assert.deepEqual(t.feito.filter((x) => x[0] === "dados"), [["dados", "todo.casa", "Regar a horta", 5], ["dados", "todo.casa", "Lavar o carro", 5]]);
   });
 
   it("em Tarefas, a seleção de lá acaba; a lista que falha volta como era e o aviso diz quantos", async () => {

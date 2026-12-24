@@ -119,8 +119,16 @@ async def main():
         big = a.locator(".photo-view img")
         check(await big.count() == 1 and await big.evaluate("(i) => i.complete && i.naturalWidth > 0 && i.getBoundingClientRect().width <= innerWidth"), "um toque abre a foto grande, dentro da tela")
         await pg.screenshot(path=f"{SP}/shots/rvf-grande.png")
-        await a.locator(".photo-view .photo-close").click(); await pg.wait_for_timeout(200)
-        check(await a.locator(".photo-view").count() == 0 and await sheet.locator(".photos-field").count() == 1, "Fechar volta para a janela")
+        # 2.175.0 (RE-T03): o Voltar do celular, o Esc e o Fechar fecham só a foto; o foco volta para a miniatura
+        foco = lambda: a.evaluate("(el) => el.renderRoot.activeElement && el.renderRoot.activeElement.className")
+        check("photo-close" in (await foco() or ""), f"com a foto aberta, o foco está no Fechar ({await foco()})")
+        fecha = {"o Voltar": lambda: pg.go_back(), "o Esc": lambda: pg.keyboard.press("Escape"), "o Fechar": lambda: a.locator(".photo-view .photo-close").click()}
+        for nome, fn in fecha.items():
+            if await a.locator(".photo-view").count() == 0:
+                await sheet.locator(".photo-open").first.click(); await pg.wait_for_timeout(300)
+            await fn(); await pg.wait_for_timeout(300)
+            check(await a.locator(".photo-view").count() == 0 and await sheet.locator(".photos-field").count() == 1, f"{nome} fecha só a foto: a janela fica")
+            check("photo-open" in (await foco() or ""), f"{nome}: o foco volta para a miniatura ({await foco()})")
         # 2.161.0: Apagar pergunta antes; o anexo já salvo sai da tarefa na hora
         await sheet.locator(".anexo").first.locator(".anexo-acts .perigo").click(); await pg.wait_for_timeout(200)
         check(await sheet.locator(".anexo-confirma").count() == 1, "Apagar: a pergunta na própria linha")

@@ -120,7 +120,7 @@ async def main():
         check(await wait_until(lambda: offline.count(), 8), "gone for more than 3 s: the warning")
         check(await offline.inner_text() == "Sem conexão com o Home Assistant. Reconectando…", f"who is away ({await offline.inner_text()})")
         await pg.locator("resolvia-panel").evaluate("(el) => { el._call('add_item', { item: 'Perdido' }, el._view().id); }")
-        check(await wait_until(lambda: has_text(pg.locator(".toast").all_inner_texts, "O Home Assistant não respondeu. Espere um pouco e tente de novo."), 14), "after 8 s the toast says it did not go")
+        check(await wait_until(lambda: has_text(pg.locator(".toast").all_inner_texts, "Sem conexão com o Home Assistant. Tente de novo."), 14), "after 8 s the toast says it did not go")
         await pg.screenshot(path=f"{SP}/shots/rvc-ha-fora.png")
         procs["fake"] = start_fake()
         check(await wait_until(lambda: offline_gone(offline), 40), "back: the warning goes away")

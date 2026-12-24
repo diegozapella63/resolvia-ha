@@ -116,7 +116,8 @@ describe("fotos: escolher e mandar", () => {
     assert.equal(p._form.photosBusy, 0, "terminou de enviar");
   });
 
-  it("a janela trocada no meio do envio: a contagem do que falta não fica negativa", async () => {
+  // 2.175.0: a foto ia para o outro item aberto no meio do envio
+  it("a janela trocada no meio do envio: a foto não vai para o outro item, e a conta dele não muda", async () => {
     fotoQueAbre();
     const p = painel();
     p.hass.resolvia.uploadPhoto = async () => {
@@ -124,7 +125,19 @@ describe("fotos: escolher e mandar", () => {
       return A;
     };
     await p._addPhotoFiles([{ type: "image/jpeg" }]);
-    assert.deepEqual([p._form.photos, p._form.photosBusy], [[A], 0]);
+    assert.deepEqual([p._form.photos, p._form.photosBusy], [[], undefined]);
+  });
+
+  it("2.175.0: com outra janela por cima (Ler mensagem ou foto), a foto vai para o item que ficou embaixo", async () => {
+    fotoQueAbre();
+    const p = painel();
+    p.hass.resolvia.uploadPhoto = async () => {
+      p._parentSheet = { sheet: "item", form: p._form };
+      p._form = { step: "pick", photos: ["outra"] };
+      return A;
+    };
+    await p._addPhotoFiles([{ type: "image/jpeg" }]);
+    assert.deepEqual([p._form.photos, p._parentSheet.form.photos, p._parentSheet.form.photosBusy], [["outra"], [A], 0]);
   });
 
   it("a câmera sem fotos não manda nada; a foto da câmera sem endereço é ignorada", async () => {

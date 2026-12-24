@@ -164,6 +164,27 @@ export const soNumero = (e) => {
 
 export const clip = (s, n = 38) => (s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s);
 
+/** A chave de um item na lista: o uid ou, sem ele, o nome. */
+export const keyOf = (item) => item.uid || item.summary;
+export const isDone = (item) => item.status === "completed";
+
+// ---------- 2.175.0: o pedido que não deu certo ----------
+
+/** Sem a rede ou com o Home Assistant fora, a mesma frase em toda a família. */
+export const SEM_CONEXAO = "Sem conexão com o Home Assistant. Tente de novo.";
+/** Mandado e sem resposta: a mesma frase do servidor (lib/ha.js). */
+export const SEM_RESPOSTA = "O Home Assistant não respondeu. Espere um pouco e tente de novo.";
+/** O pedido não chegou (o TypeError é o do navegador: «Failed to fetch» nunca vai para a tela). */
+export const semConexao = (err) => err instanceof TypeError || ["disconnected", "ha_fora"].includes(err && err.code);
+/** O que dizer a quem pediu: sem conexão, a frase da família; senão, o que o servidor respondeu. */
+export const porque = (err, frase = "Não deu certo. Tente de novo.") => (semConexao(err) ? SEM_CONEXAO : (err && err.message) || frase);
+/** No meio de um salvar (salvar.js), o que não foi (oque: «os pontos») entra na conta dele, que diz tudo junto; fora de um,
+ *  o aviso de baixo diz na hora (texto). */
+export function naoSalvou(host, err, oque = "", texto = "") {
+  if (host._salvando) host._salvando.faltou.push({ oque, porque: porque(err), rede: semConexao(err) || (err && err.code) === "timeout" });
+  else host._showToast(texto || porque(err));
+}
+
 // ---------- lists ----------
 
 export function listMeta(hass, entityId) {

@@ -5,7 +5,7 @@
 // and moves along with its task). Mixed into <resolvia-panel>.
 import { html, nothing, unsafeSVG } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
-import { clip, F } from "./util.js";
+import { clip, F, naoSalvou } from "./util.js";
 import { taskKey } from "./rooms.js";
 
 const icon = (name, cls = "") =>
@@ -55,7 +55,7 @@ export const ExternalMixin = (Base) =>
         this._ext = (await this.hass.callWS({ type: "resolvia/external/set", entity_id: listId, summary, value: clean(value), ...(previous != null ? { previous_summary: previous } : {}) })).ext || {};
         this.requestUpdate();
       } catch (err) {
-        this._showToast(err.message || "Não consegui guardar quem faz");
+        naoSalvou(this, err, "quem faz", err.message || "Não consegui guardar quem faz");
       }
     }
 

@@ -2388,6 +2388,7 @@ export const styles = css`
     border-radius: 28px 28px 0 0;
     padding: 10px 20px calc(22px + env(safe-area-inset-bottom, 0px));
     scroll-padding-top: 76px;
+    scroll-padding-bottom: 22px;
     box-shadow: var(--rv-shadow);
     animation: rv-up 0.3s cubic-bezier(0.2, 0.9, 0.25, 1) both;
   }

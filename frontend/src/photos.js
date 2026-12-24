@@ -10,6 +10,7 @@
 import { html, nothing, unsafeSVG } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
 import { taskKey } from "./rooms.js";
+import { naoSalvou } from "./util.js";
 
 const icon = (name, cls = "") =>
   html`<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${unsafeSVG(ICONS[name] || ICONS["circle"])}</svg>`;
@@ -102,13 +103,16 @@ export const PhotosMixin = (Base) =>
     }
 
     // antes: as fotos que a tela via ao abrir a tarefa; a que chegou depois (a anexar_foto do CorrerIA) o servidor guarda
+    // false: não foi (e já foi dito)
     async _setTaskPhotos(listId, summary, files, previous = null, antes = null) {
-      if (!this.hass || !this.hass.resolvia) return;
+      if (!this.hass || !this.hass.resolvia) return true;
       try {
         this._takePhotos(await this.hass.callWS({ type: "resolvia/photos/set", entity_id: listId, summary, photos: clean(files), ...(previous != null ? { previous_summary: previous } : {}), ...(antes ? { antes: clean(antes) } : {}) }));
         this.requestUpdate();
+        return true;
       } catch (err) {
-        this._showToast(err.message || "Não consegui guardar os anexos");
+        naoSalvou(this, err, "os anexos", err.message || "Não consegui guardar os anexos");
+        return false;
       }
     }
 
@@ -136,7 +140,15 @@ export const PhotosMixin = (Base) =>
       const room = MAX_PHOTOS - clean(f.photos).length;
       if (room <= 0) return this._showToast(`No máximo ${MAX_PHOTOS} anexos por tarefa`);
       const api = this.hass && this.hass.resolvia;
-      this._setForm({ photosBusy: (f.photosBusy || 0) + Math.min(room, files.length) });
+      // 2.175.0: só no formulário de onde partiram (também com outra janela por cima): com outro item aberto no meio do
+      // envio, a foto ia para ele
+      const de = f.fotosDe || (this._fotosDe = (this._fotosDe || 0) + 1);
+      this._setForm({ fotosDe: de, photosBusy: (f.photosBusy || 0) + Math.min(room, files.length) });
+      const muda = (fn) => {
+        const pai = this._parentSheet;
+        if (this._form && this._form.fotosDe === de) this._setForm(fn(this._form));
+        else if (pai && pai.form && pai.form.fotosDe === de) this._parentSheet = { ...pai, form: { ...pai.form, ...fn(pai.form) } };
+      };
       for (const file of files.slice(0, room)) {
         try {
           const pdf = isPdf(file);
@@ -145,11 +157,11 @@ export const PhotosMixin = (Base) =>
           const nome = String(file.name || "").slice(0, 120);
           const name = api && api.uploadPhoto ? await api.uploadPhoto(blob, nome) : URL.createObjectURL(blob);
           this._anexoInfo = { ...(this._anexoInfo || {}), [name]: { nome, tipo: pdf ? "PDF" : "JPG", tam: blob.size || 0, em: Date.now() } };
-          if (this._form) this._setForm({ photos: [...clean(this._form.photos), name].slice(0, MAX_PHOTOS) });
+          muda((x) => ({ photos: [...clean(x.photos), name].slice(0, MAX_PHOTOS) }));
         } catch (err) {
-          this._showToast(err.message || "Não consegui guardar o arquivo");
+          naoSalvou(this, err, "um anexo", err.message || "Não consegui guardar o arquivo");
         }
-        if (this._form) this._setForm({ photosBusy: Math.max(0, (this._form.photosBusy || 1) - 1) });
+        muda((x) => ({ photosBusy: Math.max(0, (x.photosBusy || 1) - 1) }));
       }
       if (files.length > room) this._showToast(`No máximo ${MAX_PHOTOS} anexos por tarefa`);
     }
@@ -209,8 +221,13 @@ export const PhotosMixin = (Base) =>
       const saved = clean(f.photosOrig);
       const era = saved.includes(file);
       this._setForm({ photos: clean(f.photos).filter((x) => x !== file), anexoApagar: null, ...(era ? { photosOrig: saved.filter((x) => x !== file) } : {}), ...(f.anexoSug && f.anexoSug.file === file ? { anexoSug: null } : {}) });
-      if (era && f.photosAt) await this._setTaskPhotos(f.photosAt.list, f.photosAt.summary, saved.filter((x) => x !== file), null, saved);
-      else if (!String(file).startsWith("blob:") && this.hass && this.hass.resolvia) {
+      if (era && f.photosAt) {
+        if (!(await this._setTaskPhotos(f.photosAt.list, f.photosAt.summary, saved.filter((x) => x !== file), null, saved))) {
+          // não foi (já dito): o anexo continua na tarefa e na janela
+          if (this._form && this._form.photosAt === f.photosAt) this._setForm({ photos: f.photos, photosOrig: f.photosOrig });
+          return;
+        }
+      } else if (!String(file).startsWith("blob:") && this.hass && this.hass.resolvia) {
         try {
           await this.hass.callWS({ type: "resolvia/anexos/apagar", file });
         } catch (e) {
@@ -280,7 +297,7 @@ export const PhotosMixin = (Base) =>
       return html`<div class="anexo" data-file=${file}>
         ${pdf
           ? html`<a class="anexo-thumb pdf" href=${url} target="_blank" rel="noopener" aria-label="Abrir ${nome}">${icon("file-text")}</a>`
-          : html`<button class="anexo-thumb photo-open" @click=${() => (this._photoView = file)} aria-label="Abrir a foto ${i + 1}"><img src=${url} alt="Foto ${i + 1}" width="56" height="56" loading="lazy" decoding="async" /></button>`}
+          : html`<button class="anexo-thumb photo-open" @click=${(e) => this._abrirFoto(file, e)} aria-label="Abrir a foto ${i + 1}"><img src=${url} alt="Foto ${i + 1}" width="56" height="56" loading="lazy" decoding="async" /></button>`}
         <div class="anexo-txt">
           <span class="anexo-nome" title=${nome}>${nome}</span>
           <span class="anexo-meta">${meta}</span>
@@ -344,12 +361,71 @@ export const PhotosMixin = (Base) =>
       </div>`;
     }
 
+    /**
+     * 2.175.0 (o PADROES.md: o Voltar do celular fecha o que abriu por último): a foto grande tem uma entrada no histórico,
+     * posta no toque; o Voltar, o Esc e o Fechar fecham só ela, e a janela de baixo fica como estava. O foco vai para o
+     * Fechar e volta para a miniatura.
+     */
+    _abrirFoto(file, ev) {
+      this._fotoDe = (ev && ev.currentTarget) || null;
+      this._photoView = file;
+      try {
+        history.pushState({ ...(history.state || {}), rvFoto: true }, "");
+      } catch (e) {
+        /* sem o histórico, o Fechar e o Esc bastam */
+      }
+      this._fotoFoco(() => this.renderRoot.querySelector(".photo-view .photo-close"));
+    }
+
+    /** doVoltar: a entrada dela já saiu do histórico. */
+    _fecharFoto(doVoltar = false) {
+      if (!this._photoView) return;
+      const de = this._fotoDe;
+      this._photoView = null;
+      this._fotoDe = null;
+      if (!doVoltar) {
+        try {
+          if (history.state && history.state.rvFoto) {
+            this._fotoVolta = true;
+            history.back();
+          }
+        } catch (e) {
+          /* sem o histórico */
+        }
+      }
+      this._fotoFoco(() => de);
+    }
+
+    _fotoFoco(quem) {
+      if (!this.updateComplete) return;
+      this.updateComplete.then(() => {
+        const el = quem();
+        if (el && el.isConnected) el.focus({ preventScroll: true });
+      });
+    }
+
+    /** No popstate: true quando quem saiu do histórico foi a foto grande (o resto da tela fica como está). */
+    _fotoPop() {
+      if (this._fotoVolta) {
+        this._fotoVolta = false;
+        return true;
+      }
+      if (!this._photoView || (history.state && history.state.rvFoto)) return false;
+      this._fecharFoto(true);
+      return true;
+    }
+
     /** A photo opened big, over everything; a tap (or Fechar) closes it. */
     _renderPhotoView() {
       const file = this._photoView;
       if (!file) return nothing;
-      const close = () => (this._photoView = null);
-      return html`<div class="photo-view" role="dialog" aria-label="Foto" @click=${close}>
+      const close = () => this._fecharFoto();
+      const tecla = (e) => {
+        if (e.key !== "Escape") return;
+        e.stopPropagation();
+        close();
+      };
+      return html`<div class="photo-view" role="dialog" aria-modal="true" aria-label="Foto" tabindex="-1" @click=${close} @keydown=${tecla}>
         <img src=${this._photoUrl(file)} alt="Foto da tarefa" decoding="async" fetchpriority="high" />
         <button class="icon-btn photo-close" @click=${close} aria-label="Fechar">${icon("x")}</button>
       </div>`;

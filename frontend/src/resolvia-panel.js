@@ -16,6 +16,7 @@ import { GuardaMixin, guardaStyles } from "./guarda.js";
 import { DadosAvisoMixin, dadosAvisoStyles } from "./dados-aviso.js"; // os dados que não abriram ou não estão sendo guardados
 import { JanelaMixin } from "./janela.js"; // 2.126.0: a janela de cadastro sozinha, no Adicionar do CorrerIA
 import { CronoMixin, cronoStyles } from "./crono.js"; // 2.153.0: o Editar da CronologIA, num quadro
+import { SalvarMixin } from "./salvar.js"; // 2.175.0: o adicionar, o salvar, o mover e o apagar, e as janelas que esperam o sim do servidor
 import { ensureFonts } from "./fonts.js";
 import { appIcon } from "./appicon.js";
 import { campoRecusado } from "./teclado.js"; // 2.123.0: o campo obrigatório recusado (o foco só no computador)
@@ -35,7 +36,7 @@ import { renderEquipPicker, equipPickerStyles } from "./equip-picker.js";
 import { themePicker, colorPicker, lookStyles, colorOfDay } from "./look.js";
 import { unsafeCSS } from "../vendor/lit-all.min.js";
 import { DataMixin } from "./datapanel.js";
-import { PointsMixin, stripMark, markOf, POINT_PICKS } from "./points.js";
+import { PointsMixin, stripMark, POINT_PICKS } from "./points.js";
 import { SuggestMixin, DUE_GROUPS } from "./suggest.js";
 import { RoomsMixin } from "./rooms.js";
 import { ChatMixin } from "./chat-panel.js";
@@ -75,6 +76,11 @@ import {
   parseListText,
   prepareImage,
   soNumero,
+  keyOf,
+  isDone,
+  naoSalvou,
+  semConexao,
+  SEM_CONEXAO,
 } from "./util.js";
 
 // from resolvia/config.yaml, put here by the build (frontend/build.mjs); the only place the version is written
@@ -112,7 +118,6 @@ const store = {
   },
 };
 
-const isDone = (item) => item.status === "completed";
 /* 2.151.0 (o dono: "em telas maiores essas telas de adicionar de todos os apps poderiam ter largura pelo menos o dobro
    maior, até para ter mais espaço para os botões, isso vale para TODOS os APPS"): as janelas de adicionar e de editar
    (.sheet.larga, até 1280 px a partir de 1000 px); as confirmações, as listas curtas e a Conversa ficam como estão */
@@ -134,7 +139,6 @@ const REPEAT_MODOS = [
   { id: "mes", label: "Dia do mês", ic: "calendar" },
 ];
 const SEMANA_LETRA = ["D", "S", "T", "Q", "Q", "S", "S"];
-const keyOf = (item) => item.uid || item.summary;
 /** O que o número em vermelho do Agora diz a quem ouve a tela. */
 const precisam = (n) => `${plural(n, "item precisa", "itens precisam")} de atenção`;
 // 2.65.0 (padrão da família): toda escolha com texto tem o ícone: Hoje, Amanhã, os dias da semana, Próx. semana, Ontem
@@ -186,7 +190,7 @@ const DEFAULT_TIME = "08:00";
  * <rel-corpo> tem o Shadow DOM só dele, sem o CSS do app: o estilo vai junto, como no relatório que vem do servidor. */
 const repAviso = (t) => `<style>p{margin:16px 0;color:var(--rv-text-2,#888)}</style><p>${t}</p>`;
 
-class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin(ExternalMixin(ChatMixin(RoomsMixin(SuggestMixin(PointsMixin(DataMixin(LitElement))))))))))))))) {
+class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin(ExternalMixin(ChatMixin(RoomsMixin(SuggestMixin(PointsMixin(DataMixin(LitElement)))))))))))))))) {
   static properties = {
     _photoView: { state: true }, // 2.81.0: a photo of a task opened big
     _busca: { state: true }, // 2.108.0: a busca rápida aberta ({chave: texto})
@@ -587,7 +591,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
   firstUpdated() {
     this._checkHeight();
     if (this._stopTeclas) this._stopTeclas();
-    this._stopTeclas = window.tecladoComputador({ raiz: () => this.renderRoot, realce: false, janelas: ".sheet, .sair-caixa", adicionar: ".tab.fab" });
+    this._stopTeclas = window.tecladoComputador({ raiz: () => this.renderRoot, realce: false, janelas: ".sheet, .sair-caixa, .photo-view", adicionar: ".tab.fab" });
     // 2.112.0: o Abrir tudo e o Fechar tudo; 2.115.0, nas janelas também, numa linha logo depois do título (o dono: "faltou o
     // abrir tudo e fechar tudo dentro das telas de cadastro")
     window.dobrarTudo.observar(this.renderRoot, { janelas: [{ janela: ".sheet", cabeca: ".sheet-head", cabecas: ".field > .flabel[aria-expanded]" }] });
@@ -789,6 +793,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
         canDue,
         // 2.58.0: the integration takes no date (the Alexa): the deadline is kept by the app
         appDue: !!st.attributes.resolvia_prazo,
+        appNotas: !!st.attributes.resolvia_notas, // 2.166.0: and the notes, for one without notes
         datesInfo,
         noDue,
         hasDates: !!(items && items.some((i) => i.due)),
@@ -891,41 +896,9 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
     return PALETTE.reduce((a, c) => (n.get(c.id) < n.get(a.id) ? c : a)).id;
   }
 
-  async _saveNovaLista(outro = false) {
-    const f = this._form;
-    const name = (f.name || "").trim();
-    if (!name) return this._recusar("name");
-    if (outro) {
-      // 2.157.0 (o dono: "Cadê os adicionar e abrir outra? Tem um monte de lugar faltando"): a janela fica, limpa
-      this._openSheet("lista", { name: "", color: f.color });
-      const sh = this.renderRoot && this.renderRoot.querySelector(".sheet");
-      if (sh) sh.scrollTop = 0;
-    } else {
-      this._janelaSalva(); // na janela do CorrerIA, o salvo vem depois (sem o fechou)
-      this._closeSheet();
-    }
-    let ok = false;
-    try {
-      await this.hass.callWS({ type: "resolvia/lists/create", name, color: f.color || null });
-      ok = true;
-      await this._loadPrefs(); // a cor da lista nova, que o servidor guardou
-    } catch (e) {
-      this._showToast((e && e.message) || "Não consegui criar a lista");
-    }
-    if (outro) {
-      if (!ok) return this._openSheet("lista", f); // sem dar certo, o que estava, para tentar de novo
-      // a próxima com a cor que menos listas usam (a escolhida antes, se a pessoa já não trocou)
-      if (this._sheet === "lista" && this._form.color === f.color) this._setForm({ color: this._corMenosUsada() });
-      this._janelaAdicionou(name);
-      this._showToast("Adicionado. Pode adicionar o próximo.");
-      return;
-    }
-    // na janela do CorrerIA: o salvo com o nome (sem dar certo, a janela de novo, com o que estava)
-    if (this._janelaSalvou(ok, name, () => this._openSheet("lista", f))) return;
-    if (ok) this._showToast(`Lista criada: ${clip(name, 28)}`);
-  }
-
+  /** false: não foi (a tela volta ao que o servidor tem). */
   async _saveListPrefs(id, changes) {
+    const antes = this._prefs;
     const lists = { ...this._prefs.lists };
     const merged = { ...(lists[id] || {}) };
     for (const [k, v] of Object.entries(changes)) {
@@ -940,12 +913,16 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
         const res = await this.hass.callWS({ type: "resolvia/prefs/set_list", entity_id: id, prefs: changes });
         this._prefs = { lists: res.lists || {}, app: res.app || {} };
       } catch (e) {
-        this._showToast("Não consegui salvar a personalização");
+        this._prefs = antes;
+        naoSalvou(this, e, "", semConexao(e) ? "" : "Não consegui salvar a personalização");
+        return false;
       }
     } else store.set(LOCAL_PREFS_KEY, this._prefs);
+    return true;
   }
 
   async _saveAppPrefs(changes) {
+    const antes = this._prefs;
     const app = { ...this._prefs.app };
     for (const [k, v] of Object.entries(changes)) {
       if (v === null || v === "") delete app[k];
@@ -957,7 +934,8 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
         const res = await this.hass.callWS({ type: "resolvia/prefs/set_app", prefs: changes });
         this._prefs = { lists: res.lists || {}, app: res.app || {} };
       } catch (e) {
-        this._showToast("Não consegui salvar a preferência");
+        this._prefs = antes;
+        this._showToast(semConexao(e) ? SEM_CONEXAO : "Não consegui salvar a preferência");
       }
     } else store.set(LOCAL_PREFS_KEY, this._prefs);
   }
@@ -1272,6 +1250,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
   }
 
   _onPopState() {
+    if (this._fotoPop()) return; // 2.175.0: a foto grande tem a entrada dela: o Voltar fecha só ela
     this._sobra = false; // 2.114.3: a entrada que sobrou da câmera saiu (o Voltar na escolha da foto)
     // o PADROES.md (o dono: "se eu clico em voltar enquanto está gravando não deve sair do app, só deve parar de gravar"):
     // a gravação e o menu do clipe (ou as perguntas prontas) da Conversa têm a entrada deles (_overSync); o Voltar que a tira
@@ -1564,26 +1543,13 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
     if (!this._rulesOk) return Promise.resolve();
     return this.hass
       .callWS({ type: "resolvia/recurring/set", entity_id: entityId, uid: uid || undefined, summary, days: days || null, tipo, dias, dia, uteis: !!uteis })
-      .catch(() => this._showToast("Não consegui salvar a repetição"));
+      .catch((e) => naoSalvou(this, e, "a repetição", semConexao(e) ? "" : "Não consegui salvar a repetição"));
   }
 
   _showToast(text, action = null) {
     clearTimeout(this._toastTimer);
     this._toast = { text, action, id: Date.now() };
     this._toastTimer = setTimeout(() => (this._toast = null), action ? 4500 : Math.min(8000, Math.max(2600, text.length * 55)));
-  }
-
-  async _call(service, data, entityId) {
-    try {
-      await this.hass.callService("todo", service, data, { entity_id: entityId });
-      return true;
-    } catch (err) {
-      // Home Assistant already shows its own error toast for failed actions.
-      // eslint-disable-next-line no-console
-      console.error("ResolvIA:", service, err);
-      if (!this._inHA()) this._showToast((err && err.message) || "Algo deu errado");
-      return false;
-    }
   }
 
   // ------------------------------------------------------------ actions
@@ -1608,7 +1574,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
       this._recent.delete(key);
     }
     this._patchItem(list.id, key, { status });
-    const ok = await this._call("update_item", { item: key, status }, list.id);
+    const ok = await this._call("update_item", { item: key, status }, list.id, true);
     if (!ok) {
       this._patchItem(list.id, key, { status: item.status });
       return;
@@ -1625,9 +1591,9 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
       const back = rule ? ` · ${this._voltaTexto(rule, item)}` : "";
       const undo = {
         label: "Desfazer",
-        run: () => {
+        run: async () => {
           this._patchItem(list.id, key, { status: "needs_action" });
-          this._call("update_item", { item: key, status: "needs_action" }, list.id);
+          if (!(await this._call("update_item", { item: key, status: "needs_action" }, list.id, true))) return this._patchItem(list.id, key, { status });
           if (points || mirrored) this._takePoints(list, item);
         },
       };
@@ -1636,33 +1602,22 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
     } else if (points || mirrored) this._takePoints(list, item);
   }
 
-  _dueFields(list, date, time, clearing) {
-    const f = list.features;
-    if (!date) {
-      if (!clearing) return {};
-      if (has(f, F.DUE_DATE)) return { due_date: null };
-      if (has(f, F.DUE_DATETIME)) return { due_datetime: null };
-      return {};
-    }
-    if (time && has(f, F.DUE_DATETIME)) return { due_datetime: `${date} ${time}:00` };
-    if (has(f, F.DUE_DATE)) return { due_date: date };
-    if (has(f, F.DUE_DATETIME)) return { due_datetime: `${date} ${time || "09:00"}:00` };
-    return {};
+  /** A lista de um item novo: a pedida, a última usada ou a primeira que aceita itens novos ("": nenhuma). */
+  _listaPraNovo(listId) {
+    const pedida = listId && this._list(listId);
+    if (pedida && has(pedida.features, F.CREATE)) return listId;
+    const candidates = this._visible().filter((l) => has(l.features, F.CREATE) && !l.unavailable);
+    const last = store.get(LAST_LIST_KEY, null);
+    const l = candidates.find((x) => x.id === last) || candidates[0];
+    return l ? l.id : "";
   }
 
-  async _addFull(list, { summary, description, date, time }) {
-    const data = { item: summary, ...this._dueFields(list, date, time, false) };
-    if (description && has(list.features, F.DESCRIPTION)) data.description = description;
-    return this._call("add_item", data, list.id);
+  _ultimaLista(id) {
+    store.set(LAST_LIST_KEY, id);
   }
 
   _openAdd(listId, extra = {}) {
-    const candidates = this._visible().filter((l) => has(l.features, F.CREATE) && !l.unavailable);
-    const last = store.get(LAST_LIST_KEY, null);
-    const target =
-      (listId && this._list(listId) && has(this._list(listId).features, F.CREATE) && listId) ||
-      (candidates.find((l) => l.id === last) && last) ||
-      (candidates[0] && candidates[0].id);
+    const target = this._listaPraNovo(listId);
     if (!target) {
       this._showToast("Nenhuma lista aceita itens novos");
       return;
@@ -1677,8 +1632,12 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
       time: null,
       ...this._repForm(null),
       room: null,
+      // 2.175.0: também os cômodos, os pontos e os anexos contam na pergunta antes de fechar sem salvar (guarda.js)
+      rooms: extra.room ? [extra.room] : [],
       equips: [],
       ext: null,
+      points: 0,
+      photos: [],
       ...extra,
     });
     this.updateComplete.then(() => {
@@ -2321,48 +2280,6 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
     return (it.list && ok.some((l) => l.id === it.list) && it.list) || this._form.target;
   }
 
-  /** 2.157.3 (o dono: "Já falei 200x que vale pra tudo"): o outro também no que a IA leu: adiciona e volta para as opções,
-   *  limpo, na mesma lista (pelo Voltar da entrada do passo, como a seta); a janela não fecha. */
-  async _importAdd(outro = false) {
-    const f = this._form;
-    const target = this._list(f.target);
-    const items = f.items.filter((i) => i.on && i.text.trim()).map((i) => ({ ...i, dest: this._importListOf(i) }));
-    if (!target || !items.length) return;
-    store.set(LAST_LIST_KEY, target.id);
-    this._releaseImages();
-    if (outro && !this._parentSheet) {
-      this._importToken = 0;
-      this._setForm({ step: "pick", rec: "off", text: "", images: [], items: [], provider: null, error: null, note: null });
-      if (this._passo && history.state && history.state.rvStep) history.go(history.state.rvOver ? -2 : -1);
-      const sh = this.renderRoot && this.renderRoot.querySelector(".sheet");
-      if (sh) sh.scrollTop = 0;
-    } else {
-      outro = false;
-      this._janelaSalva();
-      this._closeSheet();
-    }
-    this._haptic("success");
-    let n = 0;
-    const used = new Set();
-    for (const it of items) {
-      if (await this._call("add_item", { item: it.text.trim() }, it.dest)) {
-        n++;
-        used.add(it.dest);
-        if (it.room && this._roomsOn()) await this._setTaskRoom(it.dest, it.text.trim(), it.room === "*" ? this._houseRooms().map((c) => c.id) : it.room);
-        if (it.equip && this._equipsOn()) await this._setTaskEquip(it.dest, it.text.trim(), it.equip);
-      } else break;
-    }
-    if (outro) {
-      if (n) this._janelaAdicionou(n === 1 ? items[0].text.trim() : plural(n, "item", "itens"));
-      if (n) this._showToast("Adicionado. Pode adicionar o próximo.");
-      return;
-    }
-    if (this._janelaSalvou(n > 0, n === 1 ? items[0].text.trim() : plural(n, "item", "itens"), () => this._openSheet("import", f))) return;
-    if (!n) return;
-    const one = used.size === 1 ? this._list([...used][0]) : null;
-    this._showToast(`${plural(n, "item adicionado", "itens adicionados")} ${one ? `em ${clip(one.name, 24)}` : `em ${used.size} listas`}`);
-  }
-
   _openEdit(list, item, semCrono = false) {
     // 2.153.0: a tarefa que a CronologIA guarda aqui abre o Editar dela, na CronologIA (crono.js); sem como, a de só ver
     if (!semCrono && this._mirrored(list.id, item.uid) && this._abrirCrono(list, item)) return;
@@ -2381,6 +2298,14 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
       due: item.due || null,
       date: due ? due.date : null,
       time: due ? due.time : null,
+      // 2.175.0: como o item estava ao abrir (o Salvar manda só o que a pessoa mudou) e os outros com o mesmo nome (salvar.js)
+      de: {
+        summary: item.summary || "",
+        description: stripMark(item.description).trim(),
+        date: due ? due.date : null,
+        time: due ? due.time : null,
+        iguais: (list.items || []).filter((i) => i !== item && !isDone(i) && i.summary === item.summary).map(keyOf),
+      },
       ...this._repForm(rule),
       points: this._rawPoints(list.id, item.summary),
       pointsOrig: this._rawPoints(list.id, item.summary),
@@ -2413,7 +2338,11 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
   _setForm(changes) {
     // a date the person chose is not the one the repetition filled in (2.119.0)
     if ("date" in changes && !("dateAuto" in changes)) changes = { ...changes, dateAuto: false };
-    this._form = { ...this._form, ...changes };
+    // 2.175.0: mexeu num campo depois de um Salvar que não foi: o aviso de antes sai (salvar.js)
+    const f = this._form;
+    if (f && (f.erro || f.aviso) && !["busy", "erro", "aviso"].some((k) => k in changes) && Object.keys(changes).some((k) => !this._guarda || this._guarda.chaves.includes(k)))
+      changes = { ...changes, erro: "", aviso: "" };
+    this._form = { ...f, ...changes };
   }
 
   /** 2.119.0: the repetition of a rule as the item form keeps it (rmodo: nao, depois, semana or mes). */
@@ -2507,146 +2436,6 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
     return new Date(y, m - 1, d).getTime();
   }
 
-  /** outro (2.156.0, o dono, com o Adicionar e abrir outro do GerencIA: "faz para todos os apps"): adiciona e deixa a mesma
-   *  janela aberta, limpa, na mesma lista, no mesmo cômodo e com os mesmos equipamentos (sem fechar: o Voltar continua certo). */
-  async _saveItem(outro = false) {
-    const f = this._form;
-    const summary = (f.summary || "").trim();
-    if (!summary) return this._recusar("summary");
-    const description = (f.description || "").trim();
-    const target = this._list(f.target);
-    const rep = this._repSpec(f);
-
-    if (f.mode === "add") {
-      if (!target) return;
-      store.set(LAST_LIST_KEY, target.id);
-      if (outro) {
-        this._openAdd(target.id, { room: f.room, equips: f.equips || [] });
-        const sh = this.renderRoot && this.renderRoot.querySelector(".sheet");
-        if (sh) sh.scrollTop = 0;
-      } else {
-        this._janelaSalva(); // 2.126.0: na janela do CorrerIA, o salvo vem depois (sem o fechou)
-        this._closeSheet();
-      }
-      this._haptic("light");
-      const ok = await this._addFull(target, { summary, description, date: f.date, time: f.time });
-      if (ok && rep) await this._setRule(target.id, { summary, ...rep });
-      if (ok && f.points) await this._setTaskPoints(target.id, summary, f.points);
-      if (ok) await this._saveTaskPlace(target.id, summary, f);
-      if (ok) await this._saveTaskExternal(target.id, summary, f);
-      if (ok) await this._saveTaskPhotos(target.id, summary, { ...f, photosOrig: [] });
-      if (outro) {
-        if (ok) this._janelaAdicionou(summary); // 2.157.0: na janela do CorrerIA, o adicionado (a janela fica)
-        if (ok) this._showToast("Adicionado. Pode adicionar o próximo.");
-        return;
-      }
-      // na janela do CorrerIA: o salvo (e, sem dar certo, a janela de novo, com o que estava)
-      if (this._janelaSalvou(ok, summary, () => this._openSheet("item", f))) return;
-      if (ok && this._view().id !== target.id) this._showToast(`Adicionado em ${clip(target.name, 28)}`);
-      return;
-    }
-
-    const list = this._list(f.listId);
-    const item = list && list.items && list.items.find((i) => keyOf(i) === f.key);
-    if (!list || !item) {
-      this._closeSheet();
-      return;
-    }
-    // 2.140.0: na janela do InventarIA, o salvo vem depois de gravar (sem o fechou)
-    this._janelaSalva();
-
-    if (target && target.id !== list.id) {
-      this._closeSheet();
-      const ok = await this._addFull(target, { summary, description, date: f.date, time: f.time });
-      if (ok) {
-        if (rep) await this._setRule(target.id, { summary, ...rep });
-        if (f.repeatOrig !== "null") await this._setRule(list.id, { uid: item.uid, summary: item.summary, days: null });
-        if (f.points) await this._setTaskPoints(target.id, summary, f.points);
-        if (f.pointsOrig) await this._setTaskPoints(list.id, item.summary, 0);
-        await this._saveTaskPlace(target.id, summary, f, { list: list.id, summary: item.summary });
-        await this._saveTaskExternal(target.id, summary, { ...f, extOrig: null });
-        if (f.extOrig) await this._setTaskExternal(list.id, item.summary, null);
-        // the photos go along: first out of the task that leaves (the files stay while the other keeps them)
-        if ((f.photos || []).length) await this._setTaskPhotos(target.id, summary, f.photos);
-        // com o antes: a que chegou depois de a tela abrir (o CorrerIA) não é apagada
-        if ((f.photosOrig || []).length) await this._setTaskPhotos(list.id, item.summary, [], null, f.photosOrig);
-        await this._call("remove_item", { item: [f.key] }, list.id);
-        if (this._janelaSalvou(true, summary)) return;
-        this._showToast(`Movido para ${clip(target.name, 28)}`);
-      } else this._janelaSalvou(false, "", () => this._openEdit(list, item));
-      return;
-    }
-
-    const data = { item: f.key };
-    if (summary !== item.summary) data.rename = summary;
-    if (has(list.features, F.DESCRIPTION) && description !== stripMark(item.description)) {
-      // keep the CronologIA marker on its tasks
-      const mark = markOf(item.description);
-      data.description = mark ? `${description}${description ? " " : ""}${mark}` : description || null;
-    }
-    const before = parseDue(item.due);
-    const changedDue = (before ? before.date : null) !== (f.date || null) || (before ? before.time : null) !== (f.time || null);
-    if (changedDue) Object.assign(data, this._dueFields(list, f.date, f.time, true));
-    this._closeSheet();
-    if ((f.points || 0) !== (f.pointsOrig || 0) || (f.pointsOrig && summary !== item.summary)) {
-      await this._setTaskPoints(list.id, summary, f.points || 0, summary !== item.summary ? item.summary : null);
-    }
-    await this._saveTaskPlace(list.id, summary, f, summary !== item.summary ? { list: list.id, summary: item.summary } : null);
-    await this._saveTaskExternal(list.id, summary, f, summary !== item.summary ? item.summary : null);
-    await this._saveTaskPhotos(list.id, summary, f, summary !== item.summary ? item.summary : null);
-    if (this._repKey(f) !== f.repeatOrig) {
-      await this._setRule(list.id, { uid: item.uid, summary, ...(rep || { days: null }) });
-      if (rep) this._showToast(`Repete ${rotulo(rep)}${rep.tipo ? "" : " depois de concluir"}`);
-    }
-    let ok = true;
-    if (Object.keys(data).length > 1) {
-      if (data.rename) this._patchItem(list.id, f.key, { summary });
-      ok = (await this._call("update_item", data, list.id)) !== false;
-    }
-    this._janelaSalvou(ok, summary, () => this._openEdit(list, item));
-  }
-
-  async _deleteItem() {
-    const f = this._form;
-    const list = this._list(f.listId);
-    const item = list && list.items && list.items.find((i) => keyOf(i) === f.key);
-    if (list && item) this._janelaSalva(); // 2.140.0: na janela do InventarIA, o salvo depois de apagar
-    this._closeSheet();
-    if (!list || !item) return;
-    this._setItems(
-      list.id,
-      list.items.filter((i) => keyOf(i) !== f.key),
-    );
-    this._haptic("warning");
-    const ok = await this._call("remove_item", { item: [f.key] }, list.id);
-    if (!ok) {
-      this._setItems(list.id, list.items);
-      this._janelaSalvou(false, "", () => this._openEdit(list, item));
-      return;
-    }
-    // a repetição sai junto (como no apagar_tarefa): a de uma concluída ficava, e a tarefa apagada voltava sozinha
-    const rule = this._ruleFor(list.id, item);
-    if (rule) await this._setRule(list.id, { uid: rule.uid, summary: rule.match || rule.summary, days: null });
-    if (this._janelaSalvou(true, item.summary)) return;
-    const due = parseDue(item.due);
-    // Desfazer adds it again: only where the list takes new items
-    this._showToast(
-      "Item apagado",
-      has(list.features, F.CREATE)
-        ? {
-            label: "Desfazer",
-            run: () =>
-              this._addFull(list, {
-                summary: item.summary,
-                description: item.description,
-                date: due ? due.date : null,
-                time: due ? due.time : null,
-              }),
-          }
-        : null,
-    );
-  }
-
   _confirmClearDone(list) {
     this._openSheet("confirm", {
       title: "Limpar concluídos?",
@@ -2694,21 +2483,6 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
     }
     this._peopleLoading = false;
     this.requestUpdate();
-  }
-
-  async _saveCustomize() {
-    const f = this._form;
-    const l = this._list(f.listId);
-    this._closeSheet();
-    await this._saveListPrefs(f.listId, {
-      name: (f.name || "").trim() || null,
-      color: f.color || null,
-      icon: f.icon || null,
-      hidden: f.hidden ? true : null,
-      dates_info: l && l.canDue && !f.deadlines ? true : null,
-      // De quem é off: what was chosen before is kept as it was
-      ...(this._ownersOn() ? { owner: (f.owner || "").trim() || null } : {}),
-    });
   }
 
   // ------------------------------------------------------------ drag to reorder
@@ -3507,50 +3281,6 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
     `;
   }
 
-  /**
-   * One item to another list, as the item sheet's Mover does: added there with its date, and its
-   * repetition, points, rooms and equipment go along. It is removed from here by the caller.
-   */
-  async _moveItem(list, item, target, newDue = null) {
-    const summary = item.summary || "";
-    // newDue: the deadline chosen in Buscar › Alterar ({date, time}; date null = Sem prazo), or null to keep it
-    const due = newDue ? (newDue.date ? newDue : null) : parseDue(item.due);
-    const ok = await this._addFull(target, { summary, description: stripMark(item.description), date: due ? due.date : null, time: due ? due.time : null });
-    if (!ok) return false;
-    const rule = this._ruleFor(list.id, item);
-    if (rule) {
-      await this._setRule(target.id, { summary, ...this._ruleSpec(rule) });
-      await this._setRule(list.id, { uid: item.uid, summary, days: null });
-    }
-    const pts = this._rawPoints(list.id, summary);
-    if (pts) {
-      await this._setTaskPoints(target.id, summary, pts);
-      await this._setTaskPoints(list.id, summary, 0);
-    }
-    await this._moveTaskPlace(list.id, summary, target.id, summary);
-    const ext = this._externalRaw(list.id, summary);
-    if (ext) {
-      await this._setTaskExternal(target.id, summary, ext);
-      await this._setTaskExternal(list.id, summary, null);
-    }
-    return true;
-  }
-
-  /** Mover: every selected item to the list chosen, then out of this one (in one go). */
-  async _moveSelected(targetId) {
-    const list = this._list(this._sel.listId);
-    const target = this._list(targetId);
-    if (!list || !target) return;
-    const items = (list.items || []).filter((i) => this._sel.keys.has(keyOf(i)));
-    this._closeSheet();
-    this._endSelect();
-    const moved = [];
-    for (const it of items) if (await this._moveItem(list, it, target)) moved.push(it);
-    if (moved.length) await this._call("remove_item", { item: moved.map(keyOf) }, list.id);
-    this._haptic("light");
-    this._showToast(moved.length === items.length ? `${moved.length} ${moved.length === 1 ? "item movido" : "itens movidos"} para ${clip(target.name, 28)}` : `Movidos ${moved.length} de ${items.length} para ${clip(target.name, 28)}`);
-  }
-
   _renderText(text, query) {
     return splitLinks(text).map((seg) =>
       seg.url
@@ -4057,50 +3787,6 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
     });
   }
 
-  /** Each list once (remove_item with the keys), the repetition of each goes too; the Desfazer adds them again. */
-  async _apagarSel(rows) {
-    this._closeSheet();
-    if (this._bsel) this._endBulk();
-    else this._endSelect();
-    this._haptic("warning");
-    const porLista = new Map();
-    for (const { l, i } of rows) {
-      const g = porLista.get(l.id) || { l, itens: [] };
-      g.itens.push(i);
-      porLista.set(l.id, g);
-    }
-    const feitos = [];
-    for (const { l, itens } of porLista.values()) {
-      const keys = new Set(itens.map(keyOf));
-      this._setItems(l.id, (l.items || []).filter((i) => !keys.has(keyOf(i))));
-      if (!(await this._call("remove_item", { item: [...keys] }, l.id))) {
-        this._setItems(l.id, l.items);
-        continue;
-      }
-      for (const item of itens) {
-        const rule = this._ruleFor(l.id, item);
-        if (rule) await this._setRule(l.id, { uid: rule.uid, summary: rule.match || rule.summary, days: null });
-        feitos.push({ l, item });
-      }
-    }
-    if (!feitos.length) return;
-    const voltam = feitos.filter(({ l }) => has(l.features, F.CREATE));
-    this._showToast(
-      feitos.length === rows.length ? plural(feitos.length, "item apagado", "itens apagados") : `Apagados ${feitos.length} de ${rows.length}`,
-      voltam.length
-        ? {
-            label: "Desfazer",
-            run: async () => {
-              for (const { l, item } of voltam) {
-                const due = parseDue(item.due);
-                await this._addFull(this._list(l.id) || l, { summary: item.summary, description: item.description, date: due ? due.date : null, time: due ? due.time : null });
-              }
-            },
-          }
-        : null,
-    );
-  }
-
   /** Alterar N itens: each field starts on Manter (nothing changes until another choice). */
   _openBulk() {
     this._openSheet("bulk", { where: null, setDue: false, date: null, time: null, setRooms: false, rooms: [], setEquips: false, equips: [], equipQ: "", equipMore: false, equipAdding: false, setExt: false, ext: null, target: null, setPts: false, pts: 0, ptsCustom: false });
@@ -4264,70 +3950,11 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
               : nothing}
           </div>`
         : nothing}
+      ${this._avisoSalvar(f)}
       <div class="sheet-actions">
-        <button class="btn primary" ?disabled=${!changed} @click=${() => this._applyBulk()}>${icon("check")}Aplicar</button>
+        <button class="btn primary" ?disabled=${!changed || !!f.busy} @click=${() => this._applyBulk()}>${this._icSalva(f, "salvar", "check")}Aplicar</button>
       </div>
     `;
-  }
-
-  /**
-   * Aplicar: what was chosen goes to every selected item, with the same functions as the item sheet. What a list
-   * can't take is left as it was: no deadline on a list without dates, no move out of a list that doesn't delete,
-   * and, with equipment, the room stays the equipment's (as in the item sheet, where it is locked).
-   */
-  async _applyBulk() {
-    const f = this._form;
-    const rows = this._bulkRows();
-    const daLista = !this._bsel && !!this._sel;
-    this._closeSheet();
-    if (daLista) this._endSelect();
-    else this._endBulk();
-    if (!rows.length) return;
-    const pts = f.setPts && this._ptsActive() ? Math.max(0, Math.min(1000, f.pts || 0)) : null;
-    const target = f.target ? this._list(f.target) : null;
-    const due = f.setDue && this._dueOn() ? { date: f.date || null, time: f.date ? f.time || null : null } : null;
-    const eqOn = this._equipsOn();
-    const equips = eqOn && f.setEquips ? f.equips || [] : null;
-    const rooms = this._roomsOn() ? (equips && equips.length ? this._roomsOfEquips(equips) : f.setRooms ? f.rooms || [] : null) : null;
-    const moved = new Map();
-    let whole = 0;
-    this._haptic("light");
-    for (const { l, i } of rows) {
-      const summary = i.summary || "";
-      let skip = false;
-      if (equips) await this._setTaskEquip(l.id, summary, equips);
-      if (rooms) {
-        const own = equips ? [] : this._equipIdsOf(l.id, summary);
-        const theirs = this._roomsOfEquips(own);
-        if (own.length && theirs.join("|") !== [...rooms].join("|")) skip = true;
-        else await this._setTaskRoom(l.id, summary, rooms);
-      }
-      if (f.setExt && this._extOn()) await this._setTaskExternal(l.id, summary, f.ext || null);
-      const canDue = has(l.features, F.DUE_DATE) || has(l.features, F.DUE_DATETIME);
-      if (due && !canDue) skip = true;
-      if (target && target.id !== l.id) {
-        if (has(l.features, F.DELETE) && (await this._moveItem(l, i, target, due && canDue ? due : null))) {
-          if (pts != null) await this._setTaskPoints(target.id, summary, pts);
-          if (!moved.has(l.id)) moved.set(l.id, []);
-          moved.get(l.id).push(keyOf(i));
-          if (!skip) whole++;
-          continue;
-        }
-        skip = true;
-      }
-      if (pts != null && pts !== this._rawPoints(l.id, summary)) await this._setTaskPoints(l.id, summary, pts);
-      if (due && canDue && has(l.features, F.UPDATE)) {
-        const before = parseDue(i.due);
-        if ((before ? before.date : null) !== due.date || (before ? before.time : null) !== due.time) {
-          const fields = this._dueFields(l, due.date, due.time, true);
-          if (Object.keys(fields).length) await this._call("update_item", { item: keyOf(i), ...fields }, l.id);
-        }
-      }
-      if (!skip) whole++;
-    }
-    for (const [id, keys] of moved) await this._call("remove_item", { item: keys }, id);
-    const n = rows.length;
-    this._showToast(whole === n ? `${n} ${n === 1 ? "item alterado" : "itens alterados"}` : `${whole} de ${n} itens alterados: o resto não aceita a mudança`);
   }
 
   // ---------- Mais: a menu; Listas, Gráficos and Configurações are screens of their own (Repetição is in Opções)
@@ -4932,9 +4559,10 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
         <span class="flabel">${icon("palette", "lbl-ic")}Cor</span>
         ${colorPicker({ palette: PALETTE, value: f.color, rotulo: "Cor", onPick: (id) => this._setForm({ color: id }) })}
       </div>
+      ${this._avisoSalvar(f)}
       <div class="sheet-actions">
-        <button class="btn outline outro" @click=${() => this._saveNovaLista(true)}>${icon("plus")}Adicionar e abrir outro</button>
-        <button class="btn primary" @click=${() => this._saveNovaLista()}>${icon("plus")}Adicionar</button>
+        <button class="btn outline outro" ?disabled=${!!f.busy} @click=${() => this._saveNovaLista(true)}>${this._icSalva(f, "outro", "plus")}Adicionar e abrir outro</button>
+        <button class="btn primary" ?disabled=${!!f.busy} @click=${() => this._saveNovaLista()}>${this._icSalva(f, "salvar", "plus")}Adicionar</button>
       </div>
     `;
   }
@@ -5027,20 +4655,24 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
 
   _renderItemSheet() {
     const f = this._form;
-    const src = this._list(f.listId);
+    // 2.175.0: a lista que some com a janela aberta (o Home Assistant recarregando, uma lista apagada): a janela fica com a
+    // última vista, e o que foi escrito também
+    const src = this._list(f.listId) || (this._srcVista && this._srcVista.id === f.listId ? this._srcVista : null);
     const target = this._list(f.target) || src;
     if (!src || !target) return nothing;
+    this._srcVista = src;
     if (f.mirrored && f.mode === "edit") return this._renderMirroredSheet(src);
+    const novo = f.mode === "add" || !!f.sumiu; // o que foi apagado em outro aparelho entra de novo como um item novo
     const feat = target.features;
     const canDesc = has(feat, F.DESCRIPTION);
     // Mais › Configurações › Opções › Controlar prazos off: no deadline field (an item keeps the date it has)
     const canDate = this._dueOn() && (has(feat, F.DUE_DATE) || has(feat, F.DUE_DATETIME));
     const canTime = has(feat, F.DUE_DATETIME);
-    const canDelete = f.mode === "edit" && has(src.features, F.DELETE);
+    const canDelete = !novo && has(src.features, F.DELETE);
     const quick = quickDates();
     const isQuick = quick.some((q) => q.date === f.date);
     const targets =
-      f.mode === "add"
+      novo
         ? this._L.filter((l) => has(l.features, F.CREATE) && !l.unavailable && (!l.hidden || l.id === f.target))
         : has(src.features, F.DELETE)
           ? // 2.69.0: a lista onde o item está vem sempre, marcada (mesmo uma que não aceita item novo, como a do Alexa)
@@ -5165,12 +4797,13 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
             </div>
           </div>`
         : nothing}
+      ${this._avisoSalvar(f)}
       <div class="sheet-actions">
-        ${canDelete ? html`<button class="btn danger" @click=${() => this._deleteItem()} aria-label="Apagar">${icon("trash")}</button>` : nothing}
+        ${canDelete ? html`<button class="btn danger" ?disabled=${!!f.busy} @click=${() => this._deleteItem()} aria-label="Apagar">${icon("trash")}</button>` : nothing}
         ${f.mode === "add"
-          ? html`<button class="btn outline outro" @click=${() => this._saveItem(true)}>${icon("plus")}Adicionar e abrir outro</button>`
+          ? html`<button class="btn outline outro" ?disabled=${!!f.busy} @click=${() => this._saveItem(true)}>${this._icSalva(f, "outro", "plus")}Adicionar e abrir outro</button>`
           : nothing}
-        <button class="btn primary" @click=${() => this._saveItem()}>${icon(f.mode === "add" ? "plus" : f.target !== f.listId ? "arrow-right-left" : "check")}${f.mode === "add" ? "Adicionar" : f.target !== f.listId ? "Mover" : "Salvar"}</button>
+        <button class="btn primary" ?disabled=${!!f.busy} @click=${() => this._saveItem()}>${this._icSalva(f, "salvar", novo ? "plus" : f.target !== f.listId ? "arrow-right-left" : "check")}${f.sumiu ? "Adicionar de novo" : novo ? "Adicionar" : f.target !== f.listId ? "Mover" : "Salvar"}</button>
       </div>
     `;
   }
@@ -5320,7 +4953,7 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
           <button class="pick ghost add-row" @click=${() => {
             this._setForm({ items: [...f.items, { text: "", on: true }] });
             this.updateComplete.then(() => {
-              const rows = this.renderRoot.querySelectorAll(".imp-row input");
+              const rows = this.renderRoot.querySelectorAll(".imp-row .imp-text");
               if (rows.length) rows[rows.length - 1].focus();
             });
           }}>${icon("plus")}<span>Adicionar linha</span></button>
@@ -5339,10 +4972,11 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
               </div>
             </div>`
           : nothing}
+        ${this._avisoSalvar(f)}
         <div class="sheet-actions">
-          ${this._parentSheet ? nothing : html`<button class="btn outline outro" ?disabled=${!chosen} @click=${() => this._importAdd(true)}>${icon("plus")}Adicionar e abrir outro</button>`}
-          <button class="btn primary" ?disabled=${!chosen} @click=${() => this._importAdd()}>
-            ${icon("plus")}${chosen ? `Adicionar ${plural(chosen, "item", "itens")}` : "Nenhum item marcado"}${chosen && dests.size > 1 ? ` em ${dests.size} listas` : ""}
+          ${this._parentSheet ? nothing : html`<button class="btn outline outro" ?disabled=${!chosen || !!f.busy} @click=${() => this._importAdd(true)}>${this._icSalva(f, "outro", "plus")}Adicionar e abrir outro</button>`}
+          <button class="btn primary" ?disabled=${!chosen || !!f.busy} @click=${() => this._importAdd()}>
+            ${this._icSalva(f, "salvar", "plus")}${chosen ? `Adicionar ${plural(chosen, "item", "itens")}` : "Nenhum item marcado"}${chosen && dests.size > 1 ? ` em ${dests.size} listas` : ""}
           </button>
         </div>
       `;
@@ -5422,9 +5056,10 @@ class ResolviaPanel extends CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(B
           : nothing}
         </div>
       </div>
+      ${this._avisoSalvar(f)}
       <div class="sheet-actions">
         <button class="btn outline" @click=${() => this._setForm({ name: "", color: null, icon: null, hidden: false, deadlines: l.canDue, owner: "" })}>${icon("rotate-ccw")}Padrão</button>
-        <button class="btn primary" @click=${() => this._saveCustomize()}>${icon("check")}Salvar</button>
+        <button class="btn primary" ?disabled=${!!f.busy} @click=${() => this._saveCustomize()}>${this._icSalva(f, "salvar", "check")}Salvar</button>
       </div>
     `;
   }

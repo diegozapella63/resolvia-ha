@@ -4,6 +4,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { painel } from "./_painel.mjs";
 import { novoPedido, JanelaMixin } from "../frontend/src/janela.js";
 
 const TELA = "https://casa.local:8123/api/hassio_ingress/Tk3n-Ab_12345";
@@ -66,16 +67,42 @@ describe("2.140.0: a tarefa da janela", () => {
     assert.match(src, /const editar = !!this\._janela\.editar;/);
     assert.match(src, /editar \? "Essa tarefa não está mais aberta nessa lista\."/);
   });
-  it("salvar e apagar: o salvo depois de gravar; sem dar certo, a janela de novo", () => {
-    const save = /async _saveItem\(outro = false\) \{([\s\S]*?)\n  \}\n/.exec(src)[1];
-    const edit = save.slice(save.indexOf("const list = this._list(f.listId);"));
-    assert.match(edit, /this\._janelaSalva\(\);/);
-    assert.match(edit, /if \(this\._janelaSalvou\(true, summary\)\) return;/);
-    assert.match(edit, /ok = \(await this\._call\("update_item", data, list\.id\)\) !== false;/);
-    assert.match(edit, /this\._janelaSalvou\(ok, summary, \(\) => this\._openEdit\(list, item\)\);/);
-    const del = /async _deleteItem\(\) \{([\s\S]*?)\n  \}\n/.exec(src)[1];
-    assert.ok(del.indexOf("this._janelaSalva()") < del.indexOf("this._closeSheet()"), "o salvando antes de fechar");
-    assert.match(del, /this\._janelaSalvou\(false, "", \(\) => this\._openEdit\(list, item\)\);/);
-    assert.match(del, /if \(this\._janelaSalvou\(true, item\.summary\)\) return;/);
+  // 2.175.0: a janela não fecha antes de gravar; o que não foi fica nela, com o motivo (salvar.js)
+  it("salvar e apagar: o salvo depois de gravar; sem dar certo, a janela com o que foi escrito", async () => {
+    const abre = (ok) => {
+      const t = painel();
+      t.hass = {
+        states: { "todo.casa": { state: "1", attributes: { friendly_name: "Casa", supported_features: 127 } } },
+        entities: {},
+        devices: {},
+        resolvia: {},
+        callWS: async () => ({ lists: {}, app: {} }),
+        callService: async (_, s) => {
+          t.janela.push(`${s}${t._sheet ? " com a janela aberta" : ""}`);
+          if (!ok) throw new Error("Não foi desta vez");
+        },
+      };
+      t._setItems("todo.casa", [{ uid: "u1", summary: "Trocar a lâmpada", status: "needs_action" }]);
+      t.edita("todo.casa", "Trocar a lâmpada");
+      return t;
+    };
+    let t = abre(true);
+    t._setForm({ summary: "Trocar a lâmpada da sala" });
+    await t._saveItem();
+    assert.deepEqual([t.janela, t._sheet], [["salvando", "update_item com a janela aberta", "salvo: Trocar a lâmpada da sala"], null]);
+    t = abre(false);
+    t._setForm({ summary: "Trocar a lâmpada da sala" });
+    await t._saveItem();
+    assert.deepEqual([t.janela.at(-1), t._sheet, t._form.summary, t.aviso], ["não foi", "item", "Trocar a lâmpada da sala", "Não foi desta vez"]);
+    t = abre(true);
+    await t._deleteItem();
+    assert.deepEqual(t.janela, ["salvando", "remove_item", "salvo: Trocar a lâmpada"], "o salvando antes de fechar");
+    t = abre(false);
+    let volta = null;
+    t._janelaSalvou = (ok, nome, deNovo) => ((volta = deNovo), false);
+    await t._deleteItem();
+    assert.equal(t._sheet, null);
+    volta(); // a janela aberta por outro app abre de novo o Editar
+    assert.deepEqual([t._sheet, t._form.summary], ["item", "Trocar a lâmpada"]);
   });
 });
