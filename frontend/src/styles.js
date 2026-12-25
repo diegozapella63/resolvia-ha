@@ -5614,4 +5614,10 @@ export const styles = css`
   dialog:modal { overscroll-behavior: contain; }
   dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
   
+  /* 40 px para o dedo (o tests/regua.py confere): a área do toque cresce em volta do que é pequeno, sem mudar o desenho */
+  @media (max-width: 999.98px), (pointer: coarse) {
+    :where(.brand.marca, .pick, .chat-ed-open, .uso-ult > summary, .uso-onde > summary, .ronda-ult > summary, .text-btn, .row > button.grow, .dobrar-tudo.dt-cab) { position: relative; }
+    :where(.brand.marca, .pick, .chat-ed-open, .uso-ult > summary, .uso-onde > summary, .ronda-ult > summary, .text-btn, .row > button.grow, .dobrar-tudo.dt-cab)::before { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 40px); height: max(100%, 40px); transform: translate(-50%, -50%); }
+    .field.dobravel > .flabel { padding-block: 10px; margin-block: -10px; }
+  }
 `;

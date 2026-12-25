@@ -25,8 +25,8 @@ describe("features and colors", () => {
       U.PALETTE.map((c) => `${c.label} ${c.fill} ${c.ink}`),
       [
         "Vermelho #FF5A4F #C42A1F",
-        "Coral #FF8A65 #C2410C",
-        "Laranja #FFA23E #B45309",
+        "Coral #FF8A65 #B23909",
+        "Laranja #FFA23E #A34A07",
         "Ouro #F2C14E #8A6100",
         "Verde #8BD45F #3F7A17",
         "Menta #4ED3A6 #0E7A57",
@@ -54,10 +54,10 @@ describe("features and colors", () => {
     assert.equal(U.hexToRgba("#000000", 0), "rgba(0, 0, 0, 0)");
   });
 
-  it("colorVars: the ink color in light mode, the fill in dark mode", () => {
+  it("colorVars: the ink color in light mode, the fill in dark mode (the red, lighter)", () => {
     const c = U.colorById("vermelho");
     assert.equal(U.colorVars(c, false), "--c:#FF5A4F;--ci:#C42A1F;--cs:rgba(255, 90, 79, 0.15);");
-    assert.equal(U.colorVars(c, true, "x"), "--x:#FF5A4F;--xi:#FF5A4F;--xs:rgba(255, 90, 79, 0.15);");
+    assert.equal(U.colorVars(c, true, "x"), "--x:#FF5A4F;--xi:#FF7268;--xs:rgba(255, 90, 79, 0.15);");
   });
 });
 

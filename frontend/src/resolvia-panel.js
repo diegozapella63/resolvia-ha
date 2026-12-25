@@ -2678,7 +2678,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
     // 2.175.0 (RE-T08; o PADROES.md, «O tema prevalece»): sempre a cor do app, também dentro de uma lista; a da lista fica no
     // ícone do título, na linha do progresso e nas etiquetas (o _renderList)
     const style =
-      `--rv-accent:${accent.fill};--rv-accent-ink:${dark ? accent.fill : accent.ink};` +
+      `--rv-accent:${accent.fill};--rv-accent-ink:${dark ? accent.claro || accent.fill : accent.ink};` +
       `--rv-accent-soft:${hexToRgba(accent.fill, dark ? 0.18 : 0.14)};--rv-accent-ink-light:${accent.ink};`;
     // 2.173.0: uma conta só para as duas barras; 2.176.0: com os dados que não abriram, o Agora não mostra nada para contar
     const atencao = this._janela || this._dadosNaoAbriu() ? 0 : this._agoraAtencao();

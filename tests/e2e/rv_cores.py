@@ -67,7 +67,7 @@ def stored(): return json.load(open(f"{DATA}/resolvia.json"))
 def presence(): return json.load(open(f"{SHARE}/resolvia/integracao.json"))
 
 LARANJA, AZUL, ROSA, MENTA = (255, 162, 62), (98, 181, 255), (255, 119, 169), (78, 211, 166)
-INK_LARANJA = (180, 83, 9)
+INK_LARANJA = (163, 74, 7)
 rgb = lambda c: f"rgb({c[0]}, {c[1]}, {c[2]})"
 def tinto(c, dark): return f"rgba({c[0]}, {c[1]}, {c[2]}, 0.15)"  # 2.177.0: também no escuro (o contraste)
 CSS = "(e, p) => getComputedStyle(e).getPropertyValue(p)"
