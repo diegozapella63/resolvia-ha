@@ -29,6 +29,8 @@ function tela({ pts, novos, regra = null, ok = true } = {}) {
     _patchItem() {},
     requestUpdate() {},
     _call: async (servico, dados) => (feito.push([servico, dados]), ok),
+    _tiraMarca: () => null, // 2.184.0: com conexão, nada na fila
+    _semSinal: () => false,
     async _loadPoints() {
       feito.push(["points/get"]);
       t._pts = novos;

@@ -1251,6 +1251,29 @@ export const styles = css`
     margin-top: 1px;
     color: var(--rv-accent-ink);
   }
+  /* 2.184.0 (RE-R03): o que espera a conexão (fila.js): a linha do item, com o que é no lugar do círculo e o X no fim */
+  .fila > .item {
+    flex-wrap: nowrap;
+  }
+  .fila-ic {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 24px;
+    height: 24px;
+    margin-top: -1px;
+    color: var(--rv-muted);
+  }
+  .fila-ic .i {
+    width: 18px;
+    height: 18px;
+  }
+  .fila > .item > .icon-btn {
+    margin: -9px -10px -9px -4px;
+  }
+  .fila .it-why .i {
+    color: var(--rv-late);
+  }
   .suggest-ai,
   .panel.start {
     padding-bottom: 14px;
@@ -4068,6 +4091,7 @@ export const styles = css`
   /* Dados: the buttons of the family (the GerencIA is the model): the width of the card on the phone (250 px from
      1000 px on), the same height, the icon beside the text; Criar backup full, the others with a border, Apagar tudo red */
   .opts .btn,
+  .fila > .sec-actions .btn,
   #dados .opts .btn,
   #dados .sec-actions .btn {
     flex: 1 1 100%;
@@ -4080,12 +4104,14 @@ export const styles = css`
   }
   @media (min-width: 1000px) {
     .opts .btn,
+    .fila > .sec-actions .btn,
     #dados .opts .btn,
     #dados .sec-actions .btn {
       flex: none;
       width: 280px;
       max-width: 100%;
     }
+    .fila > .sec-actions,
     #dados .sec-actions:not(.two) {
       display: flex;
       justify-content: flex-end;

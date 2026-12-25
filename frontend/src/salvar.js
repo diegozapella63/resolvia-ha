@@ -11,7 +11,7 @@
 // Mixed into <resolvia-panel>.
 import { html, nothing, unsafeSVG } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
-import { F, has, clip, plural, parseDue, dueInfo, porque, naoSalvou, taskKey, keyOf, isDone, NAO_DEU } from "./util.js";
+import { F, has, clip, plural, parseDue, dueInfo, porque, naoSalvou, taskKey, keyOf, isDone, numero, NAO_DEU, SEM_CONEXAO } from "./util.js";
 import { stripMark, markOf } from "./points.js";
 import { rotulo } from "../../resolvia/rootfs/app/lib/repete.js";
 
@@ -108,7 +108,10 @@ export const SalvarMixin = (Base) =>
 
     // ------------------------------------------------------------ os pedidos
 
-    /** solta: um toque da lista (concluir), que não é do salvar que estiver andando: o que não deu certo é dito na hora. */
+    /**
+     * solta: um toque da lista (concluir), que não é do salvar que estiver andando: o que não deu certo é dito na hora. 2.184.0:
+     * uma função recebe o erro antes, e o true dela diz que o toque foi guardado (a fila do fila.js), sem aviso.
+     */
     async _call(service, data, entityId, solta = false, mais = null) {
       try {
         await this.hass.callService("todo", service, data, { entity_id: entityId }, ...(mais ? [mais] : []));
@@ -116,6 +119,7 @@ export const SalvarMixin = (Base) =>
       } catch (err) {
         // eslint-disable-next-line no-console
         console.error("ResolvIA:", service, err);
+        if (typeof solta === "function" && solta(err)) return false;
         if (this._salvando && !solta) naoSalvou(this, err);
         else if (!this._inHA()) this._showToast(porque(err)); // dentro do Home Assistant, quem diz é o aviso dele
         return false;
@@ -136,10 +140,10 @@ export const SalvarMixin = (Base) =>
       return {};
     }
 
-    async _addFull(list, { summary, description, date, time }) {
+    async _addFull(list, { summary, description, date, time }, pedido = "") {
       const data = { item: summary, ...this._dueFields(list, date, time, false) };
       if (description && has(list.features, F.DESCRIPTION)) data.description = description;
-      return this._call("add_item", data, list.id);
+      return this._call("add_item", data, list.id, false, pedido ? { pedido } : null);
     }
 
     /**
@@ -156,7 +160,8 @@ export const SalvarMixin = (Base) =>
     /**
      * Põe um item na lista. t.tentou: as chaves que ela tinha antes da primeira tentativa ({"todo.casa|Comprar gás": [...]}).
      * Sem resposta da outra vez, o item pode ter entrado assim mesmo: a lista é perguntada antes de mandar de novo, e o que já
-     * está lá não vai em dobro.
+     * está lá não vai em dobro. 2.184.0: t.pedido, o número de cada um, também para o servidor (lib/uma-vez.js); t.guarda: quem
+     * guarda os dois fora da tela (a fila do fila.js), antes de mandar.
      */
     async _poeUm(t, list, novo) {
       const k = `${list.id}|${novo.summary}`;
@@ -171,8 +176,14 @@ export const SalvarMixin = (Base) =>
         }
       }
       t.tentou = { ...t.tentou, [k]: antes || (((this._list(list.id) || list).items || []).map(keyOf)) };
-      const foi = await this._addFull(list, novo);
-      if (foi) delete t.tentou[k];
+      const n = JSON.stringify([list.id, novo]);
+      t.pedido = { ...t.pedido, [n]: (t.pedido || {})[n] || numero() };
+      if (t.guarda) t.guarda();
+      const foi = await this._addFull(list, novo, t.pedido[n]);
+      if (foi) {
+        delete t.tentou[k];
+        delete t.pedido[n];
+      }
       return foi;
     }
 
@@ -259,9 +270,12 @@ export const SalvarMixin = (Base) =>
       if (!(await this._esperaFotos(s))) return this._salvaParou(s);
       if (this._salvaAqui(s)) f = this._form;
       const novo = { summary, description: (f.description || "").trim(), date: f.date || null, time: f.time || null };
-      const t = { tentou: f.tentou };
+      const t = { tentou: f.tentou, pedido: f.pedido };
       const iguais = (t.tentou || {})[`${target.id}|${summary}`] || (target.items || []).map(keyOf);
-      if (!(await this._poe(t, target, novo))) return this._salvaParou(s, "", t);
+      // 2.184.0 (RE-R03): sem conexão, o item fica guardado no aparelho e vai quando ela voltar (fila.js)
+      const foi = !(this._usaFila() && this._semSinal()) && (await this._poe(t, target, novo));
+      if (!foi) return this._guardaNovo(s, f, target, novo, t, outro) || this._salvaParou(s, s.faltou.length ? "" : SEM_CONEXAO, t);
+      if (f.daFila) this._saiDaFila(f.daFila); // o que esperava a conexão, mudado na janela
       this._ultimaLista(target.id);
       const rep = this._repSpec(f);
       if (rep) await this._setRule(target.id, { summary, ...rep });
@@ -270,7 +284,7 @@ export const SalvarMixin = (Base) =>
         // o item já está na lista, sem o resto: a janela passa a ser a dele, e o Salvar manda só o que faltou
         s.fora = "";
         const de = { ...novo, iguais };
-        return this._salvaParou(s, `“${clip(summary, 28)}” foi adicionado.`, { ...NOVO, mode: "edit", sumiu: "", listId: target.id, target: target.id, key: "", de, repeatOrig: "null", hadNotes: !!novo.description, tentou: null, passou: "*" });
+        return this._salvaParou(s, `“${clip(summary, 28)}” foi adicionado.`, { ...NOVO, mode: "edit", sumiu: "", listId: target.id, target: target.id, key: "", de, repeatOrig: "null", hadNotes: !!novo.description, tentou: null, pedido: null, daFila: "", passou: "*" });
       }
       this._salvaFim(s);
       const aqui = this._salvaAqui(s);

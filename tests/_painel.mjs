@@ -11,6 +11,7 @@ import { RoomsMixin } from "../frontend/src/rooms.js";
 import { ExternalMixin } from "../frontend/src/external.js";
 import { PhotosMixin } from "../frontend/src/photos.js";
 import { SalvarMixin } from "../frontend/src/salvar.js";
+import { FilaMixin } from "../frontend/src/fila.js";
 import { SuggestMixin, DUE_GROUPS } from "../frontend/src/suggest.js";
 import { BuscaMixin, altoFechado, temTudo } from "../frontend/src/busca.js";
 
@@ -25,7 +26,7 @@ export function doPainel(nome) {
 
 const METODOS = `_list _setForm _openAdd _openEdit _listaPraNovo _ultimaLista _setRule _ruleFor _ruleSpec _repForm _repKey _repSpec _setItems _patchItem
   _corMenosUsada _computeLists _loadPrefs _saveListPrefs _saveAppPrefs _bulkRows _bulkLocked _bkey _endBulk _endSelect _toggle _voltaTexto _todoIds _visible
-  _repeatOn _dueOn _ownersOn _app _importListOf _importTargets _apagaveis`.split(/\s+/);
+  _repeatOn _dueOn _ownersOn _app _importListOf _importTargets _apagaveis _fetchItems`.split(/\s+/);
 /** O que o painel guarda fora dos métodos e eles usam, tirado do código como eles. */
 const SOLTAS = "REPEAT_PICKS REPEAT_MODOS SEMANA_LETRA CAMPO_ERA DEFAULT_TIME quickIc"
   .split(" ")
@@ -58,7 +59,7 @@ class Base extends Host {
     this._hass = h && {
       ...h,
       callWS: (m) => passa(m.type, m, () => h.callWS(m)),
-      callService: (dominio, s, dados, alvo) => passa(s, dados, () => h.callService(dominio, s, dados, alvo)),
+      callService: (dominio, s, dados, alvo, ...mais) => passa(s, dados, () => h.callService(dominio, s, dados, alvo, ...mais)),
     };
   }
   get hass() {
@@ -126,7 +127,7 @@ export function painel(store = new Map(), { telas = [] } = {}) {
     LOCAL_PREFS_KEY: "prefs",
     store: { get: (k, d) => (store.has(k) ? store.get(k) : d), set: (k, v) => store.set(k, v) },
   };
-  const Mixins = SalvarMixin(PhotosMixin(ExternalMixin(RoomsMixin(PointsMixin(SuggestMixin(BuscaMixin(Base)))))));
+  const Mixins = FilaMixin(SalvarMixin(PhotosMixin(ExternalMixin(RoomsMixin(PointsMixin(SuggestMixin(BuscaMixin(Base))))))));
   const Classe = new Function("Mixins", ...Object.keys(fora), `${SOLTAS}\nreturn class extends Mixins {\n${[...METODOS, ...telas].map(doPainel).join("\n\n")}\n};`)(Mixins, ...Object.values(fora));
   return new Classe();
 }

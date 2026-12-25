@@ -214,6 +214,10 @@ export function semFrase(res) {
 }
 /** O pedido não chegou (o TypeError é o do navegador: «Failed to fetch» nunca vai para a tela). */
 export const semConexao = (err) => err instanceof TypeError || ["disconnected", "ha_fora"].includes(err && err.code);
+/** 2.184.0: o pedido não chegou, ou a resposta não veio (a fila do fila.js guarda para depois). */
+export const deRede = (err) => semConexao(err) || (err && err.code) === "timeout";
+/** 2.184.0: o número de um pedido: mandado de novo, o servidor sabe que é o mesmo (lib/uma-vez.js). */
+export const numero = () => [...globalThis.crypto.getRandomValues(new Uint8Array(10))].map((b) => b.toString(16).padStart(2, "0")).join("");
 /** O que dizer a quem pediu: sem conexão, a frase da família; senão, o que o servidor respondeu. O erro do navegador (tem um
  *  nome só dele: «NotReadableError») e o sem mensagem viram a frase, e a mensagem vai para o registro do navegador. */
 export function porque(err, frase = NAO_DEU) {
@@ -235,7 +239,7 @@ export const naoDeu = (antes, err) => (semConexao(err) || INTEIRAS.includes(err 
 /** No meio de um salvar (salvar.js), o que não foi (oque: «os pontos») entra na conta dele, que diz tudo junto; fora de um,
  *  o aviso de baixo diz na hora (texto). */
 export function naoSalvou(host, err, oque = "", texto = "") {
-  if (host._salvando) host._salvando.faltou.push({ oque, porque: porque(err), rede: semConexao(err) || (err && err.code) === "timeout" });
+  if (host._salvando) host._salvando.faltou.push({ oque, porque: porque(err), rede: deRede(err) });
   else host._showToast(texto || porque(err));
 }
 

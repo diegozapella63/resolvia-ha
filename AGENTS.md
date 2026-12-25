@@ -27,7 +27,8 @@ resolvia/rootfs/app/lib/        regras: store.js (dados por tarefa), ai.js, recu
                                 correria.js (chave e arquivo do CorrerIA) e ferramentas.js (as ferramentas do CorrerIA)...;
                                 version.js é gerado pelo build a partir do config.yaml (não editar)
 resolvia/rootfs/app/www/        interface já gerada (não editar à mão)
-frontend/src/                   código da interface (Lit): resolvia-panel.js e os mixins salvar.js (tudo o que grava), rooms.js,
+frontend/src/                   código da interface (Lit): resolvia-panel.js e os mixins salvar.js (tudo o que grava),
+                                fila.js (o que espera a conexão), rooms.js,
                                 suggest.js, points.js...
 preview/resolvia-preview.html   prévia gerada pelo build, abre sem servidor
 dev/fake-ha.mjs                 Home Assistant simulado para desenvolver e testar
@@ -126,6 +127,7 @@ O que o dono pediu e ainda vale só aqui (entre parênteses, a versão de origem
 - No **Agora**, **Atrasados** e **Para hoje** (no resumo) levam ao cartão do próprio Agora; **Próximo prazo** e **Mais cheia** levam à lista; os cards de uma opção desligada somem da **Ordem dos cards**. (2.125.0, 2.106.0)
 - O **Catálogo** agrupa por **De quem é** (com a opção ligada) ou **De onde vem** (`dispositivo` no código); as **Inativas** não aparecem ali, só em **Mais › Listas**. (2.116.0, 2.148.0, 2.175.0)
 - **Salvar espera o sim do servidor** (`frontend/src/salvar.js`): toda gravação de uma janela fica entre o `_salvaComeca` e o `_salvaFim`, com o botão girando; sem dar certo, o `_salvaParou` deixa a janela aberta com o que foi escrito, o que faltou e o motivo. Nunca feche a janela antes da resposta, nem grave um campo que a pessoa não mudou. (2.175.0)
+- **Sem conexão, a fila** (`frontend/src/fila.js`): o item novo e a marca ficam no aparelho (`resolvia-fila`) e vão uma vez só quando a conexão volta. Um pedido que põe um item na lista passa sempre pelo `_poe` (o número dele vai ao servidor, `lib/uma-vez.js`), e nada novo entra na fila sem um jeito de saber se já foi feito. A tela nunca diz que foi antes de ir. (2.184.0)
 - O que o app guarda acompanha o item: apagado o item, sai tudo (`esquecerTarefa`; os arquivos, 30 dias depois, por causa do **Desfazer**), e a lista que troca de id no HA leva tudo (`trocarIds`). (2.175.0)
 - **Escolhas sem vão**: uma grade nova é um `.field` com `.chip-row.grid`; as colunas e a última linha saem do `ESCOLHAS_CSS` (`emColunas`, no `util.js`), pela largura do campo. (2.175.0)
 - **Um nome para cada coisa**: item (a aba continua **Tarefas**), **Concluído**, **Atrasado**, **Equipamento** e **De onde vem**; «aparelho» é só o celular ou o computador da pessoa. O que vai ao CorrerIA e aos sensores do HA (os títulos do `lib/tendencias.js`, os campos, a unidade `tarefas`) fica com os nomes de antes. (2.175.0)

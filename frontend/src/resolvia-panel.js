@@ -17,6 +17,7 @@ import { DadosAvisoMixin, dadosAvisoStyles } from "./dados-aviso.js"; // os dado
 import { comecoStyles } from "./comeco.js"; // o «Vamos começar» da casa nova
 import { JanelaMixin } from "./janela.js"; // 2.126.0: a janela de cadastro sozinha, no Adicionar do CorrerIA
 import { CronoMixin, cronoStyles } from "./crono.js"; // 2.153.0: o Editar da CronologIA, num quadro
+import { FilaMixin } from "./fila.js"; // 2.184.0: o que foi anotado ou marcado sem conexão vai quando ela voltar
 import { SalvarMixin } from "./salvar.js"; // 2.175.0: o adicionar, o salvar, o mover e o apagar, e as janelas que esperam o sim do servidor
 import { ensureFonts } from "./fonts.js";
 import { appIcon } from "./appicon.js";
@@ -85,6 +86,7 @@ import {
   semFrase,
   marcas,
   semConexao,
+  deRede,
   SEM_CONEXAO,
 } from "./util.js";
 
@@ -202,7 +204,7 @@ const DEFAULT_TIME = "08:00";
  * <rel-corpo> tem o Shadow DOM só dele, sem o CSS do app: o estilo vai junto, como no relatório que vem do servidor. */
 const repAviso = (t) => `<style>p{margin:16px 0;color:var(--rv-text-2,#888)}</style><p>${t}</p>`;
 
-class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin(ExternalMixin(ChatMixin(RoomsMixin(SuggestMixin(PointsMixin(DataMixin(LitElement)))))))))))))))) {
+class ResolviaPanel extends FilaMixin(SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin(ExternalMixin(ChatMixin(RoomsMixin(SuggestMixin(PointsMixin(DataMixin(LitElement))))))))))))))))) {
   static properties = {
     _ladoCurto: { state: true }, // 2.178.0: a barra lateral recolhida
     _photoView: { state: true }, // 2.81.0: a photo of a task opened big
@@ -407,6 +409,10 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
         this._loadRooms();
         this._loadExternal();
         this._loadPhotos();
+      }
+      if (!this._filaAberta) {
+        this._filaAberta = true;
+        this._filaDepois(1500); // 2.184.0: o que ficou esperando da outra vez
       }
       if (!this._rulesUnsub && this.isConnected) this._subscribeRules();
       if (!this._dataUnsub && this.isConnected) this._subscribeData();
@@ -753,7 +759,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
 
   _setItems(id, items) {
     const next = new Map(this._items);
-    next.set(id, items);
+    next.set(id, this._pintaFila(id, items)); // 2.184.0: com o que foi marcado sem conexão e ainda vai
     this._items = next;
   }
 
@@ -1133,8 +1139,9 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
     this.requestUpdate();
   }
 
-  /** 2.174.0: a conexão voltou: o relatório e os gráficos que não tinham carregado, sozinhos. */
+  /** 2.174.0: a conexão voltou: o relatório e os gráficos que não tinham carregado, sozinhos. 2.184.0: e a fila (fila.js). */
   _voltou() {
+    this._filaDepois(400);
     if (this._repErro) this._repDeNovo();
     if (this._histErro) this._histDeNovo();
   }
@@ -1626,8 +1633,13 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
       clearTimeout(this._recent.get(key));
       this._recent.delete(key);
     }
+    // 2.184.0 (RE-R03): sem conexão, a marca fica guardada no aparelho e vai quando ela voltar (fila.js)
+    const antes = this._tiraMarca(list.id, key);
     this._patchItem(list.id, key, { status });
-    const ok = await this._call("update_item", { item: key, status }, list.id, true);
+    if (this._semSinal() && this._marcaNaFila(list, item, status, antes)) return;
+    let guardou = false;
+    const ok = await this._call("update_item", { item: key, status }, list.id, (err) => (guardou = deRede(err) && this._marcaNaFila(list, item, status, antes, err.code === "timeout")));
+    if (guardou) return;
     if (!ok) {
       this._patchItem(list.id, key, { status: item.status });
       return;
@@ -3147,7 +3159,8 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
       sel
         ? this._renderItem(l, i, { selecting: true, selected: this._sel.keys.has(keyOf(i)), locked: this._bulkLocked(l, i) })
         : this._renderItem(l, i, { draggable: arrasta && naOrdem && !isDone(i), selectable: canDelete && !isDone(i) && !this._bulkLocked(l, i) });
-    const dobrar = () => (sel ? nothing : this._dobrarTudo(".grp-h", false, 1));
+    const fila = sel ? nothing : this._renderFila(id); // 2.184.0: o que espera a conexão
+    const dobrar = () => (sel ? nothing : this._dobrarTudo(".grp-h, .fila > .mais-head", false, 1));
 
     return html`
       <section class="page ${sel ? "selecting-page" : ""}">
@@ -3173,6 +3186,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
         ${/* 2.136.0 (o dono: "Em todos os buscar e selecionar que tem padroniza o fechar e abrir ao lado do campo procurar"):
              com a busca, o Abrir tudo e o Fechar tudo ficam à direita dela; sem a busca (um item só), na linha da contagem */ ""}
         ${l.items && l.items.length > 1 ? this._buscaCampo("itens", "Procurar item", !!items && !items.length, dobrar()) : nothing}
+        ${fila}
         ${l.unavailable
           ? html`<div class="panel"><div class="empty"><div class="em-icon">${icon("circle-alert")}</div><h3>Lista indisponível</h3><p>O Home Assistant não está conseguindo falar com a integração desta lista agora. Confira a integração em Configurações › Dispositivos e serviços do Home Assistant.</p></div></div>`
           : !items
@@ -3195,7 +3209,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
                         ${this._renderSelAlterar()}
                       </div>`
                     : nothing}`
-              : this._buscando("itens")
+              : this._buscando("itens") || (!total && fila !== nothing)
                 ? nothing
                 : html`<div class="panel">
                   <div class="empty">
@@ -3815,8 +3829,9 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
           <input type="search" data-q="buscar" placeholder="Procurar" .value=${this._query} @input=${(e) => (this._query = e.target.value)} enterkeyhint="search" aria-label="Procurar em todas as listas" /><kbd aria-hidden="true">/</kbd>
           ${this._query ? html`<button class="icon-btn" @click=${() => (this._query = "")} aria-label="Limpar">${icon("x")}</button>` : nothing}
         </label>
-        ${selecting ? nothing : this._dobrarTudo(".grp-h", false)}
+        ${selecting ? nothing : this._dobrarTudo(".grp-h, .fila > .mais-head", false)}
         </div>
+        ${selecting ? nothing : this._renderFila()}
         ${'' /* 2.117.0 (o dono: "colocar os filtros e o agrupar por dentro de algum card para ficar com as bordas padrões dos
            apps"): o Filtros e o Agrupar por num cartão só (.panel.alto-lista) */}
         <div class="panel alto-lista">

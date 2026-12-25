@@ -11,7 +11,7 @@ const css = readFileSync(new URL("../frontend/src/styles.js", import.meta.url), 
 describe("o Procurar no Agora", () => {
   it("em cima do resumo, os dois na grade da folha", () => {
     // 2.136.0: com cartões, o Abrir tudo ao lado do Procurar, na .busca-linha.agora-linha
-    assert.match(sug, /<div class="home-top">\$\{this\._renderHero\(\)\}\$\{any \? html`<div class="busca-linha agora-linha">\$\{this\._renderHomeSearch\(\)\}\$\{this\._dobrarTudo\([^)]*\)\}<\/div>` : this\._renderHomeSearch\(\)\}\$\{this\._renderHomeFacts\(this\._visible\(\)\)\}<\/div>/);
+    assert.match(sug, /<div class="home-top">\$\{this\._renderHero\(\)\}\$\{any \|\| fila !== nothing \? html`<div class="busca-linha agora-linha">\$\{this\._renderHomeSearch\(\)\}\$\{this\._dobrarTudo\([^)]*\)\}<\/div>` : this\._renderHomeSearch\(\)\}\$\{this\._renderHomeFacts\(this\._visible\(\)\)\}<\/div>/);
   });
   it("no computador, o Procurar numa linha inteira no alto; embaixo, a folha e o Resumo nas colunas dos cartões, da mesma altura", () => {
     const duas = "grid-template-columns: repeat\\(2, minmax\\(0, 1fr\\)\\);\\s*gap: 18px;";
@@ -28,7 +28,7 @@ describe("o Procurar no Agora", () => {
   // 2.152.0 (o dono: "colocar dentro de uma sessão resumo este cara do agora, igual fizemos no inventaria")
   it("2.152.0: o resumo num cartão Resumo, que fecha pelo título e entra no Abrir tudo", () => {
     assert.match(sug, /<section class="panel home-resumo" id="home-resumo">\s*<div class="mais-head"><span class="mais-ic" aria-hidden="true">\$\{icon\("chart-pie"\)\}<\/span><h2>Resumo<\/h2><\/div>\s*<dl class="facts">/);
-    assert.match(sug, /this\._dobrarTudo\("\.home-resumo > \.mais-head, \.now-cards \.panel > \.mais-head", false, 1\)/);
+    assert.match(sug, /this\._dobrarTudo\("\.home-resumo > \.mais-head, \.fila > \.mais-head, \.now-cards \.panel > \.mais-head", false, 1\)/);
     // no celular, como antes, sem o resumo; no cartão, sem a linha de cima nem a do fim
     assert.match(css, /\.facts,\s*\.home-top > \.panel\.home-resumo \{\s*display: none;/);
     assert.match(css, /\.home-resumo > \.facts \{\s*margin: 0;\s*border-top: 0;/);

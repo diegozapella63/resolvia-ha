@@ -244,13 +244,13 @@ export const SuggestMixin = (Base) =>
      * O número em vermelho ao lado do Agora, na barra lateral e na de baixo: os atrasados e os de hoje. 2.173.0 (o dono:
      * "quando nada tem porazo, o agora do resolvia deve mostrar a quantidade do comece por aqui que tem disponivel lá
      * pendente, ou seja, 5"): sem nenhum deles, os pendentes do Comece por aqui. O cartão que a pessoa escondeu na Ordem
-     * dos cartões não conta (o PADROES.md, **O número do Agora**).
+     * dos cartões não conta (o PADROES.md, **O número do Agora**). 2.184.0: mais o que foi recusado da fila (fila.js).
      */
     _agoraAtencao() {
       const fora = this._nowHidden();
       const lists = this._visible();
       const due = this._dueOn();
-      const n = due ? lists.reduce((k, l) => k + (fora.has("late") ? 0 : l.late || 0) + (fora.has("today") ? 0 : l.today || 0), 0) : 0;
+      const n = this._filaParados() + (due ? lists.reduce((k, l) => k + (fora.has("late") ? 0 : l.late || 0) + (fora.has("today") ? 0 : l.today || 0), 0) : 0);
       if (n || fora.has("start")) return n;
       const s = this._suggestions(new Set(due ? this._dueRows(lists).map((r) => r.i) : []));
       return this._startRows(s).rows.filter((r) => r.i.status !== "completed").length;
@@ -529,6 +529,7 @@ export const SuggestMixin = (Base) =>
       // for Ordem dos cartões: which have something now
       this._nowShown = Object.fromEntries(NOW_CARDS.map((id) => [id, !!parts[id] && parts[id] !== nothing]));
       const hidden = this._nowHidden(); // 2.165.3: os que a pessoa escondeu na Ordem dos cartões
+      const fila = this._renderFila(); // 2.184.0: o que espera a conexão, também sem mais nada na tela
       return html`
         <section class="page">
           ${this._renderPageHead("Agora", null, false, false)}
@@ -537,7 +538,8 @@ export const SuggestMixin = (Base) =>
           ${/* 2.136.0 (o dono: "Em todos os buscar e selecionar que tem padroniza o fechar e abrir ao lado do campo procurar"):
             o Abrir tudo e o Fechar tudo dos cartões à direita do Procurar; sem o Procurar, no fim da linha fina */ ""}
           ${/* 2.177.0: no computador, essa linha é a primeira, na largura toda; embaixo, a folha e o Resumo lado a lado */ ""}
-          <div class="home-top">${this._renderHero()}${any ? html`<div class="busca-linha agora-linha">${this._renderHomeSearch()}${this._dobrarTudo(".home-resumo > .mais-head, .now-cards .panel > .mais-head", false, 1)}</div>` : this._renderHomeSearch()}${this._renderHomeFacts(this._visible())}</div>
+          <div class="home-top">${this._renderHero()}${any || fila !== nothing ? html`<div class="busca-linha agora-linha">${this._renderHomeSearch()}${this._dobrarTudo(".home-resumo > .mais-head, .fila > .mais-head, .now-cards .panel > .mais-head", false, 1)}</div>` : this._renderHomeSearch()}${this._renderHomeFacts(this._visible())}</div>
+          ${fila}
           ${any
             ? html`${/* 2.120.0 (o dono, com o print do Agora com o Comece por aqui: "opção de abrir e fechar tudo aqui também"):
                  já com um cartão */ ""}<div class="now-cards">${this._nowOrder()

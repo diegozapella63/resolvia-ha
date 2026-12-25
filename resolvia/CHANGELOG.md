@@ -1,5 +1,10 @@
 # Mudanças
 
+## 2.184.0
+
+- **Sem conexão, nada se perde**: com o app aberto e o celular sem sinal, o item que você adiciona ou marca fica guardado no aparelho, no cartão **Vai quando a conexão voltar**. Quando o sinal volta, ele vai sozinho, uma vez só.
+- No cartão, um toque no item novo abre a janela dele, para mudar antes de ir, e o **X** desiste. O que não for aceito fica ali, com o motivo e o **Tentar de novo**.
+
 ## 2.183.0
 
 - **Salvar sempre à vista**: os botões de baixo das janelas (**Salvar**, **Adicionar** e a lixeira) ficam presos no fim da tela. Não precisa mais rolar até eles.

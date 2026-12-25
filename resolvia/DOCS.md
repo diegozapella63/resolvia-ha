@@ -24,7 +24,7 @@ O **Mais** (os três pontos na barra) é um menu, como no InventarIA. Cada linha
 
 **Abrir tudo e Fechar tudo**: na linha do campo de busca das Configurações, à direita, um toque fecha todos os cartões abertos, de todas as abas (**Fechar tudo**), ou abre todos (**Abrir tudo**); o aparelho lembra, como no toque em cada um. Nas janelas com dois campos que fecham ou mais, o mesmo fica logo abaixo do título, à direita. Nos Gráficos e no Agora, o mesmo fica no fim de uma linha fina (no Agora, já com um cartão); numa lista e em Tarefas, ao lado da busca, para os grupos e os Concluídos.
 
-**Mudanças sem salvar**: numa janela com **Salvar** (o item, o Personalizar de uma lista, o Alterar vários), se você mudou algo e toca no X, fora da janela ou no Voltar, o app pergunta **Salvar as mudanças?**. **Descartar** fecha sem salvar e **Salvar** salva. Tocar fora da pergunta continua editando; o Voltar de novo fecha sem salvar. Ao salvar, o botão mostra que está salvando e a janela só fecha depois que o Home Assistant guardou tudo; se algo não foi, ela continua aberta com o que você escreveu e diz o que faltou, e tocar em **Salvar** de novo manda só o que faltou. Sem conexão, o que você digitou numa lista também continua no campo.
+**Mudanças sem salvar**: numa janela com **Salvar** (o item, o Personalizar de uma lista, o Alterar vários), se você mudou algo e toca no X, fora da janela ou no Voltar, o app pergunta **Salvar as mudanças?**. **Descartar** fecha sem salvar e **Salvar** salva. Tocar fora da pergunta continua editando; o Voltar de novo fecha sem salvar. Ao salvar, o botão mostra que está salvando e a janela só fecha depois que o Home Assistant guardou tudo; se algo não foi, ela continua aberta com o que você escreveu e diz o que faltou, e tocar em **Salvar** de novo manda só o que faltou. O item novo não espera: sem conexão, ele fica guardado no aparelho (veja **Sem conexão**).
 
 A barra de baixo tem **Agora** (a primeira, onde o app abre; até a 2.59, Sugestões), **Tarefas**, **Adicionar**, **Catálogo** e **Mais**. No celular, arrastar para o lado troca de aba, na mesma ordem.
 
@@ -67,6 +67,16 @@ Com a tela larga (1000 pixels ou mais, como no InventarIA), as abas de baixo vir
 Segure um item (ou toque em **Selecionar**, ao lado da contagem) para selecionar: toque nos outros que vão junto, ou em **Todos**, e depois em **Mover**. Cada item vai com o prazo, a repetição, os pontos, os cômodos, os equipamentos, quem faz e os anexos. O **Alterar** abre a mesma janela de Tarefas. Na lista que apaga, o **Apagar** (em vermelho, ao lado do Mover e do Alterar) apaga os marcados de uma vez, depois de perguntar; o **Desfazer** põe de volta cada um com tudo o que tinha: a repetição, os pontos, os cômodos, os equipamentos, quem faz e os anexos. O **×** sai da seleção.
 
 **Agrupar por** (embaixo do Procurar item): **Prazo** (de início), **Cômodo** (com Usar cômodos) ou **Quem faz** (com Serviços externos). Arrastar para mudar a ordem vale dentro do grupo quando ele segue a ordem da lista (por Cômodo, por Quem faz e no Sem prazo). Cada grupo mostra quantos itens e fecha num toque no título, e o **Fechar tudo** (ou **Abrir tudo**) fica à direita do Procurar item; a escolha vale para todas as listas e fica no aparelho.
+
+### Sem conexão
+
+Com o app já aberto, o celular pode ficar sem sinal (no mercado, na garagem). O item que você adicionar ou marcar fica guardado no aparelho, no cartão **Vai quando a conexão voltar**, que aparece no **Agora**, em **Tarefas** e na lista dele. Quando a conexão volta, vai tudo sozinho, uma vez só, com o prazo, a repetição, os pontos, os cômodos, os equipamentos e quem faz. Se você fechar o app antes, ele manda na próxima vez que abrir.
+
+- Um toque no item novo abre a janela dele, para mudar antes de ir. O **X** desiste: o item novo não vai, e o que estava marcado volta a ficar como era.
+- O que outra pessoa já concluiu ou apagou não é mandado. O item que repete e já voltou com outro prazo não é concluído de novo.
+- O que não for aceito (a lista não existe mais, por exemplo) fica no cartão com o motivo e o **Tentar de novo**, e conta no número vermelho do **Agora**.
+- Num aparelho usado por mais de uma pessoa, cada uma vê e manda só o que é dela.
+- **Editar**, **Apagar**, **Mover**, **Adiar** e os anexos precisam da conexão: a janela fica aberta com o que você escreveu e diz o motivo.
 
 ### Tarefas
 

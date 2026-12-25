@@ -99,6 +99,7 @@ describe("o relatório que não carrega", () => {
 
   it("a conexão voltou: só o que tinha falhado abre de novo", async () => {
     const t = tela([SEM_REDE, { texto: "ok" }]);
+    t._filaDepois = () => {}; // 2.184.0: a fila de quem estava sem conexão (o fila.test.mjs)
     t._repLoad();
     await vez();
     t._voltou();

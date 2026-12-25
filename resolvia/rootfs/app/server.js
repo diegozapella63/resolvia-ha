@@ -27,6 +27,7 @@ import { Ages } from "./lib/ages.js";
 import { Historico } from "./lib/historico.js";
 import { tendencias, mensal, sinais, indicadores, paradasDe } from "./lib/tendencias.js";
 import { Guardados } from "./lib/guardados.js";
+import { UmaVez } from "./lib/uma-vez.js";
 import { Restore } from "./lib/restore.js";
 import { Placar, ChavesDadas } from "./lib/placar.js";
 import { Inventario } from "./lib/inventario.js";
@@ -77,6 +78,7 @@ const ANEXO_TIPO = { jpg: "image/jpeg", png: "image/png", pdf: "application/pdf"
 // 2.161.0: Mandar ao Gemini Notebook (lib/notebook.js): a cópia do anexo na pasta de entrada do share, para o CorrerIA
 const notebook = new Notebook({ shareRoot: SHARE_DIR, appDir: path.join(SHARE_DIR, "resolvia"), dataDir: DATA_DIR, log });
 const guardados = new Guardados(DATA_DIR, log); // 2.183.0: Dados › Apagados
+const pedidos = new UmaVez(); // 2.184.0: um item mandado de novo pela fila de quem estava sem conexão
 /** The files that no task has any more: out. Ao iniciar, só os parados há 30 dias (uma versão anterior restaurada pode
  * querer a foto de volta); os que a pessoa tirou da tarefa, na hora. */
 function sweepPhotos(files = null) {
@@ -1667,15 +1669,17 @@ class Session {
           const quem = pessoaDoUsuario(this.user.id) || String(this.user.name || "").slice(0, 40);
           for (const e of ids) historico.quem(e, String(sd.item), quem);
         }
-        const result = await appSend({
-          type,
-          domain: "todo",
-          service: msg.service,
-          service_data: msg.service_data || {},
-          target: { entity_id: ids },
-          ...(msg.fica === true ? { fica: true } : {}), // 2.183.0: it only changes lists: not in Apagados
-        });
-        return this.result(id, result);
+        const vai = () =>
+          appSend({
+            type,
+            domain: "todo",
+            service: msg.service,
+            service_data: msg.service_data || {},
+            target: { entity_id: ids },
+            ...(msg.fica === true ? { fica: true } : {}), // 2.183.0: it only changes lists: not in Apagados
+          });
+        // 2.184.0: the same new item sent again (the first answer was lost on the way) goes in once
+        return this.result(id, await (msg.service === "add_item" ? pedidos.faz(msg.pedido, vai) : vai()));
       }
 
       default:

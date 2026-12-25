@@ -5,6 +5,7 @@ import { describe, it, beforeEach, afterEach, mock } from "node:test";
 import assert from "node:assert/strict";
 import { text, click, fire, labels, controls, render, fakeHass, hostOf } from "./_lit.mjs";
 import { html } from "../frontend/vendor/lit-all.min.js";
+import { FilaMixin } from "../frontend/src/fila.js";
 import { SuggestMixin, ageText, NOW_CARDS, nowOrder } from "../frontend/src/suggest.js";
 import { PointsMixin } from "../frontend/src/points.js";
 import { RoomsMixin } from "../frontend/src/rooms.js";
@@ -112,7 +113,7 @@ class Base extends hostOf(PointsMixin, RoomsMixin, ExternalMixin) {
     (this.folded ||= []).push(head);
   }
 }
-const Panel = SuggestMixin(Base);
+const Panel = FilaMixin(SuggestMixin(Base)); // 2.184.0: o cartão do que espera a conexão (fila.js)
 const top = (p) => p._suggestions().top.map((r) => `${r.i.summary}: ${r.why}`);
 
 beforeEach(() => mock.timers.enable({ apis: ["Date", "setTimeout"], now: NOW }));
@@ -306,7 +307,7 @@ describe("suggest: the page", () => {
     assert.doesNotMatch(t, /Sugerir com IA/, "AI off: no button");
     // 2.120.0 (o dono, com o print do Agora com o Comece por aqui: "opção de abrir e fechar tudo aqui também"): o Abrir
     // tudo e o Fechar tudo dos cartões, já com um cartão só; 2.136.0: ao lado do Procurar, sem a linha própria
-    assert.deepEqual(p.dobrar, [".home-resumo > .mais-head, .now-cards .panel > .mais-head", false, 1]); // 2.152.0: e o Resumo
+    assert.deepEqual(p.dobrar, [".home-resumo > .mais-head, .fila > .mais-head, .now-cards .panel > .mais-head", false, 1]); // 2.152.0: e o Resumo
   });
   const dated = () => {
     const p = new Panel([list("todo.casa", [{ summary: "Pagar luz", due: ymd(-1) }, "Varrer", "Lavar", { summary: "Consertar", due: ymd(3) }])]);
