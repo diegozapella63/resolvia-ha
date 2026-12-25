@@ -57,6 +57,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
         pg = await b.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=2, color_scheme="dark")
+        await pg.add_init_script("try{localStorage.setItem('resolvia-mais-detalhes','true')}catch(e){}")  # 2.183.0: o Novo item com o Mais detalhes aberto
         pg.set_default_timeout(8000)
         errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
         await pg.goto("http://127.0.0.1:8099/?aba=listas"); await pg.wait_for_timeout(1800)
@@ -70,7 +71,7 @@ async def main():
         r = await pg.evaluate(REGUA + "(%r, %r)" % (".field.photos-field > .flabel", ".field.imp-field > .flabel"))
         check(r == [], f"os Anexos: a régua contra o título do campo de cima ({r})")
         ordem = await sheet.evaluate("(s) => [...s.querySelectorAll(':scope .field > .flabel, :scope label.field > .flabel')].map((l) => l.textContent.trim())")
-        check(ordem[:3] == ["Item", "Fotos e mensagens", "Anexos"], f"o Item primeiro, e as fotos logo abaixo ({ordem[:4]})")
+        check(ordem[:5] == ["Item", "Lista", "Prazo", "Fotos e mensagens", "Anexos"], f"o Item, a Lista e o Prazo, e as fotos em Mais detalhes ({ordem[:6]})")
         bts = campo.locator(".photo-acts .pick")
         check([t.strip() for t in await bts.all_inner_texts()] == ["Tirar foto", "Escolher arquivo"], "Tirar foto e Escolher arquivo")
         cx = await bts.evaluate_all("(bs) => bs.map((b) => { const r = b.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), Math.round(r.top), !!b.querySelector('svg'), b.scrollWidth > b.clientWidth + 1]; })")

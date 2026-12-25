@@ -22,7 +22,7 @@ describe("repete: os dias de uma regra fixa", () => {
     assert.throws(() => fixa("semana", "segunda"), /dias/);
     assert.throws(() => fixa("mes", null, 32), /dia: de 1 a 31/);
     assert.throws(() => fixa("mes", null, 0), /dia: de 1 a 31/);
-    assert.throws(() => fixa("ano"), /tipo: depois, semana ou mes/);
+    assert.throws(() => fixa("quinzena"), /tipo: depois, semana, mes, ano ou meses/);
   });
 
   it("diaDaSemana: pelo número ou pelo nome, também abreviado", () => {

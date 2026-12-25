@@ -3,6 +3,8 @@
 // - "depois" (sem tipo na regra, como sempre): volta `days` dias depois de concluída;
 // - "semana": volta no próximo dia da semana marcado (`dias`: 0 domingo … 6 sábado);
 // - "mes": volta no próximo dia `dia` do mês (1 a 31; num mês mais curto, o último dia dele).
+// - "ano" (2.183.0): volta todo ano no dia `dia` do mês `mes` (29 de fevereiro, no ano sem ele, é o 28);
+// - "meses" (2.183.0): volta de `cada` em `cada` meses (2 a 120), no dia `dia`, contando do mês `desde` (AAAA-MM).
 // As fixas voltam no dia certo do calendário, não importa quando a tarefa foi concluída.
 // 2.158.0 (o dono: «os prazos podem contar só os dias úteis»): `uteis` (Somente dias úteis) leva a volta que cai num
 // fim de semana ou num feriado nacional (lib/feriados.js) para o dia útil seguinte.
@@ -15,6 +17,11 @@ const parse = (s) => {
   return new Date(y, m - 1, d);
 };
 
+export const diasDoMes = (ano, m) => new Date(ano, m + 1, 0).getDate();
+/** O dia `dia` do mês `i` (contado desde o ano 0), ou o último dele num mês mais curto. */
+const noMes = (i, dia) => ymd(new Date(Math.floor(i / 12), i % 12, Math.min(dia, diasDoMes(Math.floor(i / 12), i % 12))));
+
+export const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 export const DIAS_SEMANA = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
 const SEM_ACENTO = ["domingo", "segunda", "terca", "quarta", "quinta", "sexta", "sabado"];
 const fold = (s) =>
@@ -34,10 +41,11 @@ export function diaDaSemana(v) {
 }
 
 /**
- * The fixed part of a rule: {tipo: "semana", dias} or {tipo: "mes", dia}; null for "depois" (no tipo).
+ * The fixed part of a rule: {tipo: "semana", dias}, {tipo: "mes", dia}, {tipo: "ano", dia, mes} or {tipo: "meses", cada,
+ * dia, desde}; null for "depois" (no tipo).
  * Throws an Error that says what is accepted.
  */
-export function fixa(tipo, dias, dia) {
+export function fixa(tipo, dias, dia, { mes, cada, desde } = {}) {
   if (tipo === undefined || tipo === null || tipo === "" || tipo === "depois") return null;
   if (tipo === "semana") {
     const list = Array.isArray(dias) ? dias : [];
@@ -50,7 +58,20 @@ export function fixa(tipo, dias, dia) {
     if (!Number.isInteger(n) || n < 1 || n > 31) throw new Error("dia: de 1 a 31");
     return { tipo, dia: n };
   }
-  throw new Error("tipo: depois, semana ou mes");
+  if (tipo === "ano") {
+    const [n, m] = [Number(dia), Number(mes)];
+    if (!Number.isInteger(m) || m < 1 || m > 12) throw new Error("mes: de 1 a 12");
+    if (!Number.isInteger(n) || n < 1 || n > diasDoMes(2024, m - 1)) throw new Error(`dia: de 1 a ${diasDoMes(2024, m - 1)}`);
+    return { tipo, dia: n, mes: m };
+  }
+  if (tipo === "meses") {
+    const [n, c] = [Number(dia), Number(cada)];
+    if (!Number.isInteger(c) || c < 2 || c > 120) throw new Error("cada: de 2 a 120 meses");
+    if (!Number.isInteger(n) || n < 1 || n > 31) throw new Error("dia: de 1 a 31");
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(desde || ""))) throw new Error("desde: o mês da primeira vez, AAAA-MM");
+    return { tipo, cada: c, dia: n, desde: String(desde) };
+  }
+  throw new Error("tipo: depois, semana, mes, ano ou meses");
 }
 
 /** The first business day (no weekend, no national holiday) on or after `d` (AAAA-MM-DD). */
@@ -88,6 +109,16 @@ function proximaFixa(rule, depoisDe) {
       if (t > depoisDe) return t;
     }
   }
+  if (rule && rule.tipo === "ano" && rule.dia >= 1) {
+    const i = base.getFullYear() * 12 + rule.mes - 1;
+    return [i, i + 12].map((x) => noMes(x, rule.dia)).find((t) => t > depoisDe);
+  }
+  if (rule && rule.tipo === "meses" && rule.dia >= 1) {
+    const [a, m] = rule.desde.split("-").map(Number);
+    const um = a * 12 + m - 1;
+    const k = Math.max(0, Math.floor((base.getFullYear() * 12 + base.getMonth() - um) / rule.cada));
+    return [k, k + 1].map((x) => noMes(um + x * rule.cada, rule.dia)).find((t) => t > depoisDe);
+  }
   return null;
 }
 
@@ -96,6 +127,9 @@ export function primeira(rule, aPartirDe) {
   const d = parse(aPartirDe);
   return proxima(rule, ymd(new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1)));
 }
+
+/** 2.183.0: o mês (AAAA-MM) da primeira vez de uma regra «a cada tantos meses» no dia `dia`, a partir de um dia. */
+export const mesDaPrimeira = (dia, aPartirDe) => primeira({ tipo: "mes", dia }, aPartirDe).slice(0, 7);
 
 /**
  * 2.175.0: the next day of a fixed rule for a task done on `hoje` whose deadline was `prazo` (AAAA-MM-DD, or null without
@@ -130,6 +164,8 @@ export function rotulo(rule) {
     return junta(d.map((n) => DIAS_SEMANA[n]));
   }
   if (rule.tipo === "mes") return `todo dia ${rule.dia}`;
+  if (rule.tipo === "ano") return `todo dia ${rule.dia} de ${MESES[rule.mes - 1]}`;
+  if (rule.tipo === "meses") return `a cada ${rule.cada} meses, no dia ${rule.dia}`;
   const n = rule.days;
   return n === 1 ? "todo dia" : n === 7 ? "toda semana" : n === 14 ? "a cada 2 semanas" : n === 30 ? "todo mês" : `a cada ${n} dias`;
 }
@@ -139,5 +175,7 @@ export function intervalo(rule) {
   if (!rule) return 0;
   if (rule.tipo === "semana") return Math.max(1, Math.round(7 / ((rule.dias || []).length || 1)));
   if (rule.tipo === "mes") return 30;
+  if (rule.tipo === "ano") return 365;
+  if (rule.tipo === "meses") return 30 * rule.cada;
   return Number(rule.days) || 0;
 }

@@ -55,9 +55,11 @@ export function dueParts(due) {
  * Hidden lists and lists whose dates are only information are left out; with whom (the person of a phone,
  * or null for a phone of nobody), the lists of other people too.
  */
-export function dueToday(lists, items, now = new Date(), whom = undefined) {
+export function dueToday(lists, items, now = new Date(), whom = undefined, days = 0) {
   const today = ymd(now);
+  const antes = days ? ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() + days)) : "";
   const out = [];
+  const soon = []; // 2.183.0 (Quando avisar): what is due exactly that many days from now
   let late = 0;
   for (const [id, l] of lists) {
     if (!l || (l.prefs && l.prefs.hidden) || datesInfo(l.prefs, l.features) || !listFor(l.prefs, whom)) continue;
@@ -65,22 +67,27 @@ export function dueToday(lists, items, now = new Date(), whom = undefined) {
       if (!i || i.status === "completed" || !i.summary) continue;
       const p = dueParts(i.due);
       if (!p) continue;
-      if (p.day === today) out.push({ list: id, listName: l.name, summary: String(i.summary).trim(), time: p.time });
+      if (p.day === today || p.day === antes) (p.day === today ? out : soon).push({ list: id, listName: l.name, summary: String(i.summary).trim(), time: p.time });
       else if (p.day < today) late++;
     }
   }
   // the timed ones first, by the time; then the rest, by the name
-  out.sort((a, b) => (a.time || "99").localeCompare(b.time || "99") || a.summary.localeCompare(b.summary, "pt-BR"));
-  return { today: out, late };
+  for (const xs of [out, soon]) xs.sort((a, b) => (a.time || "99").localeCompare(b.time || "99") || a.summary.localeCompare(b.summary, "pt-BR"));
+  return { today: out, late, soon, days };
 }
 
-/** The text: "Vence hoje" and one line per task (up to 5, then "e mais N"); the late ones at the end. */
-export function dueText({ today, late }) {
-  const lines = today.slice(0, MAX_LINES).map((t) => `• ${t.summary}${t.time ? ` às ${t.time}` : ""}`);
-  if (today.length > MAX_LINES) lines.push(`e mais ${today.length - MAX_LINES}`);
+/** Up to 5 tasks, one per line, then "e mais N". */
+const linhas = (xs) => [...xs.slice(0, MAX_LINES).map((t) => `• ${t.summary}${t.time ? ` às ${t.time}` : ""}`), ...(xs.length > MAX_LINES ? [`e mais ${xs.length - MAX_LINES}`] : [])];
+
+/** The text: "Vence hoje" and its tasks; 2.183.0: then the ones of some days from now, in the same alert; the late ones at the end. */
+export function dueText({ today, late, soon = [], days = 0 }) {
+  const lines = linhas(today);
+  if (today.length && soon.length) lines.push("", `${days === 1 ? "Amanhã" : `Em ${days} dias`}:`);
+  lines.push(...linhas(soon));
   if (late) lines.push(late === 1 ? "E 1 atrasado." : `E ${late} atrasados.`);
-  const n = today.length;
-  return { title: n === 1 ? "📅 Vence hoje" : `📅 Vencem hoje: ${n}`, message: lines.join("\n") };
+  const n = today.length || soon.length;
+  const quando = today.length ? "hoje" : days === 1 ? "amanhã" : `em ${days} dias`;
+  return { title: n === 1 ? `📅 Vence ${quando}` : `📅 Vencem ${quando}: ${n}`, message: lines.join("\n") };
 }
 
 /**
@@ -92,6 +99,7 @@ export function alertSettings(app = {}) {
     on: app.due_alert === true && app.due_off !== true,
     time: TIME_RE.test(app.due_alert_time || "") ? app.due_alert_time : DEFAULT_TIME,
     people: Array.isArray(app.due_alert_people) ? app.due_alert_people.filter((p) => /^person\.[a-z0-9_]+$/.test(p)) : null,
+    days: app.due_alert_days >= 1 && app.due_alert_days <= 30 ? app.due_alert_days : 0,
   };
 }
 
@@ -145,14 +153,14 @@ export class DueAlert {
 
   /** Each phone of the people who get it (Quem recebe) with whom it belongs to and what is due today for them: [{target, names, due}]. */
   async perPhone(now) {
-    const { people } = alertSettings(this.store.prefs.app);
+    const { people, days } = alertSettings(this.store.prefs.app);
     const byPhone = new Map();
     for (const r of await this.recipients()) {
       if (people && !people.includes(r.id)) continue;
       for (const ph of r.phones) byPhone.set(ph, [...(byPhone.get(ph) || []), r.name]);
     }
     const lists = this.lists();
-    return [...byPhone].map(([target, names]) => ({ target, names, due: dueToday(lists, this.items, now, names) }));
+    return [...byPhone].map(([target, names]) => ({ target, names, due: dueToday(lists, this.items, now, names, days) }));
   }
 
   /** Every minute: at the time (up to 2 h after), once a day, to each person what is due today for them. */
@@ -170,7 +178,7 @@ export class DueAlert {
     this.store.markAlert("prazos", day);
     let sent = false;
     for (const { target, due } of await this.perPhone(now)) {
-      if (!due.today.length) continue;
+      if (!due.today.length && !due.soon.length) continue;
       await this.send([target], dueText(due), "resolvia-prazos");
       sent = true;
     }
@@ -183,10 +191,10 @@ export class DueAlert {
     const me = userId ? all.find((r) => r.user_id === userId) : null;
     if (!me) throw coded("not_a_person", "Sua conta não está ligada a uma pessoa no Home Assistant.");
     if (!me.phones.length) throw coded("no_phone", "Nenhum celular ligado a você no Home Assistant.");
-    const due = dueToday(this.lists(), this.items, now, me.name);
-    const text = due.today.length ? dueText(due) : { title: "📅 Prazos", message: "Nada vence hoje. Quando vencer, o aviso vem assim." };
+    const due = dueToday(this.lists(), this.items, now, me.name, alertSettings(this.store.prefs.app).days);
+    const text = due.today.length || due.soon.length ? dueText(due) : { title: "📅 Prazos", message: "Nada vence hoje. Quando vencer, o aviso vem assim." };
     const sent = await this.send(me.phones, text, "resolvia-prazos-teste");
     if (!sent) throw coded("send_failed", "O Home Assistant não entregou o aviso. Tente de novo.");
-    return { sent, today: due.today.length };
+    return { sent, today: due.today.length, soon: due.soon.length };
   }
 }

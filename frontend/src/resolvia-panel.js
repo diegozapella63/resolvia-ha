@@ -22,7 +22,7 @@ import { ensureFonts } from "./fonts.js";
 import { appIcon } from "./appicon.js";
 import { campoRecusado } from "./teclado.js"; // 2.123.0: o campo obrigatório recusado (o foco só no computador)
 // 2.119.0: a repetição fixa (toda segunda, todo dia 5): as mesmas regras do servidor
-import { seguinte, primeira, rotulo, DIAS_SEMANA, voltaDepois, diasEntre } from "../../resolvia/rootfs/app/lib/repete.js";
+import { seguinte, primeira, rotulo, DIAS_SEMANA, MESES, voltaDepois, diasEntre, diasDoMes, mesDaPrimeira } from "../../resolvia/rootfs/app/lib/repete.js";
 import "./teclas.js"; // 2.110.0: o Tab e as setas no computador (o mesmo arquivo em todos os apps)
 import "./abanova.js"; // a tela numa aba nova pelo botão do meio (o mesmo arquivo em todos os apps)
 import "./dobrartudo.js"; // 2.112.0: Abrir tudo e Fechar tudo (o mesmo arquivo em todos os apps)
@@ -142,6 +142,8 @@ const REPEAT_MODOS = [
   { id: "depois", label: "Depois de concluir", ic: "repeat" },
   { id: "semana", label: "Dias da semana", ic: "calendar-days" },
   { id: "mes", label: "Todo mês", ic: "calendar" }, // 2.177.0: o nome do CronologIA
+  { id: "ano", label: "Todo ano", ic: "calendar-clock" }, // 2.183.0: o IPTU, o seguro
+  { id: "meses", label: "De meses em meses", ic: "clock-fading" }, // 2.183.0: o filtro, a vacina
 ];
 const SEMANA_LETRA = ["D", "S", "T", "Q", "Q", "S", "S"];
 /** O que o número em vermelho do Agora diz a quem ouve a tela. */
@@ -164,6 +166,7 @@ export const foldKeyOf = (card) => {
 const FIELD_KEY = "resolvia-campos";
 // 2.177.0 (um nome para cada coisa, como no CronologIA): o que o aparelho guardou fechado com o nome de antes continua fechado
 const CAMPO_ERA = { Nota: "Observaçõe", Repetir: "Repete" };
+const DETALHES_KEY = "resolvia-mais-detalhes"; // 2.183.0: Novo item › Mais detalhes aberto, no aparelho
 // Buscar › Incluir: closed or open, and De quem é (the person whose lists are shown), kept on the device (2.68.0)
 const INCLUIR_KEY = "resolvia-incluir-fechado";
 const REP_FILTROS_KEY = "resolvia-relatorio-filtros-fechado"; // 2.177.1: o Filtros do Relatório
@@ -611,7 +614,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
     this._stopTeclas = window.tecladoComputador({ raiz: () => this.renderRoot, realce: false, janelas: ".sheet, .sair-caixa, .photo-view", adicionar: ".tab.fab" });
     // 2.112.0: o Abrir tudo e o Fechar tudo; 2.115.0, nas janelas também, numa linha logo depois do título (o dono: "faltou o
     // abrir tudo e fechar tudo dentro das telas de cadastro")
-    window.dobrarTudo.observar(this.renderRoot, { janelas: [{ janela: ".sheet", cabeca: ".sheet-head", cabecas: ".field > .flabel[aria-expanded]" }] });
+    window.dobrarTudo.observar(this.renderRoot, { janelas: [{ janela: ".sheet", cabeca: ".sheet-head", cabecas: ".field > .flabel[aria-expanded], .det-linha" }] });
     // 2.115.0 (o dono: "nas telas de configurações o abrir tudo e fechar vale para todas as abas"): por um instante, as
     // Configurações desenham os cartões de todas as abas, e o Abrir tudo e o Fechar tudo tocam em todos
     this.renderRoot.addEventListener("dobrartudo-todas", (e) => {
@@ -1589,10 +1592,10 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
     return new Date(d.getFullYear(), d.getMonth(), d.getDate() + days).getTime();
   }
 
-  _setRule(entityId, { uid, summary, days, tipo, dias, dia, uteis }) {
+  _setRule(entityId, { uid, summary, days, tipo, dias, dia, mes, cada, desde, uteis }) {
     if (!this._rulesOk) return Promise.resolve();
     return this.hass
-      .callWS({ type: "resolvia/recurring/set", entity_id: entityId, uid: uid || undefined, summary, days: days || null, tipo, dias, dia, uteis: !!uteis })
+      .callWS({ type: "resolvia/recurring/set", entity_id: entityId, uid: uid || undefined, summary, days: days || null, tipo, dias, dia, mes, cada, desde, uteis: !!uteis })
       .catch((e) => naoSalvou(this, e, "a repetição", semConexao(e) ? "" : "Não consegui salvar a repetição"));
   }
 
@@ -1963,10 +1966,10 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
         ${target ? html`<p class="voice-hint">Vai para <b>${target.name}</b>. Você troca a lista na revisão.</p>` : nothing}
       </div>
       ${f.error ? html`<div class="imp-error">${icon("circle-alert")}<span>${f.error}</span></div>` : nothing}
+      ${v.ready ? nothing : html`<p class="sheet-note">${v.reason || ""}</p>`}
       <div class="sheet-actions">
         <button class="btn primary" ?disabled=${!on} @click=${() => this._finishVoice()}>${icon("sparkles")}Pronto</button>
       </div>
-      ${v.ready ? nothing : html`<p class="sheet-note">${v.reason || ""}</p>`}
     `;
   }
 
@@ -2415,7 +2418,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
     this._form = { ...f, ...changes };
   }
 
-  /** 2.119.0: the repetition of a rule as the item form keeps it (rmodo: nao, depois, semana or mes). */
+  /** 2.119.0: the repetition of a rule as the item form keeps it (rmodo: nao, depois, semana, mes, ano or meses). */
   _repForm(rule) {
     const days = rule && !rule.tipo ? rule.days || 0 : 0;
     const f = {
@@ -2423,18 +2426,26 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
       repeat: days,
       repeatCustom: !!days && !REPEAT_PICKS.some((p) => p.days === days),
       rdias: rule && rule.tipo === "semana" ? [...rule.dias] : [],
-      rdia: rule && rule.tipo === "mes" ? rule.dia : null,
+      rdia: (rule && rule.dia) || null,
+      rmes: (rule && rule.mes) || null, // 2.183.0: Todo ano
+      rcada: (rule && rule.cada) || null, // 2.183.0: De meses em meses, e o mês de onde se conta
+      rdesde: (rule && rule.desde) || null,
       ruteis: !!(rule && rule.uteis),
     };
     return { ...f, repeatOrig: this._repKey(f) };
   }
 
-  /** What the form says about repeating: null, {days}, {tipo: "semana", dias} or {tipo: "mes", dia}. */
+  /** What the form says about repeating: null, {days} or a fixed one (lib/repete.js). */
   _repSpec(f) {
     const u = f.ruteis ? { uteis: true } : {}; // 2.158.0: Somente dias úteis
     if (f.rmodo === "depois" && f.repeat > 0) return { days: f.repeat, ...u };
     if (f.rmodo === "semana" && (f.rdias || []).length) return { tipo: "semana", dias: f.rdias.toSorted((a, b) => a - b), ...u };
     if (f.rmodo === "mes" && f.rdia >= 1 && f.rdia <= 31) return { tipo: "mes", dia: f.rdia, ...u };
+    if (f.rmodo === "ano" && f.rdia && f.rmes) return { tipo: "ano", dia: f.rdia, mes: f.rmes, ...u };
+    if (f.rmodo === "meses" && f.rdia && f.rcada === 1) return { tipo: "mes", dia: f.rdia, ...u };
+    // conta do prazo escolhido à mão ou, sem ele, da próxima vez que o dia chega
+    if (f.rmodo === "meses" && f.rdia && f.rcada)
+      return { tipo: "meses", cada: f.rcada, dia: f.rdia, desde: f.rdesde || (f.date && !f.dateAuto ? f.date.slice(0, 7) : mesDaPrimeira(f.rdia, ymd(new Date()))), ...u };
     return null;
   }
 
@@ -2444,7 +2455,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
 
   /** The repetition of a saved rule, to send again (a move to another list). */
   _ruleSpec(rule) {
-    const s = rule.tipo === "semana" ? { tipo: "semana", dias: rule.dias } : rule.tipo === "mes" ? { tipo: "mes", dia: rule.dia } : { days: rule.days };
+    const s = rule.tipo ? Object.fromEntries(["tipo", "dias", "dia", "mes", "cada", "desde"].filter((k) => rule[k] != null).map((k) => [k, rule[k]])) : { days: rule.days };
     return rule.uteis ? { ...s, uteis: true } : s;
   }
 
@@ -2466,8 +2477,19 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
     const next = { ...f, rmodo: id };
     if (id === "depois" && !f.repeat) next.repeat = 7;
     if (id === "semana" && !(f.rdias || []).length) next.rdias = [base.getDay()];
-    if (id === "mes" && !f.rdia) next.rdia = base.getDate();
-    this._setForm({ rmodo: id, repeat: next.repeat, rdias: next.rdias, rdia: next.rdia, ...this._repDate(next, feat) });
+    if ((id === "mes" || id === "meses") && !f.rdia) next.rdia = base.getDate();
+    if (id === "meses" && !f.rcada) next.rcada = 6;
+    if (id === "ano" && !f.rmes) [next.rdia, next.rmes] = [base.getDate(), base.getMonth() + 1];
+    this._setForm({ rmodo: id, repeat: next.repeat, rdias: next.rdias, rdia: next.rdia, rmes: next.rmes, rcada: next.rcada, ...this._repDate(next, feat) });
+  }
+
+  /** 2.183.0: o dia, o mês (Todo ano) e de quantos em quantos meses. Mudou quantos: a conta recomeça do prazo de agora. */
+  _setRepData(muda, feat) {
+    const f = { ...this._form, ...muda };
+    const max = f.rmodo === "ano" ? diasDoMes(2024, f.rmes - 1) : 31; // 2024 tem o 29 de fevereiro
+    const rep = { rmes: f.rmes, rdia: Math.max(0, Math.min(max, f.rdia || 0)) || null, rcada: Math.max(0, Math.min(120, f.rcada || 0)) || null };
+    if ("rcada" in muda) rep.rdesde = null;
+    this._setForm({ ...rep, ...this._repDate({ ...f, ...rep }, feat) });
   }
 
   /** 2.158.0: Somente dias úteis; a data que a repetição pôs (a primeira) segue. */
@@ -3379,6 +3401,25 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
   }
 
   /** Mover N itens para: the other lists that take new items. */
+  /** 2.183.0 (a ideia «Adiar em um toque»): Agora › Atrasados › Adiar: o novo prazo vale no toque, com o Desfazer. */
+  _renderAdiarSheet() {
+    const f = this._form;
+    return html`
+      <div class="sheet-head">
+        <h3 class="display">${icon("calendar-clock", "sh-ic")}Adiar para</h3>
+        <button class="icon-btn" tabindex="-1" @click=${() => this._fechar()} aria-label="Fechar">${icon("x")}</button>
+      </div>
+      <p class="confirm-text">${f.nome}</p>
+      <div class="field">
+        <div class="chip-row grid">
+          ${quickDates().filter((q) => q.label !== "Hoje").map((q) => html`<button class="pick" @click=${() => this._adia(q.date)}>${icon(quickIc(q.label))}<span>${q.label}</span></button>`)}
+          <button class="pick" aria-expanded=${f.cal ? "true" : "false"} @click=${() => this._toggleCal()}>${icon("calendar")}<span>Outra data</span></button>
+        </div>
+        ${f.cal ? this._renderCal(null, (d) => this._adia(d)) : nothing}
+      </div>
+    `;
+  }
+
   _renderMoveSheet() {
     const l = this._list(this._form.listId);
     if (!l || !this._sel) return nothing;
@@ -3484,6 +3525,9 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
           ${etiquetas}
         </div>
         ${/* 2.125.1: os pontos do lado do nome, antes da alça, como na CronologIA */ ""}${this._renderPointsTag(l.id, item)}
+        ${opts.adiar && !done && this._podeAdiar(l, item)
+          ? html`<button type="button" class="adiar" aria-label="Adiar ${item.summary || ""}" @click=${() => this._openAdiar(l, item)}>${icon("calendar-clock")}<span>Adiar</span></button>`
+          : nothing}
         ${opts.draggable
           ? html`<button class="grip" tabindex="-1" aria-label="Arrastar para reordenar" @pointerdown=${(e) => this._dragStart(e, l, item)} @click=${(e) => e.preventDefault()}>${icon("grip-vertical")}</button>`
           : nothing}
@@ -3530,7 +3574,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
       g.rows.length
         ? html`<div class="panel items due-group" data-card=${g.id}>
             ${this._cardHead(g.icon, g.title, g.rows.length, g.id === "late" ? "late" : "")}
-            ${repeat(g.rows, (r) => r.l.id + keyOf(r.i), (r) => this._renderItem(r.l, r.i, { showList: true }))}
+            ${repeat(g.rows, (r) => r.l.id + keyOf(r.i), (r) => this._renderItem(r.l, r.i, { showList: true, adiar: g.id === "late" }))}
           </div>`
         : nothing;
 
@@ -4261,7 +4305,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
               <div class="row switch-row">
                 <div class="grow">
                   <div class="label">${icon("repeat", "lbl-ic")}Repetir tarefas</div>
-                  <div class="hint" style="white-space:normal">Depois de concluído, o item volta sozinho: alguns dias depois, em dias da semana ou num dia do mês.</div>
+                  <div class="hint" style="white-space:normal">Depois de concluído, o item volta sozinho: alguns dias depois, em dias da semana, num dia do mês ou do ano.</div>
                 </div>
                 <label class="switch"><input type="checkbox" switch role="switch" .checked=${on} @change=${(e) => this._toggleRepeat(e)} aria-label="Repetir tarefas" /><span class="track"></span></label>
               </div>
@@ -4416,6 +4460,8 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
     const chosen = this._alertChosen();
     const isOn = (p) => !chosen || chosen.includes(p.id);
     const without = (people || []).filter((p) => isOn(p) && !p.phone).map((p) => p.name);
+    const antes = this._app("due_alert_days", 0) || 0;
+    const outro = this._antesOutro || (antes && antes !== 1 && antes !== 3);
     const why = !people ? "" : !me ? "Sua conta não está ligada a uma pessoa no Home Assistant." : !me.phone ? "Nenhum celular ligado a você no Home Assistant." : "";
     return html`<div class="row">
         <div class="grow"><div class="label">${icon("bell", "lbl-ic")}Avisar o que vence hoje</div><div class="hint" style="white-space:normal">Cada pessoa recebe no celular os itens das listas dela e das listas de todos.</div></div>
@@ -4430,6 +4476,23 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
                   ${timeSlots(time).map((t) => html`<option value=${t} ?selected=${t === time}>${t}</option>`)}
                 </select>
               </label>
+            </div>
+            ${/* 2.183.0 (a ideia «Avisar alguns dias antes») */ ""}
+            <div class="field">
+              <span class="flabel" id="alerta-antes">${icon("calendar-clock", "lbl-ic")}Quando avisar</span>
+              <div class="due-who" role="radiogroup" aria-labelledby="alerta-antes">
+                ${[[0, "No dia", "sun"], [1, "Na véspera", "sunrise"], [3, "3 dias antes", "calendar-days"]].map(
+                  ([n, nome, ic]) => html`<button type="button" class="pick ${!outro && antes === n ? "on" : ""}" role="radio" aria-checked=${!outro && antes === n ? "true" : "false"} @click=${() => this._mudaAntes(n)}>${icon(ic)}<span>${nome}</span></button>`,
+                )}
+                <button type="button" class="pick ${outro ? "on" : ""}" role="radio" aria-checked=${outro ? "true" : "false"} @click=${() => this._mudaAntes(antes || 7, true)}>${icon("pencil")}<span>Outro</span></button>
+              </div>
+              ${outro
+                ? html`<div class="time-row">
+                    <input type="text" inputmode="numeric" maxlength="2" class="num" aria-label="Quantos dias antes" .value=${live(String(antes))} @input=${soNumero} @change=${(e) => this._mudaAntes(Math.max(1, Math.min(30, parseInt(e.target.value, 10) || antes)), true)} />
+                    <span class="tl">${antes === 1 ? "dia" : "dias"} antes</span>
+                  </div>`
+                : nothing}
+              ${antes ? html`<div class="field-hint">${icon("info")}<span>Um aviso só, com o que vence hoje e o que vence ${antes === 1 ? "amanhã" : `em ${antes} dias`}.</span></div>` : nothing}
             </div>
             <div class="field">
               <span class="flabel">${icon("users", "lbl-ic")}Quem recebe</span>
@@ -4450,6 +4513,14 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
             ${/* o porquê na tela, embaixo do botão: no celular o title não aparece (a skill textos, regra 6) */ ""}${why ? html`<p class="field-hint test-why">${icon("info")}<span>${why}</span></p>` : nothing}
           </div></div>`
         : nothing}`;
+  }
+
+  /** Quando avisar (2.183.0): quantos dias antes; outro: o campo livre fica à vista, também com um número dos botões. */
+  _mudaAntes(n, outro = false) {
+    this._haptic("light");
+    this._antesOutro = outro;
+    this.requestUpdate();
+    if (n !== (this._app("due_alert_days", 0) || 0)) this._saveAppPrefs({ due_alert_days: n || null });
   }
 
   /** Quem recebe: the persons chosen (person.*), or null when nobody was chosen by hand (every person of the house). */
@@ -4485,7 +4556,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
   async _testDueAlert() {
     try {
       const res = await this.hass.callWS({ type: "resolvia/due_alert/test" });
-      this._showToast(res && res.today ? "Aviso enviado para o seu celular. Toque no aviso para abrir o Agora." : "Aviso enviado para o seu celular (nada vence hoje).");
+      this._showToast(res && (res.today || res.soon) ? "Aviso enviado para o seu celular. Toque no aviso para abrir o Agora." : "Aviso enviado para o seu celular (nada vence hoje).");
     } catch (err) {
       this._showToast(naoDeu("Não consegui enviar o aviso.", err));
     }
@@ -4640,6 +4711,8 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
     else if (this._sheet === "versions") body = this._renderVersions();
     else if (this._sheet === "who") body = this._renderWhoSheet();
     else if (this._sheet === "move") body = this._renderMoveSheet();
+    else if (this._sheet === "adiar") body = this._renderAdiarSheet(); // 2.183.0
+    else if (this._sheet === "apagados") body = this._renderApagados(); // 2.183.0
     else if (this._sheet === "bulk") body = this._renderBulkSheet();
     else if (this._sheet === "chat") body = this._renderChatSheet();
     else if (this._sheet === "cards") body = this._renderCardsSheet();
@@ -4798,6 +4871,133 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
           ? // 2.69.0: a lista onde o item está vem sempre, marcada (mesmo uma que não aceita item novo, como a do Alexa)
             this._L.filter((l) => l.id === src.id || (has(l.features, F.CREATE) && !l.unavailable && !l.hidden))
           : [];
+    // 2.183.0: cada campo com o seu nome: o Novo item e o Editar item põem os mesmos campos, cada um na sua ordem
+    const fixo = ((s) => s && ["ano", "meses"].includes(s.tipo) && { tipo: s.tipo, diz: rotulo(s).replace(/^./, (c) => c.toUpperCase()) })(this._repSpec(f));
+    /* 2.173.0 (o dono, com o Novo item do InventarIA: "deixar o nome por primeiro ,fazer isso no resolvia também"): o Item é
+        o primeiro campo da janela, e as fotos vêm logo abaixo dele, no Novo item e no Editar item */
+    const tiles = f.mode === "add" && this._canImport()
+      ? this._renderImportTiles({
+          // 2.114.2 (o dono: "o PDF e o tirar foto não"): as fotos e a câmera abrem daqui; o Ler com IA só abre por cima
+          // com a foto escolhida (desistiu: fica o Novo item, sem a tela do meio)
+          text: () => this._openImport(f.target, "text", true),
+          photos: () => this._pickFiles("photos"),
+          scan: () => this._openCamera(),
+        })
+      : nothing;
+    /* 2.175.0 (RE-T28): os Anexos são o mesmo campo no Novo item, com e sem a IA, e no Editar item */
+    const anexos = this._renderPhotosField(f);
+    const onde = this._renderWhere(f);
+    const repete = this._rulesOk && this._repeatOn() && !f.mirrored && (has(feat, F.UPDATE) || has(feat, F.CREATE))
+      ? html`<div class="field">
+          <span class="flabel">${icon("repeat", "lbl-ic")}Repete</span>
+          <div class="chip-row grid rep-modos">
+            ${REPEAT_MODOS.map(
+              (m) => html`<button class="pick ${(f.rmodo || "nao") === m.id ? "on" : ""}" data-valor=${fixo && fixo.tipo === m.id ? fixo.diz : nothing} @click=${() => this._setRepModo(m.id, feat)}>${icon(m.ic)}<span>${m.label}</span></button>`,
+            )}
+          </div>
+          ${f.rmodo === "depois"
+            ? html`<div class="chip-row grid rep-sub">
+                  ${REPEAT_PICKS.map(
+                    (p) => html`<button class="pick ${f.repeat === p.days && !f.repeatCustom ? "on" : ""}" @click=${() => this._setForm({ repeat: p.days, repeatCustom: false })}>${icon("repeat")}<span>${p.label}</span></button>`,
+                  )}
+                  <button class="pick ${f.repeatCustom ? "on" : ""}" @click=${() => this._setForm({ repeatCustom: true, repeat: f.repeat || 4 })}>${icon("pencil")}<span>Outro</span></button>
+                </div>
+                ${f.repeatCustom
+                  ? html`<div class="time-row">
+                      <span class="tl">A cada</span>
+                      <input type="text" inputmode="numeric" maxlength="3" class="num" .value=${String(f.repeat || "")} @input=${(e) => this._setForm({ repeat: Math.max(0, Math.min(365, parseInt(soNumero(e), 10) || 0)) })} />
+                      <span class="tl">dias</span>
+                    </div>`
+                  : nothing}`
+            : nothing}
+          ${f.rmodo === "semana"
+            ? html`<div class="wdp-row" role="group" aria-label="Dias da semana">
+                  ${[0, 1, 2, 3, 4, 5, 6].map((i) => {
+                    const on = (f.rdias || []).includes(i);
+                    return html`<button type="button" class="wdp ${on ? "on" : ""}" aria-pressed=${on ? "true" : "false"} aria-label=${DIAS_SEMANA[i]} @click=${() => this._toggleRepDia(i, feat)}>${SEMANA_LETRA[i]}</button>`;
+                  })}
+                </div>`
+            : nothing}
+          ${f.rmodo === "mes"
+            ? html`<div class="time-row">
+                  <span class="tl">Todo dia</span>
+                  <input type="text" inputmode="numeric" maxlength="2" class="num" aria-label="Dia do mês" .value=${String(f.rdia || "")} @input=${(e) => this._setRepDia(parseInt(soNumero(e), 10), feat)} />
+                </div>
+                ${f.rdia > 28 ? html`<div class="field-hint">${icon("info")}<span>Num mês mais curto, no último dia.</span></div>` : nothing}`
+            : nothing}
+          ${/* 2.183.0 (a ideia «Repetir todo ano e a cada tantos meses») */ ""}
+          ${f.rmodo === "ano"
+            ? html`<div class="time-row">
+                  <span class="tl">Todo dia</span>
+                  <input type="text" inputmode="numeric" maxlength="2" class="num" aria-label="Dia" .value=${String(f.rdia || "")} @input=${(e) => this._setRepData({ rdia: parseInt(soNumero(e), 10) }, feat)} />
+                  <span class="tl">de</span>
+                  <select class="select rep-mes" aria-label="Mês" .value=${live(String(f.rmes))} @change=${(e) => this._setRepData({ rmes: Number(e.target.value) }, feat)}>
+                    ${MESES.map((m, i) => html`<option value=${i + 1} ?selected=${f.rmes === i + 1}>${m}</option>`)}
+                  </select>
+                </div>
+                ${f.rdia === 29 && f.rmes === 2 ? html`<div class="field-hint">${icon("info")}<span>Nos anos sem 29 de fevereiro, no dia 28.</span></div>` : nothing}`
+            : nothing}
+          ${f.rmodo === "meses"
+            ? html`<div class="time-row">
+                  <span class="tl">A cada</span>
+                  <input type="text" inputmode="numeric" maxlength="3" class="num" aria-label="De quantos em quantos meses" .value=${String(f.rcada || "")} @input=${(e) => this._setRepData({ rcada: parseInt(soNumero(e), 10) }, feat)} />
+                  <span class="tl">${f.rcada === 1 ? "mês" : "meses"}, no dia</span>
+                  <input type="text" inputmode="numeric" maxlength="2" class="num" aria-label="Dia do mês" .value=${String(f.rdia || "")} @input=${(e) => this._setRepData({ rdia: parseInt(soNumero(e), 10) }, feat)} />
+                </div>
+                ${f.rdia > 28 ? html`<div class="field-hint">${icon("info")}<span>Num mês mais curto, no último dia.</span></div>` : nothing}`
+            : nothing}
+          ${f.rmodo && f.rmodo !== "nao"
+            ? // 2.158.0 (o dono: «os prazos podem contar só os dias úteis»)
+              html`<div class="row switch-row rep-uteis">
+                <div class="grow"><div class="label">Somente dias úteis</div><div class="hint" style="white-space:normal">No fim de semana ou feriado, volta no dia útil seguinte.</div></div>
+                <label class="switch"><input type="checkbox" switch role="switch" .checked=${!!f.ruteis} @change=${(e) => this._setRepUteis(e.target.checked, feat)} aria-label="Somente dias úteis" /><span class="track"></span></label>
+              </div>`
+            : nothing}
+        </div>`
+      : nothing;
+    const prazo = canDate
+      ? html`<div class="field" data-vazio="Sem prazo">
+          <span class="flabel">${icon("calendar", "lbl-ic")}Prazo</span>
+          <div class="chip-row grid">
+            ${quick.map((q) => html`<button class="pick ${f.date === q.date ? "on" : ""}" @click=${() => this._setForm({ date: f.date === q.date ? null : q.date, cal: null })}>${icon(quickIc(q.label))}<span>${q.label}</span></button>`)}
+            <button class="pick ${f.date && !isQuick ? "on" : ""}" aria-expanded=${f.cal ? "true" : "false"} @click=${() => this._toggleCal()}>
+              ${icon("calendar")}<span>${f.date && !isQuick ? shortDate(f.date) : "Outra data"}</span>
+            </button>
+            ${f.date ? html`<button class="pick ghost" @click=${() => this._setForm({ date: null, time: null, cal: null })}>${icon("x")}<span>Sem prazo</span></button>` : nothing}
+          </div>
+          ${f.cal ? this._renderCal(f.date, (d) => this._setForm({ date: d, cal: null })) : nothing}
+        </div>`
+      : nothing;
+    const horario = canDate && canTime && f.date
+      ? html`<div class="field">
+          <span class="flabel">${icon("clock", "lbl-ic")}Horário</span>
+          <div class="chip-row grid">
+            <button class="pick ${!f.time ? "on" : ""}" @click=${() => this._setForm({ time: null })}>${icon("sun")}<span>Dia todo</span></button>
+            <button class="pick ${f.time === DEFAULT_TIME ? "on" : ""}" @click=${() => this._setForm({ time: DEFAULT_TIME })}>${icon("clock")}<span>${DEFAULT_TIME}</span></button>
+            <button class="pick time-other ${f.time && f.time !== DEFAULT_TIME ? "on" : ""}" @click=${() => this._pickTime("#rv-time")}>
+              ${icon("clock-fading")}<span>${f.time && f.time !== DEFAULT_TIME ? f.time : "Outro horário"}</span>
+            </button>
+          </div>
+          ${this._timeBox("rv-time", f.time)}
+        </div>`
+      : nothing;
+    const lugar = [this._renderRoomField(f, false), this._renderEquipField(f), this._renderExternalField(f, target.appDue ? feat & ~(F.DUE_DATE | F.DUE_DATETIME) : feat), this._renderPointsField(f)];
+    const notas = canDesc && (this._notesOn() || f.hadNotes)
+      ? // 2.78.0: logo acima de Lista, e fecha e abre pelo título como os outros campos; fechado, mostra o começo do que há
+        // ao lado do título (2.92.0, o campovalor.js)
+        html`<div class="field notes-field">
+          <span class="flabel">${icon("notebook-pen", "lbl-ic")}Observações</span>
+          <textarea rows="3" data-fold aria-label="Observações" .value=${f.description} @input=${(e) => this._setForm({ description: e.target.value })} placeholder="Detalhes, links…"></textarea>
+        </div>`
+      : nothing;
+    const lista = targets.length > 1
+      ? html`<div class="field">
+          <span class="flabel">${icon("list-todo", "lbl-ic")}Lista</span>
+          <div class="chip-row grid">
+            ${targets.map((t) => html`<button class="pick list ${f.target === t.id ? "on" : ""}" style=${colorVars(t.color, this._dark)} @click=${() => this._setForm({ target: t.id })}><span class="dot"></span><span>${t.name}</span></button>`)}
+          </div>
+        </div>`
+      : nothing;
     return html`
       <div class="sheet-head">
         <h3 class="display">${icon(f.mode === "add" ? "plus" : "pencil", "sh-ic")}${f.mode === "add" ? "Novo item" : "Editar item"}</h3>
@@ -4808,114 +5008,9 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
         <textarea rows="2" data-obrigatorio="summary" aria-required="true" aria-invalid=${this._falta === "summary" ? "true" : "false"} aria-describedby="falta-summary" .value=${f.summary} @input=${(e) => ((this._falta = ""), this._setForm({ summary: e.target.value }))} @keydown=${(e) => e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && (e.preventDefault(), this._saveItem())} placeholder="O que precisa ser resolvido?"></textarea>
         ${this._oQueFalta("summary", "Escreva o nome do item.")}
       </label>
-      ${/* 2.173.0 (o dono, com o Novo item do InventarIA: "deixar o nome por primeiro ,fazer isso no resolvia também"): o Item é
-        o primeiro campo da janela, e as fotos vêm logo abaixo dele, no Novo item e no Editar item */ ""}
-      ${f.mode === "add" && this._canImport()
-        ? this._renderImportTiles({
-            // 2.114.2 (o dono: "o PDF e o tirar foto não"): as fotos e a câmera abrem daqui; o Ler com IA só abre por cima
-            // com a foto escolhida (desistiu: fica o Novo item, sem a tela do meio)
-            text: () => this._openImport(f.target, "text", true),
-            photos: () => this._pickFiles("photos"),
-            scan: () => this._openCamera(),
-          })
-        : nothing}
-      ${/* 2.175.0 (RE-T28): os Anexos são o mesmo campo no Novo item, com e sem a IA, e no Editar item */ ""}
-      ${this._renderPhotosField(f)}
-      ${this._renderWhere(f)}
-      ${/* 2.163.4 (o dono: "repetir coloca acima do prazo"): o Repetir antes do Prazo; o Horário, que só aparece com um prazo, logo depois do Prazo */ ""}
-      ${this._rulesOk && this._repeatOn() && !f.mirrored && (has(feat, F.UPDATE) || has(feat, F.CREATE))
-        ? html`<div class="field">
-            <span class="flabel">${icon("repeat", "lbl-ic")}Repete</span>
-            <div class="chip-row grid rep-modos">
-              ${REPEAT_MODOS.map(
-                (m) => html`<button class="pick ${(f.rmodo || "nao") === m.id ? "on" : ""}" @click=${() => this._setRepModo(m.id, feat)}>${icon(m.ic)}<span>${m.label}</span></button>`,
-              )}
-            </div>
-            ${f.rmodo === "depois"
-              ? html`<div class="chip-row grid rep-sub">
-                    ${REPEAT_PICKS.map(
-                      (p) => html`<button class="pick ${f.repeat === p.days && !f.repeatCustom ? "on" : ""}" @click=${() => this._setForm({ repeat: p.days, repeatCustom: false })}>${icon("repeat")}<span>${p.label}</span></button>`,
-                    )}
-                    <button class="pick ${f.repeatCustom ? "on" : ""}" @click=${() => this._setForm({ repeatCustom: true, repeat: f.repeat || 4 })}>${icon("pencil")}<span>Outro</span></button>
-                  </div>
-                  ${f.repeatCustom
-                    ? html`<div class="time-row">
-                        <span class="tl">A cada</span>
-                        <input type="text" inputmode="numeric" maxlength="3" class="num" .value=${String(f.repeat || "")} @input=${(e) => this._setForm({ repeat: Math.max(0, Math.min(365, parseInt(soNumero(e), 10) || 0)) })} />
-                        <span class="tl">dias</span>
-                      </div>`
-                    : nothing}`
-              : nothing}
-            ${f.rmodo === "semana"
-              ? html`<div class="wdp-row" role="group" aria-label="Dias da semana">
-                    ${[0, 1, 2, 3, 4, 5, 6].map((i) => {
-                      const on = (f.rdias || []).includes(i);
-                      return html`<button type="button" class="wdp ${on ? "on" : ""}" aria-pressed=${on ? "true" : "false"} aria-label=${DIAS_SEMANA[i]} @click=${() => this._toggleRepDia(i, feat)}>${SEMANA_LETRA[i]}</button>`;
-                    })}
-                  </div>`
-              : nothing}
-            ${f.rmodo === "mes"
-              ? html`<div class="time-row">
-                    <span class="tl">Todo dia</span>
-                    <input type="text" inputmode="numeric" maxlength="2" class="num" aria-label="Dia do mês" .value=${String(f.rdia || "")} @input=${(e) => this._setRepDia(parseInt(soNumero(e), 10), feat)} />
-                  </div>
-                  ${f.rdia > 28 ? html`<div class="field-hint">${icon("info")}<span>Num mês mais curto, no último dia.</span></div>` : nothing}`
-              : nothing}
-            ${f.rmodo && f.rmodo !== "nao"
-              ? // 2.158.0 (o dono: «os prazos podem contar só os dias úteis»)
-                html`<div class="row switch-row rep-uteis">
-                  <div class="grow"><div class="label">Somente dias úteis</div><div class="hint" style="white-space:normal">No fim de semana ou feriado, volta no dia útil seguinte.</div></div>
-                  <label class="switch"><input type="checkbox" switch role="switch" .checked=${!!f.ruteis} @change=${(e) => this._setRepUteis(e.target.checked, feat)} aria-label="Somente dias úteis" /><span class="track"></span></label>
-                </div>`
-              : nothing}
-          </div>`
-        : nothing}
-      ${canDate
-        ? html`<div class="field" data-vazio="Sem prazo">
-            <span class="flabel">${icon("calendar", "lbl-ic")}Prazo</span>
-            <div class="chip-row grid">
-              ${quick.map((q) => html`<button class="pick ${f.date === q.date ? "on" : ""}" @click=${() => this._setForm({ date: f.date === q.date ? null : q.date, cal: null })}>${icon(quickIc(q.label))}<span>${q.label}</span></button>`)}
-              <button class="pick ${f.date && !isQuick ? "on" : ""}" aria-expanded=${f.cal ? "true" : "false"} @click=${() => this._toggleCal()}>
-                ${icon("calendar")}<span>${f.date && !isQuick ? shortDate(f.date) : "Outra data"}</span>
-              </button>
-              ${f.date ? html`<button class="pick ghost" @click=${() => this._setForm({ date: null, time: null, cal: null })}>${icon("x")}<span>Sem prazo</span></button>` : nothing}
-            </div>
-            ${f.cal ? this._renderCal(f.date, (d) => this._setForm({ date: d, cal: null })) : nothing}
-          </div>`
-        : nothing}
-      ${canDate && canTime && f.date
-        ? html`<div class="field">
-            <span class="flabel">${icon("clock", "lbl-ic")}Horário</span>
-            <div class="chip-row grid">
-              <button class="pick ${!f.time ? "on" : ""}" @click=${() => this._setForm({ time: null })}>${icon("sun")}<span>Dia todo</span></button>
-              <button class="pick ${f.time === DEFAULT_TIME ? "on" : ""}" @click=${() => this._setForm({ time: DEFAULT_TIME })}>${icon("clock")}<span>${DEFAULT_TIME}</span></button>
-              <button class="pick time-other ${f.time && f.time !== DEFAULT_TIME ? "on" : ""}" @click=${() => this._pickTime("#rv-time")}>
-                ${icon("clock-fading")}<span>${f.time && f.time !== DEFAULT_TIME ? f.time : "Outro horário"}</span>
-              </button>
-            </div>
-            ${this._timeBox("rv-time", f.time)}
-          </div>`
-        : nothing}
-      ${this._renderRoomField(f, false)}
-      ${this._renderEquipField(f)}
-      ${this._renderExternalField(f, target.appDue ? feat & ~(F.DUE_DATE | F.DUE_DATETIME) : feat)}
-      ${this._renderPointsField(f)}
-      ${canDesc && (this._notesOn() || f.hadNotes)
-        ? // 2.78.0: logo acima de Lista, e fecha e abre pelo título como os outros campos; fechado, mostra o começo do que há
-          // ao lado do título (2.92.0, o campovalor.js)
-          html`<div class="field notes-field">
-            <span class="flabel">${icon("notebook-pen", "lbl-ic")}Observações</span>
-            <textarea rows="3" data-fold aria-label="Observações" .value=${f.description} @input=${(e) => this._setForm({ description: e.target.value })} placeholder="Detalhes, links…"></textarea>
-          </div>`
-        : nothing}
-      ${targets.length > 1
-        ? html`<div class="field">
-            <span class="flabel">${icon("list-todo", "lbl-ic")}Lista</span>
-            <div class="chip-row grid">
-              ${targets.map((t) => html`<button class="pick list ${f.target === t.id ? "on" : ""}" style=${colorVars(t.color, this._dark)} @click=${() => this._setForm({ target: t.id })}><span class="dot"></span><span>${t.name}</span></button>`)}
-            </div>
-          </div>`
-        : nothing}
+      ${f.mode === "add"
+        ? html`${lista}${prazo}${horario}${this._renderDetalhes(f, [tiles, anexos, onde, repete, ...lugar, notas])}`
+        : html`${anexos}${onde}${repete}${prazo}${horario}${lugar}${notas}${lista}`}
       ${this._avisoSalvar(f)}
       <div class="sheet-actions">
         ${canDelete ? html`<button class="btn danger" ?disabled=${!!f.busy} @click=${() => this._deleteItem()} aria-label="Apagar">${icon("trash")}</button>` : nothing}
@@ -4925,6 +5020,42 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
         <button class="btn primary" ?disabled=${!!f.busy} @click=${() => this._saveItem()}>${this._icSalva(f, "salvar", novo ? "plus" : f.target !== f.listId ? "arrow-right-left" : "check")}${f.sumiu ? "Adicionar de novo" : novo ? "Adicionar" : f.target !== f.listId ? "Mover" : "Salvar"}</button>
       </div>
     `;
+  }
+
+  /**
+   * 2.183.0 (a ideia «Adicionar uma tarefa numa linha só»): o Novo item abre com o Item, a Lista e o Prazo; os outros campos
+   * ficam em Mais detalhes, e o aparelho lembra se ele fica aberto. Fechado, a linha diz o que já está escolhido.
+   */
+  _renderDetalhes(f, campos) {
+    if (campos.every((c) => c === nothing)) return nothing;
+    const aberto = store.get(DETALHES_KEY, false) === true;
+    const diz = aberto ? "" : this._detalhesDiz(f);
+    return html`<button type="button" class="filters-label agrupar-l det-linha" tabindex="-1" aria-expanded=${aberto ? "true" : "false"} @click=${(e) => this._alternaDetalhes(e.currentTarget)}>${icon("sliders-horizontal", "lbl-ic")}Mais detalhes${diz ? html`<span class="filters-val">· ${diz}</span>` : nothing}</button>
+      <div class="det-campos" ?hidden=${!aberto}>${campos}</div>`;
+  }
+
+  /** Já na tela, antes do desenho: o Abrir tudo procura em seguida os títulos de dentro. */
+  _alternaDetalhes(linha) {
+    const abre = linha.getAttribute("aria-expanded") !== "true";
+    this._haptic("light");
+    store.set(DETALHES_KEY, abre);
+    linha.setAttribute("aria-expanded", abre ? "true" : "false");
+    linha.nextElementSibling.hidden = !abre;
+    this.requestUpdate();
+  }
+
+  _detalhesDiz(f) {
+    const repete = this._rulesOk && this._repeatOn() && this._repSpec(f);
+    const t = [
+      (f.photos || []).length && plural(f.photos.length, "anexo", "anexos"),
+      repete && `repete ${rotulo(repete)}`,
+      ...(this._roomsOn() ? this._formRooms(f).map((id) => this._roomName(id)) : []),
+      ...(this._equipsOn() ? (f.equips || []).map((id) => (this._equipOf(id) || {}).nome) : []),
+      this._extOn() && f.ext && (f.ext === true ? "Serviço externo" : f.ext),
+      f.points && plural(f.points, "ponto", "pontos"),
+      (f.description || "").trim() && "observações",
+    ].filter(Boolean).join(", ");
+    return t.charAt(0).toUpperCase() + t.slice(1);
   }
 
   /**
@@ -4972,12 +5103,12 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
           <span class="flabel">${icon("message-square-text", "lbl-ic")}Mensagem</span>
           <textarea rows="7" .value=${f.text} placeholder="Cole aqui a mensagem do WhatsApp, e-mail ou anotação…" @input=${(e) => this._setForm({ text: e.target.value, error: null })}></textarea>
         </label>
+        ${ai.ready ? nothing : html`<p class="sheet-note">Sem IA configurada: separo por linhas, vírgulas e “e”.</p>`}
         ${error}
         <div class="sheet-actions">
           ${this._clipOk() ? html`<button class="btn outline" @click=${() => this._pasteClipboard()}>${icon("clipboard-paste")}Colar</button>` : nothing}
           <button class="btn primary" ?disabled=${!(f.text || "").trim()} @click=${() => this._readText()}>${icon(ai.ready ? "sparkles" : "list-checks")}Separar itens</button>
         </div>
-        ${ai.ready ? nothing : html`<p class="sheet-note">Sem IA configurada: separo por linhas, vírgulas e “e”.</p>`}
       `;
     }
 

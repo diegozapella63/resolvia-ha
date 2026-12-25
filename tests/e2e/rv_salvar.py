@@ -33,6 +33,7 @@ async def main():
         errs = []
         async def celular(w=390, h=844, cor="dark"):
             ctx = await b.new_context(viewport={"width": w, "height": h}, device_scale_factor=2, color_scheme=cor, has_touch=w < 1000, timezone_id=TZ)
+            await ctx.add_init_script("try{localStorage.setItem('resolvia-mais-detalhes','true')}catch(e){}")  # 2.183.0: o Novo item com o Mais detalhes aberto
             ctx.set_default_timeout(9000)
             pg = await ctx.new_page()
             pg.on("pageerror", lambda e: errs.append(str(e)))

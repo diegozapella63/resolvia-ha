@@ -2,7 +2,7 @@
 // tela inteira para a conta da cobertura: os métodos dele saem do código, pelo nome, e ficam por cima dos mixins de verdade
 // (o salvar, os pontos, os cômodos, quem faz e os anexos), como na tela.
 import { Host } from "./_lit.mjs";
-import { html, nothing, repeat } from "../frontend/vendor/lit-all.min.js";
+import { html, nothing, repeat, live } from "../frontend/vendor/lit-all.min.js";
 import { readFileSync } from "node:fs";
 import * as util from "../frontend/src/util.js";
 import * as repete from "../resolvia/rootfs/app/lib/repete.js";
@@ -113,6 +113,7 @@ export function painel(store = new Map(), { telas = [] } = {}) {
     html,
     nothing,
     repeat,
+    live,
     DUE_GROUPS,
     altoFechado,
     temTudo,

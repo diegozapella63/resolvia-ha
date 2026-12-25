@@ -51,8 +51,10 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
         ctxA = await b.new_context(viewport={"width": 412, "height": 892}, device_scale_factor=2, color_scheme="dark")
+        await ctxA.add_init_script("try{localStorage.setItem('resolvia-mais-detalhes','true')}catch(e){}")  # 2.183.0: o Novo item com o Mais detalhes aberto
         ctxA.set_default_timeout(8000)
         ctxB = await b.new_context(viewport={"width": 412, "height": 892}, device_scale_factor=2, color_scheme="dark")
+        await ctxB.add_init_script("try{localStorage.setItem('resolvia-mais-detalhes','true')}catch(e){}")  # 2.183.0: o Novo item com o Mais detalhes aberto
         ctxB.set_default_timeout(8000)
         A = await ctxA.new_page(); B = await ctxB.new_page()
         errs = []

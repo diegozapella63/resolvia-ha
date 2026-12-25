@@ -23,6 +23,8 @@ const igual = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const junta = (xs) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} e ${xs.at(-1)}`);
 const dia = (date, time) => (date ? `${date}${time ? ` ${time}` : ""}` : "");
 /** Um item que acabou de entrar não tem nada guardado: tudo o que o formulário diz é novo. */
+/** O prazo como o Home Assistant o guarda: o dia, ou o dia e a hora. */
+const dueDe = ({ date, time }) => (time ? `${date}T${time}:00` : date);
 const NOVO = { pointsOrig: 0, roomsOrig: [], equipsOrig: [], extOrig: null, photosOrig: [] };
 const OUTRA_LISTA = "Escolha uma lista que aceite itens novos.";
 
@@ -107,9 +109,9 @@ export const SalvarMixin = (Base) =>
     // ------------------------------------------------------------ os pedidos
 
     /** solta: um toque da lista (concluir), que não é do salvar que estiver andando: o que não deu certo é dito na hora. */
-    async _call(service, data, entityId, solta = false) {
+    async _call(service, data, entityId, solta = false, mais = null) {
       try {
-        await this.hass.callService("todo", service, data, { entity_id: entityId });
+        await this.hass.callService("todo", service, data, { entity_id: entityId }, ...(mais ? [mais] : []));
         return true;
       } catch (err) {
         // eslint-disable-next-line no-console
@@ -373,7 +375,7 @@ export const SalvarMixin = (Base) =>
         const t = { tentou: f.tentou, movidos: f.movidos };
         const foi = await this._leva(list, item, target, { summary: nome, description: m.notas.fica, date: due.date || null, time: due.time || null, regra, dados: g, onde }, t);
         // o que o app guarda dele não foi inteiro: não sai daqui, e o Mover de novo completa
-        if (!foi || s.faltou.length || !(await this._tiraDaLista(list, [item]))) return this._salvaParou(s, foi ? `O item já está em ${clip(target.name, 28)}, mas não saiu daqui.` : "", { ...t, passou: "*" });
+        if (!foi || s.faltou.length || !(await this._tiraDaLista(list, [item], true))) return this._salvaParou(s, foi ? `O item já está em ${clip(target.name, 28)}, mas não saiu daqui.` : "", { ...t, passou: "*" });
       } else {
         const data = { item: keyOf(item) };
         if (nome !== item.summary) data.rename = nome;
@@ -447,10 +449,11 @@ export const SalvarMixin = (Base) =>
       return this._leva(list, item, target, { summary: item.summary || "", description: stripMark(item.description), date: due.date || null, time: due.time || null, regra, dados }, t);
     }
 
-    /** Tira os itens da lista (num pedido só), com a repetição de cada um (a de um concluído ficava, e o apagado voltava). */
-    async _tiraDaLista(list, itens) {
+    /** Tira os itens da lista (num pedido só), com a repetição de cada um (a de um concluído ficava, e o apagado voltava).
+     *  fica (2.183.0): já estão em outra lista, e não vão para os Apagados. */
+    async _tiraDaLista(list, itens, fica = false) {
       const regras = itens.map((i) => this._ruleFor(list.id, i)).filter(Boolean);
-      if (!(await this._call("remove_item", { item: itens.map(keyOf) }, list.id))) return false;
+      if (!(await this._call("remove_item", { item: itens.map(keyOf) }, list.id, false, fica ? { fica } : null))) return false;
       for (const r of regras) await this._setRule(list.id, { uid: r.uid, summary: r.match || r.summary, days: null });
       return true;
     }
@@ -473,7 +476,7 @@ export const SalvarMixin = (Base) =>
         else if (s.faltou.some((x) => x.rede)) break; // sem conexão: os outros também não vão
       }
       const n = foram.length;
-      const saiu = !n || (await this._tiraDaLista(list, foram));
+      const saiu = !n || (await this._tiraDaLista(list, foram, true));
       this._movendo = saiu && n === items.length ? null : t;
       const falta = this._salvaFim(s) || { porque: "" };
       this._haptic("light");
@@ -561,6 +564,40 @@ export const SalvarMixin = (Base) =>
       if (isDone(item) && has(list.features, F.UPDATE) && !(l.items || []).some((i) => i !== item && i.summary === item.summary))
         await this.hass.callService("todo", "update_item", { item: item.summary, status: "completed" }, { entity_id: list.id }).catch(() => {});
       return true;
+    }
+
+    // ------------------------------------------------------------ 2.183.0: Agora › Atrasados › Adiar
+
+    /** O prazo é daqui e a lista deixa mudar (o das tarefas da CronologIA muda lá). */
+    _podeAdiar(l, item) {
+      return this._dueOn() && has(l.features, F.UPDATE) && (has(l.features, F.DUE_DATE) || has(l.features, F.DUE_DATETIME)) && !this._mirrored(l.id, item.uid);
+    }
+
+    _openAdiar(l, item) {
+      this._openSheet("adiar", { listId: l.id, key: keyOf(item), nome: item.summary, date: null, cal: null });
+    }
+
+    /** Só o prazo muda, na hora; o horário do item continua. */
+    async _adia(date) {
+      const { listId, key } = this._form;
+      const list = this._list(listId);
+      const item = ((list && list.items) || []).find((i) => keyOf(i) === key);
+      this._closeSheet();
+      if (!item) return this._showToast("Esse item não está mais na lista.");
+      const era = parseDue(item.due) || {};
+      const novo = { date, time: era.time || null };
+      this._haptic("light");
+      if (!(await this._poePrazo(list, key, novo, item.due))) return;
+      const diz = dueInfo(dueDe(novo)).text;
+      this._showToast(`Adiado para ${diz.charAt(0).toLowerCase()}${diz.slice(1)}`, { label: "Desfazer", run: () => this._poePrazo(list, key, era, dueDe(novo)) });
+    }
+
+    /** Já na tela; sem dar certo, volta o de antes. */
+    async _poePrazo(list, key, quando, antes) {
+      this._patchItem(list.id, key, { due: dueDe(quando) });
+      const foi = await this._call("update_item", { item: key, ...this._dueFields(list, quando.date, quando.time, true) }, list.id, true);
+      if (!foi) this._patchItem(list.id, key, { due: antes });
+      return foi;
     }
 
     // ------------------------------------------------------------ Revisar itens, Alterar N itens, Nova lista e Personalizar
@@ -682,7 +719,7 @@ export const SalvarMixin = (Base) =>
         }
         if (!skip) whole++;
       }
-      for (const { l, itens } of moved.values()) if (!(await this._tiraDaLista(l, itens))) whole -= itens.length;
+      for (const { l, itens } of moved.values()) if (!(await this._tiraDaLista(l, itens, true))) whole -= itens.length;
       // sem conexão no meio: a janela fica com as escolhas, e o Aplicar de novo completa
       if (s.faltou.some((x) => x.rede)) return this._salvaParou(s, whole > 0 ? `${whole} de ${n} já ${whole === 1 ? "foi alterado" : "foram alterados"}.` : "", t);
       this._salvaFim(s);

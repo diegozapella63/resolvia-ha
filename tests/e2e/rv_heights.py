@@ -41,6 +41,7 @@ async def main():
         b = await p.chromium.launch()
         for w, h in ((390, 844), (320, 700), (1280, 860)):
             pg = await b.new_page(viewport={"width": w, "height": h})
+            await pg.add_init_script("try{localStorage.setItem('resolvia-mais-detalhes','true')}catch(e){}")  # 2.183.0: o Novo item com o Mais detalhes aberto
             pg.set_default_timeout(8000)
             await pg.goto(URL)
             await pg.wait_for_timeout(1200)

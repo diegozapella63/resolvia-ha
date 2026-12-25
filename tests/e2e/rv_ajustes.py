@@ -43,6 +43,7 @@ async def main():
         errs = []
         for nome, w, h, toque in (("phone", 390, 844, True), ("computer", 1280, 860, False)):
             ctx = await b.new_context(viewport={"width": w, "height": h}, device_scale_factor=1, color_scheme="light", has_touch=toque, is_mobile=toque, timezone_id=TZ)
+            await ctx.add_init_script("try{localStorage.setItem('resolvia-mais-detalhes','true')}catch(e){}")  # 2.183.0: o Novo item com o Mais detalhes aberto
             ctx.set_default_timeout(9000)
             pg = await ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
             await pg.goto(URL); await pg.locator("resolvia-panel .page-title").wait_for(); await pg.wait_for_timeout(600)
@@ -109,6 +110,7 @@ async def main():
 
         # ---- RE-T36: the page that opens the app, without an answer: the sentence in the middle, far from the edges, easy to read
         ctx = await b.new_context(viewport={"width": 320, "height": 700}, device_scale_factor=2, color_scheme="light")
+        await ctx.add_init_script("try{localStorage.setItem('resolvia-mais-detalhes','true')}catch(e){}")  # 2.183.0: o Novo item com o Mais detalhes aberto
         pg = await ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
         await pg.add_init_script("window.WebSocket = class { constructor() { setTimeout(() => this.onclose && this.onclose({}), 30); } close() {} send() {} };")
         await pg.goto(URL); await pg.wait_for_timeout(900)

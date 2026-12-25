@@ -339,12 +339,14 @@ export async function createAppHass(onChange, onEspera) {
         createBackup: () => conn.sendMessagePromise({ type: "resolvia/backups/create" }),
         restoreBackup: (name) => conn.sendMessagePromise({ type: "resolvia/backups/restore", name }),
         erase: () => conn.sendMessagePromise({ type: "resolvia/data/erase" }),
+        apagados: () => conn.sendMessagePromise({ type: "resolvia/apagados/list" }), // 2.183.0
       },
     },
     connection: conn,
     callWS: (msg) => conn.sendMessagePromise(msg),
-    callService: (domain, service, data, target) =>
-      conn.sendMessagePromise({ type: "call_service", domain, service, service_data: data || {}, target }),
+    // mais ({fica: true}, 2.183.0): o item só muda de lista, e não vai para os Apagados
+    callService: (domain, service, data, target, mais = {}) =>
+      conn.sendMessagePromise({ type: "call_service", domain, service, service_data: data || {}, target, ...mais }),
   };
 
   conn.subscribeMessage(

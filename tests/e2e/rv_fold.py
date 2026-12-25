@@ -33,6 +33,7 @@ async def main():
         errs = []
         for scheme in ("dark", "light"):
             ctx = await b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=1, color_scheme=scheme, has_touch=True)
+            await ctx.add_init_script("try{localStorage.setItem('resolvia-mais-detalhes','true')}catch(e){}")  # 2.183.0: o Novo item com o Mais detalhes aberto
             ctx.set_default_timeout(8000)
             pg = await ctx.new_page()
             pg.on("pageerror", lambda e: errs.append(str(e)))

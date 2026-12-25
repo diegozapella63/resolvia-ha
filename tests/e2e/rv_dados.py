@@ -31,7 +31,7 @@ def check(c, label):
     print(("PASS " if c else "FAIL ") + label, flush=True)
     if c: passed += 1
     else: failed.append(label)
-TODOS = ["Exportar", "Backup na pasta share", "Importar", "Versões anteriores", "Onde ficam os dados", "Começar do zero"]
+TODOS = ["Exportar", "Backup na pasta share", "Apagados", "Importar", "Versões anteriores", "Onde ficam os dados", "Começar do zero"]
 FORA = "() => document.documentElement.scrollWidth > innerWidth"
 # the only button of the Backup card: [the width inside the card, the width of the button, how far from the right edge]
 SOZINHO = """(el) => { const b = [...el.renderRoot.querySelectorAll('#dados .btn')].find((x) => /Criar backup/.test(x.textContent)), p = b.closest('.panel'), s = getComputedStyle(p), r = p.getBoundingClientRect(), x = b.getBoundingClientRect();
@@ -76,9 +76,9 @@ async def main():
         check("Os itens de Avisos do condomínio e Chamados ficam: essas listas não deixam o app apagar e devolver." in t, f"RE-F14: Começar do zero says which lists stay ({t})")
         await a.locator(".sheet .btn", has_text="Cancelar").click(); await pg.wait_for_timeout(300)
         q = await beto(); await go(q, "/config/dados")
-        check(await cartoes(q) == ["Exportar", "Backup na pasta share", "Onde ficam os dados"], f"Beto: only what he can do ({await cartoes(q)})")
+        check(await cartoes(q) == ["Exportar", "Backup na pasta share", "Apagados", "Onde ficam os dados"], f"Beto: only what he can do ({await cartoes(q)})")
         nomes = [lido(x) for x in await q.locator("#dados .btn").all_inner_texts()]
-        check(nomes == ["Baixar CSV", "Baixar JSON", "Baixar ZIP", "Criar backup"], f"and the buttons ({nomes})")
+        check(nomes == ["Baixar CSV", "Baixar JSON", "Baixar ZIP", "Criar backup", "Ver apagados"], f"and the buttons ({nomes})")
         async def sozinho(w):
             dentro, larg, dir_ = await q.evaluate(SOZINHO)
             check(dir_ == 0 and larg == (dentro if w < 1200 else 280), f"Criar backup alone at {w} px: {larg} of {dentro}, {dir_} px from the edge")

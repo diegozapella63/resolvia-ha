@@ -246,6 +246,12 @@ export class Backups {
     return { available: true, folder: this.folderLabel, backups };
   }
 
+  /** 2.183.0, Criar backup sozinho: a pasta deixa gravar e não há nenhum dos últimos 7 dias. */
+  falta(agora = Date.now()) {
+    const { available, backups } = this.list();
+    return available && !backups.some((b) => agora - b.date < 7 * 86400000);
+  }
+
   /** zip: what zipStream gives (lib/zip.js). The file only gets its name when it is whole: a full disk leaves no broken backup in the list. */
   async save(zip) {
     if (!this.available()) throw Object.assign(new Error("O app não consegue gravar na pasta do Home Assistant onde ficam os backups. Confira se há espaço livre e reinicie o ResolvIA em Configurações › Aplicativos do Home Assistant."), { code: "no_share" });

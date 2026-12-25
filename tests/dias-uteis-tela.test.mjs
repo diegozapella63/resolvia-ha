@@ -37,7 +37,7 @@ describe("Somente dias úteis na janela do item", () => {
     assert.deepEqual(ruleSpec({ tipo: "mes", dia: 5 }), { tipo: "mes", dia: 5 });
     const enviados = [];
     const p = { _rulesOk: true, hass: { callWS: async (m) => enviados.push(m) }, _showToast() {} };
-    const setRule = metodo("_setRule", "entityId, { uid, summary, days, tipo, dias, dia, uteis }").bind(p);
+    const setRule = metodo("_setRule", "entityId, { uid, summary, days, tipo, dias, dia, mes, cada, desde, uteis }").bind(p);
     await setRule("todo.casa", { summary: "Pão", days: 1, uteis: true });
     await setRule("todo.casa", { summary: "Pão", days: 1 });
     assert.deepEqual(enviados.map((m) => m.uteis), [true, false]);
@@ -74,17 +74,18 @@ describe("Somente dias úteis na janela do item", () => {
 });
 
 describe("2.163.4 (o dono: \"repetir coloca acima do prazo\"): a ordem na janela do item", () => {
-  it("Repete, depois Prazo, depois Horário, no Novo item e no Editar item (a mesma janela)", () => {
+  // 2.183.0 (a ideia «Adicionar uma tarefa numa linha só»): no Novo item, o Item, a Lista e o Prazo; o resto em Mais detalhes
+  it("Repete, depois Prazo, depois Horário, no Editar item", () => {
     const m = /\n  _renderItemSheet\(\) \{([\s\S]*?)\n  \}\n/.exec(src);
     assert.ok(m, "_renderItemSheet");
-    const em = (nome) => m[1].indexOf(`"lbl-ic")}${nome}</span>`);
-    const [rep, prazo, hora, comodo] = ["Repete", "Prazo", "Horário"].map(em).concat(m[1].indexOf("this._renderRoomField(f, false)"));
-    assert.ok(rep > 0 && prazo > rep && hora > prazo && comodo > hora, `Repete ${rep}, Prazo ${prazo}, Horário ${hora}, Cômodo ${comodo}`);
+    assert.match(m[1], /\n {8}: html`\$\{anexos\}\$\{onde\}\$\{repete\}\$\{prazo\}\$\{horario\}\$\{lugar\}\$\{notas\}\$\{lista\}`\}/);
+    assert.match(m[1], /f\.mode === "add"\n {8}\? html`\$\{lista\}\$\{prazo\}\$\{horario\}\$\{this\._renderDetalhes\(f, \[tiles, anexos, onde, repete, \.\.\.lugar, notas\]\)\}`/);
   });
   it("2.173.0 (o dono: \"deixar o nome por primeiro ,fazer isso no resolvia também\"): o Item antes das fotos, no Novo item e no Editar item", () => {
     const m = /\n  _renderItemSheet\(\) \{([\s\S]*?)\n  \}\n/.exec(src)[1];
-    const [item, ler, fotos, repetir] = [`"lbl-ic")}Item</span>`, "this._renderImportTiles(", "${this._renderPhotosField(f)}", `"lbl-ic")}Repete</span>`].map((x) => m.indexOf(x));
-    assert.ok(item > 0 && ler > item && fotos > ler && repetir > fotos, `Item ${item}, Fotos e mensagens ${ler}, Anexos ${fotos}, Repete ${repetir}`);
+    const tela = m.slice(m.lastIndexOf("return html`"));
+    const [item, campos] = [`"lbl-ic")}Item</span>`, "this._renderDetalhes(f, [tiles, anexos,"].map((x) => tela.indexOf(x));
+    assert.ok(item > 0 && campos > item, `Item ${item}, os outros campos ${campos}`);
     assert.equal(m.split(`"lbl-ic")}Item</span>`).length, 2, "um campo só");
   });
 });

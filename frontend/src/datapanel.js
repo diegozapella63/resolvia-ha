@@ -4,7 +4,7 @@
 import { html, nothing, unsafeSVG } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
 import { deNovo, naoVeio } from "./busca.js";
-import { plural, clip, naoDeu, has, F } from "./util.js";
+import { plural, clip, naoDeu, has, F, NAO_DEU } from "./util.js";
 
 const icon = (name, cls = "") =>
   html`<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${unsafeSVG(ICONS[name] || ICONS["list-checks"])}</svg>`;
@@ -261,6 +261,63 @@ export const DataMixin = (Base) =>
       `;
     }
 
+    // ---------- 2.183.0: Apagados (os mesmos nomes do MemorIA)
+
+    async _openApagados() {
+      this._openSheet("apagados", { list: null, error: null });
+      await this._lerApagados();
+    }
+
+    async _lerApagados() {
+      try {
+        const list = (await this._data().apagados()).map((x) => ({ ...x, tinha: { ...x.tinha, room: (x.tinha.rooms || [])[0] || null } }));
+        if (this._sheet === "apagados") this._setForm({ list, error: null });
+      } catch (err) {
+        if (this._sheet === "apagados") this._setForm({ error: naoVeio(err) });
+      }
+    }
+
+    /** Volta para a lista dele com tudo o que tinha, como no Desfazer; o servidor o tira dos Apagados quando ele entra. */
+    async _trazDeVolta(x) {
+      if (this._form.busy) return;
+      const s = this._salvaComeca(x.id);
+      x.l = this._list(x.lista);
+      const foi = await this._devolve(x);
+      const falta = this._salvaFim(s);
+      if (this._salvaAqui(s)) this._setForm({ busy: "" });
+      if (foi) this._haptic("success");
+      this._showToast(!foi ? (falta && falta.porque) || NAO_DEU : falta ? `“${clip(x.item.summary, 28)}” voltou, mas faltou salvar ${falta.oque}.` : `De volta em ${clip(x.l.name, 28)}`);
+      if (this._sheet === "apagados") await this._lerApagados();
+    }
+
+    _renderApagados() {
+      const f = this._form;
+      const volta = (x) => {
+        const l = this._list(x.lista);
+        return !!l && !l.unavailable && has(l.features, F.CREATE);
+      };
+      return html`
+        <div class="sheet-head">
+          <h3 class="display">${icon("rotate-ccw", "sh-ic")}Apagados</h3>
+          <button class="icon-btn" tabindex="-1" @click=${() => this._fechar()} aria-label="Fechar">${icon("x")}</button>
+        </div>
+        ${f.error
+          ? deNovo(f.error, () => this._openApagados())
+          : f.list == null
+            ? html`<div class="imp-loading"><span class="spin">${icon("loader-circle")}</span><span>Carregando…</span></div>`
+            : !f.list.length
+              ? html`<p class="sheet-note top">Nada apagado nos últimos 30 dias.</p>`
+              : html`<div class="data-list apagados">
+                  ${f.list.map(
+                    (x) => html`<div class="data-item">
+                      <div><b>${icon("square-check-big", "lbl-ic")}${x.item.summary}</b><span>${volta(x) ? (this._list(x.lista) || {}).name : `A lista ${x.nome} não está mais aqui`} · ${this._dateTime(x.em)}</span></div>
+                      ${volta(x) ? html`<button class="btn outline sm" aria-label="Trazer de volta: ${x.item.summary}" ?disabled=${!!f.busy} @click=${() => this._trazDeVolta(x)}>${this._icSalva(f, x.id, "rotate-ccw")}Trazer de volta</button>` : nothing}
+                    </div>`,
+                  )}
+                </div>`}
+      `;
+    }
+
     _renderDataPanel() {
       const api = this._data();
       if (!api) return nothing;
@@ -294,6 +351,14 @@ export const DataMixin = (Base) =>
             ${pode ? html`<button class="btn outline sm" @click=${() => this._openBackups()}>${icon("archive-restore")}Ver backups</button>` : nothing}
           </div>
           ${b && b.available === false ? html`<p class="data-note">O app não consegue gravar na pasta do Home Assistant onde ficam os backups. Confira se há espaço livre e reinicie o ResolvIA em Configurações › Aplicativos do Home Assistant.</p>` : nothing}
+          <div class="row switch-row">
+            <div class="grow"><div class="label">${icon("calendar-clock", "lbl-ic")}Criar backup sozinho</div><div class="hint" style="white-space:normal">Um por semana. Ficam os 10 últimos.</div></div>
+            <label class="switch"><input type="checkbox" switch role="switch" .checked=${this._app("backup_auto", false) === true} @change=${(e) => this._saveAppPrefs({ backup_auto: e.target.checked || null })} aria-label="Criar backup sozinho" /><span class="track"></span></label>
+          </div>
+        </div>
+        <div class="panel" id="apagados">
+          ${this._secHead("rotate-ccw", "Apagados", "Os itens apagados ficam aqui por 30 dias.")}
+          <div class="btn-row sec-actions"><button class="btn outline sm" @click=${() => this._openApagados()}>${icon("rotate-ccw")}Ver apagados</button></div>
         </div>
         ${pode
           ? html`<div class="panel">

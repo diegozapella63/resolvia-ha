@@ -143,10 +143,10 @@ describe("ferramentas: comece_por_aqui", () => {
 
 describe("ferramentas: opcoes e mudar_opcoes", () => {
   it("sem as preferências nem as pessoas no app: o padrão; o aviso para uma pessoa que saiu mostra o id", async () => {
-    assert.deepEqual(JSON.parse(await montar().run("opcoes", {})).aviso_do_que_vence_hoje, { ligado: false, horario: "08:00", para: "todas" });
+    assert.deepEqual(JSON.parse(await montar().run("opcoes", {})).aviso_do_que_vence_hoje, { ligado: false, horario: "08:00", dias_antes: 0, para: "todas" });
     const { run } = montar({ extras: { prefs: () => ({ due_alert: true, due_alert_people: ["person.ana", "person.saiu"] }), recipients: async () => [{ id: "person.ana", name: "Ana" }] } });
     const o = JSON.parse(await run("opcoes", {}));
-    assert.deepEqual(o.aviso_do_que_vence_hoje, { ligado: true, horario: "08:00", para: ["Ana", "person.saiu"] });
+    assert.deepEqual(o.aviso_do_que_vence_hoje, { ligado: true, horario: "08:00", dias_antes: 0, para: ["Ana", "person.saiu"] });
     assert.deepEqual(o.pessoas, ["Ana"]);
   });
 

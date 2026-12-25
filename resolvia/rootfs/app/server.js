@@ -26,6 +26,7 @@ import { AiUsage } from "./lib/usage.js";
 import { Ages } from "./lib/ages.js";
 import { Historico } from "./lib/historico.js";
 import { tendencias, mensal, sinais, indicadores, paradasDe } from "./lib/tendencias.js";
+import { Guardados } from "./lib/guardados.js";
 import { Restore } from "./lib/restore.js";
 import { Placar, ChavesDadas } from "./lib/placar.js";
 import { Inventario } from "./lib/inventario.js";
@@ -75,6 +76,7 @@ const MAX_PHOTO = MAX_ANEXO; // 15 MB
 const ANEXO_TIPO = { jpg: "image/jpeg", png: "image/png", pdf: "application/pdf" };
 // 2.161.0: Mandar ao Gemini Notebook (lib/notebook.js): a cópia do anexo na pasta de entrada do share, para o CorrerIA
 const notebook = new Notebook({ shareRoot: SHARE_DIR, appDir: path.join(SHARE_DIR, "resolvia"), dataDir: DATA_DIR, log });
+const guardados = new Guardados(DATA_DIR, log); // 2.183.0: Dados › Apagados
 /** The files that no task has any more: out. Ao iniciar, só os parados há 30 dias (uma versão anterior restaurada pode
  * querer a foto de volta); os que a pessoa tirou da tarefa, na hora. */
 function sweepPhotos(files = null) {
@@ -225,6 +227,21 @@ function marcarApagadas(id, itens) {
     if (!m.size) apagadas.delete(id);
   };
 }
+/** 2.183.0 (Apagados): the tasks about to be deleted, with all the app keeps of each: what the Trazer de volta needs. */
+function oQueTinham(id, itens) {
+  const lista = itemsWithDue(id, rawItems.get(id) || []);
+  return itens.map((x) => lista.find((i) => i.uid === x) || lista.find((i) => i.summary === x)).filter(Boolean).map((i) => {
+    const r = regraDe(id, i);
+    const regra = r && Object.fromEntries(["days", "tipo", "dias", "dia", "mes", "cada", "desde", "uteis"].filter((k) => r[k] != null).map((k) => [k, r[k]]));
+    return {
+      item: { summary: i.summary, description: i.description || "", due: i.due || null, status: i.status },
+      tinha: { points: store.pointsFor(id, i.summary) || 0, rooms: store.roomsFor(id, i.summary), equips: store.equipsFor(id, i.summary), ext: store.externalFor(id, i.summary) || null, photos: store.photosFor(id, i.summary), regra: regra || null },
+    };
+  });
+}
+/** The name of a list as the screens show it. */
+const nomeDaLista = (id) => ((dueLists().get(id) || {}).name || id);
+const nomesNaLista = (id) => new Set((rawItems.get(id) || []).map((i) => taskKey(i.summary)));
 /** A file that a task may be leaving stays 30 days more (the Desfazer, a previous version), counted from now: see sweepPhotos. */
 function segurarFoto(f) {
   try {
@@ -299,9 +316,14 @@ async function appSend(msg, timeout) {
     if (keys.length) notasSaem.set(ids[0], new Set([...(notasSaem.get(ids[0]) || []), ...keys]));
   }
   if (todo && msg.service === "remove_item" && ids.length === 1) {
-    const desmarcar = marcarApagadas(ids[0], [].concat((msg.service_data && msg.service_data.item) || []).map(String));
+    const { fica, ...pedido } = msg; // 2.183.0: fica: it goes to another list, or comes back by its repetition
+    const itens = [].concat((msg.service_data && msg.service_data.item) || []).map(String);
+    const eram = fica ? [] : oQueTinham(ids[0], itens);
+    const desmarcar = marcarApagadas(ids[0], itens);
     try {
-      return await ha.send(msg, timeout);
+      const out = await ha.send(pedido, timeout);
+      guardados.apagou(ids[0], nomeDaLista(ids[0]), eram);
+      return out;
     } catch (err) {
       desmarcar();
       throw err;
@@ -309,7 +331,12 @@ async function appSend(msg, timeout) {
   }
   const muda = todo && (msg.service === "add_item" || msg.service === "update_item");
   const id = muda && ids.length === 1 && (appDueIds.has(ids[0]) || appDescIds.has(ids[0])) ? ids[0] : null;
-  if (!id) return ha.send(msg, timeout);
+  const nova = todo && msg.service === "add_item" && ids.length === 1 ? String((msg.service_data || {}).item || "") : "";
+  if (!id) {
+    const out = await ha.send(msg, timeout);
+    if (nova) guardados.voltou(ids[0], nova);
+    return out;
+  }
   const data = { ...(msg.service_data || {}) };
   const appDue = appDueIds.has(id);
   const appDesc = appDescIds.has(id);
@@ -347,6 +374,7 @@ async function appSend(msg, timeout) {
     novaSem = true;
   }
   if (summary && (hasDue || hasDesc || novaSem)) pushDues(id);
+  if (nova) guardados.voltou(id, nova);
   return out;
 }
 const haApp = new Proxy(ha, {
@@ -632,6 +660,7 @@ function applyApp(raw) {
   if ("points_on" in p || "due_off" in p) publishPresence();
   if ("rooms_on" in p || "equips_on" in p || "bens_on" in p) inventario.refresh().then(() => publishPresence()).catch(() => {});
   if ("owners_on" in p) publishPresence();
+  if (p.backup_auto === true) backupSozinho();
   // Sensores no Home Assistant: on creates the sensor now, off removes it
   // 2.102.0 (o dono: "se o usar IA tá desativado não faz sentido esse sensor de IA"): o sensor de IA só com o Usar IA ligado
   if ("sensors_on" in p || "ai_off" in p) (usage.enabled() ? usage.publish() : usage.remove()).catch(() => {});
@@ -693,6 +722,19 @@ async function makeBackup() {
   return out;
 }
 
+/** 2.183.0, Dados › Criar backup sozinho: the same ZIP, when there is none of the last 7 days. */
+let fazendoBackup = false;
+async function backupSozinho() {
+  if (fazendoBackup || store.prefs.app.backup_auto !== true || store.arquivo.naoAbriu || !ha.ready || !todoStates.size) return;
+  fazendoBackup = true;
+  try {
+    if (backups.falta()) await makeBackup();
+  } catch (err) {
+    log.warn(`Backup sozinho: ${err.message}`);
+  }
+  fazendoBackup = false;
+}
+
 /** Comece por aqui: the AI picks where to start (the screen and, 2.101.0, the CorrerIA); one at a time. */
 function runSuggest(items) {
   if (!suggestRun) {
@@ -727,7 +769,7 @@ const ferramentas = new Ferramentas({
   lists: toolLists,
   anexoInfo: (f) => anexoInfo(f), // 2.161.0: the name, type, size and date of an attachment, for resolvia_anexos
   items: async (id) => (await appSend({ type: "todo/item/list", entity_id: id })).items,
-  call: (service, data, entityId) => appSend({ type: "call_service", domain: "todo", service, service_data: data, target: { entity_id: [entityId] } }),
+  call: (service, data, entityId, mais = {}) => appSend({ type: "call_service", domain: "todo", service, service_data: data, target: { entity_id: [entityId] }, ...mais }),
   store,
   recurring,
   placar,
@@ -1019,6 +1061,7 @@ function trocarIds(troca) {
   const ids = Object.keys(troca);
   if (!ids.length) return;
   const mudou = store.renameLists(troca);
+  guardados.trocarIds(troca);
   ages.renameLists(troca);
   historico.renameLists(troca);
   if (lastSuggest && lastSuggest.picks.some((p) => troca[p.key.split("|")[0]])) {
@@ -1341,7 +1384,7 @@ class Session {
       }
 
       case "resolvia/recurring/set": {
-        const rule = recurring.setRule({ entity_id: msg.entity_id, uid: msg.uid, summary: msg.summary, days: msg.days, tipo: msg.tipo, dias: msg.dias, dia: msg.dia, uteis: msg.uteis });
+        const rule = recurring.setRule({ entity_id: msg.entity_id, uid: msg.uid, summary: msg.summary, days: msg.days, tipo: msg.tipo, dias: msg.dias, dia: msg.dia, mes: msg.mes, cada: msg.cada, desde: msg.desde, uteis: msg.uteis });
         if (msg.uteis === true) buscarFeriados(); // 2.160.0: a primeira em dia útil traz os feriados da BrasilAPI
         return this.result(id, rule);
       }
@@ -1545,6 +1588,7 @@ class Session {
         const out = store.erase({ lists: copia.lists, historico: copia.historico });
         out.items = await eraseItems(lists);
         historico.zerar();
+        guardados.zerar();
         lastSuggest = null;
         saveSuggest();
         log.info(`Começar do zero: ${out.items} itens, ${out.rules} repetições, ${out.points} pontos, ${out.rooms} cômodos, ${out.equips} equipamentos e ${out.ext} serviços externos apagados`);
@@ -1552,6 +1596,9 @@ class Session {
         publishPresence();
         return this.result(id, out);
       }
+
+      case "resolvia/apagados/list": // 2.183.0: Dados › Apagados; the screen puts one back like the Desfazer does
+        return this.result(id, guardados.fora(nomesNaLista));
 
       case "resolvia/backups/list":
         return this.result(id, backups.list());
@@ -1626,6 +1673,7 @@ class Session {
           service: msg.service,
           service_data: msg.service_data || {},
           target: { entity_id: ids },
+          ...(msg.fica === true ? { fica: true } : {}), // 2.183.0: it only changes lists: not in Apagados
         });
         return this.result(id, result);
       }
@@ -2241,6 +2289,14 @@ setInterval(() => {
     log.warn(`Histórico: ${err.message}`);
   }
 }, 15 * 60 * 1000).unref();
+
+// 2.183.0: um minuto depois de abrir e a cada hora, o backup da semana e os apagados que fizeram 30 dias
+const deHoraEmHora = () => {
+  backupSozinho();
+  guardados.limpa();
+};
+setTimeout(deHoraEmHora, (DEV && Number(process.env.RESOLVIA_BACKUP_MS)) || 60 * 1000).unref();
+setInterval(deHoraEmHora, 60 * 60 * 1000).unref();
 
 // 2.175.0: a .zip of hundreds of MB over a slow connection takes more than the 5 minutes of Node
 server.requestTimeout = 60 * 60 * 1000;

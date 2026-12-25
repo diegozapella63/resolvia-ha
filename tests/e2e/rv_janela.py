@@ -79,6 +79,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
         ctx = await b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, color_scheme="light")
+        await ctx.add_init_script("try{localStorage.setItem('resolvia-mais-detalhes','true')}catch(e){}")  # 2.183.0: o Novo item com o Mais detalhes aberto
         ctx.set_default_timeout(8000)
         await ctx.route(f"{ORIGEM}/moldura*", moldura)
         pg = await ctx.new_page()

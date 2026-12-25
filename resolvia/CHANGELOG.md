@@ -1,5 +1,15 @@
 # Mudanças
 
+## 2.183.0
+
+- **Salvar sempre à vista**: os botões de baixo das janelas (**Salvar**, **Adicionar** e a lixeira) ficam presos no fim da tela. Não precisa mais rolar até eles.
+- **Novo item** mais curto: abre com o **Item**, a **Lista** e o **Prazo**. Os outros campos ficam em **Mais detalhes**, e o aparelho lembra se você gosta dele aberto.
+- **Adiar**: no Agora, cada item atrasado tem o botão **Adiar**, com amanhã, sábado, a próxima semana ou outra data. O **Desfazer** volta atrás.
+- **Repete** tem mais dois jeitos: **Todo ano**, para o IPTU e o seguro, e **De meses em meses**, para o filtro e a vacina.
+- **Avisar o que vence hoje**: em **Quando avisar**, o mesmo aviso traz também o que vence amanhã, em 3 dias ou daqui a quantos dias você quiser.
+- **Apagados**: em **Mais › Configurações › Dados**, os itens apagados ficam guardados por 30 dias. O **Trazer de volta** devolve o item com o prazo, os anexos, a repetição e os pontos.
+- **Criar backup sozinho**: também em **Dados**, uma chave cria um backup por semana na pasta share. Ficam os 10 últimos.
+
 ## 2.182.1
 
 - **Relatório**: no **Filtros**, todas as listas aparecem na tela, um botão para cada uma, com a cor dela.

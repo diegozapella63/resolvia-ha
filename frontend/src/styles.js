@@ -963,6 +963,40 @@ export const styles = css`
   :host([dark]) .item > .pts {
     color: #f2c14e;
   }
+  /* 2.183.0: Agora › Atrasados › Adiar: pequeno, na linha do item, com 44 px de toque (como a alça) */
+  .item > .adiar {
+    position: relative;
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+    margin: -6px 0;
+    padding: 0 10px;
+    border: 1.5px solid var(--rv-line-strong);
+    border-radius: 12px;
+    color: var(--rv-text-2);
+    font-size: 14px;
+    font-weight: 500;
+  }
+  .item > .adiar::after {
+    content: "";
+    position: absolute;
+    inset: -5.5px;
+  }
+  .item > .adiar .i {
+    width: 17px;
+    height: 17px;
+  }
+  /* no celular estreito, só o ícone: o lugar é da lista e do prazo do item */
+  @media (max-width: 374px) {
+    .item > .adiar {
+      padding: 0 8px;
+    }
+    .item > .adiar span {
+      display: none;
+    }
+  }
   /* 2.175.0 (RE-T25: 4,5:1 em todo texto): o concluído e o que não dá para marcar no Selecionar, os pontos no cinza do app,
      sem a transparência que apagava o número */
   .item.done > .pts,
@@ -2421,7 +2455,7 @@ export const styles = css`
     border-radius: 28px 28px 0 0;
     padding: 10px 20px calc(22px + env(safe-area-inset-bottom, 0px));
     scroll-padding-top: 76px;
-    scroll-padding-bottom: 22px;
+    scroll-padding-bottom: 96px; /* o pé preso */
     box-shadow: var(--rv-shadow);
     animation: rv-up 0.3s cubic-bezier(0.2, 0.9, 0.25, 1) both;
   }
@@ -2525,6 +2559,27 @@ export const styles = css`
     gap: 10px;
     margin-top: 4px;
   }
+  /* 2.183.0: Repete › Todo ano: o mês ao lado do dia */
+  .field .time-row .rep-mes {
+    flex: 1;
+    max-width: 220px;
+    min-width: 0;
+  }
+  @media (max-width: 374px) {
+    .field .rep-modos ~ .time-row {
+      gap: 8px;
+    }
+    .field .rep-modos ~ .time-row input.num {
+      width: 54px;
+      padding: 12px 4px;
+    }
+    .field .rep-modos ~ .time-row .tl {
+      white-space: nowrap;
+    }
+    .field .rep-modos ~ .time-row .rep-mes {
+      padding-left: 10px;
+    }
+  }
   .field .time-row input {
     width: auto;
     padding: 9px 12px;
@@ -2539,6 +2594,48 @@ export const styles = css`
     display: flex;
     gap: 10px;
     margin-top: 8px;
+  }
+  /* 2.183.0 (a ideia «Salvar sempre à vista»): o pé da janela fica preso embaixo, com o fundo dela, e o que rola passa por
+     trás. Os 22 px de baixo da janela vão para dentro dele: o grudado conta a partir deles, como no título */
+  .sheet > .sheet-actions {
+    position: sticky;
+    bottom: calc(-22px - env(safe-area-inset-bottom, 0px));
+    z-index: 3;
+    margin: 8px -20px calc(-22px - env(safe-area-inset-bottom, 0px));
+    padding: 0 20px calc(22px + env(safe-area-inset-bottom, 0px));
+    background: var(--rv-surface);
+    /* o respiro em cima dos botões é uma sombra: o vão até o último campo continua o de sempre (18 px) */
+    box-shadow: 0 -12px 0 var(--rv-surface), 0 -13px 0 transparent;
+  }
+  /* a linha em cima do pé, como a do título, só enquanto há mais coisa para baixo (onde o navegador sabe contar a rolagem) */
+  @supports (animation-timeline: scroll()) {
+    .sheet > .sheet-actions {
+      animation: pe-linha linear both;
+      animation-timeline: scroll(nearest block);
+    }
+    @keyframes pe-linha {
+      0%,
+      97% {
+        box-shadow: 0 -12px 0 var(--rv-surface), 0 -13px 0 var(--rv-line);
+      }
+      100% {
+        box-shadow: 0 -12px 0 var(--rv-surface), 0 -13px 0 transparent;
+      }
+    }
+  }
+  /* com o teclado aberto numa tela baixa, o pé deixa o lugar para o que se escreve */
+  @media (max-height: 420px) {
+    .sheet > .sheet-actions {
+      position: static;
+    }
+  }
+  /* 2.183.0: Novo item › Mais detalhes, a linha que dobra (o mesmo .agrupar-l) entre os campos e os botões */
+  .sheet > .det-linha {
+    margin: -8px 0 8px;
+    padding: 0; /* o ícone e a seta na linha dos outros campos */
+  }
+  .det-campos[hidden] {
+    display: none;
   }
   /* o Adicionar e abrir outro (PADROES.md): o nome em duas linhas justas cabe nos 50 px da família, com o ícone (o dono:
      "Botões devem ter ícone"; onde nem assim cabe, o semcorte.js diminui a letra antes de tirar o ícone) */
@@ -4093,6 +4190,32 @@ export const styles = css`
   .sheet .data-item span {
     white-space: normal;
   }
+  .sheet .data-item:first-child {
+    border-top: 0;
+  }
+  /* 2.183.0 (Apagados, como no MemorIA): o ícone ao lado do nome, e a linha de baixo alinhada a ele */
+  .data-item b:has(> .lbl-ic) {
+    display: flex;
+    gap: 8px;
+    overflow-wrap: anywhere;
+  }
+  .data-item b > .lbl-ic {
+    margin-top: 2px;
+  }
+  .data-item > div:has(> b > .lbl-ic) > span {
+    padding-left: 26px;
+    margin-top: 2px;
+  }
+  /* no celular, o botão embaixo, na largura toda */
+  @media (max-width: 599px) {
+    .data-list.apagados .data-item {
+      flex-wrap: wrap;
+    }
+    .data-list.apagados .btn {
+      flex: 1 0 100%;
+      margin-bottom: 4px;
+    }
+  }
   .data-row code {
     font-size: 13px;
     padding: 1px 5px;
@@ -4527,6 +4650,10 @@ export const styles = css`
       left: calc(50% + var(--rv-side-w) / 2);
       top: auto;
       bottom: 24px;
+    }
+    /* embaixo da janela, sem cobrir os botões do pé dela */
+    .toast.has-sheet {
+      bottom: 12px;
     }
   }
   @keyframes rv-pop {

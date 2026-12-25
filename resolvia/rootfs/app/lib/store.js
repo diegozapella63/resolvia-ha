@@ -71,6 +71,10 @@ const APP_FIELDS = {
   due_alert_to: ["list", 20],
   // … › Quem recebe (2.54.0): the persons of Home Assistant who get it (person.*); unset = every person of the house
   due_alert_people: ["list", 30],
+  // … › Quando avisar (2.183.0): also this many days before (1 to 30); unset = only on the day
+  due_alert_days: ["integer"],
+  // Mais > Configurações > Dados › Criar backup sozinho (2.183.0): true = one a week in the share folder
+  backup_auto: ["boolean"],
   // Mais > Configurações > Integrações > Sensores no Home Assistant: true = on (off unless turned on)
   sensors_on: ["boolean"],
   // Mais > Configurações > Integrações > Cômodos do InventarIA: true = each task can have a room (off unless turned on)
@@ -98,6 +102,7 @@ const APP_FIELDS = {
 
 /** Avisar o que vence hoje: a time "HH:MM" and phones notify.mobile_app_*; anything else is dropped. */
 function checkAlert(p) {
+  if (p.due_alert_days != null && !(p.due_alert_days >= 1 && p.due_alert_days <= 30)) p.due_alert_days = null;
   if (typeof p.due_alert_time === "string" && !/^([01]\d|2[0-3]):[0-5]\d$/.test(p.due_alert_time)) p.due_alert_time = null;
   if (Array.isArray(p.due_alert_to)) p.due_alert_to = [...new Set(p.due_alert_to.filter((t) => /^mobile_app_[a-z0-9_]+$/.test(t)))];
   if (Array.isArray(p.due_alert_people)) p.due_alert_people = [...new Set(p.due_alert_people.filter((t) => /^person\.[a-z0-9_]+$/.test(t)))];
@@ -109,7 +114,7 @@ function cleanRule(r, id) {
   // 2.119.0: or a fixed one on the calendar (tipo semana with dias, tipo mes with dia; lib/repete.js)
   let fx = null;
   try {
-    fx = fixa(r.tipo, r.dias, r.dia);
+    fx = fixa(r.tipo, r.dias, r.dia, r);
   } catch {
     return null;
   }
@@ -938,6 +943,10 @@ export class Store {
       }
       const [type, limit] = spec;
       if (type === "boolean") out[key] = Boolean(value);
+      else if (type === "integer") {
+        if (!Number.isInteger(value)) throw new Error(`${key} must be an integer`);
+        out[key] = value;
+      }
       else if (type === "string") {
         if (typeof value !== "string") throw new Error(`${key} must be text`);
         out[key] = value.trim().slice(0, limit);

@@ -8,7 +8,7 @@
 import { MIMES, correriaFiles, noArquivo } from "./anexos.js";
 import { taskKey, externalValue, MAX_PHOTOS } from "./store.js";
 import { dueText, pendencias, graficos } from "./report.js";
-import { rotulo, fixa, primeira, seguinte, intervalo } from "./repete.js";
+import { rotulo, fixa, primeira, seguinte, intervalo, mesDaPrimeira } from "./repete.js";
 import { feriado } from "./feriados.js";
 import { argumentoDesconhecido } from "./correria.js";
 
@@ -36,7 +36,8 @@ const markOf = (s) => (/\[cr:[0-9a-f]{8}\]/.exec(String(s || "")) || [""])[0];
 const keyOf = (item) => item.uid || item.summary;
 // 2.119.0: the repetition of a rule as the tools take it ({days} or the fixed {tipo, dias | dia}), and if two are the same
 const specOf = (rule) => {
-  const s = !rule ? { days: 0 } : rule.tipo === "semana" ? { tipo: "semana", dias: rule.dias } : rule.tipo === "mes" ? { tipo: "mes", dia: rule.dia } : { days: rule.days };
+  const s = !rule ? { days: 0 } : rule.tipo === "semana" ? { tipo: "semana", dias: rule.dias } : rule.tipo === "mes" ? { tipo: "mes", dia: rule.dia }
+    : rule.tipo === "ano" ? { tipo: "ano", dia: rule.dia, mes: rule.mes } : rule.tipo === "meses" ? { tipo: "meses", cada: rule.cada, dia: rule.dia, desde: rule.desde } : { days: rule.days };
   return rule && rule.uteis ? { ...s, uteis: true } : s; // 2.158.0: Somente dias úteis
 };
 const sameSpec = (a, rule) => JSON.stringify(a) === JSON.stringify(specOf(rule));
@@ -45,7 +46,7 @@ const SEMANA = ["domingo", "segunda", "terca", "quarta", "quinta", "sexta", "sab
 const NOBODY = new Set(["ninguem", "ninguem do placar", "nenhum", "sem pontos"]);
 const empty = (v) => v === undefined || v === null || v === "" || v === 0 || v === false || (Array.isArray(v) && !v.length);
 // what editar_tarefa can change
-const EDITS = ["texto", "prazo", "horario", "notas", "repetir_dias", "repetir_semana", "repetir_dia_mes", "repetir_dias_uteis", "pontos", "comodos", "equipamentos", "externo", "mover_para"];
+const EDITS = ["texto", "prazo", "horario", "notas", "repetir_dias", "repetir_semana", "repetir_dia_mes", "repetir_ano", "repetir_meses", "repetir_dias_uteis", "pontos", "comodos", "equipamentos", "externo", "mover_para"];
 
 export const INSTRUCOES =
   "ResolvIA: as listas de tarefas da casa no Home Assistant (afazeres, compras, manutenção), com prazos, repetição e pontos. " +
@@ -106,6 +107,8 @@ function taskProps(on, edit) {
     // 2.119.0: the fixed ones, on the calendar
     p.repetir_semana = { type: "array", items: { type: "string", enum: SEMANA }, description: `Repetição fixa: depois de concluída, volta no próximo dia marcado da semana (["segunda"]: toda segunda, como o lixo reciclável). No lugar de repetir_dias${edit ? "; [] para de repetir" : ""}.` };
     p.repetir_dia_mes = { type: "integer", minimum: edit ? 0 : 1, maximum: 31, description: `Repetição fixa: depois de concluída, volta todo mês nesse dia (5: todo dia 5, como uma conta; 31: o último dia do mês). No lugar de repetir_dias${edit ? "; 0 para de repetir" : ""}.` };
+    p.repetir_ano = { type: "string", description: `Repetição fixa: volta todo ano nesse dia, DD/MM (10/01: todo 10 de janeiro, como o IPTU). No lugar de repetir_dias${edit ? '; "" para de repetir' : ""}.` };
+    p.repetir_meses = { type: "integer", minimum: edit ? 0 : 2, maximum: 120, description: `Repetição fixa: volta de N em N meses, no dia do prazo da tarefa (sem prazo, no dia de hoje); 6 com o prazo em 10/01 volta em 10/07. No lugar de repetir_dias${edit ? "; 0 para de repetir" : ""}.` };
     // 2.158.0 (o dono: «os prazos podem contar só os dias úteis»)
     p.repetir_dias_uteis = { type: "boolean", description: `Somente dias úteis: a volta que cai num fim de semana ou feriado nacional vai para o dia útil seguinte (com repetir_dias 1: todo dia útil). Junto de uma repetição${edit ? " ou sozinho, na repetição que a tarefa já tem; false desliga" : ""}.` };
   }
@@ -300,7 +303,7 @@ export function toolList(on) {
       nome: "mudar_opcoes",
       titulo: "Mudar opções",
       descricao:
-        "Muda opções de Mais › Configurações (só o que for mandado): controlar_prazos, pontos (o placar do CronologIA), repeticao (Repetir tarefas), comodos e equipamentos (do InventarIA), bens, de_quem_e, servicos_externos, notas, concluidos_abertos, agrupar_por_dispositivo, sensores, e o aviso do que vence hoje: avisar_vencimentos, horario_aviso (HH:MM, de meia em meia hora) e aviso_para (as pessoas; vazia: todas).",
+        "Muda opções de Mais › Configurações (só o que for mandado): controlar_prazos, pontos (o placar do CronologIA), repeticao (Repetir tarefas), comodos e equipamentos (do InventarIA), bens, de_quem_e, servicos_externos, notas, concluidos_abertos, agrupar_por_dispositivo, sensores, e o aviso do que vence hoje: avisar_vencimentos, horario_aviso (HH:MM, de meia em meia hora) aviso_dias_antes (0: só no dia; 1: também na véspera), backup_sozinho (um por semana na pasta share) e aviso_para (as pessoas; vazia: todas).",
       entrada: obj({
         controlar_prazos: { type: "boolean" },
         pontos: { type: "boolean" },
@@ -316,6 +319,8 @@ export function toolList(on) {
         sensores: { type: "boolean" },
         avisar_vencimentos: { type: "boolean" },
         horario_aviso: { type: "string", description: "HH:MM" },
+        aviso_dias_antes: { type: "integer", minimum: 0, maximum: 30, description: "O aviso também fala do que vence daqui a N dias; 0: só no dia." },
+        backup_sozinho: { type: "boolean", description: "Um backup por semana na pasta share, sem ninguém tocar." },
         aviso_para: { type: "array", items: { type: "string" }, description: "Os nomes das pessoas da casa; vazia: todas." },
       }),
       grava: true,
@@ -631,7 +636,8 @@ export class Ferramentas {
       agrupar_por_dispositivo: app.group_by_device !== false,
       sensores: app.sensors_on === true,
       usar_ia: !app.ai_off,
-      aviso_do_que_vence_hoje: { ligado: app.due_alert === true, horario: app.due_alert_time || "08:00", para },
+      aviso_do_que_vence_hoje: { ligado: app.due_alert === true, horario: app.due_alert_time || "08:00", dias_antes: app.due_alert_days || 0, para },
+      backup_sozinho: app.backup_auto === true,
       pessoas: pessoas.map((p) => p.name),
     });
   }
@@ -651,6 +657,7 @@ export class Ferramentas {
       ["agrupar_por_dispositivo", "group_by_device", (v) => v, "agrupar por dispositivo"],
       ["sensores", "sensors_on", (v) => v, "sensores no Home Assistant"],
       ["avisar_vencimentos", "due_alert", (v) => v, "aviso do que vence hoje"],
+      ["backup_sozinho", "backup_auto", (v) => v || null, "backup sozinho"],
     ];
     const p = {};
     const mud = [];
@@ -666,6 +673,12 @@ export class Ferramentas {
       if (!/^([01]\d|2[0-3]):(00|30)$/.test(h)) throw err("horario_aviso: HH:MM, de meia em meia hora (como 07:30).");
       p.due_alert_time = h;
       mud.push(`aviso às ${h}`);
+    }
+    if (a.aviso_dias_antes !== undefined) {
+      const n = a.aviso_dias_antes;
+      if (!Number.isInteger(n) || n < 0 || n > 30) throw err("aviso_dias_antes: de 0 a 30.");
+      p.due_alert_days = n || null;
+      mud.push(n ? `aviso também ${n === 1 ? "na véspera" : `${n} dias antes`}` : "aviso só no dia");
     }
     if (a.aviso_para !== undefined) {
       if (!Array.isArray(a.aviso_para)) throw err("aviso_para: a lista das pessoas (vazia: todas).");
@@ -957,8 +970,8 @@ export class Ferramentas {
       f.notes = String(a.notas).replace(/\r/g, "").trim().slice(0, 4000);
     }
     if (on.repeat) {
-      const given = ["repetir_dias", "repetir_semana", "repetir_dia_mes"].filter((k) => a[k] !== undefined && a[k] !== null);
-      if (given.length > 1) throw err("Use um só: repetir_dias, repetir_semana ou repetir_dia_mes.");
+      const given = ["repetir_dias", "repetir_semana", "repetir_dia_mes", "repetir_ano", "repetir_meses"].filter((k) => a[k] !== undefined && a[k] !== null);
+      if (given.length > 1) throw err("Use um só: repetir_dias, repetir_semana, repetir_dia_mes, repetir_ano ou repetir_meses.");
       if (given[0] === "repetir_dias") {
         const n = Number(a.repetir_dias);
         if (!Number.isInteger(n) || n < (edit ? 0 : 1) || n > 365) throw err(`repetir_dias: de ${edit ? 0 : 1} a 365.`);
@@ -975,10 +988,26 @@ export class Ferramentas {
         const n = Number(a.repetir_dia_mes);
         if (!Number.isInteger(n) || n < (edit ? 0 : 1) || n > 31) throw err(`repetir_dia_mes: de ${edit ? 0 : 1} a 31.`);
         f.repeat = n ? { tipo: "mes", dia: n } : { days: 0 };
+      } else if (given[0] === "repetir_ano") {
+        const v = String(a.repetir_ano).trim();
+        const [, dia, mes] = /^(\d{1,2})\/(\d{1,2})$/.exec(v) || [];
+        if (!v && !edit) throw err("repetir_ano: o dia e o mês, DD/MM (10/01).");
+        try {
+          f.repeat = v ? fixa("ano", null, dia, { mes }) : { days: 0 };
+        } catch {
+          throw err("repetir_ano: o dia e o mês, DD/MM (10/01).");
+        }
+      } else if (given[0] === "repetir_meses") {
+        const n = Number(a.repetir_meses);
+        if (!Number.isInteger(n) || n > 120 || (n < 2 && !(edit && n === 0))) throw err(`repetir_meses: ${edit ? "0 ou " : ""}de 2 a 120.`);
+        const hoje = ymd(this.now());
+        const prazo = ("date" in f ? f.date : ((item && dueParts(item.due)) || {}).date) || null;
+        const dia = Number((prazo || hoje).slice(8));
+        f.repeat = n ? { tipo: "meses", cada: n, dia, desde: prazo ? prazo.slice(0, 7) : mesDaPrimeira(dia, hoje) } : { days: 0 };
       }
       if (a.repetir_dias_uteis !== undefined && a.repetir_dias_uteis !== null) {
         const base = f.repeat || (edit && item ? specOf(this.ruleOf(list.id, item)) : null);
-        if (!repeats(base)) throw err("repetir_dias_uteis vale com uma repetição: repetir_dias, repetir_semana ou repetir_dia_mes.");
+        if (!repeats(base)) throw err("repetir_dias_uteis vale com uma repetição (repetir_dias, repetir_semana, repetir_dia_mes, repetir_ano ou repetir_meses).");
         const { uteis, ...resto } = base;
         f.repeat = { ...resto, uteis: a.repetir_dias_uteis === true };
       }
@@ -986,7 +1015,7 @@ export class Ferramentas {
       // a fixed one on a task without a deadline starts on its first day (as on the screen)
       const canDue = has(list.features, F.DUE_DATE) || has(list.features, F.DUE_DATETIME);
       if (f.repeat && f.repeat.tipo && on.due && canDue && !("date" in f) && !(item && item.due)) f.date = primeira(f.repeat, ymd(this.now()));
-    } else for (const k of ["repetir_dias", "repetir_semana", "repetir_dia_mes", "repetir_dias_uteis"]) off(k, "Repetir tarefas está");
+    } else for (const k of ["repetir_dias", "repetir_semana", "repetir_dia_mes", "repetir_ano", "repetir_meses", "repetir_dias_uteis"]) off(k, "Repetir tarefas está");
     if (on.points) {
       if (a.pontos !== undefined && a.pontos !== null) {
         const n = Number(a.pontos);
@@ -1389,7 +1418,7 @@ export class Ferramentas {
       // what the task had here goes away with it
       if (rule) this.c.recurring.setRule({ entity_id: list.id, uid: rule.uid, summary: rule.match || rule.summary, days: 0 });
       this.saveExtras(list, item.summary, null, { points: 0, rooms: [], equips: [], ext: null, photos: had.photos && had.photos.length ? [] : undefined });
-      await this.c.call("remove_item", { item: [keyOf(item)] }, list.id);
+      await this.c.call("remove_item", { item: [keyOf(item)] }, list.id, { fica: true });
       this.c.changed();
       const now = this.extrasText(target, made || { summary, status: "needs_action" }, on);
       return `Movida de ${list.name} para ${target.name}: ${summary}${now.length ? ` · ${now.join(" · ")}` : ""}.${made ? ` id: ${target.id}:${keyOf(made)}` : ""}${dropped.length ? `\nA lista ${target.name} não aceita ${dropped.join(" nem ")}: ficou de fora.` : ""}${fotos.length ? `\n${this.guardarFotos(target, summary, fotos)}` : ""}`;

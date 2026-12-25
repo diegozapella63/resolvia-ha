@@ -353,7 +353,7 @@ describe("data panel: Mais › Configurações › Dados", () => {
     const t = text(p._renderDataPanel());
     assert.match(t, /Planilha \(CSV\).*Baixar CSV.*Baixar JSON.*Baixar ZIP/);
     // 2.107.0 (PADROES.md): the backups in a window, Ver backups
-    assert.match(t, /Criar backup Ver backups Importar/);
+    assert.match(t, /Criar backup Ver backups Criar backup sozinho Um por semana\. Ficam os 10 últimos\. Apagados Os itens apagados ficam aqui por 30 dias\. Ver apagados Importar/);
     assert.doesNotMatch(t, /pequeno\.zip/);
     click(p._renderDataPanel(), /Ver backups/);
     assert.equal(p._sheet, "backups");
@@ -549,12 +549,12 @@ describe("data panel: Mais › Configurações › Dados", () => {
     const v = beto._renderDataPanel();
     const t = text(v);
     for (const fora of ["Importar", "Escolher arquivo", "Versões anteriores", "Ver versões", "Ver backups", "Começar do zero", "Apagar tudo"]) assert.ok(!t.includes(fora), fora);
-    assert.match(t, /^Exportar .*Baixar CSV.*Baixar JSON.*Baixar ZIP Backup na pasta share .* Criar backup Onde ficam os dados /);
+    assert.match(t, /^Exportar .*Baixar CSV.*Baixar JSON.*Baixar ZIP Backup na pasta share .* Criar backup Criar backup sozinho .* Ver apagados Onde ficam os dados /);
     assert.doesNotMatch(render(v).html, /rv-data-import|sec-actions two/, "o Criar backup fica na largura do botão sozinho");
     beto._dados = { voltou: "", nao_abriu: true, falha: "" };
     assert.match(text(beto._renderDataPanel()), /Quem administra o Home Assistant pode restaurar uma versão\. Até lá, /);
     // a Ana e quem o app não sabe quem é (a prévia) veem tudo
-    assert.match(text(P()._renderDataPanel()), /Criar backup Ver backups Importar .* Versões anteriores .* Começar do zero /);
+    assert.match(text(P()._renderDataPanel()), /Criar backup Ver backups .* Ver apagados Importar .* Versões anteriores .* Começar do zero /);
   });
   it("2.176.0: quem administra é o que o Home Assistant em volta diz; sem saber, sim", () => {
     const administra = new Function(`return ({ ${doPainel("_administra")} })._administra`)();

@@ -181,7 +181,7 @@ describe("ferramentas: the list", () => {
       assert.equal(x.apaga, ["apagar_tarefa", "apagar_tarefas", "tirar_fotos", "apagar_repeticoes"].includes(x.nome));
       assert.equal(x.grava, !["resumo", "tarefas", "repeticoes", "pontos", "ler_arquivo", "comece_por_aqui", "relatorio", "opcoes", "agora", "indicadores", "por_pessoa", "anexos"].includes(x.nome));
     }
-    assert.deepEqual(Object.keys(t[4].entrada.properties), ["lista", "texto", "prazo", "horario", "notas", "repetir_dias", "repetir_semana", "repetir_dia_mes", "repetir_dias_uteis", "pontos", "comodos", "equipamentos", "externo"]);
+    assert.deepEqual(Object.keys(t[4].entrada.properties), ["lista", "texto", "prazo", "horario", "notas", "repetir_dias", "repetir_semana", "repetir_dia_mes", "repetir_ano", "repetir_meses", "repetir_dias_uteis", "pontos", "comodos", "equipamentos", "externo"]);
     assert.deepEqual(t[4].entrada.required, ["lista", "texto"]);
     assert.ok("quem" in t[6].entrada.properties);
     assert.ok("quando" in t[1].entrada.properties && "comodo" in t[1].entrada.properties);
@@ -522,7 +522,7 @@ describe("ferramentas: editar_tarefa", () => {
   it("a task of the CronologIA is edited there; nothing to change is refused, saying what can", async () => {
     const s = setup({ placar: PLACAR });
     await s.fails("editar_tarefa", { id: "todo.casa:cr1", texto: "x" }, /Rotina da manhã vem do CronologIA: para editar, use o CronologIA/);
-    await s.fails("editar_tarefa", { id: "Passar pano" }, /Diga o que muda: texto, prazo, horario, notas, repetir_dias, repetir_semana, repetir_dia_mes, repetir_dias_uteis, pontos, comodos, equipamentos, externo, mover_para\./);
+    await s.fails("editar_tarefa", { id: "Passar pano" }, /Diga o que muda: texto, prazo, horario, notas, repetir_dias, repetir_semana, repetir_dia_mes, repetir_ano, repetir_meses, repetir_dias_uteis, pontos, comodos, equipamentos, externo, mover_para\./);
     await setup({ on: OFF }).fails("editar_tarefa", { id: "Passar pano", lista: "Casa" }, /Diga o que muda: texto, notas, mover_para\./);
   });
 });
@@ -898,7 +898,7 @@ describe("2.101.0: what only the screen did", () => {
     const vistos = [];
     const s = setup({ extras: { prefs: () => app, recipients: async () => PESSOAS, setApp: (p) => (vistos.push(p), Object.assign(app, p)) } });
     let r = await s.read("opcoes");
-    assert.deepEqual(r, { controlar_prazos: true, pontos: true, repeticao: true, comodos: true, equipamentos: false, bens: false, de_quem_e: false, servicos_externos: true, notas: true, concluidos_abertos: false, agrupar_por_dispositivo: true, sensores: false, usar_ia: true, aviso_do_que_vence_hoje: { ligado: true, horario: "07:30", para: ["Beto"] }, pessoas: ["Ana Souza", "Beto"] });
+    assert.deepEqual(r, { controlar_prazos: true, pontos: true, repeticao: true, comodos: true, equipamentos: false, bens: false, de_quem_e: false, servicos_externos: true, notas: true, concluidos_abertos: false, agrupar_por_dispositivo: true, sensores: false, usar_ia: true, aviso_do_que_vence_hoje: { ligado: true, horario: "07:30", dias_antes: 0, para: ["Beto"] }, backup_sozinho: false, pessoas: ["Ana Souza", "Beto"] });
     const t = await s.run("mudar_opcoes", { controlar_prazos: false, servicos_externos: false, notas: false, concluidos_abertos: true, horario_aviso: "21:00", aviso_para: ["ana", "Beto", "ana souza"] });
     assert.equal(t, "Opções mudadas: controlar prazos desligado; serviços externos desligado; notas desligado; concluídos abertos ligado; aviso às 21:00; o aviso vai para Ana Souza, Beto.");
     assert.deepEqual(vistos[0], { due_off: true, ext_off: true, notes_off: true, show_done: true, due_alert_time: "21:00", due_alert_people: ["person.ana", "person.beto"] });
@@ -1056,12 +1056,45 @@ describe("2.119.0: a repetição fixa pelas ferramentas", () => {
 
   it("um tipo só, e o que não vale diz o que vale", async () => {
     const s = setup();
-    await s.fails("criar_tarefa", { lista: "Casa", texto: "x", repetir_dias: 7, repetir_semana: ["segunda"] }, /Use um só: repetir_dias, repetir_semana ou repetir_dia_mes/);
+    await s.fails("criar_tarefa", { lista: "Casa", texto: "x", repetir_dias: 7, repetir_semana: ["segunda"] }, /Use um só: repetir_dias, repetir_semana, repetir_dia_mes, repetir_ano ou repetir_meses/);
     await s.fails("criar_tarefa", { lista: "Casa", texto: "x", repetir_semana: ["feriado"] }, /repetir_semana: os dias da semana \(domingo, segunda/);
     await s.fails("criar_tarefa", { lista: "Casa", texto: "x", repetir_semana: [] }, /repetir_semana: os dias da semana, como/);
     await s.fails("criar_tarefa", { lista: "Casa", texto: "x", repetir_dia_mes: 32 }, /repetir_dia_mes: de 1 a 31/);
     await s.fails("criar_tarefa", { lista: "Avisos do condomínio", texto: "x", repetir_dia_mes: 5 }, /não deixa/);
     await setup({ on: OFF }).fails("criar_tarefa", { lista: "Casa", texto: "x", repetir_semana: ["segunda"] }, /Repetir tarefas está desligado/);
+  });
+
+  it("2.183.0: repetir_ano e repetir_meses, com o prazo no primeiro dia; vazio ou 0 para de repetir", async () => {
+    const s = setup();
+    const spec = (nome) => Object.fromEntries(["tipo", "dia", "mes", "cada", "desde"].filter((k) => regra(s, nome)[k] != null).map((k) => [k, regra(s, nome)[k]]));
+    assert.match(await s.run("criar_tarefa", { lista: "Casa", texto: "Pagar o IPTU", repetir_ano: "10/01" }), /repete todo dia 10 de janeiro/);
+    assert.equal(s.item("todo.casa", "Pagar o IPTU").due, "2027-01-10");
+    assert.deepEqual(spec("Pagar o IPTU"), { tipo: "ano", dia: 10, mes: 1 });
+    await s.run("criar_tarefa", { lista: "Casa", texto: "Trocar o filtro", prazo: "2027-01-31", repetir_meses: 6 });
+    assert.deepEqual(spec("Trocar o filtro"), { tipo: "meses", dia: 31, cada: 6, desde: "2027-01" });
+    await s.run("criar_tarefa", { lista: "Casa", texto: "Limpar a caixa", repetir_meses: 3 });
+    assert.deepEqual([spec("Limpar a caixa"), s.item("todo.casa", "Limpar a caixa").due], [{ tipo: "meses", dia: 8, cada: 3, desde: "2026-11" }, "2026-11-08"], "sem prazo: a partir de hoje");
+    await s.run("editar_tarefa", { id: "Regar as plantas", repetir_meses: 2 });
+    assert.deepEqual(spec("Regar as plantas"), { tipo: "meses", dia: 10, cada: 2, desde: "2026-11" }, "do prazo que ela tem");
+    await s.run("editar_tarefa", { id: "Regar as plantas", repetir_meses: 0 });
+    assert.equal(regra(s, "Regar as plantas"), undefined);
+    await s.run("editar_tarefa", { id: "Pagar o IPTU", repetir_ano: "" });
+    assert.equal(regra(s, "Pagar o IPTU"), undefined);
+    for (const repetir_ano of ["", "31/04", "janeiro", "10/13"]) await s.fails("criar_tarefa", { lista: "Casa", texto: "x", repetir_ano }, /repetir_ano: o dia e o mês, DD\/MM/);
+    for (const repetir_meses of [0, 1, 121, 2.5]) await s.fails("criar_tarefa", { lista: "Casa", texto: "x", repetir_meses }, /repetir_meses: de 2 a 120/);
+    await s.fails("editar_tarefa", { id: "Regar as plantas", repetir_meses: 1 }, /repetir_meses: 0 ou de 2 a 120/);
+  });
+
+  it("2.183.0: mudar_opcoes com o aviso alguns dias antes e o backup sozinho", async () => {
+    const s = setup();
+    Object.assign(s.tools.c, { prefs: () => s.store.prefs.app, setApp: (p) => s.store.setAppPrefs(p) });
+    assert.match(await s.run("mudar_opcoes", { avisar_vencimentos: true, aviso_dias_antes: 1, backup_sozinho: true }), /aviso também na véspera/);
+    const o = JSON.parse(await s.run("opcoes", {}));
+    assert.deepEqual([o.aviso_do_que_vence_hoje.dias_antes, o.backup_sozinho], [1, true]);
+    assert.match(await s.run("mudar_opcoes", { aviso_dias_antes: 10, backup_sozinho: false }), /10 dias antes/);
+    assert.match(await s.run("mudar_opcoes", { aviso_dias_antes: 0 }), /aviso só no dia/);
+    assert.deepEqual([s.store.prefs.app.due_alert_days, s.store.prefs.app.backup_auto], [undefined, undefined]);
+    for (const aviso_dias_antes of [31, -1, "1"]) await s.fails("mudar_opcoes", { aviso_dias_antes }, /aviso_dias_antes: de 0 a 30/);
   });
 
   it("editar_tarefa troca o tipo e, com [] ou 0, para de repetir", async () => {

@@ -70,7 +70,7 @@ describe("2.177.0: o mesmo nome para a mesma coisa", () => {
     assert.match(render(p._renderItemSheet()).html, /<textarea[^>]*aria-label="?Observações/);
     p._setForm({ rmodo: "mes", rdia: 5 });
     const modos = render(p._renderItemSheet()).html.match(/rep-modos[\s\S]*?<\/div>/)[0];
-    assert.deepEqual([...modos.matchAll(/<span>([^<]+)<\/span>/g)].map((m) => m[1]), ["Não", "Depois de concluir", "Dias da semana", "Todo mês"]);
+    assert.deepEqual([...modos.matchAll(/<span>([^<]+)<\/span>/g)].map((m) => m[1]), ["Não", "Depois de concluir", "Dias da semana", "Todo mês", "Todo ano", "De meses em meses"]);
   });
 
   it("nas Opções: a chave Observações e a frase de quem ainda não repete nada", () => {

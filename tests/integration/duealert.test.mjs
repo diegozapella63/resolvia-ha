@@ -42,7 +42,7 @@ describe("Avisar o que vence hoje", () => {
 
   it("Testar: what is due today, now, on my phone; someone who isn't a person of the house: why not", async () => {
     const res = await ana.call("resolvia/due_alert/test");
-    assert.deepEqual(res, { sent: 1, today: 1 });
+    assert.deepEqual(res, { sent: 1, today: 1, soon: 0 });
     const n = (await notes()).at(-1);
     assert.equal(n.service, "mobile_app_pixel_8");
     assert.equal(n.title, "ResolvIA · 📅 Vence hoje");

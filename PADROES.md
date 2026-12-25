@@ -526,6 +526,10 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   com ele vazio: o aviso de sempre e a borda vermelha, o vermelho do Apagar (`aria-invalid="true"`, que sai assim que a
   pessoa escreve); no computador (`(hover: hover) and (pointer: fine)`), o foco vai para ele, já à vista; no celular,
   nunca o foco (abriria o teclado): só a borda vermelha e, se ele está fora da tela, a rolagem até ele.
+- **O Salvar sempre à vista** (o dono, com o do MemorIA: "Levar aos 7"): o pé da janela, com o **Salvar**, o **Adicionar** e
+  a lixeira, fica preso no fim dela, com o fundo da janela, e o que rola passa por trás. O vão até o último campo continua
+  18 px, e a linha em cima do pé só aparece enquanto há mais para baixo. O pé é o último da janela: nada embaixo dele, e o
+  aviso de baixo nunca cobre os botões. Com a tela mais baixa que 420 px (o teclado aberto), ele rola com o resto.
 - **Mudanças sem salvar** (o dono: "se eu altero algo e clico em fechar ou voltar, deve perguntar se quero mesmo descartar
   sem salvar ou salvar as alterações"): numa janela com **Salvar**, mudou algo e tocou no X, fora da janela ou no Voltar: a pergunta «Salvar as mudanças?», com **Descartar** (vermelho) e **Salvar**. Tocar fora da pergunta continua
   editando; o Voltar de novo, com a pergunta aberta, fecha a janela sem salvar (o dono: "O voltar deve fechar a tela");
@@ -554,6 +558,9 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   toda (o `semcorte.js` faz isso em toda grade de escolhas, com qualquer número de colunas). As pessoas (Quem participa, Quem faz, Quem recebe) ficam duas por linha, na largura do campo (o dono: "o quem
   participa… não fica com os botões na largura grande da tela?"); no computador, numa linha só quando cabem (veja
   **Numa linha quando cabem**).
+- **Num filtro, tudo à vista** (o dono, com a caixa «Todas as listas marcadas»: "nao deveria ser assim a lsita, deveria
+  aparecer todas na tela, conforme padrão"): cada opção de um filtro é um botão na tela, com a cor ou o ícone dela, e o
+  **Todas** na frente. Nunca uma caixa fechada para abrir e procurar.
 - **O Outro em toda escolha de tempo** (o dono, com O placar fecha e o Avisar de novo se não tomar do CronologIA: "todos
   esses casos deve ter uma opção 'Outros' para que a pessoa tenha a libverdade total de indicar a cada quantos dias ela quer
   fazer/ quantas horas"; e com o período dos Gráficos: "filtros por data também precisam de um Outro"): toda escolha de

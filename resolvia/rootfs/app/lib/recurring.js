@@ -15,9 +15,7 @@ const RETRY_MS = 5 * 60 * 1000;
 
 /** The kind of a rule: N days after done (days, no tipo) or a fixed one (tipo with dias or dia, days null). */
 function comoRepete(rule, fx, n) {
-  delete rule.tipo;
-  delete rule.dias;
-  delete rule.dia;
+  for (const k of ["tipo", "dias", "dia", "mes", "cada", "desde"]) delete rule[k];
   if (!fx) {
     rule.days = n;
     delete rule.next_due;
@@ -163,11 +161,12 @@ export class Recurring extends EventEmitter {
   /**
    * Create, change or remove a rule. Without uid the rule binds to the next pending item with that summary.
    * days (1–365): comes back N days after done; or tipo "semana" with dias (0–6) or tipo "mes" with dia (1–31), the
-   * fixed ones (2.119.0). Nothing (days 0 and no tipo) removes it.
+   * fixed ones (2.119.0), "ano" with dia and mes or "meses" with cada, dia and desde (2.183.0). Nothing (days 0 and no
+   * tipo) removes it.
    */
-  setRule({ entity_id, uid, summary, days, tipo, dias, dia, uteis }) {
+  setRule({ entity_id, uid, summary, days, tipo, dias, dia, mes, cada, desde, uteis }) {
     if (typeof entity_id !== "string" || !entity_id.startsWith("todo.")) throw new Error("Not a to-do entity");
-    const fx = fixa(tipo, dias, dia);
+    const fx = fixa(tipo, dias, dia, { mes, cada, desde });
     const n = fx || days == null ? 0 : Number(days);
     if (!Number.isInteger(n) || n < 0 || n > 365) throw new Error("days must be between 1 and 365");
     if (!uid && (typeof summary !== "string" || !summary.trim())) throw new Error("uid or summary required");
@@ -260,8 +259,8 @@ export class Recurring extends EventEmitter {
     const features = st.attributes.supported_features || 0;
     const items = this.items.get(rule.entity_id) || [];
     const item = rule.uid ? items.find((i) => i.uid === rule.uid) : null;
-    const call = (service, data) =>
-      this.ha.send({ type: "call_service", domain: "todo", service, service_data: data, target: { entity_id: rule.entity_id } });
+    const call = (service, data, mais = {}) =>
+      this.ha.send({ type: "call_service", domain: "todo", service, service_data: data, target: { entity_id: rule.entity_id }, ...mais });
     let created = false;
     try {
       if (item && item.status === "needs_action") {
@@ -271,7 +270,7 @@ export class Recurring extends EventEmitter {
       } else if (has(features, F.CREATE)) {
         const data = { item: rule.summary, ...this._dueFields(features, item, rule) };
         if (rule.description && has(features, F.DESCRIPTION)) data.description = rule.description;
-        if (item && has(features, F.DELETE)) await call("remove_item", { item: [rule.uid] });
+        if (item && has(features, F.DELETE)) await call("remove_item", { item: [rule.uid] }, { fica: true }); // 2.183.0: it comes back, so it is not in Apagados
         // pelo nome desde já: o add_item que passa dos 30 s pode ter criado o item; ele chega pelo process e a regra fica
         // com ele (antes, a nova tentativa, 5 minutos depois, criava outro)
         rule.uid = null;

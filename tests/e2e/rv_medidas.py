@@ -94,6 +94,7 @@ async def main():
         b = await p.chromium.launch()
         errs = []
         ctx = await b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, color_scheme="light", has_touch=True, timezone_id=TZ)
+        await ctx.add_init_script("try{localStorage.setItem('resolvia-mais-detalhes','true')}catch(e){}")  # 2.183.0: o Novo item com o Mais detalhes aberto
         ctx.set_default_timeout(9000)
         await ctx.add_init_script("try{for(const k of ['incluir','agrupar','lista-agrupar','listas-agrupar'])if(localStorage.getItem(`resolvia-${k}-fechado`)===null)localStorage.setItem(`resolvia-${k}-fechado`,'false')}catch(e){}")
         pg = await ctx.new_page()
@@ -157,7 +158,7 @@ async def main():
         # ---- RE-T28: one title per field, the five buttons alike, the icon beside the text
         await novo(); await pg.wait_for_timeout(500)
         tits = [" ".join(t.split()) for t in await sheet.locator(".field > .flabel").all_inner_texts()]
-        check(tits[:3] == ["Item", "Fotos e mensagens", "Anexos"], f"Novo item: the Item first, then the two fields of the photos ({tits[:4]})")
+        check(tits[:5] == ["Item", "Lista", "Prazo", "Fotos e mensagens", "Anexos"], f"Novo item: the Item, the Lista and the Prazo, then the fields of Mais detalhes ({tits[:4]})")
         BOTOES = "(s) => [...s.querySelectorAll('.imp-acts .pick, .photo-acts .pick')].map((b) => { const i = b.querySelector('svg').getBoundingClientRect(), t = b.querySelector('span').getBoundingClientRect(), c = getComputedStyle(b); return [b.innerText.replace(/\\s+/g, ' ').trim(), Math.round(b.getBoundingClientRect().height), c.borderTopStyle, i.right <= t.left && Math.abs(i.top + i.height / 2 - t.top - t.height / 2) < 2]; })"
         for w in (320, 390, 1000):
             await tam(w); bs = await sheet.evaluate(BOTOES)

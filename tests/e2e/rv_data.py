@@ -250,7 +250,7 @@ async def main():
         # ---- 2.53.0: the sections of Dados in the order of every app, and Começar do zero last
         heads = [t.strip() for t in await pg.locator("#dados .panel .mais-head").all_inner_texts()]
         heads = [h.split("\n")[0] for h in heads]
-        check(heads == ["Exportar", "Backup na pasta share", "Importar", "Versões anteriores", "Onde ficam os dados", "Começar do zero"], f"Dados in the order of every app ({heads})")
+        check(heads == ["Exportar", "Backup na pasta share", "Apagados", "Importar", "Versões anteriores", "Onde ficam os dados", "Começar do zero"], f"Dados in the order of every app ({heads})")
         await ws({"type": "resolvia/points/set", "entity_id": "todo.casa", "summary": "Regar plantas", "points": 5})
         n_items = len((await items("todo.casa"))["items"])
         zerar = pg.locator("#zerar")
