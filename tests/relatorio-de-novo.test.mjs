@@ -61,7 +61,7 @@ function desenha(t) {
     _semLista: () => null,
     _repItens: () => false,
     _renderPageHead: (titulo) => html`<h1>${titulo}</h1>`,
-    _renderReport: metodo("_renderReport", { html, icon, nothing, deNovo, nomeDoDia: () => "pendencias.pdf", altoFechado: () => false, store: { get: () => false }, REP_FILTROS_KEY: "filtros" }),
+    _renderReport: metodo("_renderReport", { html, icon, nothing, deNovo, colorVars: () => "", nomeDoDia: () => "pendencias.pdf", altoFechado: () => false, store: { get: () => false }, REP_FILTROS_KEY: "filtros" }),
   });
 }
 
