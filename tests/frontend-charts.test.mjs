@@ -481,13 +481,13 @@ describe("charts: the history (2.159.0)", () => {
     assert.match(text(uma._renderCharts()), /em 2 listas 1 Concluído em 7 dias/);
   });
 
-  it("few days: «Ainda juntando dados», never an empty chart; without who or repeated, says when it comes", () => {
+  it("few days: the phrase of when it comes, never an empty chart; without who or repeated, says when it comes", () => {
     const p = panel(hist(3, { feitas: [] }));
     const t = text(p._renderCharts());
-    assert.match(t, /Atrasados ao longo do tempo Ainda juntando dados: o gráfico aparece com 1 semana de histórico\./);
-    assert.match(t, /Criados × concluídos por semana Ainda juntando dados: o gráfico aparece com 2 semanas de histórico\./);
-    assert.match(t, /Concluídos por pessoa Ainda juntando dados: o gráfico aparece quando o app souber quem concluiu um item\./);
-    assert.match(t, /Repetidos: em dia × atrasados Ainda juntando dados: o gráfico aparece quando um item que se repete for concluído\./);
+    assert.match(t, /Atrasados ao longo do tempo O gráfico aparece com 1 semana de histórico\./);
+    assert.match(t, /Criados × concluídos por semana O gráfico aparece com 2 semanas de histórico\./);
+    assert.match(t, /Concluídos por pessoa O gráfico aparece quando o app souber quem concluiu um item\./);
+    assert.match(t, /Repetidos: em dia × atrasados O gráfico aparece quando um item que se repete for concluído\./);
     assert.doesNotMatch(render(p._renderCharts()).html, /g-traco|g-cols/);
     const off = panel(hist(30, {}, { repete: false }), { due: false });
     assert.deepEqual(sections(off), ["Resumo", "Criados × concluídos por semana", "Idade dos itens pendentes", "Por lista", "Concluídos por pessoa"], "no deadlines: no line; Repetir off: no repeated");

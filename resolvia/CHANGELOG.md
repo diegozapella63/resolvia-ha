@@ -1,5 +1,9 @@
 # Mudanças
 
+## 2.185.2
+
+- **Gráficos** e **Relatório**: o gráfico que não tem histórico bastante diz só quando aparece.
+
 ## 2.185.1
 
 - **Ver apagados**: quando a lista não vem, a janela diz «O ResolvIA não respondeu.». Aparecia uma palavra estranha no lugar do

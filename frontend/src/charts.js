@@ -475,7 +475,7 @@ export const ChartsMixin = (Base) =>
       this.requestUpdate();
     }
 
-    /** Ainda sem o bastante: a frase de juntando dados, nunca um gráfico vazio ou reto. */
+    /** Ainda sem o bastante: a frase que diz quando aparece, nunca um gráfico vazio ou reto. */
     _gAinda(texto) {
       return html`<p class="panel-lead g-empty g-ainda">${icon("hourglass")}<span>${texto}</span></p>`;
     }
@@ -488,7 +488,7 @@ export const ChartsMixin = (Base) =>
     /** Atrasados ao longo do tempo: uma linha, do retrato de cada dia; vermelha quando cresce. */
     _gAtrasadasTempo(h) {
       const a = h.atrasadas;
-      if (!a.pronto) return this._gPanel("atrasadas-tempo", "activity", "Atrasados ao longo do tempo", this._gAinda(`Ainda juntando dados: o gráfico aparece com 1 semana de histórico.`));
+      if (!a.pronto) return this._gPanel("atrasadas-tempo", "activity", "Atrasados ao longo do tempo", this._gAinda(`O gráfico aparece com 1 semana de histórico.`));
       const s = a.serie;
       const W = 300;
       const H = 90;
@@ -515,7 +515,7 @@ export const ChartsMixin = (Base) =>
     /** Criados × concluídos, de 7 em 7 dias: duas colunas por semana; o saldo das últimas 4 diz se a fila diminui. */
     _gSemanas(h) {
       const w = h.semanas;
-      if (!w.pronto) return this._gPanel("semanas", "chart-column", "Criados × concluídos por semana", this._gAinda(`Ainda juntando dados: o gráfico aparece com 2 semanas de histórico.`));
+      if (!w.pronto) return this._gPanel("semanas", "chart-column", "Criados × concluídos por semana", this._gAinda(`O gráfico aparece com 2 semanas de histórico.`));
       const top = Math.max(1, ...w.serie.map((x) => Math.max(x.criadas, x.feitas)));
       const alt = (n) => (n ? Math.max(4, Math.round((n / top) * 100)) : 0);
       const c = w.serie.reduce((n, x) => n + x.criadas, 0);
@@ -559,7 +559,7 @@ export const ChartsMixin = (Base) =>
     _gPessoas(h) {
       const p = h.pessoas;
       const rows = p.linhas.map((x) => ({ name: x.nome, n: x.n, style: x.cor ? colorVars(colorById(x.cor), this._dark) : "" })); // 2.175.0 (FA-X09): cada pessoa na cor dela
-      if (!rows.length) return this._gPanel("pessoas", "users", "Concluídos por pessoa", this._gAinda("Ainda juntando dados: o gráfico aparece quando o app souber quem concluiu um item."));
+      if (!rows.length) return this._gPanel("pessoas", "users", "Concluídos por pessoa", this._gAinda("O gráfico aparece quando o app souber quem concluiu um item."));
       const f = foldTop(rows);
       return this._gPanel(
         "pessoas",
@@ -575,7 +575,7 @@ export const ChartsMixin = (Base) =>
     /** Repetidos: em dia × atrasados, por item que se repete (90 dias); os que mais atrasam primeiro. */
     _gRepetidas(h) {
       const r = h.repetidas;
-      if (!r.linhas.length) return this._gPanel("repetidas", "repeat", "Repetidos: em dia × atrasados", this._gAinda("Ainda juntando dados: o gráfico aparece quando um item que se repete for concluído."));
+      if (!r.linhas.length) return this._gPanel("repetidas", "repeat", "Repetidos: em dia × atrasados", this._gAinda("O gráfico aparece quando um item que se repete for concluído."));
       const rows = r.linhas.map((x) => ({ ...x, n: x.ok + x.late + x.sem }));
       const f = foldTop(rows);
       return this._gPanel(

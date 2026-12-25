@@ -227,10 +227,10 @@ export function graficos(rep) {
 
 /** As frases de quando ainda não há histórico bastante (o gráfico não aparece vazio nem reto). */
 export const AINDA = {
-  linha: "Ainda juntando dados: o gráfico aparece com 1 semana de histórico.",
-  semanas: "Ainda juntando dados: o gráfico aparece com 2 semanas de histórico.",
-  pessoas: "Ainda juntando dados: o gráfico aparece quando o app souber quem concluiu um item.",
-  repetidas: "Ainda juntando dados: o gráfico aparece quando um item que se repete for concluído.",
+  linha: "O gráfico aparece com 1 semana de histórico.",
+  semanas: "O gráfico aparece com 2 semanas de histórico.",
+  pessoas: "O gráfico aparece quando o app souber quem concluiu um item.",
+  repetidas: "O gráfico aparece quando um item que se repete for concluído.",
 };
 
 /**

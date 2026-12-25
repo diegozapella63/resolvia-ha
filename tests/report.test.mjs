@@ -385,17 +385,17 @@ describe("Gráficos do histórico no relatório (2.159.0)", () => {
     assert.deepEqual(graficos(r).lists.rows.map((x) => x.sub), ["1 atrasado · 3 a mais em 7 dias", "2 a menos em 7 dias"]);
   });
 
-  it("few days: «Ainda juntando dados», never an empty or flat chart", () => {
+  it("few days: the phrase of when it comes, never an empty or flat chart", () => {
     const g = graficos(rep(3, { hist: { inicio: dia(-2), dias: {}, feitas: [] } }));
-    assert.equal(g.atrasadas.ainda, "Ainda juntando dados: o gráfico aparece com 1 semana de histórico.");
-    assert.equal(g.semanas.ainda, "Ainda juntando dados: o gráfico aparece com 2 semanas de histórico.");
-    assert.equal(g.pessoas.ainda, "Ainda juntando dados: o gráfico aparece quando o app souber quem concluiu um item.");
-    assert.equal(g.repetidas.ainda, "Ainda juntando dados: o gráfico aparece quando um item que se repete for concluído.");
+    assert.equal(g.atrasadas.ainda, "O gráfico aparece com 1 semana de histórico.");
+    assert.equal(g.semanas.ainda, "O gráfico aparece com 2 semanas de histórico.");
+    assert.equal(g.pessoas.ainda, "O gráfico aparece quando o app souber quem concluiu um item.");
+    assert.equal(g.repetidas.ainda, "O gráfico aparece quando um item que se repete for concluído.");
     const h = reportHtml(rep(3, { hist: { inicio: dia(-2), dias: {}, feitas: [] } }), { itens: false });
-    assert.match(h, /<h3><span class="hic"><svg[^>]*>.*?<\/svg><\/span>Atrasados ao longo do tempo<\/h3><p class="ainda">Ainda juntando dados: o gráfico aparece com 1 semana de histórico\.<\/p>/);
+    assert.match(h, /<h3><span class="hic"><svg[^>]*>.*?<\/svg><\/span>Atrasados ao longo do tempo<\/h3><p class="ainda">O gráfico aparece com 1 semana de histórico\.<\/p>/);
     assert.doesNotMatch(h, /<polyline/);
     const pdf = reportPdf(rep(3, { hist: { inicio: dia(-2), dias: {}, feitas: [] } }), { itens: false }).toString("latin1");
-    assert.ok(pdf.includes("(Ainda juntando dados: o gr\\341fico aparece com 1) Tj"), "the phrase, on two lines");
+    assert.ok(pdf.includes("(O gr\\341fico aparece com 1 semana") && !pdf.includes("juntando"), "the phrase");
   });
 
   it("the page: the line, the columns with their legend, the two bars, the order of Mais › Gráficos", () => {
