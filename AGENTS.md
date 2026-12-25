@@ -45,7 +45,7 @@ Os dados de cada tarefa (pontos, cômodo, equipamento) ficam no app, pela chave 
 4. Subir a versão só em `resolvia/config.yaml` (`version:`) e rodar o build: ele leva a versão para o servidor (`resolvia/rootfs/app/lib/version.js`) e para a tela (`__APP_VERSION__`); `tests/version.test.mjs` confere os três e a seção do CHANGELOG. Correção = patch (2.30.1 → 2.30.2); novidade = minor (2.30.x → 2.31.0).
 5. `resolvia/CHANGELOG.md` (começa com "# Mudanças"): nova seção no topo, em português, do ponto de vista de quem usa (o que mudou na tela, não no código).
 6. `resolvia/DOCS.md` quando muda o comportamento ou aparece algo novo.
-7. Commit em `main` com mensagem em português ("ResolvIA 2.31.0: ..."), `git pull --rebase` e push. O GitHub roda todos os testes a cada push (aba Actions).
+7. Commit em `main` com mensagem em português ("ResolvIA 2.31.0: ..."), `git pull --rebase` e push no ramo `pronto` (`git push origin HEAD:pronto`): o `main` anda sozinho quando a imagem do app está guardada (`PADROES.md`, **Toda mudança**). O GitHub roda todos os testes a cada push (aba Actions).
 
 ## Testes
 

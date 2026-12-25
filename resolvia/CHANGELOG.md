@@ -1,5 +1,10 @@
 # Mudanças
 
+## 2.180.0
+
+- **Instalar e atualizar**: o app chega montado, e o seu Home Assistant só baixa. Atualizar fica mais rápido, e a
+  versão nova só aparece quando já dá para instalar.
+
 ## 2.179.0
 
 - **Vamos começar**: na casa nova, o Agora mostra um cartão só, igual nos 8 apps: a primeira lista e, com ela, a primeira tarefa. Quem administra pode importar um backup ali mesmo.
