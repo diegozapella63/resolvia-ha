@@ -22,6 +22,7 @@ export const TAREFAS = {
   anexo: "Ler anexo da tarefa",
   arquivo: "Ler arquivo pelo CorrerIA",
   sugestao: "Sugestões de tarefas para começar",
+  voz: "Passar a fala para texto",
   conversa: "Conversa por chat",
 };
 export const tarefa = (kind) => `ResolvIA: ${TAREFAS[kind] || TAREFAS.mensagem}`;

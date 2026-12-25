@@ -38,7 +38,7 @@ export const CorreriaMixin = (Base) =>
       await this._saveAppPrefs({ correria_on: on ? true : null });
       await this._loadCorreria();
       // 2.163.0: the Claude and the Gemini of the CorrerIA come and go in the AI selects with this option
-      if (this._aiOn()) await this._refreshAi();
+      if (this._aiOn()) await Promise.all([this._refreshAi(), this._loadVoice()]); // 2.181.0: e o Gemini no Falar
     }
 
     _renderCorreriaPanel() {

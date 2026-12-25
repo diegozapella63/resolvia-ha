@@ -9,5 +9,6 @@ export const USO_NOMES = {
   anexo: "Ler anexo da tarefa", // Anexos › Ler com a IA
   arquivo: "Ler arquivo pelo CorrerIA", // a ferramenta resolvia_ler_arquivo
   sugestao: "Sugestões de tarefas para começar", // Agora › Sugerir com IA
+  voz: "Passar a fala para texto", // Falar, com o Gemini (pelo CorrerIA)
   conversa: "Conversa por chat", // a tela Conversa (o dono: "tudo é conversado por chat")
 };

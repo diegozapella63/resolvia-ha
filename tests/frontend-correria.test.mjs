@@ -47,15 +47,17 @@ describe("CorrerIA: the card", () => {
     const p = new Panel(hass);
     let refreshed = 0;
     p._refreshAi = async () => refreshed++; // 2.163.0: the Claude and the Gemini of the CorrerIA come and go in the AI selects
+    let fala = 0;
+    p._loadVoice = async () => fala++; // 2.181.0: and the Gemini in Fala para texto
     await fire(p._renderCorreriaPanel(), "Usar com o CorrerIA", "change", { target: { checked: true } });
     assert.deepEqual(p.prefs, [{ correria_on: true }]);
-    assert.equal(refreshed, 1);
+    assert.deepEqual([refreshed, fala], [1, 1]);
     p._aiOn = () => false;
     assert.deepEqual(p._correria, { on: true, ultimo: null });
     assert.deepEqual(p.haptics, ["light"]);
     await fire(p._renderCorreriaPanel(), "Usar com o CorrerIA", "change", { target: { checked: false } });
     assert.deepEqual(p.prefs.at(-1), { correria_on: null });
-    assert.equal(refreshed, 1, "Usar IA off: nothing to read again");
+    assert.deepEqual([refreshed, fala], [1, 1], "Usar IA off: nothing to read again");
   });
   it("an error leaves no state; without the server of the app (the preview of old), no card and no call", async () => {
     const p = new Panel(fakeHass({ "resolvia/correria/get": new Error("caiu") }));

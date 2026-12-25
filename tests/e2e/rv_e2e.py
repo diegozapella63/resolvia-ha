@@ -100,6 +100,7 @@ async def main():
         # back by itself (4 s + the tick), due today
         check(await wait_until(lambda: casa_pending(pend), 9), "reopened automatically")
         chips = await pg.locator(".items .item:not(.done)", has_text="Passar pano").locator(".tag").all_inner_texts()
+        chips = [c.split(" · ")[0] for c in chips]  # num feriado, «Hoje · Natal»
         check(chips == ["Hoje", "todo dia"], f"back with deadline today ({chips})")
         it = (await casa())["Passar pano na casa"]
         check(it["uid"] == uid0 and it["status"] == "needs_action", "the same item was reopened (not a new one)")
@@ -115,6 +116,7 @@ async def main():
         check(not any("Passar pano" in t for t in on_screen) and await pg.locator(".feitos").count() == 0, f"cleared on the screen ({on_screen})")
         check(await wait_until(lambda: casa_pending(pend), 9), "created again after the clear")
         chips = await pg.locator(".items .item:not(.done)", has_text="Passar pano").locator(".tag").all_inner_texts()
+        chips = [c.split(" · ")[0] for c in chips]
         check(chips == ["Hoje", "todo dia"], f"the rule follows the new item ({chips})")
         it = (await casa())["Passar pano na casa"]
         check(it["uid"] != uid0, f"a new item ({uid0} -> {it['uid']})")

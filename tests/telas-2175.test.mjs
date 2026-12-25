@@ -288,6 +288,15 @@ describe("Integrações: sem resposta do Home Assistant, os cartões dizem isso,
   const tela = (o = {}) =>
     Object.assign(telaDe({}, { mais: ["_renderVoicePanel", "_renderAiPanel", "_aiInfo", "_loadVoice", "_refreshAi"] }), { _secHead: (ic, nome) => nome, _aiOn: () => true }, o);
 
+  it("o Falar com o Gemini do CorrerIA escolhido: para onde o áudio vai; sem ele lá, só que não foi encontrado", () => {
+    const lista = [{ id: "stt.w", name: "Whisper" }, { id: "correria.gemini", name: "Gemini (pelo CorrerIA)" }];
+    const v = tela({ _app: () => "correria.gemini", _voice: { ready: true, name: lista[1].name, missing: false, options: lista, auto: { name: "Whisper" } } });
+    assert.match(text(v._renderVoicePanel()), /Transcreve com Gemini \(pelo CorrerIA\)\. .*O áudio vai para o Google\. No nível grátis, o Google usa o áudio para melhorar os produtos dele\./);
+    v._voice = { ready: true, name: "Whisper", missing: true, options: lista.slice(0, 1), auto: { name: "Whisper" } };
+    const r = text(v._renderVoicePanel());
+    assert.match(r, /Gemini \(pelo CorrerIA\) \(não encontrado\)/);
+    assert.doesNotMatch(r, /vai para o Google/);
+  });
   it("o Falar: sem a resposta, o porquê e o Tentar de novo; sem nenhum motor, os passos", async () => {
     const p = tela({ _voice: { ready: false, fora: true, reason: "O Home Assistant não respondeu. Espere um pouco e tente de novo.", options: [] } });
     // 2.177.0: o cartão diz quem não respondeu, e não «Sem fala para texto»
