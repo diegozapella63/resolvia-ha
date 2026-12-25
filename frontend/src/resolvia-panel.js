@@ -14,6 +14,7 @@ import { MemoriaIaMixin, memoriaIaStyles } from "./memoria-ia.js";
 import { BUSCA_NADA, BuscaMixin, altoFechado, buscaStyles, deNovo, naoVeio, temTudo } from "./busca.js";
 import { GuardaMixin, guardaStyles } from "./guarda.js";
 import { DadosAvisoMixin, dadosAvisoStyles } from "./dados-aviso.js"; // os dados que não abriram ou não estão sendo guardados
+import { comecoStyles } from "./comeco.js"; // o «Vamos começar» da casa nova
 import { JanelaMixin } from "./janela.js"; // 2.126.0: a janela de cadastro sozinha, no Adicionar do CorrerIA
 import { CronoMixin, cronoStyles } from "./crono.js"; // 2.153.0: o Editar da CronologIA, num quadro
 import { SalvarMixin } from "./salvar.js"; // 2.175.0: o adicionar, o salvar, o mover e o apagar, e as janelas que esperam o sim do servidor
@@ -240,7 +241,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
     env: { attribute: false },
   };
 
-  static styles = [styles, aboutStyles, unsafeCSS(usageStyles), unsafeCSS(lookStyles), unsafeCSS(equipPickerStyles), unsafeCSS(chatStyles), unsafeCSS(chartStyles), unsafeCSS(calendarStyles), unsafeCSS(memoriaIaStyles), unsafeCSS(buscaStyles), unsafeCSS(guardaStyles), unsafeCSS(dadosAvisoStyles), unsafeCSS(cronoStyles)];
+  static styles = [styles, aboutStyles, unsafeCSS(usageStyles), unsafeCSS(lookStyles), unsafeCSS(equipPickerStyles), unsafeCSS(chatStyles), unsafeCSS(chartStyles), unsafeCSS(calendarStyles), unsafeCSS(memoriaIaStyles), unsafeCSS(buscaStyles), unsafeCSS(guardaStyles), unsafeCSS(dadosAvisoStyles), unsafeCSS(comecoStyles), unsafeCSS(cronoStyles)];
 
   constructor() {
     super();
@@ -325,7 +326,11 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
     const t = (e.composedPath && e.composedPath()[0]) || e.target;
     if (t && t.closest && t.closest("input, textarea, select, [contenteditable]")) return;
     e.preventDefault();
-    this._toSearch();
+    // 2.179.0 (a tecla / nos 8 apps): o Procurar da tela em que a pessoa está; sem ele (e no Agora, que leva até lá), a busca de sempre
+    const raiz = this.renderRoot;
+    const aqui = raiz && raiz.querySelectorAll ? [...raiz.querySelectorAll(".page .search-box input, .page .busca-rapida input")].find((i) => i.offsetWidth) : null;
+    if (aqui) aqui.focus();
+    else this._toSearch();
   };
 
   /** Buscar with the cursor in the box: from the "/" key and from the box of the home. */
@@ -3752,7 +3757,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
         <div class="busca-linha">
         <label class="search-box">
           ${icon("search")}
-          <input type="search" data-q="buscar" placeholder="Procurar" .value=${this._query} @input=${(e) => (this._query = e.target.value)} enterkeyhint="search" aria-label="Procurar em todas as listas" />
+          <input type="search" data-q="buscar" placeholder="Procurar" .value=${this._query} @input=${(e) => (this._query = e.target.value)} enterkeyhint="search" aria-label="Procurar em todas as listas" /><kbd aria-hidden="true">/</kbd>
           ${this._query ? html`<button class="icon-btn" @click=${() => (this._query = "")} aria-label="Limpar">${icon("x")}</button>` : nothing}
         </label>
         ${selecting ? nothing : this._dobrarTudo(".grp-h", false)}

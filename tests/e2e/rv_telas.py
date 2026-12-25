@@ -165,7 +165,9 @@ async def main():
         for tela, titulo in (("/agora", "Agora"), ("/buscar", "Tarefas"), ("/minhas-listas", "Catálogo")):
             await go(tela)
             t = " ".join((await a.locator(".page").inner_text()).split())
-            check("Crie a primeira lista Nova lista" in t and "Tudo em dia" not in t, f"{titulo} without lists ({t})")
+            # 2.179.0: no Agora, o «Vamos começar» igual nos 8 apps
+            diz = "Vamos começar Crie a primeira lista da casa. Nova lista" if titulo == "Agora" else "Crie a primeira lista Nova lista"
+            check(diz in t and "Tudo em dia" not in t, f"{titulo} without lists ({t})")
             await fotos(f"semlista-{titulo.lower().replace('á', 'a')}", TAMANHOS if titulo == "Agora" else [(390, 844, "dark"), (1280, 860, "light")])
         for tela, nome in (("/graficos", "graficos"), ("/relatorio", "relatorio")):
             await go(tela)

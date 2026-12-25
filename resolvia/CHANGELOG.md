@@ -1,5 +1,11 @@
 # Mudanças
 
+## 2.179.0
+
+- **Vamos começar**: na casa nova, o Agora mostra um cartão só, igual nos 8 apps: a primeira lista e, com ela, a primeira tarefa. Quem administra pode importar um backup ali mesmo.
+- **Gráficos** e **Relatório** sem nenhuma lista agora têm o **Nova lista**.
+- **Tecla /**: no computador, leva o cursor ao **Procurar** da tela; numa tela sem ele, abre o **Buscar**. A dica aparece no campo.
+
 ## 2.178.0
 
 - **Menu do lado**: no computador, o botão ao lado do nome do app recolhe o menu, e a tela ganha a largura. Ficam os ícones, com o número vermelho no canto; passe o mouse para ver o nome da tela. O mesmo botão abre de novo, e o aparelho lembra.

@@ -10,6 +10,7 @@
 // Mixed into <resolvia-panel>.
 import { html, nothing, repeat, unsafeSVG } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
+import { comeco } from "./comeco.js"; // o «Vamos começar» da casa nova
 import { F, has, plural, parseDue, dayDiff, dueInfo, colorVars, porque } from "./util.js";
 import { intervalo } from "../../resolvia/rootfs/app/lib/repete.js";
 
@@ -488,12 +489,31 @@ export const SuggestMixin = (Base) =>
       </div>`;
       if (this._L.length) return vazio("eye-off", "Nenhuma lista ativa", "Ligue as que você usa em Mais › Listas.", html`<div class="btn-row sec-actions"><button class="btn outline" @click=${() => this._go("/listas")}>${icon("list-checks")}Listas</button></div>`);
       if (this.hass.connected === false || this.hass.ha === false) return nothing; // as listas ainda não vieram: a faixa do alto já diz
-      if (numeros) return vazio(numeros, "Nenhuma lista ainda", "Os números aparecem com a primeira lista.");
+      if (numeros) return vazio(numeros, "Nenhuma lista ainda", "Os números aparecem com a primeira lista.", this._renderNewList());
       return vazio("list-plus", "Crie a primeira lista", this._canNewList() ? "" : "Quem administra o Home Assistant pode criar.", this._renderNewList());
     }
 
+    /** 2.179.0 (o começo igual nos 8 apps): a casa nova, no Agora. Sem lista, a primeira; com lista, a primeira tarefa. */
+    _comecar() {
+      if (this._L.length && !this._nuncaTeve()) return null;
+      if (this.hass.connected === false || this.hass.ha === false || this._dadosNaoAbriu()) return null;
+      const lista = (classe) => ["list-plus", "Nova lista", () => this._newList(), classe];
+      const importar = this._administra() ? [["upload", "Importar backup", () => this._go("/config/dados")]] : [];
+      if (!this._L.length) return this._canNewList() ? comeco("Crie a primeira lista da casa.", [lista("nova"), ...importar]) : null;
+      return comeco("Escreva a primeira tarefa da casa.", [["plus", "Nova tarefa", () => this._openAdd(null), "nova"], ...(this._canNewList() ? [lista()] : []), ...importar]);
+    }
+
+    /** As listas sem item nenhum, nem no histórico: com tudo feito e limpo, a casa não é nova. */
+    _nuncaTeve() {
+      const ls = this._visible();
+      if (!ls.length || !ls.every((l) => l.items && !l.items.length)) return false;
+      this._histLoad();
+      const h = this._hist;
+      return !!h && !(h.feitas || []).length && !Object.values(h.dias || {}).some((d) => Object.values(d.l || {}).some((x) => x.p || x.c || x.f));
+    }
+
     _renderSuggest() {
-      const sem = this._semLista();
+      const sem = this._comecar() || this._semLista();
       if (sem) return html`<section class="page">${this._renderPageHead("Agora", null)}${sem}</section>`;
       const due = this._dueSections();
       const s = this._suggestions(new Set(due.rows.map((r) => r.i)));

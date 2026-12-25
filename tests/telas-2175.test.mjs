@@ -209,6 +209,30 @@ describe("RE-T04: a casa sem nenhuma lista", () => {
     p._addHere({ name: "agora" });
     assert.deepEqual([p.nova, p.toasts], [undefined, ["Nenhuma lista aceita itens novos"]]);
   });
+  it("2.179.0 (o começo igual nos 8 apps): no Agora, o «Vamos começar»; com listas e nenhuma tarefa até hoje, a primeira tarefa", () => {
+    const dados = { _dadosNaoAbriu: () => false, _administra: () => true };
+    const p = Object.assign(novas(telaDe({})), dados);
+    p._prefsRemote = true;
+    assert.match(text(p._renderSuggest()), /^Agora Vamos começar Crie a primeira lista da casa\. Nova lista/);
+    click(p._renderSuggest(), "Nova lista");
+    assert.equal(p.nova, 1);
+    const q = Object.assign(telaDe(CASA()), dados);
+    const hist = (dias = {}, feitas = []) => Object.assign(q, { _histLoad: () => {}, _hist: { dias, feitas } });
+    Object.assign(q, { _visible: () => [{ id: "todo.casa", items: [] }], _openAdd: () => (q.abriu = true) });
+    hist();
+    assert.match(text(q._comecar()), /^Vamos começar Escreva a primeira tarefa da casa\. Nova tarefa/);
+    click(q._comecar(), "Nova tarefa");
+    assert.equal(q.abriu, true);
+    hist({ "2026-12-20": { l: { "todo.casa": { p: 2 } } } });
+    assert.equal(q._comecar(), null, "já teve tarefa: com tudo feito e limpo, a casa não é nova");
+    hist({}, [{ em: 1 }]);
+    assert.equal(q._comecar(), null, "já concluiu uma");
+    hist();
+    q._visible = () => [{ id: "todo.casa", items: [{ summary: "Pilha" }] }];
+    assert.equal(q._comecar(), null, "com o primeiro item, some");
+    q._visible = () => [{ id: "todo.casa" }];
+    assert.equal(q._comecar(), null, "a lista que ainda não veio");
+  });
   it("todas desligadas: onde se ligam; sem a conexão, nada (as listas ainda não vieram)", () => {
     const p = telaDe(CASA(), { prefs: Object.fromEntries(Object.keys(CASA()).map((id) => [id, { hidden: true }])) });
     const v = p._renderLists();

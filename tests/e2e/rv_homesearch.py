@@ -56,7 +56,10 @@ async def main():
         # 2.123.0 (o PADROES.md, «Toda busca igual»): o fundo cinza, os cantos e a altura do Procurar das Configurações
         fundo = await a.locator("form.home-search").evaluate("f => [getComputedStyle(f).backgroundColor, getComputedStyle(f).borderRadius, f.offsetHeight]")
         check(fundo[0] not in ("rgb(255, 255, 255)", "rgba(0, 0, 0, 0)") and fundo[1] == "12px" and fundo[2] == 50, f"the gray, the corners and the height of the fields ({fundo})")
-        check(await a.locator("form.home-search kbd").is_visible(), "with the / key on the computer")
+        # 2.179.0: a dica some com o cursor no campo (a barra lateral já o põe lá) e volta sem ele
+        com = await a.locator("form.home-search kbd").is_visible()
+        await box.evaluate("i => i.blur()"); await pg.wait_for_timeout(150)
+        check(not com and await a.locator("form.home-search kbd").is_visible(), "with the / key on the computer, while the cursor is not in it")
         # typing: Buscar opens with the text, and the cursor goes on there
         await box.click(); await pg.keyboard.type("Pa")
         await pg.wait_for_timeout(500)
@@ -80,6 +83,15 @@ async def main():
         await pg.keyboard.type("/")
         await pg.wait_for_timeout(200)
         check(await a.locator("input[data-q='buscar']").input_value() == "/", "typing / in the box is just a character")
+        # 2.179.0 (a tecla / nos 8 apps): com um Procurar na tela, o cursor vai para ele; a dica «/» some com o cursor nele
+        await a.locator("input[data-q='buscar']").fill("")
+        await a.locator(".side-link", has_text="Catálogo").click(); await pg.wait_for_timeout(500)
+        ONDE = """() => { const r = document.querySelector('resolvia-panel').renderRoot, i = r.activeElement, k = [...r.querySelectorAll('.page .search-box kbd, .page .busca-rapida kbd')].find((x) => x.getClientRects().length);
+            return [i && i.type, (i && i.dataset.q) || '', !!(i && i.closest('.page')), !!k]; }"""
+        await a.locator(".page-title").first.click(); await pg.evaluate("() => document.querySelector('resolvia-panel').renderRoot.activeElement?.blur()"); await pg.wait_for_timeout(150)
+        antes = await pg.evaluate(ONDE); await pg.keyboard.press("/"); await pg.wait_for_timeout(300)
+        check(antes[3] and (await pg.evaluate(ONDE)) == ["search", "", True, False], f"no Catálogo, a tecla / põe o cursor no Procurar de lá ({antes} {await pg.evaluate(ONDE)})")
+        await a.locator(".side-link", has_text="Tarefas").click(); await pg.wait_for_timeout(500); await a.locator("input[data-q='buscar']").fill("/")
         # Sugestões with one list of new items: still a top of more than one
         await a.locator(".side-link", has_text="Agora").click(); await pg.wait_for_timeout(1200)
         top = a.locator(".panel.items", has_text="Comece por aqui").locator(".item")

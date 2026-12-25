@@ -39,6 +39,17 @@ class Base extends hostOf(PointsMixin, RoomsMixin, ExternalMixin) {
     this.aiOn = false;
     this.ai = { ready: true };
   }
+  // 2.179.0: o «Vamos começar» (_comecar): o dados-aviso.js e o charts.js do painel
+  _dadosNaoAbriu() {
+    return false;
+  }
+  _administra() {
+    return this.admin !== false;
+  }
+  _histLoad() {}
+  _newList() {
+    this.nova = true;
+  }
   _visible() {
     return this.lists.filter((l) => !l.hidden);
   }
@@ -270,10 +281,10 @@ describe("suggest: the page", () => {
   });
   it("2.175.0 (RE-T04): the house without lists: the first step is to create one (it said Tudo em dia); the numbers say when they come", () => {
     const p = new Panel([]);
-    assert.equal(text(p._renderSuggest()), "Agora Crie a primeira lista Nova lista");
+    assert.equal(text(p._renderSuggest()), "Agora Vamos começar Crie a primeira lista da casa. Nova lista Importar backup"); // 2.179.0
     click(p._renderSuggest(), "Nova lista");
     assert.equal(p.nova, true);
-    assert.equal(text(p._semLista("chart-column")), "Nenhuma lista ainda Os números aparecem com a primeira lista.");
+    assert.equal(text(p._semLista("chart-column")), "Nenhuma lista ainda Os números aparecem com a primeira lista. Nova lista");
     p.admin = false;
     assert.equal(text(p._renderSuggest()), "Agora Crie a primeira lista Quem administra o Home Assistant pode criar.");
     p.hass.ha = false; // o app abriu com o Home Assistant fora: as listas ainda não vieram, e a faixa do alto já diz
