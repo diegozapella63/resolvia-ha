@@ -26,6 +26,8 @@ O **Mais** (os três pontos na barra) é um menu, como no InventarIA. Cada linha
 
 A barra de baixo tem **Agora** (a primeira, onde o app abre; até a 2.59, Sugestões), **Tarefas**, **Adicionar**, **Catálogo** e **Mais**. No celular, arrastar para o lado troca de aba, na mesma ordem.
 
+**Menu do lado**: no computador, o botão ao lado do nome do app recolhe o menu, e a tela ganha a largura. Ficam os ícones, com o número vermelho no canto; passe o mouse para ver o nome da tela. O mesmo botão abre de novo, e o aparelho lembra.
+
 Em **Tarefas**, logo abaixo dos **Filtros**, o **Agrupar por** (que fecha e abre pelo título, como os Filtros; fechado, mostra o escolhido; na primeira vez, os dois vêm fechados no celular e abertos no computador, e o aparelho lembra como você deixou) mostra os itens por **Lista** (de início), por **Prazo** (Atrasados, Hoje, Amanhã, Próximos 7 dias, Mais adiante e Sem prazo, como no Agora) ou, com os cômodos ligados, por **Cômodo** (os sem cômodo ficam no fim) e, com o **De quem é** ligado, por **De quem é** (cada pessoa, depois as listas de todos). Cada grupo começa com o ícone, o nome e quantos itens tem, e fecha num toque no título; o **Fechar tudo** (ou **Abrir tudo**), à direita do Procurar, fecha ou abre todos. A escolha fica guardada no aparelho.
 
 As caixas de seleção (como **Fala para texto**, o horário do aviso ou a lista de um item ao importar) abrem uma janela de baixo para cima com as opções; a atual vem marcada. O Voltar do celular, o **X** ou tocar fora fecham sem mudar nada. No computador, a janela abre no meio da tela, e dá para escolher com as setas e Enter. Nada abre a janela do próprio celular: a data (**Outra data**) abre um mês no visual do app, e os horários vêm de meia em meia hora, sem AM/PM.

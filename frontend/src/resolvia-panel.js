@@ -148,6 +148,7 @@ const precisam = (n) => `${plural(n, "item precisa", "itens precisam")} de aten�
 // 2.65.0 (padrão da família): toda escolha com texto tem o ícone: Hoje, Amanhã, os dias da semana, Próx. semana, Ontem
 /** Where the closed sections of this device are kept, and the name of each one: its id, its card or its title. */
 const FOLD_KEY = "resolvia-fechadas";
+const LADO_CURTO = "resolvia-lado-curto"; // 2.178.0: a barra lateral recolhida, em cada aparelho
 export const foldKeyOf = (card) => {
   if (!card) return "";
   const h2 = card.querySelector(":scope > .mais-head h2");
@@ -199,6 +200,7 @@ const repAviso = (t) => `<style>p{margin:16px 0;color:var(--rv-text-2,#888)}</st
 
 class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin(ExternalMixin(ChatMixin(RoomsMixin(SuggestMixin(PointsMixin(DataMixin(LitElement)))))))))))))))) {
   static properties = {
+    _ladoCurto: { state: true }, // 2.178.0: a barra lateral recolhida
     _photoView: { state: true }, // 2.81.0: a photo of a task opened big
     _fotoNao: { state: true }, // 2.177.0: why it did not open
     _busca: { state: true }, // 2.108.0: a busca rápida aberta ({chave: texto})
@@ -298,6 +300,8 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
 
   connectedCallback() {
     super.connectedCallback();
+    this._ladoCurto = store.get(LADO_CURTO, false) === true;
+    this.toggleAttribute("lado-curto", this._ladoCurto);
     ensureFonts();
     // Cor do dia: past midnight, the color of the new day (and the dates) without a reload
     this._today = new Date().toDateString();
@@ -2800,11 +2804,11 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
     const sideShown = lists.filter((l) => temTudo(l.name, sideQ));
     const cur = view.name === "graficos" || view.name === "relatorio" ? view.name : IN_MORE.includes(view.name) ? "more" : view.name;
     // 2.113.0 (o dono: "Só pressionar Scroll do meio no menu lateral deveria abrir uma nova página"): o data-caminho do abanova.js
-    const item = (name, path, label, ic, badge = 0, key = "") => html`<button class="side-link" data-caminho=${path || "/"} aria-current=${cur === name ? "page" : "false"} @click=${() => this._goTab(path)}>
+    const item = (name, path, label, ic, badge = 0, key = "") => html`<button class="side-link" data-caminho=${path || "/"} aria-current=${cur === name ? "page" : "false"} @click=${() => this._goTab(path)} title=${this._ladoCurto ? label : nothing}>
       ${icon(ic)}<span>${label}</span>${badge ? html`<span class="side-badge" aria-label=${precisam(badge)}>${badge > 99 ? "99+" : badge}</span>` : nothing}${key ? html`<kbd>${key}</kbd>` : nothing}
     </button>`;
     return html`<aside class="side" aria-label="Navegação">
-      ${this._marca("side-brand")}
+      <div class="side-alto">${this._marca("side-brand", this._ladoCurto)}${this._dobraLado()}</div>
       <div class="side-nav">
         ${item("home", "", "Agora", "clock", atencao)} ${item("search", "/buscar", "Tarefas", "square-check-big", 0, "/")}
         ${item("lists", "/minhas-listas", "Catálogo", "list-checks")}
@@ -2866,8 +2870,25 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
    * 2.130.0 (o dono: "quando eu clicar no ícone (vale para todos apps) ir para a janela inicial"): o ícone e o nome do
    * app, no alto e na barra lateral, levam ao Agora.
    */
-  _marca(cls) {
-    return html`<button type="button" class="${cls} marca" tabindex="-1" aria-label="Ir para o Agora" title="Agora" @click=${() => this._goTab("")}>${appIcon()}Resolv<span>IA</span></button>`;
+  _marca(cls, so = false) {
+    return html`<button type="button" class="${cls} marca" tabindex="-1" aria-label="Ir para o Agora" title="Agora" @click=${() => this._goTab("")}>${appIcon()}${so ? nothing : html`Resolv<span>IA</span>`}</button>`;
+  }
+
+  /**
+   * 2.178.0 (o dono: "os menus dos 8 apps com opção de retrair o menu da direita quando aberto em tela grande"): o
+   * botão ao lado do nome recolhe a barra para só os ícones das telas, e a tela ganha a largura; o aparelho lembra. O
+   * lado-curto do elemento só vale com a barra à vista (styles.js).
+   */
+  _dobraLado() {
+    const nome = this._ladoCurto ? "Abrir o menu" : "Recolher o menu";
+    return html`<button type="button" class="side-dobra" tabindex="-1" aria-label=${nome} title=${nome} @click=${() => this._dobrarLado()}>${icon(this._ladoCurto ? "panel-left-open" : "panel-left-close")}</button>`;
+  }
+
+  _dobrarLado() {
+    this._ladoCurto = !this._ladoCurto;
+    store.set(LADO_CURTO, this._ladoCurto);
+    this.toggleAttribute("lado-curto", this._ladoCurto); // antes do desenho: as colunas já contam a largura nova
+    this.updateComplete.then(() => window.dispatchEvent(new Event("resize")));
   }
 
   /** The top line of every screen (PADROES.md, «O alto das telas»): the app, the hello, Conversar and Falar. */

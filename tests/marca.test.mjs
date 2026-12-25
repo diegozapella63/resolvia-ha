@@ -10,12 +10,12 @@ const src = ler("frontend/src/resolvia-panel.js");
 describe("2.130.0: the icon of the app goes to the Agora", () => {
   it("the top and the sidebar draw the icon and the name as the button, never as plain text", () => {
     assert.match(src, /<p class="eyebrow">\$\{this\._marca\("brand"\)\}/);
-    assert.match(src, /\$\{this\._marca\("side-brand"\)\}/);
+    assert.match(src, /\$\{this\._marca\("side-brand", this\._ladoCurto\)\}/);
     assert.doesNotMatch(src, /<span class="brand">\$\{appIcon\(\)\}/);
     assert.doesNotMatch(src, /<div class="side-brand">/);
   });
   it("the button: out of the Tab, named for the screen reader, and the tap is the tab of the Agora", () => {
-    const m = /_marca\(cls\) \{\s*return html`([^`]*)`;/.exec(src);
+    const m = /_marca\(cls, so = false\) \{\s*return html`([^`]*)`/.exec(src);
     assert.ok(m, "the _marca");
     assert.match(m[1], /^<button type="button" class="\$\{cls\} marca" tabindex="-1" aria-label="Ir para o Agora"/);
     assert.match(m[1], /@click=\$\{\(\) => this\._goTab\(""\)\}/);
