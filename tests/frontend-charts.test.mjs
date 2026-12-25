@@ -45,7 +45,7 @@ describe("charts: counting", () => {
     assert.deepEqual(rank(rows).map((r) => r.k), ["b", "e", "a", "d"]);
     assert.deepEqual(rank([]), []);
   });
-  it("foldTop: the first 6 and the rest folded, only when that hides two or more; open shows all", () => {
+  it("foldTop: the first 6 and the rest folded, only when that hides two or more", () => {
     const rows = (n) => Array.from({ length: n }, (_, k) => ({ n: 10 - k }));
     assert.equal(TOP, 6);
     assert.deepEqual(foldTop(rows(7)), { shown: rows(7), more: 0, moreN: 0 }, "7: all (a “+1” would hide just one)");
@@ -53,8 +53,7 @@ describe("charts: counting", () => {
     assert.equal(f.shown.length, 6);
     assert.equal(f.more, 3);
     assert.equal(f.moreN, 4 + 3 + 2);
-    assert.equal(foldTop(rows(9), true).shown.length, 9);
-    assert.equal(foldTop(rows(5), false, 2).more, 3);
+    assert.equal(foldTop(rows(5), 2).more, 3);
   });
   it("dueKey: late, today, the next 7 days, later, none (like Prazos)", () => {
     assert.equal(dueKey(null, NOW), "none");
@@ -204,8 +203,8 @@ describe("charts: the screen", () => {
   it("2.169.0: Por cômodo, a barra de cada cômodo na cor dele (a do InventarIA); sem ela, a do app", () => {
     const comodos = ROOMS.map((r) => (r.id === "cozinha" ? { ...r, cor: "laranja" } : r));
     const h = render(new Panel(LISTS(), { rooms: ROOMS_STATE({ comodos }) })._renderCharts()).html;
-    assert.match(h, /class="g-row[^"]*" style="--c:#FFA23E;[^"]*" aria-label="Cozinha/);
-    assert.match(h, /class="g-row[^"]*" style="" aria-label="Sala/);
+    assert.match(h, /class="g-row[^"]*" style="--c:#FFA23E;[^"]*">\s*<span class="g-name"><b>Cozinha/);
+    assert.match(h, /class="g-row[^"]*" style="">\s*<span class="g-name"><b>Sala/);
   });
 
   it("2.175.0 (RE-T04): the house without lists: only the title and what the start of the app says", () => {
@@ -299,43 +298,23 @@ describe("charts: the screen", () => {
     assert.deepEqual(sections(p), []);
   });
 
-  it("a tap: a list opens it; a room, an equipment or Serviço externo, Buscar with the word; a deadline, Sugestões (the start, 2.48.0)", () => {
+  it("2.177.1: nothing in a chart is a button or a link: only the title that folds it and, at the end, the Ordem dos cartões", () => {
     const p = new Panel(LISTS(), { rooms: ROOMS_STATE(), ext: { "todo.casa": { "consertar a pia": "Encanador" } } });
-    p._searchDone = true;
-    p._searchRooms = p._searchEquips = p._searchExt = false;
-    click(p._renderCharts(), "Casa: 4 pendentes");
-    assert.deepEqual(p.went, ["/lista/todo.casa"]);
-    click(p._renderCharts(), "Cozinha: 3 pendentes");
-    assert.deepEqual([p._query, p._searchDone, p._searchRooms, p._searchEquips, p.went[1]], ["Cozinha", false, true, false, "/buscar"]);
-    click(p._renderCharts(), "Geladeira: 2 pendentes");
-    assert.deepEqual([p._query, p._searchEquips, p._searchExt], ["Geladeira", true, false]);
-    click(p._renderCharts(), "Serviço externo: 1 pendente");
-    assert.deepEqual([p._query, p._searchExt], ["Serviço externo", true]);
-    click(p._renderCharts(), "Atrasados: 1 pendente");
-    assert.equal(p.went.at(-1), "");
-    assert.deepEqual(p.haptics, ["light", "light", "light"]);
-    const tappable = labels(p._renderCharts());
-    assert.ok(!tappable.some((l) => /^Sem prazo|^Nós mesmos/.test(l)), `Sem prazo and Nós mesmos open nothing (${tappable})`);
+    const h = render(p._renderCharts()).html;
+    assert.match(h, /Casa/);
+    assert.doesNotMatch(h, /<(button|a)[^>]*class="g-/);
+    assert.ok(!labels(p._renderCharts()).some((l) => /pendente/.test(l)));
   });
 
-  it("many lists: the 6 with the most, “+3 listas” with their pending, and Ver menos", () => {
+  it("many lists: the 6 with the most and “+3 listas” with their pending, only written", () => {
     const lists = Array.from({ length: 9 }, (_, k) => list(`todo.l${k}`, Array.from({ length: 9 - k }, (_, j) => item(`i${j}`)), { name: `Lista ${k}`, noDue: true }));
     const p = new Panel(lists);
-    let t = text(p._renderCharts());
+    const t = text(p._renderCharts());
     assert.match(t, /Lista 5 4 \+3 listas 6$/, "3 + 2 + 1 folded");
     assert.doesNotMatch(t, /Lista 6/);
-    let h = render(p._renderCharts()).html;
+    const h = render(p._renderCharts()).html;
     assert.equal((h.match(/<i class="[^"]*" style="flex:/g) || []).length, 7, "the split bar: 6 lists and the rest");
-    assert.match(h, /aria-expanded="false"/);
-    click(p._renderCharts(), "+3 listas 6");
-    t = text(p._renderCharts());
-    assert.match(t, /Lista 8 1 Ver menos$/);
-    h = render(p._renderCharts()).html;
-    assert.match(h, /g-more open" aria-expanded="true"/);
-    assert.equal((h.match(/<i class="[^"]*" style="flex:/g) || []).length, 9);
-    click(p._renderCharts(), "Ver menos");
-    assert.match(text(p._renderCharts()), /\+3 listas 6$/);
-    assert.ok(p.updates >= 2);
+    assert.match(h, /<div class="g-more">/);
   });
 
   it("many rooms fold too", () => {

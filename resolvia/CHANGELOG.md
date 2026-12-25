@@ -1,5 +1,12 @@
 # Mudanças
 
+## 2.177.1
+
+- **Relatório**: a lista e o **Mostrar itens** ficam no **Filtros**, que fecha pelo título. O **Baixar PDF** fica fora, sempre à vista.
+- **Sobre**: os cartões **Por que CorrerIA?** e **Os apps** voltam a fechar pelo título, com a seta, e o **Fechar tudo** fica no alto.
+- **Gráficos**: agora só mostram. Antes, tocar numa linha abria a lista ou as **Tarefas**.
+- **Câmera**: quando ela não abre, o aviso é curto e traz o **Escolher foto**.
+
 ## 2.177.0
 
 - **Sem conexão com o Home Assistant**: o app avisa na hora e nada entra em dobro. Antes, dois toques em **Salvar** durante a espera criavam dois itens quando ele voltava.

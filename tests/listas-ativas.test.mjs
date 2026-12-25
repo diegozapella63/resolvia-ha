@@ -49,11 +49,11 @@ describe("2.153.0: Mais › Listas, os cartões Ativas e Inativas", () => {
     rodar([cartao("")], []);
   });
 
-  it("2.175.0 (o combinado dos 8 apps): os cartões do Sobre não dobram, também com o fechado guardado de antes", () => {
+  it("2.177.1: os cartões do Sobre dobram como os outros, e o fechado guardado vale", () => {
     const sobre = cartao("Por que CorrerIA?", { sobre: true });
     const outro = cartao("falar");
     rodar([sobre, outro], ["Por que CorrerIA?"]);
-    assert.deepEqual([[...sobre.classList.cls], sobre.head.attrs], [[], {}], "sem a seta, sem botão, aberto");
+    assert.deepEqual([sobre.classList.contains("dobra"), sobre.classList.contains("fechada"), sobre.head.attrs["aria-expanded"]], [true, true, "false"]);
     assert.deepEqual([outro.classList.contains("dobra"), outro.head.attrs["aria-expanded"]], [true, "true"]);
   });
 

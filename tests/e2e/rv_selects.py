@@ -114,6 +114,8 @@ async def main():
             await pg.evaluate("localStorage.setItem('resolvia.relatorioItens', 'true')")  # 2.149.0: o Mostrar itens começa desligado
             await a.locator(".more-row", has_text="Relatório").click()
             await pg.locator("rel-corpo main > section").first.wait_for()
+            if await a.locator(".rep-tools .filters-label").get_attribute("aria-expanded") == "false":  # 2.177.1: o Filtros do Relatório começa fechado no celular
+                await tap(pg, a.locator(".rep-tools .filters-label"))
             rsel = a.locator(".rep-tools select")
             names = await rsel.locator("option").all_inner_texts()
             check(hidden and hidden not in names and not any("oculta" in n for n in names), f"{scheme}: the report doesn't offer the hidden list ({hidden}: {names})")

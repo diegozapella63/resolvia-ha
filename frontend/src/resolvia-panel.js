@@ -164,6 +164,7 @@ const FIELD_KEY = "resolvia-campos";
 const CAMPO_ERA = { Nota: "Observaçõe", Repetir: "Repete" };
 // Buscar › Incluir: closed or open, and De quem é (the person whose lists are shown), kept on the device (2.68.0)
 const INCLUIR_KEY = "resolvia-incluir-fechado";
+const REP_FILTROS_KEY = "resolvia-relatorio-filtros-fechado"; // 2.177.1: o Filtros do Relatório
 const AGRUPAR_KEY = "resolvia-buscar-agrupar"; // 2.85.0: Buscar › Agrupar por (lista ou comodo), kept on the device
 const AGRUPAR_FECHADO_KEY = "resolvia-agrupar-fechado"; // 2.94.0: o bloco Agrupar por fechado
 // 2.96.0: Agrupar por dentro de uma lista (a escolha vale para todas as listas; o bloco e os grupos fechados também ficam)
@@ -513,7 +514,6 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
     const shut = this._closedCards();
     for (const head of root.querySelectorAll(".panel > .mais-head")) {
       const card = head.parentElement;
-      if (card.closest(".about")) continue; // 2.175.0 (o combinado dos 8 apps): os cartões do Sobre não dobram
       const key = foldKeyOf(card);
       if (!key) continue;
       // 2.153.0: um cartão com o data-inicio-fechado (as Inativas de Mais › Listas) começa fechado, e a chave guardada diz
@@ -1144,17 +1144,29 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
     const r = this.hass && this.hass.resolvia;
     const marked = this._L.filter((l) => !l.hidden);
     const pdf = r && r.report ? r.report(this._repQuery(false)).replace(/\/relatorio\?/, "/relatorio.pdf?") : "#";
+    const shut = altoFechado(store.get(REP_FILTROS_KEY));
+    const val = [(marked.find((l) => l.id === this._repLista) || {}).name || "Todas as listas marcadas", this._repItens() && "com os itens"].filter(Boolean).join(", ");
     const naoAbriu = this._dadosNaoAbriu(); // 2.176.0: o PDF desligado e, no lugar do relatório, o cartão que diz por quê
     // 2.139.1 (o dono: "os relatórios também não mostram o titulo, devem mostrar igual as outras abas"): o alto de toda
     // tela, com o título; o ‹ Mais só sem a barra lateral
     return html`<section class="page relatorio-tela">
       ${this._renderPageHead("Relatório", null, "lateral")}
-      <div class="panel rep-tools">
+      ${/* 2.177.1 (o dono, com o print do Relatório: "cade opção de retrair? só dos filtros no caso dos relatórios"; "e o baixar pdf deve estar fora do retrair"; "igual o gerencia"): o que se escolhe no Filtros, e só o Baixar PDF fora */ ""}
+      <div class="rep-tools">
+        <div class="panel alto-lista">
+        <button type="button" class="filters-label" id="rep-filtros" tabindex="-1" aria-expanded=${shut ? "false" : "true"} @click=${() => {
+          this._haptic("light");
+          store.set(REP_FILTROS_KEY, !shut);
+          this.requestUpdate();
+        }}>${icon("sliders-horizontal", "lbl-ic")}Filtros${shut ? html`<span class="filters-val">· ${val}</span>` : nothing}</button>
+        <div class="incluir ${shut ? "shut" : ""}"><div class="rep-fil">
         <select class="select" aria-label="Listas do relatório" .value=${this._repLista || ""} @change=${(e) => { this._repLista = e.target.value; this.requestUpdate(); }}>
           <option value="" ?selected=${!this._repLista}>Todas as listas marcadas</option>
           ${marked.map((l) => html`<option value=${l.id} ?selected=${this._repLista === l.id}>${l.name}</option>`)}
         </select>
         <label class="btn outline rep-sw"><span class="rep-sw-l">${icon("list")}<span>Mostrar itens</span></span><span class="switch"><input type="checkbox" switch role="switch" .checked=${this._repItens()} @change=${(e) => this._setRepItens(e.target.checked)} aria-label="Mostrar itens" /><span class="track"></span></span></label>
+        </div></div>
+        </div>
         ${naoAbriu
           ? html`<button class="btn primary" disabled>${icon("download")}Baixar PDF</button>`
           : html`<a class="btn primary" href=${pdf} download=${nomeDoDia("pendencias")} @click=${(e) => this._baixarPdf(e)}>${icon("download")}Baixar PDF</a>`}
@@ -2074,7 +2086,7 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
         appending,
         flash: 0,
         error: window.isSecureContext === false
-          ? "A câmera só abre aqui com o Home Assistant num endereço seguro (https), como o do Home Assistant Cloud. Dá para tirar a foto pelo celular e escolher."
+          ? "A câmera não abre aqui. Escolha uma foto."
           : "Este navegador não deixa o app usar a câmera. Escolha uma foto: dá para tirar na hora pela câmera do celular e depois escolher.",
       };
       try {

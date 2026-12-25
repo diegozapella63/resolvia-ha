@@ -70,6 +70,14 @@ async def main():
             check(tiles and tiles[0].startswith("Pendentes"), f"{scheme}: the counts ({tiles})")
             # 2.149.0 (o dono: "no relatório do resolvia criar opção para mostrar itens, desmarcado por padrão"): de início,
             # sem a parte de cada lista; o PDF igual; ligado, as listas, e o aparelho lembra
+            # 2.177.1 (o dono: "cade opção de retrair? só dos filtros no caso dos relatórios"; "e o baixar pdf deve estar fora do
+            # retrair"): the choices in Filtros, folded the first time on the phone with what is on; Baixar PDF stays in sight
+            fl = a.locator(".rep-tools .filters-label")
+            check(await fl.get_attribute("aria-expanded") == "false" and " ".join((await fl.inner_text()).split()) == "Filtros · Todas as listas marcadas"
+                  and not await a.locator(".rep-tools .rep-sw").is_visible() and await a.locator(".rep-tools a.btn").is_visible(), f"{scheme}: Filtros folded, Baixar PDF in sight ({await fl.inner_text()!r})")
+            await pg.screenshot(path=f"{SP}/shots/rvrp-{scheme}-fechado.png")
+            await fl.click(); await pg.wait_for_timeout(300)
+            check(await fl.get_attribute("aria-expanded") == "true" and await pg.evaluate("localStorage.getItem('resolvia-relatorio-filtros-fechado')") == "false", f"{scheme}: open, and the device keeps it")
             sw = a.locator(".rep-tools .rep-sw input[role=switch]")
             check(await sw.count() == 1 and not await sw.is_checked() and "Mostrar itens" in await a.locator(".rep-tools .rep-sw").inner_text(), f"{scheme}: Mostrar itens, off at first")
             check(await pg.locator("rel-corpo main > section").count() == 0 and await pg.locator("rel-corpo .graficos").count() == 1, f"{scheme}: off, the counts and the charts without the lists")
@@ -83,8 +91,10 @@ async def main():
             lum = sum(int(x) for x in re.findall(r"\d+", card)[:3])
             check(lum < 200 if scheme == "dark" else lum > 600, f"{scheme}: the theme of the app ({card})")
             bx = [await a.locator(sel).bounding_box() for sel in (".rep-tools select", ".rep-tools .rep-sw", ".rep-tools a.btn")]
-            check(all(abs(bx[0]["width"] - x["width"]) < 1.5 and abs(bx[0]["height"] - x["height"]) < 1.5 for x in bx) and bx[1]["y"] > bx[0]["y"] + bx[0]["height"] and bx[2]["y"] > bx[1]["y"] + bx[1]["height"], f"{scheme}: on the phone, the list, Mostrar itens and Baixar PDF one under the other, the same size ({bx})")
-            check((await a.locator(".rep-tools a.btn").inner_text()).strip() == "Baixar PDF", f"{scheme}: Baixar PDF on top")
+            card = await a.locator(".rep-tools > .panel").bounding_box()
+            check(abs(bx[0]["width"] - bx[1]["width"]) < 1.5 and all(abs(x["height"] - 50) < 1.5 for x in bx) and bx[1]["y"] > bx[0]["y"] + bx[0]["height"]
+                  and abs(bx[2]["y"] - card["y"] - card["height"] - 18) < 1.5 and abs(bx[2]["width"] - card["width"]) < 1.5, f"{scheme}: on the phone, the list and Mostrar itens one under the other in the card; Baixar PDF 18 px below it, as wide ({bx} {card})")
+            check((await a.locator(".rep-tools a.btn").inner_text()).strip() == "Baixar PDF", f"{scheme}: Baixar PDF above the report")
             async with pg.expect_download(timeout=30000) as dl:  # um download: o arquivo é feito no servidor e pode passar dos 8 s
                 await a.locator(".rep-tools a.btn").click()
             d = await dl.value
@@ -148,7 +158,9 @@ async def main():
         check(await a.locator(".side").is_visible() and cur.strip() == "Relatório", f"computer: the side bar stays, with Relatório marked ({cur!r})")
         check(await a.locator(".more-menu").count() == 0 and await pg.locator("rel-corpo .graficos").count() == 1, "computer: the report on the screen")
         bx = [await a.locator(sel).bounding_box() for sel in (".rep-tools select", ".rep-tools .rep-sw", ".rep-tools a.btn")]
-        check(all(abs(bx[0]["width"] - x["width"]) < 1.5 and abs(bx[0]["y"] - x["y"]) < 1.5 for x in bx) and bx[0]["width"] > 280, f"2.150.0, computer: the list, Mostrar itens and Baixar PDF side by side, the same size, the card's width ({bx})")
+        card = await a.locator(".rep-tools > .panel").bounding_box()
+        check(abs(bx[0]["width"] - bx[1]["width"]) < 1.5 and abs(bx[0]["y"] - bx[1]["y"]) < 1.5 and bx[0]["width"] > 280, f"computer: the list and Mostrar itens side by side, the same size ({bx})")
+        check(abs(bx[2]["width"] - 280) < 1.5 and abs(bx[2]["x"] + bx[2]["width"] - card["x"] - card["width"]) < 1.5 and abs(bx[2]["y"] - card["y"] - card["height"] - 18) < 1.5, f"computer: Baixar PDF below the card, on the right, 280 px ({bx[2]} {card})")
         # the focus: a click on Baixar PDF leaves no outline; the Tab draws it
         await pg.locator("rel-corpo header.cab").click(); await a.evaluate("(el) => el.renderRoot.querySelector('.rep-tools a.btn').focus()"); await pg.wait_for_timeout(300)
         foco = await pg.evaluate("(() => { let x = document.activeElement; while (x && x.shadowRoot && x.shadowRoot.activeElement) x = x.shadowRoot.activeElement; return [x && x.tagName, x && getComputedStyle(x).outlineStyle, document.querySelector('resolvia-panel').getAttribute('data-foco')]; })()")

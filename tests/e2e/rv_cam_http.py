@@ -47,7 +47,7 @@ async def main():
         await a.locator(".sheet .imp-acts .pick", has_text="Digitalizar").click(); await pg.wait_for_timeout(700)
         check(not chooser, "the gallery does not open by itself")
         msg = await a.locator(".cam .cam-msg").inner_text() if await a.locator(".cam .cam-msg").count() else ""
-        check("endereço seguro (https)" in msg and "Escolher foto" in msg, f"says why, with Escolher foto ({msg[:90]!r})")
+        check("A câmera não abre aqui. Escolha uma foto." in msg and "https" not in msg and "Escolher foto" in msg, f"says why, with Escolher foto ({msg[:90]!r})")
         await pg.screenshot(path=f"{SP}/shots/rvc-http.png")
         async with pg.expect_file_chooser() as fc:
             await a.locator(".cam .cam-msg .btn", has_text="Escolher foto").click()

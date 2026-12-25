@@ -5308,15 +5308,21 @@ export const styles = css`
   /* 2.150.0 (o dono, com os prints do Relatório daqui e do CorrerIA: "veja o relatório do correria os campos se expandem na
      largura… faz igual do correria que ficou top"): as escolhas num cartão (.panel.rep-tools), na largura toda dele, sem o
      limite de 280 px de cada uma */
+  /* 2.177.1: o que se escolhe no cartão do Filtros (.panel.alto-lista) e, embaixo, o Baixar PDF: a largura toda no celular,
+     280 px à direita no computador */
   .rep-tools {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    margin: 0;
+  }
+  .rep-tools > .panel.alto-lista {
+    margin-bottom: 0;
+  }
+  .rep-fil {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
-    margin: 0;
-  }
-  .panel.rep-tools {
-    padding: 14px;
-    margin: 0;
   }
   /* 2.176.0: o cartão que vem no lugar do relatório (não carregou, os dados não abriram) */
   .rep-tools + .panel {
@@ -5330,7 +5336,6 @@ export const styles = css`
   .rep-tools .select {
     min-width: 0;
     width: 100%;
-    grid-column: 1 / -1;
   }
   /* 2.149.0: o Mostrar itens (o do InventarIA): um botão com contorno, o nome à esquerda e a chave à direita; ao lado do
      Baixar PDF, embaixo da lista; no computador, os três numa linha, do mesmo tamanho, até 280 px cada (o PADROES.md) */
@@ -5347,16 +5352,14 @@ export const styles = css`
     min-width: 0;
   }
   @media (max-width: 420px) {
-    .rep-tools {
+    .rep-fil {
       grid-template-columns: minmax(0, 1fr);
     }
   }
   @media (min-width: 1000px) {
-    .rep-tools {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-    .rep-tools .select {
-      grid-column: auto;
+    .rep-tools > .btn {
+      justify-self: end;
+      width: 280px;
     }
   }
   rel-corpo {

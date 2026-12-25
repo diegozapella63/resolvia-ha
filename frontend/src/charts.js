@@ -82,9 +82,9 @@ export function rank(rows) {
     .map(([r]) => r);
 }
 
-/** The first `top` rows and, folded, how many more and their pending (nothing folded when open). */
-export function foldTop(rows, open = false, top = TOP) {
-  if (open || rows.length <= top + 1) return { shown: rows, more: 0, moreN: 0 };
+/** The first `top` rows, how many more and their pending. */
+export function foldTop(rows, top = TOP) {
+  if (rows.length <= top + 1) return { shown: rows, more: 0, moreN: 0 };
   const rest = rows.slice(top);
   return { shown: rows.slice(0, top), more: rest.length, moreN: rest.reduce((n, r) => n + r.n, 0) };
 }
@@ -208,26 +208,6 @@ export const ChartsMixin = (Base) =>
       });
     }
 
-    /** A room, an equipment or Serviço externo: Buscar with the word, the pending ones, found by it. */
-    _chartsSearch(word, by) {
-      this._haptic("light");
-      this._query = word;
-      this._searchDone = false;
-      if (by === "rooms") this._searchRooms = true;
-      if (by === "equips") this._searchEquips = true;
-      if (by === "ext") this._searchExt = true;
-      this._go("/buscar");
-    }
-
-    _chartsOpen(key) {
-      return !!(this._chartsFolds && this._chartsFolds[key]);
-    }
-
-    _chartsToggle(key) {
-      this._chartsFolds = { ...(this._chartsFolds || {}), [key]: !this._chartsOpen(key) };
-      this.requestUpdate();
-    }
-
     /** 2.165.0: os ajustes do app (charts_order, charts_hidden); sem eles, a ordem de sempre e todos à vista. */
     _chartsPref(key) {
       const v = this._app ? this._app(key, null) : null;
@@ -332,23 +312,17 @@ export const ChartsMixin = (Base) =>
     }
 
     /** A row: its tile (optional), the name (and a word beside it), the number (and the share) and its bar. */
-    _gRow({ name, sub = "", n, max, pct = null, tile = "", cls = "", style = "", go = null, label = "" }) {
-      const body = html`${tile ? html`<span class="g-tile">${icon(tile)}</span>` : nothing}
+    _gRow({ name, sub = "", n, max, pct = null, tile = "", cls = "", style = "" }) {
+      return html`<div class="g-row ${tile ? "" : "bare"} ${pct != null ? "with-pct" : ""} ${cls}" style=${style}>${tile ? html`<span class="g-tile">${icon(tile)}</span>` : nothing}
         <span class="g-name"><b>${name}</b>${sub ? html`<small>${sub}</small>` : nothing}</span>
         <span class="g-n">${n}</span>
         <span class="g-bar"><i style="width:${share(n, max)}%"></i></span>
-        ${pct != null ? html`<span class="g-pct">${pct}%</span>` : nothing}`;
-      const c = `g-row ${tile ? "" : "bare"} ${pct != null ? "with-pct" : ""} ${cls}`;
-      return go ? html`<button class=${c} style=${style} aria-label=${label || name} @click=${go}>${body}</button>` : html`<div class=${c} style=${style}>${body}</div>`;
+        ${pct != null ? html`<span class="g-pct">${pct}%</span>` : nothing}</div>`;
     }
 
-    /** "+3 listas" under the first rows (opens the others), and "Ver menos" when open. */
-    _gMore(key, rows, f, unit) {
-      if (rows.length <= TOP + 1) return nothing;
-      const open = this._chartsOpen(key);
-      return html`<button class="g-more ${open ? "open" : ""}" aria-expanded=${open ? "true" : "false"} @click=${() => this._chartsToggle(key)}>
-        <span class="g-more-t">${open ? "Ver menos" : `+${plural(f.more, unit[0], unit[1])}`}</span>${open ? nothing : html`<span class="g-n">${f.moreN}</span>`}${icon("chevron-down", "chev")}
-      </button>`;
+    /** 2.177.1 (o dono: "gráfico é gráfico"): "+3 listas" under the first rows, only written: nothing in a chart is a button. */
+    _gMore(f, unit) {
+      return f.more ? html`<div class="g-more"><span class="g-more-t">+${plural(f.more, unit[0], unit[1])}</span><span class="g-n">${f.moreN}</span></div>` : nothing;
     }
 
     /**
@@ -356,7 +330,7 @@ export const ChartsMixin = (Base) =>
      * histórico; o dono: «Por lista só se mostrar uma tendência ou um problema»).
      */
     _gLists(rows, h = this._hist) {
-      const f = foldTop(rows, this._chartsOpen("lists"));
+      const f = foldTop(rows);
       const tone = (l) => colorVars(l.color, this._dark);
       const d7 = (l) => (h && h.listas && h.listas[l.id] ? h.listas[l.id].d7 : 0);
       const sub = (l) => subLugar(l.late, d7(l));
@@ -368,19 +342,19 @@ export const ChartsMixin = (Base) =>
         "list-checks",
         "Por lista",
         html`${s.frase ? this._gSinal(s.sinal, s.frase) : nothing}${this._gSplit("Pendentes por lista", split)}
-          ${f.shown.map((l) => this._gRow({ name: l.name, sub: sub(l), n: l.n, max: rows[0].n, tile: l.icon, style: tone(l), cls: l.late ? "tem-late" : "", go: () => this._go(`/lista/${l.id}`), label: `${l.name}: ${plural(l.n, "pendente", "pendentes")}` }))}
-          ${this._gMore("lists", rows, f, ["lista", "listas"])}`,
+          ${f.shown.map((l) => this._gRow({ name: l.name, sub: sub(l), n: l.n, max: rows[0].n, tile: l.icon, style: tone(l), cls: l.late ? "tem-late" : "" }))}
+          ${this._gMore(f, ["lista", "listas"])}`,
       );
     }
 
     /**
-     * Por cômodo and Por equipamento: the most pending first (a task in two counts in both); a tap searches it. 2.162.0:
+     * Por cômodo and Por equipamento: the most pending first (a task in two counts in both). 2.162.0:
      * beside each, the late ones and the change in 7 days (h.lugares, by id, from the history), and the signal on top.
      */
     _gPlaces(key, ic, title, data, words, h = this._hist) {
       const [none, empty, unit] = words;
       if (!data.rows.length) return this._gPanel(key, ic, title, html`<p class="panel-lead g-empty">${empty}</p>`);
-      const f = foldTop(data.rows, this._chartsOpen(key));
+      const f = foldTop(data.rows);
       const mudou = h && h.lugares ? h.lugares[key === "rooms" ? "comodos" : "equipamentos"] : null;
       const d7 = (r) => (mudou ? mudou[r.id] || 0 : 0);
       const s = sinalLugares(data.rows.map((r) => ({ ...r, d7: d7(r) })), somaD7(mudou));
@@ -388,8 +362,8 @@ export const ChartsMixin = (Base) =>
         key,
         ic,
         title,
-        html`${s.frase ? this._gSinal(s.sinal, s.frase) : nothing}${f.shown.map((r) => this._gRow({ name: r.name, sub: subLugar(r.late, d7(r), r.room || ""), n: r.n, max: data.rows[0].n, cls: r.late ? "tem-late" : "", style: key === "rooms" ? this._comodoCor(r.id) : "", go: () => this._chartsSearch(r.name, key), label: `${r.name}: ${plural(r.n, "pendente", "pendentes")}` }))}
-          ${this._gMore(key, data.rows, f, unit)}
+        html`${s.frase ? this._gSinal(s.sinal, s.frase) : nothing}${f.shown.map((r) => this._gRow({ name: r.name, sub: subLugar(r.late, d7(r), r.room || ""), n: r.n, max: data.rows[0].n, cls: r.late ? "tem-late" : "", style: key === "rooms" ? this._comodoCor(r.id) : "" }))}
+          ${this._gMore(f, unit)}
           ${data.none ? html`<p class="g-foot">${none}: <b>${data.none}</b></p>` : nothing}`,
       );
     }
@@ -406,18 +380,18 @@ export const ChartsMixin = (Base) =>
         "Por prazo",
         html`${this._gSinal(s.sinal, s.frase)}${this._gSplit("Pendentes por prazo", parts.map((p) => ({ name: p.label, n: p.n, cls: `k-${p.key}` })))}
           ${parts.map((p, i) =>
-            this._gRow({ name: p.label, n: p.n, max, pct: pct[i], tile: p.icon, cls: `k-${p.key}`, go: p.key === "none" ? null : () => this._go(""), label: `${p.label}: ${plural(p.n, "pendente", "pendentes")}` }),
+            this._gRow({ name: p.label, n: p.n, max, pct: pct[i], tile: p.icon, cls: `k-${p.key}` }),
           )}`,
       );
     }
 
-    /** Quem faz: Nós mesmos × Serviço externo (with who, when said); Serviço externo opens Buscar with it. */
+    /** Quem faz: Nós mesmos × Serviço externo (with who, when said). */
     _gWho(x) {
       // who: the one with the most, and how many others ("Eletricista +1")
       const names = x.who.length ? x.who[0].name + (x.who.length > 1 ? ` +${x.who.length - 1}` : "") : "";
       const parts = [
         { key: "house", name: "Nós mesmos", n: x.house, icon: "house" },
-        { key: "ext", name: "Serviço externo", n: x.ext, icon: "hard-hat", sub: names, go: () => this._chartsSearch("Serviço externo", "ext") },
+        { key: "ext", name: "Serviço externo", n: x.ext, icon: "hard-hat", sub: names },
       ].filter((p) => p.n);
       const pct = porcentos(parts.map((p) => p.n));
       // 2.162.0: o sinal: os serviços externos atrasados (sem o Controlar prazos, sem frase)
@@ -427,7 +401,7 @@ export const ChartsMixin = (Base) =>
         "hard-hat",
         "Quem faz",
         html`${s.frase ? this._gSinal(s.sinal, s.frase) : nothing}${this._gSplit("Quem faz", parts.map((p) => ({ name: p.name, n: p.n, cls: `k-${p.key}` })))}
-          ${parts.map((p, i) => this._gRow({ name: p.name, sub: p.sub, n: p.n, max: Math.max(x.house, x.ext), pct: pct[i], tile: p.icon, cls: `k-${p.key}`, go: p.go, label: `${p.name}: ${plural(p.n, "pendente", "pendentes")}` }))}`,
+          ${parts.map((p, i) => this._gRow({ name: p.name, sub: p.sub, n: p.n, max: Math.max(x.house, x.ext), pct: pct[i], tile: p.icon, cls: `k-${p.key}` }))}`,
       );
     }
 
@@ -552,14 +526,14 @@ export const ChartsMixin = (Base) =>
       const p = h.pessoas;
       const rows = p.linhas.map((x) => ({ name: x.nome, n: x.n, style: x.cor ? colorVars(colorById(x.cor), this._dark) : "" })); // 2.175.0 (FA-X09): cada pessoa na cor dela
       if (!rows.length) return this._gPanel("pessoas", "users", "Concluídos por pessoa", this._gAinda("Ainda juntando dados: o gráfico aparece quando o app souber quem concluiu um item."));
-      const f = foldTop(rows, this._chartsOpen("pessoas"));
+      const f = foldTop(rows);
       return this._gPanel(
         "pessoas",
         "users",
         "Concluídos por pessoa",
         html`<p class="g-lead">Nas últimas 4 semanas.</p>
           ${f.shown.map((x) => this._gRow({ ...x, max: rows[0].n }))}
-          ${this._gMore("pessoas", rows, f, ["pessoa", "pessoas"])}
+          ${this._gMore(f, ["pessoa", "pessoas"])}
           ${p.sem ? html`<p class="g-foot">Sem saber quem: <b>${p.sem}</b></p>` : nothing}`,
       );
     }
@@ -569,7 +543,7 @@ export const ChartsMixin = (Base) =>
       const r = h.repetidas;
       if (!r.linhas.length) return this._gPanel("repetidas", "repeat", "Repetidos: em dia × atrasados", this._gAinda("Ainda juntando dados: o gráfico aparece quando um item que se repete for concluído."));
       const rows = r.linhas.map((x) => ({ ...x, n: x.ok + x.late + x.sem }));
-      const f = foldTop(rows, this._chartsOpen("repetidas"));
+      const f = foldTop(rows);
       return this._gPanel(
         "repetidas",
         "repeat",
@@ -582,7 +556,7 @@ export const ChartsMixin = (Base) =>
               <span class="g-bar"><i class="k-feitas" style="width:${share(x.ok, x.n)}%"></i><i class="k-late" style="width:${share(x.late, x.n)}%"></i></span>
             </div>`,
           )}
-          ${this._gMore("repetidas", rows, f, ["item", "itens"])}
+          ${this._gMore(f, ["item", "itens"])}
           <p class="g-foot">Nos últimos 90 dias.</p>`,
       );
     }
@@ -681,14 +655,9 @@ export const chartStyles = `
   .g-row.bare.with-pct .g-bar { grid-column: 1 / 2; }
   .g-bar i { display: block; height: 100%; border-radius: 4px; background: var(--c, var(--rv-accent)); }
   .g-pct { font-size: 13px; line-height: 1; color: var(--rv-muted); text-align: right; font-variant-numeric: tabular-nums; }
-  button.g-row:active { background: var(--rv-surface-2); }
-  button.g-row:active .g-bar { background: var(--rv-surface); }
-  .g-more { display: flex; align-items: center; gap: 10px; width: calc(100% + 16px); min-height: 44px; margin: 0 -8px; padding: 8px; border-radius: 12px; color: var(--rv-accent-ink); font-size: 15px; font-weight: 600; }
+  .g-more { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; font-weight: 600; }
   .g-more-t { flex: 1; text-align: left; }
   .g-more .g-n { color: var(--rv-muted); }
-  .g-more .chev { width: 18px; height: 18px; color: var(--rv-muted); transition: transform 0.2s; }
-  .g-more:not(.open) .chev { transform: rotate(-90deg); } /* PADROES.md: fechado, para o lado; aberto, para baixo */
-  .g-more:active { background: var(--rv-surface-2); }
   .g-foot { margin: 4px 0 6px; font-size: 13.5px; color: var(--rv-muted); }
   .g-foot b { color: var(--rv-text); font-weight: 600; font-variant-numeric: tabular-nums; }
   .g-empty { margin: 0 0 8px; }

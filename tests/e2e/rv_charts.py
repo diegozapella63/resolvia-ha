@@ -183,11 +183,6 @@ async def main():
         geo = await a.evaluate(GEO, "g-listas")
         check(len({g[0] for g in geo}) == 1 and len({g[1] for g in geo}) == 1 and len({g[2] for g in geo}) == 1 and len({g[3] for g in geo}) == 1, f"the names, the bars and the numbers lined up ({geo})")
         check(geo[0][4] > geo[1][4] > 0 and abs(geo[0][4] - (geo[0][2] - geo[0][1])) <= 1, f"the biggest fills its bar, the others in proportion ({[g[4] for g in geo]})")
-        await more.click(); await pg.wait_for_timeout(300)
-        check(len(await rows("g-listas")) == 8 and (await more.inner_text()).strip() == "Ver menos" and await more.get_attribute("aria-expanded") == "true", "+2 listas opens all 8; Ver menos")
-        check(await a.locator("#g-listas .g-split i").count() == 8, "open: each list in the split bar")
-        await more.click(); await pg.wait_for_timeout(300)
-        check(len(await rows("g-listas")) == 6, "Ver menos: the 6 again")
 
         # ---- Por cômodo: from the rooms and the equipments (two equipments, two rooms); Sem cômodo below
         rr = await rows("g-rooms")
@@ -211,7 +206,9 @@ async def main():
         check(sum(r[1] for r in dr) == pend, f"the sum: every pending item ({sum(r[1] for r in dr)}, {pend})")
         late = await a.evaluate("(el) => [getComputedStyle(el.renderRoot.querySelector('#g-prazos .g-row.k-late .g-bar i')).backgroundColor, getComputedStyle(el.renderRoot.querySelector('#g-prazos .g-row.k-today .g-bar i')).backgroundColor]")
         check(late[0] != late[1], f"late and today in their colors ({late})")
-        check(await a.locator("#g-prazos div.g-row").count() == 1 and await a.locator("#g-prazos button.g-row").count() == 4, "Sem prazo is not a button (nothing to open)")
+        # 2.177.1 (o dono: "gráfico é gráfico"): nothing to click inside a chart
+        soltos = await a.evaluate("(el) => [...el.renderRoot.querySelectorAll('.g-panel')].flatMap((p) => [...p.querySelectorAll('a, button, [role=button]')].filter((e) => !e.closest('.mais-head, .fold-head, h2')).map((e) => p.id + ': ' + e.outerHTML.slice(0, 80)))")
+        check(await a.locator("#g-prazos .g-row").count() == 5 and soltos == [], f"nothing to click inside the charts ({soltos})")
         fp = await faixa("g-prazos")
         check(fp == ("1 atrasado: 20% dos que têm prazo", "ruim"), f"Por prazo: the late ones, in red ({fp})")
         # ---- Quem faz
@@ -228,28 +225,6 @@ async def main():
         # ---- the AI knows the screen
         tela = await a.evaluate("(el) => el._chatScreen()")
         check(tela == "Mais › Gráficos (gráficos dos itens pendentes por lista, cômodo, equipamento e prazo)", f"the Conversa is told the screen ({tela})")
-
-        # ---- a tap: a list opens it; a room, an equipment and Serviço externo open Buscar; a deadline, Prazos
-        await a.locator("#g-listas .g-row", has_text="Casa").click(); await pg.wait_for_timeout(500)
-        check(await view() == "list" and await a.evaluate("(el) => el._view().id") == CASA, "Casa: the list opens")
-        await pg.go_back(); await pg.wait_for_timeout(450)
-        check(await view() == "graficos", "Back: Gráficos again")
-        await a.locator("#g-rooms .g-row", has_text="Cozinha").click(); await pg.wait_for_timeout(600)
-        found = [t.split("\n")[0].strip() for t in await a.locator(".panel.items .item .it-text").all_inner_texts()]
-        check(await view() == "search" and await a.locator("input[data-q='buscar']").input_value() == "Cozinha" and {"Consertar a pia", "Limpar a geladeira", "Limpar o filtro do ar"} <= set(found), f"Cozinha: Buscar with it, the tasks of the kitchen ({found})")
-        await pg.go_back(); await pg.wait_for_timeout(450)
-        await a.locator("#g-equips .g-row", has_text="Geladeira").click(); await pg.wait_for_timeout(600)
-        found = [t.split("\n")[0].strip() for t in await a.locator(".panel.items .item .it-text").all_inner_texts()]
-        check(await a.locator("input[data-q='buscar']").input_value() == "Geladeira" and {"Limpar a geladeira", "Limpar o filtro do ar"} <= set(found), f"Geladeira: Buscar with it ({found})")
-        await pg.go_back(); await pg.wait_for_timeout(450)
-        await a.locator("#g-quem .g-row", has_text="Serviço externo").click(); await pg.wait_for_timeout(600)
-        found = sorted(t.split("\n")[0].strip() for t in await a.locator(".panel.items .item .it-text").all_inner_texts())
-        check(found == ["Consertar a pia", "Consertar o portão", "Trocar a resistência do chuveiro"], f"Serviço externo: Buscar finds the 3 ({found})")
-        await pg.go_back(); await pg.wait_for_timeout(450)
-        await a.locator("#g-prazos .g-row", has_text="Atrasados").click(); await pg.wait_for_timeout(500)
-        check(await view() == "home", "Atrasados: Sugestões, the start (2.48.0)")
-        await pg.go_back(); await pg.wait_for_timeout(450)
-        check(await view() == "graficos", "and Back: Gráficos")
 
         # ---- completed out: the sink is fixed
         pia = next(i for i in (await ws({"type": "todo/item/list", "entity_id": CASA}))["items"] if i["summary"] == "Consertar a pia")
