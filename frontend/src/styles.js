@@ -5399,8 +5399,11 @@ export const styles = css`
   }
   .rep-fil {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+  .rep-fil > .field {
+    margin-bottom: 0;
   }
   /* 2.176.0: o cartão que vem no lugar do relatório (não carregou, os dados não abriram) */
   .rep-tools + .panel {
@@ -5411,12 +5414,9 @@ export const styles = css`
     min-width: 0;
     text-decoration: none;
   }
-  .rep-tools .select {
-    min-width: 0;
-    width: 100%;
-  }
   /* 2.149.0: o Mostrar itens (o do InventarIA): um botão com contorno, o nome à esquerda e a chave à direita; ao lado do
-     Baixar PDF, embaixo da lista; no computador, os três numa linha, do mesmo tamanho, até 280 px cada (o PADROES.md) */
+     Baixar PDF, embaixo da lista; no computador, os três numa linha, do mesmo tamanho, até 280 px cada (o PADROES.md).
+     2.182.1: embaixo dos botões das listas, na largura do cartão */
   .rep-tools .btn.rep-sw {
     justify-content: space-between;
     gap: 10px;
@@ -5428,11 +5428,6 @@ export const styles = css`
     align-items: center;
     gap: 8px;
     min-width: 0;
-  }
-  @media (max-width: 420px) {
-    .rep-fil {
-      grid-template-columns: minmax(0, 1fr);
-    }
   }
   @media (min-width: 1000px) {
     .rep-tools > .btn {

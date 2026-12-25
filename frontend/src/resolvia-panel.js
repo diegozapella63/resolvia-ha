@@ -1155,6 +1155,15 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
     const pdf = r && r.report ? r.report(this._repQuery(false)).replace(/\/relatorio\?/, "/relatorio.pdf?") : "#";
     const shut = altoFechado(store.get(REP_FILTROS_KEY));
     const val = [(marked.find((l) => l.id === this._repLista) || {}).name || "Todas as listas marcadas", this._repItens() && "com os itens"].filter(Boolean).join(", ");
+    // 2.182.1 (o dono, com o print da caixa fechada: "nao deveria ser assim a lsita, deveria aparecer todas na tela, conforme padrão"): um botão por lista, com a cor dela (era uma caixa fechada)
+    const escolha = (id, nome, cor = "") => {
+      const on = (this._repLista || "") === id;
+      return html`<button type="button" class="pick ${cor ? "list" : ""} ${on ? "on" : ""}" style=${cor} role="radio" aria-checked=${on ? "true" : "false"} @click=${() => {
+        this._haptic("light");
+        this._repLista = id;
+        this.requestUpdate();
+      }}>${cor ? html`<span class="dot"></span>` : icon("layers")}<span>${nome}</span></button>`;
+    };
     const naoAbriu = this._dadosNaoAbriu(); // 2.176.0: o PDF desligado e, no lugar do relatório, o cartão que diz por quê
     // 2.139.1 (o dono: "os relatórios também não mostram o titulo, devem mostrar igual as outras abas"): o alto de toda
     // tela, com o título; o ‹ Mais só sem a barra lateral
@@ -1169,10 +1178,9 @@ class ResolviaPanel extends SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(G
           this.requestUpdate();
         }}>${icon("sliders-horizontal", "lbl-ic")}Filtros${shut ? html`<span class="filters-val">· ${val}</span>` : nothing}</button>
         <div class="incluir ${shut ? "shut" : ""}"><div class="rep-fil">
-        <select class="select" aria-label="Listas do relatório" .value=${this._repLista || ""} @change=${(e) => { this._repLista = e.target.value; this.requestUpdate(); }}>
-          <option value="" ?selected=${!this._repLista}>Todas as listas marcadas</option>
-          ${marked.map((l) => html`<option value=${l.id} ?selected=${this._repLista === l.id}>${l.name}</option>`)}
-        </select>
+        <div class="field"><span class="flabel" id="rep-lista">${icon("list-todo", "lbl-ic")}Lista</span>
+          <div class="chip-row grid" role="radiogroup" aria-labelledby="rep-lista">${escolha("", "Todas")}${marked.map((l) => escolha(l.id, l.name, colorVars(l.color, this._dark)))}</div>
+        </div>
         <label class="btn outline rep-sw"><span class="rep-sw-l">${icon("list")}<span>Mostrar itens</span></span><span class="switch"><input type="checkbox" switch role="switch" .checked=${this._repItens()} @change=${(e) => this._setRepItens(e.target.checked)} aria-label="Mostrar itens" /><span class="track"></span></span></label>
         </div></div>
         </div>

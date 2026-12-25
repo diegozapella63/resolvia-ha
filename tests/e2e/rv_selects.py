@@ -116,17 +116,10 @@ async def main():
             await pg.locator("rel-corpo main > section").first.wait_for()
             if await a.locator(".rep-tools .filters-label").get_attribute("aria-expanded") == "false":  # 2.177.1: o Filtros do Relatório começa fechado no celular
                 await tap(pg, a.locator(".rep-tools .filters-label"))
-            rsel = a.locator(".rep-tools select")
-            names = await rsel.locator("option").all_inner_texts()
+            names = [x.strip() for x in await a.locator(".rep-fil .pick").all_inner_texts()]  # 2.182.1: um botão por lista, sem a caixa
             check(hidden and hidden not in names and not any("oculta" in n for n in names), f"{scheme}: the report doesn't offer the hidden list ({hidden}: {names})")
-            await tap(pg, rsel)
-            sheet = pg.locator(".ss-wrap.in .ss-sheet")
-            ss_t = (await sheet.locator(".ss-head b").inner_text()).strip()
-            check(await sheet.count() == 1 and ss_t == "Listas do relatório", f"{scheme}: the report opens the sheet too ({ss_t})")
-            bg = await sheet.evaluate("(s) => getComputedStyle(s).backgroundColor")
-            check(bg == ("rgb(28, 28, 28)" if scheme == "dark" else "rgb(255, 255, 255)"), f"{scheme}: in the colors of the page ({bg})")
             await pg.screenshot(path=f"{SP}/shots/rvss-report-{scheme}.png")
-            await tap(pg, sheet.locator(".ss-opt").nth(1))
+            await tap(pg, a.locator(".rep-fil .pick").nth(1))
             try:
                 await pg.wait_for_function("() => document.querySelector('resolvia-panel').renderRoot.querySelector('rel-corpo').shadowRoot.querySelectorAll('main > section').length === 1")
                 one = True

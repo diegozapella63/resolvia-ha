@@ -1,5 +1,9 @@
 # Mudanças
 
+## 2.182.1
+
+- **Relatório**: no **Filtros**, todas as listas aparecem na tela, um botão para cada uma, com a cor dela.
+
 ## 2.182.0
 
 - **Proteção**: o Home Assistant só deixa o app abrir as pastas dele, e nenhum outro programa roda dentro dele.

@@ -90,9 +90,13 @@ async def main():
             card = await pg.evaluate("getComputedStyle(document.querySelector('resolvia-panel').renderRoot.querySelector('rel-corpo').shadowRoot.querySelector('.cab')).backgroundColor")
             lum = sum(int(x) for x in re.findall(r"\d+", card)[:3])
             check(lum < 200 if scheme == "dark" else lum > 600, f"{scheme}: the theme of the app ({card})")
-            bx = [await a.locator(sel).bounding_box() for sel in (".rep-tools select", ".rep-tools .rep-sw", ".rep-tools a.btn")]
+            bx = [await a.locator(sel).bounding_box() for sel in (".rep-fil .chip-row", ".rep-tools .rep-sw", ".rep-tools a.btn")]
+            # 2.182.1 (o dono, com o print da caixa fechada: "deveria aparecer todas na tela, conforme padrão"): um botão por lista
+            pk = await a.locator(".rep-fil .pick").evaluate_all("(x) => x.map((b) => { const r = b.getBoundingClientRect(); return [Math.round(r.height), Math.round(r.width), Math.round(r.left), b.scrollWidth <= b.clientWidth, !!b.querySelector('.dot, .i')]; })")
+            fim = await a.evaluate("(el) => { const g = el.renderRoot.querySelector('.rep-fil .chip-row').getBoundingClientRect(), l = {}; el.renderRoot.querySelectorAll('.rep-fil .pick').forEach((b) => { const r = b.getBoundingClientRect(); l[Math.round(r.top)] = Math.round(g.right - r.right); }); return Object.values(l); }")
+            check(all(x[0] == pk[0][0] and x[3] and x[4] for x in pk) and pk[0][0] >= 44 and all(abs(f) <= 1 for f in fim), f"{scheme}: the lists in buttons of one height, whole names, each line up to the edge ({pk} {fim})")
             card = await a.locator(".rep-tools > .panel").bounding_box()
-            check(abs(bx[0]["width"] - bx[1]["width"]) < 1.5 and all(abs(x["height"] - 50) < 1.5 for x in bx) and bx[1]["y"] > bx[0]["y"] + bx[0]["height"]
+            check(abs(bx[0]["width"] - bx[1]["width"]) < 1.5 and all(abs(x["height"] - 50) < 1.5 for x in bx[1:]) and bx[1]["y"] > bx[0]["y"] + bx[0]["height"]
                   and abs(bx[2]["y"] - card["y"] - card["height"] - 18) < 1.5 and abs(bx[2]["width"] - card["width"]) < 1.5, f"{scheme}: on the phone, the list and Mostrar itens one under the other in the card; Baixar PDF 18 px below it, as wide ({bx} {card})")
             check((await a.locator(".rep-tools a.btn").inner_text()).strip() == "Baixar PDF", f"{scheme}: Baixar PDF above the report")
             async with pg.expect_download(timeout=30000) as dl:  # um download: o arquivo é feito no servidor e pode passar dos 8 s
@@ -132,9 +136,11 @@ async def main():
             check(not over, f"{scheme}: nothing past the edge at 390 px")
             await pg.screenshot(path=f"{SP}/shots/rvrp-{scheme}.png", full_page=True)
             # one list: the screen asks for it again
-            opts = await a.locator(".rep-tools select option").all_inner_texts()
-            check(opts[0] == "Todas as listas marcadas" and len(opts) >= 3, f"{scheme}: Todas or one list ({opts})")
-            await a.locator(".rep-tools select").select_option(index=1); await pg.wait_for_timeout(1200)
+            opts = [x.strip() for x in await a.locator(".rep-fil .pick").all_inner_texts()]
+            check(opts[0] == "Todas" and len(opts) >= 3 and await a.locator(".rep-tools select").count() == 0, f"{scheme}: Todas and every list on the screen ({opts})")
+            await a.locator(".rep-fil .pick").nth(1).click(); await pg.wait_for_timeout(1200)
+            on = [x.strip() for x in await a.locator('.rep-fil .pick.on[aria-checked="true"]').all_inner_texts()]
+            check(on == [opts[1]], f"{scheme}: only the one chosen is marked ({on})")
             one = await pg.locator("rel-corpo main > section").count()
             check(one == 1 and "na lista" in await pg.locator("rel-corpo header.cab").inner_text(), f"{scheme}: one list ({one})")
             href = await a.locator(".rep-tools a.btn").get_attribute("href")
@@ -157,9 +163,9 @@ async def main():
         cur = await a.locator('.side .side-link[aria-current="page"]').inner_text()
         check(await a.locator(".side").is_visible() and cur.strip() == "Relatório", f"computer: the side bar stays, with Relatório marked ({cur!r})")
         check(await a.locator(".more-menu").count() == 0 and await pg.locator("rel-corpo .graficos").count() == 1, "computer: the report on the screen")
-        bx = [await a.locator(sel).bounding_box() for sel in (".rep-tools select", ".rep-tools .rep-sw", ".rep-tools a.btn")]
+        bx = [await a.locator(sel).bounding_box() for sel in (".rep-fil .chip-row", ".rep-tools .rep-sw", ".rep-tools a.btn")]
         card = await a.locator(".rep-tools > .panel").bounding_box()
-        check(abs(bx[0]["width"] - bx[1]["width"]) < 1.5 and abs(bx[0]["y"] - bx[1]["y"]) < 1.5 and bx[0]["width"] > 280, f"computer: the list and Mostrar itens side by side, the same size ({bx})")
+        check(abs(bx[0]["width"] - bx[1]["width"]) < 1.5 and abs(bx[1]["y"] - bx[0]["y"] - bx[0]["height"] - 18) < 1.5 and bx[0]["width"] > 280, f"computer: the lists and, 18 px below, Mostrar itens, the width of the card ({bx})")
         check(abs(bx[2]["width"] - 280) < 1.5 and abs(bx[2]["x"] + bx[2]["width"] - card["x"] - card["width"]) < 1.5 and abs(bx[2]["y"] - card["y"] - card["height"] - 18) < 1.5, f"computer: Baixar PDF below the card, on the right, 280 px ({bx[2]} {card})")
         # the focus: a click on Baixar PDF leaves no outline; the Tab draws it
         await pg.locator("rel-corpo header.cab").click(); await a.evaluate("(el) => el.renderRoot.querySelector('.rep-tools a.btn').focus()"); await pg.wait_for_timeout(300)
@@ -168,7 +174,7 @@ async def main():
         await pg.keyboard.press("Shift+Tab"); await pg.wait_for_timeout(300)  # 2.149.0: o Mostrar itens, o contorno na chave
         foco = await pg.evaluate("(() => { let x = document.activeElement; while (x && x.shadowRoot && x.shadowRoot.activeElement) x = x.shadowRoot.activeElement; const t = x.nextElementSibling; return [x.tagName, x.getAttribute('aria-label'), t && getComputedStyle(t).outlineStyle]; })()")
         check(foco == ["INPUT", "Mostrar itens", "solid"], f"computer: the Tab stops on Mostrar itens, with the outline ({foco})")
-        await pg.keyboard.press("Shift+Tab"); await pg.keyboard.press("Shift+Tab"); await pg.wait_for_timeout(500)  # a lista e o de antes dela (2.139.1: sem o ‹ Mais no computador)
+        await pg.keyboard.press("Shift+Tab"); await pg.keyboard.press("Shift+Tab"); await pg.wait_for_timeout(500)  # as listas (uma parada só do Tab) e o de antes delas (2.139.1: sem o ‹ Mais no computador)
         foco = await pg.evaluate("(() => { let x = document.activeElement; while (x && x.shadowRoot && x.shadowRoot.activeElement) x = x.shadowRoot.activeElement; const s = getComputedStyle(x); return [s.outlineStyle, s.outlineWidth, document.querySelector('resolvia-panel').getAttribute('data-foco'), x.tagName + '.' + x.className]; })()")
         check(foco[:3] == ["solid", "2px", "teclado"] and "uplink" not in foco[3], f"computer: with the Tab, the outline ({foco})")
         await pg.screenshot(path=f"{SP}/shots/rvrp-computador.png")
