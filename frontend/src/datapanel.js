@@ -273,7 +273,7 @@ export const DataMixin = (Base) =>
         const list = (await this._data().apagados()).map((x) => ({ ...x, tinha: { ...x.tinha, room: (x.tinha.rooms || [])[0] || null } }));
         if (this._sheet === "apagados") this._setForm({ list, error: null });
       } catch (err) {
-        if (this._sheet === "apagados") this._setForm({ error: naoVeio(err) });
+        if (this._sheet === "apagados") this._setForm({ error: naoVeio(err, "ResolvIA") });
       }
     }
 

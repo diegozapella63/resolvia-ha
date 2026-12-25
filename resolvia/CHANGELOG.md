@@ -1,5 +1,10 @@
 # Mudanças
 
+## 2.185.1
+
+- **Ver apagados**: quando a lista não vem, a janela diz «O ResolvIA não respondeu.». Aparecia uma palavra estranha no lugar do
+  nome do app.
+
 ## 2.185.0
 
 - **Ordem dos cartões no Relatório**: no fim do Relatório, mude a ordem dos cartões e esconda os que você não usa. Com o **Mostrar itens** ligado, cada lista também entra na ordem. O PDF sai igual à tela.

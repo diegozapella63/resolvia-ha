@@ -219,8 +219,7 @@ describe("Apagados dos últimos 30 dias", () => {
     assert.equal(avisos.length, 3, "um de cada vez");
     p.hass.resolvia.data.apagados = async () => { throw new Error("caiu"); };
     await p._openApagados();
-    assert.ok(p._form.error);
-    render(p._renderApagados());
+    assert.match(text(p._renderApagados()), /O ResolvIA não respondeu\. Tentar de novo$/); // 2.185.1: dizia «O undefined não respondeu.»
   });
 });
 
