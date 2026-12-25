@@ -15,7 +15,7 @@ for d in (DATA, SHARE): shutil.rmtree(d, ignore_errors=True)
 os.makedirs(SHARE); os.makedirs(f"{SP}/shots", exist_ok=True)
 fake = subprocess.Popen(["node", f"{REPO}/dev/fake-ha.mjs"], env=dict(os.environ, FAKE_HA_TOKEN="test", FAKE_HA_PORT=HA_PORT, TZ=TZ), stdout=open(f"{SP}/rvid_fake.log", "w"), stderr=subprocess.STDOUT)
 time.sleep(0.6)
-app = subprocess.Popen(["node", f"{REPO}/resolvia/rootfs/app/server.js"], env=dict(os.environ, TZ=TZ, RESOLVIA_DEV="1", HA_WS_URL=f"ws://127.0.0.1:{HA_PORT}/api/websocket", HA_TOKEN="test", DATA_DIR=DATA, SHARE_DIR=SHARE, PORT=APP_PORT), stdout=open(f"{SP}/rvid_app.log", "w"), stderr=subprocess.STDOUT)
+app = subprocess.Popen(["node", f"{REPO}/resolvia/rootfs/app/server.js"], env=dict(os.environ, TZ=TZ, RESOLVIA_DEV="1", HA_WS_URL=f"ws://127.0.0.1:{HA_PORT}/api/websocket", HA_TOKEN="test", DATA_DIR=DATA, SHARE_DIR=SHARE, PORT=APP_PORT, RESOLVIA_BACKUP_MS="3600000", RESOLVIA_LIVRE="1e12"), stdout=open(f"{SP}/rvid_app.log", "w"), stderr=subprocess.STDOUT)
 time.sleep(1.0)
 URL = f"http://127.0.0.1:{APP_PORT}/"
 CASA = "todo.casa"
@@ -193,13 +193,16 @@ def tela(b, w, h, tema):
     chave = a.locator("input[aria-label='Criar backup sozinho']")
     pasta = f"{SHARE}/resolvia"
     zips = lambda: [f for f in (os.listdir(pasta) if os.path.isdir(pasta) else []) if f.endswith(".zip")]
+    check(chave.is_checked(), f"{tag}: Criar backup sozinho, ligado de início")
     if not zips():
+        guarda = lambda: a.evaluate("(el) => [el._prefs.app.backup_auto, 'backup_auto' in el._prefs.app]")
+        chave.evaluate("(e) => e.click()"); pg.wait_for_timeout(700)
+        check(guarda() == [False, True] and not zips(), f"{tag}: desligada, fica guardado e nenhum backup sai ({guarda()}, {zips()})")
         chave.evaluate("(e) => e.click()")
         for _ in range(40):
             if zips(): break
             pg.wait_for_timeout(150)
-        check(len(zips()) == 1, f"{tag}: ligada, a chave cria o primeiro backup ({zips()})")
-    else: check(chave.is_checked(), f"{tag}: a chave continua ligada")
+        check(len(zips()) == 1 and guarda()[1] is False, f"{tag}: ligada de novo, o app já cria o que falta ({zips()}, {guarda()})")
     ws({"type": "resolvia/points/set", "entity_id": CASA, "summary": tarde, "points": 5})
     svc("remove_item", {"item": [acha(tarde)["uid"]]}); pg.wait_for_timeout(500)
     check(acha(tarde) is None, f"{tag}: o item saiu da lista")

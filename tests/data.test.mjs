@@ -318,6 +318,22 @@ describe("Backups in the share folder", () => {
     assert.equal(out.backups[0].date, 3000 * 1000);
   });
 
+  it("2.185.0: less than 2 GB free in the folder: sem_espaco, for the Criar backup sozinho to wait; the button still works", async () => {
+    const dir = tmpDir("resolvia-share-");
+    let livre = 1.9e9;
+    const b = new Backups({ dir, livre: (d) => (assert.equal(d, dir), livre) });
+    assert.deepEqual([b.list().sem_espaco, b.list().available, b.falta()], [true, true, true]);
+    await b.save(zip());
+    assert.equal(b.list().backups.length, 1);
+    livre = 2e9;
+    assert.equal("sem_espaco" in b.list(), false);
+    const calado = new Backups({ dir, livre: () => { throw new Error("ENOSYS: function not implemented, statfs"); } });
+    assert.equal(calado.semEspaco(), false, "without an answer, there is space");
+    const { bavail, bsize } = fs.statfsSync(dir); // the real question to the system, about the disk of the test
+    assert.equal(new Backups({ dir }).semEspaco(), bavail * bsize < 2e9);
+    assert.equal(new Backups({ dir: path.join(dir, "nada") }).semEspaco(), false);
+  });
+
   it("reads a backup back, refusing names outside the folder", () => {
     const dir = tmpDir("resolvia-share-");
     const b = new Backups({ dir });

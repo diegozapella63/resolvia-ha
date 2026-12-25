@@ -19,7 +19,7 @@ os.makedirs(f"{SP}/shots", exist_ok=True)
 env = dict(os.environ, FAKE_HA_TOKEN="test", FAKE_HA_PORT="8123", TZ="America/Sao_Paulo")
 fake = subprocess.Popen(["node", f"{REPO}/dev/fake-ha.mjs"], env=env, stdout=open(f"{SP}/rv_fake.log", "w"), stderr=subprocess.STDOUT)
 time.sleep(0.6)
-appenv = dict(os.environ, RESOLVIA_DEV="1", HA_WS_URL="ws://127.0.0.1:8123/api/websocket", HA_TOKEN="test", DATA_DIR=DATA, SHARE_DIR=SHARE, PORT="8099")
+appenv = dict(os.environ, RESOLVIA_DEV="1", HA_WS_URL="ws://127.0.0.1:8123/api/websocket", HA_TOKEN="test", DATA_DIR=DATA, SHARE_DIR=SHARE, PORT="8099", RESOLVIA_BACKUP_MS="3600000", RESOLVIA_LIVRE="1.9e9")  # 2.185.0: sem o backup sozinho, que começa ligado: aqui se contam os backups; e com pouco espaço no disco
 app = subprocess.Popen(["node", f"{REPO}/resolvia/rootfs/app/server.js"], env=appenv, stdout=open(f"{SP}/rv_app.log", "w"), stderr=subprocess.STDOUT)
 time.sleep(1.0)
 URL = "http://127.0.0.1:8099/"
@@ -134,6 +134,13 @@ async def main():
             await panel.locator(".btn", has_text="Baixar CSV").click()
         d = await dl.value
         check(d.suggested_filename.startswith("resolvia-") and d.suggested_filename.endswith(".csv"), "CSV download from the button")
+        # 2.185.0: less than 2 GB free: Criar backup sozinho waits, and the card says it while it is on; the button still works
+        nota, chave = panel.locator(".data-note"), panel.locator('input[aria-label="Criar backup sozinho"]')
+        check(await chave.is_checked() and (await nota.all_inner_texts()) == ["O backup sozinho está parado: há menos de 2 GB livres no Home Assistant. Libere espaço."], f"the card says that Criar backup sozinho stopped ({await nota.all_inner_texts()})")
+        await chave.evaluate("(e) => e.click()"); await pg.wait_for_timeout(500)
+        check(not await chave.is_checked() and await nota.count() == 0, "off, nothing to say")
+        await chave.evaluate("(e) => e.click()"); await pg.wait_for_timeout(500)
+        check(await nota.count() == 1 and not [f for f in os.listdir(f"{SHARE}/resolvia") if f.endswith(".zip")], "on again: it waits, and no backup goes out")
         await panel.locator(".btn", has_text="Criar backup").click()
         await pg.wait_for_timeout(900)
         check(await pg.locator(".toast span").inner_text() == "Backup criado", "backup toast: Backup criado, without the path")

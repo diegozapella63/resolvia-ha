@@ -351,9 +351,10 @@ export const DataMixin = (Base) =>
             ${pode ? html`<button class="btn outline sm" @click=${() => this._openBackups()}>${icon("archive-restore")}Ver backups</button>` : nothing}
           </div>
           ${b && b.available === false ? html`<p class="data-note">O app não consegue gravar na pasta do Home Assistant onde ficam os backups. Confira se há espaço livre e reinicie o ResolvIA em Configurações › Aplicativos do Home Assistant.</p>` : nothing}
+          ${b && b.sem_espaco && this._app("backup_auto", true) !== false ? html`<p class="data-note">O backup sozinho está parado: há menos de 2 GB livres no Home Assistant. Libere espaço.</p>` : nothing}
           <div class="row switch-row">
             <div class="grow"><div class="label">${icon("calendar-clock", "lbl-ic")}Criar backup sozinho</div><div class="hint" style="white-space:normal">Um por semana. Ficam os 10 últimos.</div></div>
-            <label class="switch"><input type="checkbox" switch role="switch" .checked=${this._app("backup_auto", false) === true} @change=${(e) => this._saveAppPrefs({ backup_auto: e.target.checked || null })} aria-label="Criar backup sozinho" /><span class="track"></span></label>
+            <label class="switch"><input type="checkbox" switch role="switch" .checked=${this._app("backup_auto", true) !== false} @change=${(e) => this._saveAppPrefs({ backup_auto: e.target.checked ? null : false })} aria-label="Criar backup sozinho" /><span class="track"></span></label>
           </div>
         </div>
         <div class="panel" id="apagados">

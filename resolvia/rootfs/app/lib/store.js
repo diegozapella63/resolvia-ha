@@ -50,6 +50,9 @@ const APP_FIELDS = {
   // 2.165.0: a ordem dos cartões dos Gráficos e os escondidos (2.165.2: Gráficos › Ordem dos cartões) (ids de charts.js, CHART_CARDS)
   charts_order: ["list", 40],
   charts_hidden: ["list", 40],
+  // Relatório › Ordem dos cartões (2.185.0): the same ids and, after them, the entity_id of each list (with Mostrar itens on)
+  relatorio_ordem: ["list", 300],
+  relatorio_ocultos: ["list", 300],
   // "" / null = the AI Home Assistant prefers (Mais > Configurações > Integrações > Leitura por IA).
   ai_entity: ["string", 80],
   // 2.73.0: the AI for photos and PDFs; "" / null = the same as ai_entity
@@ -73,7 +76,7 @@ const APP_FIELDS = {
   due_alert_people: ["list", 30],
   // … › Quando avisar (2.183.0): also this many days before (1 to 30); unset = only on the day
   due_alert_days: ["integer"],
-  // Mais > Configurações > Dados › Criar backup sozinho (2.183.0): true = one a week in the share folder
+  // Mais > Configurações > Dados › Criar backup sozinho (2.183.0): one a week in the share folder; 2.185.0: on unless turned off (only false is kept)
   backup_auto: ["boolean"],
   // Mais > Configurações > Integrações > Sensores no Home Assistant: true = on (off unless turned on)
   sensors_on: ["boolean"],
@@ -99,6 +102,8 @@ const APP_FIELDS = {
   // 2.165.3: Agora › Ordem dos cartões › Mostrar desligado: {user (or ""): [card ids]}, the cards each person hid
   now_hidden: ["order", 50],
 };
+/** The settings with entity_ids of lists in them: they go along with a list that changes its id (renameLists, restore.js). */
+export const LIST_IDS = ["list_order", "relatorio_ordem", "relatorio_ocultos"];
 
 /** Avisar o que vence hoje: a time "HH:MM" and phones notify.mobile_app_*; anything else is dropped. */
 function checkAlert(p) {
@@ -644,9 +649,10 @@ export class Store {
     const d = this.data;
     d.prefs.lists = mapa(d.prefs.lists);
     for (const field of ["points", "rooms", "equips", "ext", "photos", "dues", "dues_feitas", "notas"]) if (d[field]) d[field] = mapa(d[field]);
-    const ordem = d.prefs.app.list_order;
-    if (Array.isArray(ordem) && ordem.some((id) => novo(id) !== id)) {
-      d.prefs.app = { ...d.prefs.app, list_order: [...new Set(ordem.map(novo))] };
+    for (const k of LIST_IDS) {
+      const ids = d.prefs.app[k];
+      if (!Array.isArray(ids) || !ids.some((id) => novo(id) !== id)) continue;
+      d.prefs.app = { ...d.prefs.app, [k]: [...new Set(ids.map(novo))] };
       mudou = true;
     }
     for (const r of Object.values(d.rules)) {

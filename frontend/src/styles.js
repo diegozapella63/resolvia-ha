@@ -585,28 +585,6 @@ export const styles = css`
   .now-cards .icon-btn:disabled {
     opacity: 0.3;
   }
-  /* 2.165.7 (o dono: "botão voltar a ordem de sempre do resolvia nos gráficos deixa no mesmo padrão dos outros apps"): a
-     linha na cor do app, no centro, como o .now-reset do CronologIA e do MemorIA */
-  .now-reset {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    width: 100%;
-    padding: 14px 4px 6px;
-    color: var(--rv-accent-ink);
-    font-weight: 600;
-    font-size: 14px;
-  }
-  .now-reset .i {
-    width: 18px;
-    height: 18px;
-  }
-  /* 2.165.3: na ordem de sempre, o Voltar à ordem de sempre fica apagado e sem toque */
-  .now-reset:disabled {
-    opacity: 0.45;
-    pointer-events: none;
-  }
   .mais-ic .i {
     width: 21px;
     height: 21px;
@@ -2476,7 +2454,9 @@ export const styles = css`
     overscroll-behavior: contain;
     background: var(--rv-surface);
     border-radius: 28px 28px 0 0;
-    padding: 10px 20px calc(22px + env(safe-area-inset-bottom, 0px));
+    /* 2.185.0: a folga de baixo, uma só para a janela e para o pé preso */
+    --pe-baixo: calc(22px + env(safe-area-inset-bottom, 0px));
+    padding: 10px 20px var(--pe-baixo);
     scroll-padding-top: 76px;
     scroll-padding-bottom: 96px; /* o pé preso */
     box-shadow: var(--rv-shadow);
@@ -2619,16 +2599,18 @@ export const styles = css`
     margin-top: 8px;
   }
   /* 2.183.0 (a ideia «Salvar sempre à vista»): o pé da janela fica preso embaixo, com o fundo dela, e o que rola passa por
-     trás. Os 22 px de baixo da janela vão para dentro dele: o grudado conta a partir deles, como no título */
+     trás. A folga de baixo da janela (os 22 px e a borda do aparelho) vai para dentro dele: o grudado conta a partir dela,
+     como no título */
   .sheet > .sheet-actions {
     position: sticky;
-    bottom: calc(-22px - env(safe-area-inset-bottom, 0px));
+    bottom: calc(-1 * var(--pe-baixo));
     z-index: 3;
-    margin: 8px -20px calc(-22px - env(safe-area-inset-bottom, 0px));
-    padding: 0 20px calc(22px + env(safe-area-inset-bottom, 0px));
+    margin: 8px -20px calc(-1 * var(--pe-baixo));
+    padding: 0 20px var(--pe-baixo);
     background: var(--rv-surface);
     /* o respiro em cima dos botões é uma sombra: o vão até o último campo continua o de sempre (18 px) */
-    box-shadow: 0 -12px 0 var(--rv-surface), 0 -13px 0 transparent;
+    --pe-alto: -12px;
+    box-shadow: 0 var(--pe-alto) 0 var(--rv-surface), 0 calc(var(--pe-alto) - 1px) 0 transparent;
   }
   /* a linha em cima do pé, como a do título, só enquanto há mais coisa para baixo (onde o navegador sabe contar a rolagem) */
   @supports (animation-timeline: scroll()) {
@@ -2639,12 +2621,20 @@ export const styles = css`
     @keyframes pe-linha {
       0%,
       97% {
-        box-shadow: 0 -12px 0 var(--rv-surface), 0 -13px 0 var(--rv-line);
+        box-shadow: 0 var(--pe-alto) 0 var(--rv-surface), 0 calc(var(--pe-alto) - 1px) 0 var(--rv-line);
       }
       100% {
-        box-shadow: 0 -12px 0 var(--rv-surface), 0 -13px 0 transparent;
+        box-shadow: 0 var(--pe-alto) 0 var(--rv-surface), 0 calc(var(--pe-alto) - 1px) 0 transparent;
       }
     }
+  }
+  /* 2.185.0: depois de uma nota, de um aviso, da lista da revisão, dos cartões da Ordem dos cartões ou do Falar, os mesmos 18 px de
+     depois de um campo; depois do Mais detalhes fechado, o respiro acaba na linha dele */
+  .sheet > :is(.sheet-note, .imp-error, .imp-loading, .imp-list, .now-cards, .mais-fotos, .voice) + .sheet-actions {
+    margin-top: 18px;
+  }
+  .det-campos[hidden] + .sheet-actions {
+    --pe-alto: -8px;
   }
   /* com o teclado aberto numa tela baixa, o pé deixa o lugar para o que se escreve */
   @media (max-height: 420px) {
@@ -3554,11 +3544,15 @@ export const styles = css`
     border-radius: 0;
     box-shadow: none;
     animation: none;
-    padding: 10px 20px calc(22px + env(safe-area-inset-bottom, 0px));
+    --pe-baixo: calc(22px + env(safe-area-inset-bottom, 0px));
+    padding: 10px 20px var(--pe-baixo);
   }
+  /* 2.185.0: a janela é a página toda: o aviso, no alto, em qualquer largura */
   .root.janela .toast,
   .root.janela .toast.has-sheet {
     left: 50%;
+    top: calc(16px + env(safe-area-inset-top, 0px));
+    bottom: auto;
   }
 
   @media (min-width: 700px) {
@@ -4656,10 +4650,10 @@ export const styles = css`
       top: 0;
       bottom: 0;
       height: fit-content;
-      max-height: 86%;
+      max-height: min(86%, calc(100% - 120px)); /* 2.185.0: numa tela baixa, 60 px livres embaixo: o aviso de duas linhas não cobre os botões */
       margin: auto;
       border-radius: 24px;
-      padding-bottom: 22px;
+      --pe-baixo: 22px;
       animation-name: rv-pop;
     }
     /* 2.177.0 (RE-T32): a pergunta «Salvar as mudanças?» (guarda.js) no mesmo meio das outras, ao lado da barra; a página que
@@ -5591,6 +5585,9 @@ export const styles = css`
   rel-corpo {
     display: block;
     margin-top: 18px;
+  }
+  rel-corpo + .now-order {
+    margin-top: 18px; /* 2.185.0: a 18 px da marca do fim, como do último cartão no Agora e nos Gráficos */
   }
 
   /* 2.134.1 (o dono, com o print do alto: "os botoes tem tamanhos diferentes (altura diferente)"): no computador, o

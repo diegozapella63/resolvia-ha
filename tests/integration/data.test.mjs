@@ -442,6 +442,21 @@ describe("Mais › Relatório (2.45.0)", () => {
     const pdf = Buffer.from(await (await get("/relatorio.pdf")).arrayBuffer()).toString("latin1");
     assert.ok(pdf.includes("(Por lista) Tj") && pdf.includes("(DESENVOLVIMENTO DE SOFTWARES) Tj"));
   });
+  it("2.185.0: the Ordem dos cartões of the house, on the page and in the PDF, kept in the file of Exportar", async () => {
+    await c.call("resolvia/prefs/set_app", { prefs: { relatorio_ordem: [CASA, "listas"], relatorio_ocultos: ["resumo"] } });
+    try {
+      const html = await (await get("/relatorio?parte=1")).text();
+      const i = html.indexOf("Minha Casa</span><small>"), j = html.indexOf("Por lista</h3>");
+      assert.ok(i > 0 && j > i && html.indexOf("</header>") < i, "the list above the chart, below the header");
+      assert.doesNotMatch(html, /<div class="resumo">/);
+      const pdf = Buffer.from(await (await get("/relatorio.pdf")).arrayBuffer()).toString("latin1");
+      assert.ok(pdf.indexOf("(Passar pano na casa) Tj") > 0 && pdf.indexOf("(Passar pano na casa) Tj") < pdf.indexOf("(Por lista) Tj") && !pdf.includes("(Pendentes) Tj"));
+      const { app } = (await (await get("/api/export/json")).json()).prefs;
+      assert.deepEqual([app.relatorio_ordem, app.relatorio_ocultos], [[CASA, "listas"], ["resumo"]]);
+    } finally {
+      await c.call("resolvia/prefs/set_app", { prefs: { relatorio_ordem: null, relatorio_ocultos: null } });
+    }
+  });
   it("2.46.0: a hidden list is not offered nor shown; the box opens in the look of the app", async () => {
     await c.call("resolvia/prefs/set_list", { entity_id: CASA, prefs: { hidden: true } });
     try {
@@ -464,5 +479,13 @@ describe("Mais › Relatório (2.45.0)", () => {
     assert.equal(tema.status, 200);
     assert.match(tema.headers.get("content-type"), /^text\/javascript/);
     assert.match(await tema.text(), /__haTema/);
+  });
+});
+
+describe("Mais › Sobre › Novidades da versão (2.185.0)", () => {
+  it("the versions of the CHANGELOG.md, the running one first, at most six, each with its lines", async () => {
+    const { versoes } = await c.call("resolvia/novidades");
+    assert.equal(versoes[0].versao, APP_VERSION);
+    assert.ok(versoes.length > 1 && versoes.length <= 6 && versoes.every((v) => v.itens.length && v.itens.every((x) => typeof x === "string")));
   });
 });

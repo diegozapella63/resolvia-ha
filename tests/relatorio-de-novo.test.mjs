@@ -32,6 +32,7 @@ function tela(respostas) {
     _repQuery: () => "parte=1",
     requestUpdate: () => t.desenhos++,
     _dadosNaoAbriu: () => false,
+    _app: (k, v) => v, // a ordem de sempre (o relatorio-ordem.test.mjs)
     hass: { resolvia: { report: (k) => `relatorio?${k}` } },
     _histDeNovo() {},
     _repLoad: metodo("_repLoad", { naoVeio, semFrase, repAviso: (x) => `<p>${x}</p>` }),
@@ -60,6 +61,7 @@ function desenha(t) {
     _L: [{ id: "todo.casa", name: "Casa", hidden: false }],
     _semLista: () => null,
     _repItens: () => false,
+    _repCards: () => ({ rows: [{ id: "resumo", off: false }] }),
     _renderPageHead: (titulo) => html`<h1>${titulo}</h1>`,
     _renderReport: metodo("_renderReport", { html, icon, nothing, deNovo, colorVars: () => "", nomeDoDia: () => "pendencias.pdf", altoFechado: () => false, store: { get: () => false }, REP_FILTROS_KEY: "filtros" }),
   });

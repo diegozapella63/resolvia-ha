@@ -1,5 +1,13 @@
 # Mudanças
 
+## 2.185.0
+
+- **Ordem dos cartões no Relatório**: no fim do Relatório, mude a ordem dos cartões e esconda os que você não usa. Com o **Mostrar itens** ligado, cada lista também entra na ordem. O PDF sai igual à tela.
+- **Voltar à ordem de sempre**: na **Ordem dos cartões**, o botão fica preso no fim da janela, sempre à vista. Ao arrastar um cartão até a borda, a janela rola sozinha.
+- **Novidades da versão**: em **Mais › Sobre**, o que mudou nesta versão e nas cinco de antes.
+- **Criar backup sozinho**: vem ligado. Toda semana, um backup na pasta share. Com menos de 2 GB livres, ele espera. Para desligar, vá em **Mais › Configurações › Dados**.
+- **Avisos**: com uma janela aberta, o aviso não cobre mais o **Salvar** no computador nem na janela que o CorrerIA abre.
+
 ## 2.184.0
 
 - **Sem conexão, nada se perde**: com o app aberto e o celular sem sinal, o item que você adiciona ou marca fica guardado no aparelho, no cartão **Vai quando a conexão voltar**. Quando o sinal volta, ele vai sozinho, uma vez só.

@@ -1,5 +1,5 @@
 // 2.183.0 (as ideias RE-R43 e RE-R44): o item apagado pelo app fica 30 dias nos Apagados, com o que era dele, e sai de lá
-// quando volta; mudar de lista não apaga nada; a chave Criar backup sozinho cria o primeiro na hora.
+// quando volta; mudar de lista não apaga nada; o Criar backup sozinho, ligado de início (2.185.0), cria um por semana.
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -58,23 +58,74 @@ describe("2.183.0: os Apagados e o backup sozinho", () => {
     assert.deepEqual(await apagados(), []);
   });
 
-  it("Criar backup sozinho: ligada, o primeiro sai na hora; ligada de novo na mesma semana, não repete", async () => {
-    const pasta = path.join(stack.dirs.share, "resolvia");
-    const zips = () => (fs.existsSync(pasta) ? fs.readdirSync(pasta).filter((f) => f.endsWith(".zip")) : []);
-    assert.equal(zips().length, 0);
-    await c.call("resolvia/prefs/set_app", { prefs: { backup_auto: true } });
-    await waitFor(() => zips().length === 1, { what: "o primeiro backup" });
-    await c.call("resolvia/prefs/set_app", { prefs: { backup_auto: null } });
-    await c.call("resolvia/prefs/set_app", { prefs: { backup_auto: true } });
-    await new Promise((r) => setTimeout(r, 400));
-    assert.equal(zips().length, 1);
-  });
-
   it("Começar do zero esvazia os Apagados", async () => {
     const uid = await nova("Lavar o carro");
     await c.call("call_service", svc("remove_item", { item: [uid] }));
     assert.deepEqual(await apagados(), ["Lavar o carro"]);
     await c.call("resolvia/data/erase");
     assert.deepEqual(await apagados(), []);
+  });
+});
+
+describe("2.185.0: Criar backup sozinho, ligado de início", () => {
+  const zips = (s) => {
+    const pasta = path.join(s.dirs.share, "resolvia");
+    return fs.existsSync(pasta) ? fs.readdirSync(pasta).filter((f) => f.endsWith(".zip")) : [];
+  };
+  const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+  const poe = (c, backup_auto) => c.call("resolvia/prefs/set_app", { prefs: { backup_auto } });
+
+  it("sem ninguém mexer, sai um, e só um na semana; desligado, nenhum; ligado de novo, na hora", async () => {
+    const s = await new Stack({ appEnv: { RESOLVIA_BACKUP_MS: "150" } }).start(); // olha a cada 150 ms, e não de hora em hora
+    try {
+      await waitFor(() => zips(s).length === 1, { what: "o backup da semana" });
+      await espera(600);
+      assert.equal(zips(s).length, 1);
+      const c = await s.client();
+      assert.equal("backup_auto" in (await c.call("resolvia/prefs/get")).app, false, "nada guardado: é como ele começa");
+      assert.equal((await poe(c, false)).app.backup_auto, false);
+      fs.rmSync(path.join(s.dirs.share, "resolvia", zips(s)[0]));
+      await espera(600);
+      assert.equal(zips(s).length, 0);
+      assert.equal("backup_auto" in (await poe(c, null)).app, false);
+      await waitFor(() => zips(s).length === 1, { what: "o backup, ao ligar" });
+    } finally {
+      await s.stop();
+    }
+  });
+
+  it("com menos de 2 GB livres na pasta share, espera e diz por quê; o Criar backup do botão vale", async () => {
+    const s = await new Stack({ appEnv: { RESOLVIA_BACKUP_MS: "150", RESOLVIA_LIVRE: "1.9e9" } }).start();
+    try {
+      const aviso = /WARN.* Backup sozinho: há menos de 2 GB livres na pasta share/;
+      await s.app.waitLine(aviso);
+      await waitFor(() => s.app.count(aviso) > 2, { what: "olhar de novo, para quando houver espaço" });
+      const c = await s.client();
+      const lista = await c.call("resolvia/backups/list");
+      assert.deepEqual([lista.available, lista.sem_espaco, lista.backups, zips(s)], [true, true, [], []]);
+      await c.call("resolvia/backups/create");
+      assert.equal(zips(s).length, 1);
+    } finally {
+      await s.stop();
+    }
+  });
+
+  it("com a casa vazia, nenhum; com o primeiro item, sim", async () => {
+    const s = await new Stack().start();
+    try {
+      const c = await s.client();
+      for (const id of [CASA, "todo.notas_e_rotinas_do_alexa_shopping_list", "todo.notas_e_rotinas_do_alexa_to_do_list", "todo.analise_dos_dispositivos_problem_list"]) {
+        const uids = (await items(c, id)).map((i) => i.uid);
+        if (uids.length) await c.call("call_service", svc("remove_item", { item: uids }, id));
+      }
+      await poe(c, null);
+      await espera(500);
+      assert.deepEqual(zips(s), []);
+      await c.call("call_service", svc("add_item", { item: "Comprar pão" }));
+      await poe(c, null);
+      await waitFor(() => zips(s).length === 1, { what: "o primeiro backup" });
+    } finally {
+      await s.stop();
+    }
   });
 });

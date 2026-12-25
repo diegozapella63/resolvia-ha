@@ -209,7 +209,9 @@ export class Stack {
       BRASILAPI_URL: "http://127.0.0.1:9/api", // os feriados: nunca a BrasilAPI de verdade nos testes
       SHARE_DIR: this.dirs.share,
       MEDIA_DIR: this.dirs.media,
-      ...(this.dev ? { RESOLVIA_DEV: "1" } : {}),
+      // 2.185.0: o backup sozinho começa ligado; aqui ele só sai no teste dele (um teste que passe de 1 minuto não acha um a mais).
+      // E o disco tem espaço, seja qual for o do computador
+      ...(this.dev ? { RESOLVIA_DEV: "1", RESOLVIA_BACKUP_MS: "3600000", RESOLVIA_LIVRE: "1e12" } : {}),
       ...this.appEnv,
     };
     this.app = new Proc("app", SERVER, env);

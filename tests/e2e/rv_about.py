@@ -1,6 +1,6 @@
 # ResolvIA 2.40.0: Mais › Sobre, the last row of the menu, the same page as the CronologIA (about.js is the same
 # file in both): CorrerIA Code and why the name, the eight apps with a line and their GitHub (this one marked with
-# its version) and Meu GitHub. 320 px to the computer, light and dark.
+# its version) and Meu GitHub. 320 px to the computer, light and dark. 2.185.0: Novidades da versão, from the CHANGELOG.
 import os as _os
 CRONOLOGIA = _os.environ.get("E2E_CRONOLOGIA", "")
 RESOLVIA = _os.environ.get("E2E_RESOLVIA", "")
@@ -51,6 +51,15 @@ async def main():
             check(hero.startswith("CorrerIA Code") and "desenvolvimento de softwares" in hero.lower(), f"{tag}: CorrerIA Code ({hero})")
             why = " ".join((await a.locator(".about-why").inner_text()).split())
             check("programador sem tempo" in why and "IA para rodar tudo isso aqui" in why, f"{tag}: why CorrerIA")
+            # 2.185.0: Novidades da versão: this version at sight, the others in a line that folds
+            nov = a.locator(".about-nov")
+            vs = [t.strip() for t in await nov.locator(".nov-v").all_inner_texts()]
+            check(vs[:1] == [f"Versão {VERSION}"] and len(vs) == 6 and await nov.locator(".nov-l").first.locator("li").count() > 0, f"{tag}: the news of this version ({vs})")
+            check(not await nov.locator(".nov-velhas").is_visible(), f"{tag}: the ones before start closed")
+            await nov.locator(".agrupar-l").click(); await pg.wait_for_timeout(200)
+            check(await nov.locator(".nov-velhas").is_visible() and await nov.locator(".agrupar-l").get_attribute("aria-expanded") == "true", f"{tag}: a tap shows them")
+            await nov.locator(".agrupar-l").click(); await pg.wait_for_timeout(200)
+            check(not await nov.locator(".nov-velhas").is_visible(), f"{tag}: and another hides them")
             rows = a.locator(".about-apps .ab-row")
             hrefs = [await rows.nth(i).get_attribute("href") for i in range(await rows.count())]
             check(hrefs == [f"{GH}/{r}" for _, r in APPS], f"{tag}: the eight apps, each to its GitHub ({hrefs})")

@@ -497,6 +497,7 @@ class ResolviaPanel extends FilaMixin(SalvarMixin(CronoMixin(JanelaMixin(DadosAv
       }
       if (tab === "dados") this._loadBackups();
     }
+    if (changed.has("_path") && view.name === "sobre") this._loadNovidades();
     // Buscar: the lists of the results open again each time Buscar is entered (Incluir is kept, 2.68.0)
     // 2.89.0: the link of a round (_openRoom) keeps only that room open while the Buscar is on the screen
     if (changed.has("_path") && this._view().name !== "search") this._openRoom = "";
@@ -1110,18 +1111,23 @@ class ResolviaPanel extends FilaMixin(SalvarMixin(CronoMixin(JanelaMixin(DadosAv
       // 2.176.0: sem os dados, os números não são verdade: nada a pedir; quando eles voltam, o relatório abre sozinho
       this._repChave = null;
       this._repErro = this._repHtml = "";
+      this._repVeio = false;
       return;
     }
-    const key = this._repQuery(true);
+    if (this._repGravando) return; // 2.185.0: a Ordem dos cartões ainda indo para o servidor, que é quem põe na ordem
+    const busca = this._repQuery(true);
+    // 2.185.0: e a ordem da casa, também a mudada em outro aparelho
+    const key = JSON.stringify([busca, this._app("relatorio_ordem", null), this._app("relatorio_ocultos", null)]);
     if (this._repChave === key) return;
     this._repChave = key;
     if (!this._repHtml) this._repHtml = repAviso("Abrindo o relatório…");
-    fetch(r.report(key))
+    fetch(r.report(busca))
       .then((res) => (res.ok ? res.text() : Promise.reject(semFrase(res))))
       .then((t) => {
         if (this._repChave !== key) return;
         this._repErro = "";
         this._repHtml = t;
+        this._repVeio = true;
         this.requestUpdate();
       })
       .catch((e) => {
@@ -1130,6 +1136,14 @@ class ResolviaPanel extends FilaMixin(SalvarMixin(CronoMixin(JanelaMixin(DadosAv
         this._repErro = e.code === "sessao" ? e.message : naoVeio(e, "ResolvIA");
         this.requestUpdate();
       });
+  }
+
+  /** 2.185.0: Relatório › Ordem dos cartões: grava e, com o servidor já sabendo, pede o relatório outra vez (o _repLoad). */
+  async _saveRep(changes) {
+    this._repGravando = (this._repGravando || 0) + 1;
+    await this._saveAppPrefs(changes);
+    this._repGravando--;
+    this.requestUpdate();
   }
 
   /** 2.174.0: o Tentar de novo do relatório; a volta da conexão faz o mesmo. */
@@ -1175,6 +1189,7 @@ class ResolviaPanel extends FilaMixin(SalvarMixin(CronoMixin(JanelaMixin(DadosAv
       }}>${cor ? html`<span class="dot"></span>` : icon("layers")}<span>${nome}</span></button>`;
     };
     const naoAbriu = this._dadosNaoAbriu(); // 2.176.0: o PDF desligado e, no lugar do relatório, o cartão que diz por quê
+    const nada = naoAbriu || this._repCards().rows.every((c) => c.off); // 2.185.0: com todos os cartões escondidos, também
     // 2.139.1 (o dono: "os relatórios também não mostram o titulo, devem mostrar igual as outras abas"): o alto de toda
     // tela, com o título; o ‹ Mais só sem a barra lateral
     return html`<section class="page relatorio-tela">
@@ -1194,7 +1209,7 @@ class ResolviaPanel extends FilaMixin(SalvarMixin(CronoMixin(JanelaMixin(DadosAv
         <label class="btn outline rep-sw"><span class="rep-sw-l">${icon("list")}<span>Mostrar itens</span></span><span class="switch"><input type="checkbox" switch role="switch" .checked=${this._repItens()} @change=${(e) => this._setRepItens(e.target.checked)} aria-label="Mostrar itens" /><span class="track"></span></span></label>
         </div></div>
         </div>
-        ${naoAbriu
+        ${nada
           ? html`<button class="btn primary" disabled>${icon("download")}Baixar PDF</button>`
           : html`<a class="btn primary" href=${pdf} download=${nomeDoDia("pendencias")} @click=${(e) => this._baixarPdf(e)}>${icon("download")}Baixar PDF</a>`}
       </div>
@@ -1202,7 +1217,9 @@ class ResolviaPanel extends FilaMixin(SalvarMixin(CronoMixin(JanelaMixin(DadosAv
         ? this._dadosCard()
         : this._repErro
           ? deNovo(this._repErro, () => this._repDeNovo())
-          : html`<rel-corpo class="rep-corpo" .html=${this._repHtml || ""}></rel-corpo>`}
+          : html`<rel-corpo class="rep-corpo" .html=${this._repHtml || ""}></rel-corpo>
+            ${/* 2.185.0: no fim, como no Agora e nos Gráficos */ ""}
+            ${this._repVeio && marked.length ? html`<button class="add-line now-order" @click=${() => this._openSheet("relatorio")}>${icon("sliders-horizontal")}Ordem dos cartões</button>` : nothing}`}
     </section>`;
   }
 
@@ -1751,6 +1768,17 @@ class ResolviaPanel extends FilaMixin(SalvarMixin(CronoMixin(JanelaMixin(DadosAv
       this._usageErro = "";
     } catch (err) {
       this._usageErro = naoVeio(err, "ResolvIA"); // o que já tinha chegado continua na tela
+    }
+    this.requestUpdate();
+  }
+
+  /** 2.185.0, Mais › Sobre › Novidades da versão: o CHANGELOG.md da imagem, pelo servidor; sem a resposta, o cartão não aparece. */
+  async _loadNovidades() {
+    if (this._novidades || !this.hass) return;
+    try {
+      this._novidades = (await this.hass.callWS({ type: "resolvia/novidades" })).versoes;
+    } catch (e) {
+      return; // na próxima vez que o Sobre abrir
     }
     this.requestUpdate();
   }
@@ -2740,7 +2768,7 @@ class ResolviaPanel extends FilaMixin(SalvarMixin(CronoMixin(JanelaMixin(DadosAv
     // 2.176.0: os Gráficos têm os mesmos números do Relatório: sem os dados, o cartão que diz o que houve
     else if (view.name === "graficos") page = this._dadosNaoAbriu() ? html`<section class="page">${this._renderPageHead("Gráficos", null, "lateral")}${this._dadosCard()}</section>` : this._renderCharts();
     else if (view.name === "relatorio") page = this._renderReport();
-    else if (view.name === "sobre") page = this._renderMoreScreen("Sobre", null, aboutPage({ app: "ResolvIA", version: VERSION }));
+    else if (view.name === "sobre") page = this._renderMoreScreen("Sobre", null, aboutPage({ app: "ResolvIA", version: VERSION, novidades: this._novidades }));
     else if (view.name === "config") page = this._renderConfig();
     else page = this._dadosNaoAbriu() ? html`<section class="page">${this._renderPageHead("Agora", null)}</section>` : this._renderSuggest();
 
@@ -4732,6 +4760,7 @@ class ResolviaPanel extends FilaMixin(SalvarMixin(CronoMixin(JanelaMixin(DadosAv
     else if (this._sheet === "chat") body = this._renderChatSheet();
     else if (this._sheet === "cards") body = this._renderCardsSheet();
     else if (this._sheet === "graficos") body = this._renderChartsSheet(); // 2.165.2: Gráficos › Ordem dos cartões
+    else if (this._sheet === "relatorio") body = this._renderRepSheet(); // 2.185.0: Relatório › Ordem dos cartões
     else if (this._sheet === "lista") body = this._renderNovaLista();
     else if (this._sheet === "crono") body = this._renderCrono(); // 2.153.0: o Editar da CronologIA
     const cr = this._sheet === "crono" ? `sheet-cr ${this._cq && this._cq.pronto ? "pronto" : ""}` : "";

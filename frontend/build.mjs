@@ -6,6 +6,7 @@ import { build } from "esbuild";
 import { readFileSync, writeFileSync, mkdirSync, rmSync, copyFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { ler } from "../resolvia/rootfs/app/lib/novidades.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..");
@@ -48,8 +49,8 @@ copyFileSync(resolve(here, "src/selectsheet.js"), resolve(root, "resolvia/rootfs
 // the background and the cards of the Home Assistant theme, for the report page too
 copyFileSync(resolve(here, "src/hatema.js"), resolve(root, "resolvia/rootfs/app/www/hatema.js"));
 
-// The preview is a single file, so fonts are inlined there.
-const out = await build({ ...common, entryPoints: [resolve(here, "preview/preview.js")], write: false });
+// The preview is a single file, so fonts are inlined there (and what is new in the version, that the server reads).
+const out = await build({ ...common, define: { ...common.define, __NOVIDADES__: JSON.stringify(ler()) }, entryPoints: [resolve(here, "preview/preview.js")], write: false });
 const js = out.outputFiles[0].text.replace(/<\/script/gi, "<\\/script");
 const shell = readFileSync(resolve(here, "preview/preview.template.html"), "utf8");
 mkdirSync(resolve(root, "preview"), { recursive: true });

@@ -73,7 +73,7 @@ async def main():
             # ---- 2.177.1 (the same in the 8 apps): the cards of the Sobre fold like the others, with the arrow and the Fechar tudo
             await go("/sobre")
             sb = await a.evaluate(HEADS)
-            check(len(sb) == 2 and all(h["role"] == "button" and h["exp"] == "true" and h["dobra"] and h["arrow"] == "20px" for h in sb), f"{scheme}: the cards of the Sobre with the arrow ({sb})")
+            check([h["t"] for h in sb][:2] == ["Novidades da versão", "Por que CorrerIA?"] and len(sb) == 3 and all(h["role"] == "button" and h["exp"] == "true" and h["dobra"] and h["arrow"] == "20px" for h in sb), f"{scheme}: the cards of the Sobre with the arrow ({sb})")
             check((await a.locator(".about .dobrar-tudo").inner_text()).strip() == "Fechar tudo", f"{scheme}: and the Fechar tudo")
             await a.locator(".about-why > .mais-head").click(); await pg.wait_for_timeout(250)
             check(not await a.locator(".about-why > p").is_visible(), f"{scheme}: a tap on a title of the Sobre closes it")

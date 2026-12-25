@@ -17,7 +17,7 @@ before(async () => {
   stack = await new Stack().start();
   c = await stack.client({ "x-remote-user-id": "user-ana" });
   await c.call("resolvia/prefs/set_list", { entity_id: CASA, prefs: { name: "Minha Casa", color: "menta", owner: "Ana" } });
-  await c.call("resolvia/prefs/set_app", { prefs: { points_on: true, rooms_on: true, owners_on: true, list_order: [SHOP, CASA] } });
+  await c.call("resolvia/prefs/set_app", { prefs: { points_on: true, rooms_on: true, owners_on: true, list_order: [SHOP, CASA], relatorio_ordem: [CASA, "resumo"], relatorio_ocultos: [SHOP] } });
   await c.call("resolvia/points/set", { entity_id: CASA, summary: "Passar pano na casa", points: 10 });
   await c.call("resolvia/rooms/set", { entity_id: CASA, summary: "Passar pano na casa", room: "sala" });
   await c.call("resolvia/external/set", { entity_id: CASA, summary: "Passar pano na casa", value: "Beto" });
@@ -39,6 +39,7 @@ describe("2.175.0: o id da lista mudou no Home Assistant", () => {
     const depois = await guardado();
     assert.deepEqual(depois.prefs.lists, { [NOVA]: { name: "Minha Casa", color: "menta", owner: "Ana" } });
     assert.deepEqual(depois.prefs.app.list_order, [SHOP, NOVA], "na mesma ordem");
+    assert.deepEqual([depois.prefs.app.relatorio_ordem, depois.prefs.app.relatorio_ocultos], [[NOVA, "resumo"], [SHOP]], "2.185.0: e no lugar dela do Relatório");
     assert.deepEqual([depois.points, depois.rooms, depois.ext], [{ [NOVA]: antes.points[CASA] }, { [NOVA]: antes.rooms[CASA] }, { [NOVA]: antes.ext[CASA] }]);
     await waitFor(() => regras.events.at(-1).rules.some((r) => r.entity_id === NOVA && r.summary === "Passar pano na casa" && r.days === 7), { what: "a repetição no id novo" });
     await waitFor(() => dados.events.length > 0, { what: "as telas leem de novo" });
@@ -65,10 +66,10 @@ describe("2.175.0: o id da lista mudou no Home Assistant", () => {
     assert.equal(s.dues[SHOP], undefined);
     assert.equal("ids" in s, false, "o registro é desta casa: não vai no arquivo");
     // uma versão de antes da troca: volta na lista de agora, pelo mesmo registro
-    const versoes = await waitFor(async () => { const v = await c.call("resolvia/versions/list"); return v.length && v; }, { what: "a versão de antes" });
-    const velha = versoes.map((v) => [v.name, JSON.parse(fs.readFileSync(path.join(stack.dirs.data, "versoes", v.name), "utf8"))]).find(([, d]) => d.notas && d.notas[SHOP] && d.ids);
-    assert.ok(velha, "uma versão com o id de antes");
-    await c.call("resolvia/versions/restore", { name: velha[0] });
+    // (ela sai na primeira gravação da volta; num computador lento, a lista já traz uma do meio do preparo, sem as notas)
+    const temAntes = ({ name }) => { const d = JSON.parse(fs.readFileSync(path.join(stack.dirs.data, "versoes", name), "utf8")); return d.notas && d.notas[SHOP] && d.ids; };
+    const velha = await waitFor(async () => (await c.call("resolvia/versions/list")).find(temAntes), { what: "uma versão com o id de antes" });
+    await c.call("resolvia/versions/restore", { name: velha.name });
     const v = await guardado();
     assert.deepEqual([v.notas[COMPRAS], v.notas[SHOP], v.prefs.app.list_order], [{ pilhas: "As de sempre" }, undefined, [COMPRAS, NOVA]]);
   });

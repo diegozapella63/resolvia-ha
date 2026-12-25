@@ -303,7 +303,7 @@ export function toolList(on) {
       nome: "mudar_opcoes",
       titulo: "Mudar opções",
       descricao:
-        "Muda opções de Mais › Configurações (só o que for mandado): controlar_prazos, pontos (o placar do CronologIA), repeticao (Repetir tarefas), comodos e equipamentos (do InventarIA), bens, de_quem_e, servicos_externos, notas, concluidos_abertos, agrupar_por_dispositivo, sensores, e o aviso do que vence hoje: avisar_vencimentos, horario_aviso (HH:MM, de meia em meia hora) aviso_dias_antes (0: só no dia; 1: também na véspera), backup_sozinho (um por semana na pasta share) e aviso_para (as pessoas; vazia: todas).",
+        "Muda opções de Mais › Configurações (só o que for mandado): controlar_prazos, pontos (o placar do CronologIA), repeticao (Repetir tarefas), comodos e equipamentos (do InventarIA), bens, de_quem_e, servicos_externos, notas, concluidos_abertos, agrupar_por_dispositivo, sensores, e o aviso do que vence hoje: avisar_vencimentos, horario_aviso (HH:MM, de meia em meia hora) aviso_dias_antes (0: só no dia; 1: também na véspera), backup_sozinho (um por semana na pasta share; ligado de início) e aviso_para (as pessoas; vazia: todas).",
       entrada: obj({
         controlar_prazos: { type: "boolean" },
         pontos: { type: "boolean" },
@@ -320,7 +320,7 @@ export function toolList(on) {
         avisar_vencimentos: { type: "boolean" },
         horario_aviso: { type: "string", description: "HH:MM" },
         aviso_dias_antes: { type: "integer", minimum: 0, maximum: 30, description: "O aviso também fala do que vence daqui a N dias; 0: só no dia." },
-        backup_sozinho: { type: "boolean", description: "Um backup por semana na pasta share, sem ninguém tocar." },
+        backup_sozinho: { type: "boolean", description: "Um backup por semana na pasta share, sem ninguém tocar. Ligado de início." },
         aviso_para: { type: "array", items: { type: "string" }, description: "Os nomes das pessoas da casa; vazia: todas." },
       }),
       grava: true,
@@ -637,7 +637,7 @@ export class Ferramentas {
       sensores: app.sensors_on === true,
       usar_ia: !app.ai_off,
       aviso_do_que_vence_hoje: { ligado: app.due_alert === true, horario: app.due_alert_time || "08:00", dias_antes: app.due_alert_days || 0, para },
-      backup_sozinho: app.backup_auto === true,
+      backup_sozinho: app.backup_auto !== false,
       pessoas: pessoas.map((p) => p.name),
     });
   }
@@ -657,7 +657,7 @@ export class Ferramentas {
       ["agrupar_por_dispositivo", "group_by_device", (v) => v, "agrupar por dispositivo"],
       ["sensores", "sensors_on", (v) => v, "sensores no Home Assistant"],
       ["avisar_vencimentos", "due_alert", (v) => v, "aviso do que vence hoje"],
-      ["backup_sozinho", "backup_auto", (v) => v || null, "backup sozinho"],
+      ["backup_sozinho", "backup_auto", (v) => (v ? null : false), "backup sozinho"],
     ];
     const p = {};
     const mud = [];

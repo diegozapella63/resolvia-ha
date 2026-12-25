@@ -211,10 +211,19 @@ function abrirCopia(x, fileName) {
 
 // ------------------------------------------------------------------ share folder
 
+/** 2.185.0 (o PADROES.md): with less than this free in the folder, the Criar backup sozinho waits: it never fills the disk. */
+const LIVRE_MIN = 2e9;
+const livreEm = (dir) => {
+  const { bavail, bsize } = fs.statfsSync(dir);
+  return bavail * bsize;
+};
+
 export class Backups {
-  constructor({ dir, folderLabel = "share/resolvia" }) {
+  /** livre(dir): the bytes free in the folder (the tests give another). */
+  constructor({ dir, folderLabel = "share/resolvia", livre = livreEm }) {
     this.dir = dir;
     this.folderLabel = folderLabel;
+    this.livre = livre;
   }
 
   /** 2.175.0: what a backup cut in the middle (the power went) left in the folder goes. */
@@ -243,7 +252,16 @@ export class Backups {
         return { name, size: st.size, date: st.mtimeMs };
       })
       .sort((a, b) => b.date - a.date);
-    return { available: true, folder: this.folderLabel, backups };
+    return { available: true, folder: this.folderLabel, backups, ...(this.semEspaco() ? { sem_espaco: true } : {}) };
+  }
+
+  /** 2.185.0: less than 2 GB free in the folder (without an answer from the system, there is space). */
+  semEspaco() {
+    try {
+      return this.livre(this.dir) < LIVRE_MIN;
+    } catch (e) {
+      return false;
+    }
   }
 
   /** 2.183.0, Criar backup sozinho: a pasta deixa gravar e não há nenhum dos últimos 7 dias. */

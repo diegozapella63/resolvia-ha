@@ -898,7 +898,7 @@ describe("2.101.0: what only the screen did", () => {
     const vistos = [];
     const s = setup({ extras: { prefs: () => app, recipients: async () => PESSOAS, setApp: (p) => (vistos.push(p), Object.assign(app, p)) } });
     let r = await s.read("opcoes");
-    assert.deepEqual(r, { controlar_prazos: true, pontos: true, repeticao: true, comodos: true, equipamentos: false, bens: false, de_quem_e: false, servicos_externos: true, notas: true, concluidos_abertos: false, agrupar_por_dispositivo: true, sensores: false, usar_ia: true, aviso_do_que_vence_hoje: { ligado: true, horario: "07:30", dias_antes: 0, para: ["Beto"] }, backup_sozinho: false, pessoas: ["Ana Souza", "Beto"] });
+    assert.deepEqual(r, { controlar_prazos: true, pontos: true, repeticao: true, comodos: true, equipamentos: false, bens: false, de_quem_e: false, servicos_externos: true, notas: true, concluidos_abertos: false, agrupar_por_dispositivo: true, sensores: false, usar_ia: true, aviso_do_que_vence_hoje: { ligado: true, horario: "07:30", dias_antes: 0, para: ["Beto"] }, backup_sozinho: true, pessoas: ["Ana Souza", "Beto"] });
     const t = await s.run("mudar_opcoes", { controlar_prazos: false, servicos_externos: false, notas: false, concluidos_abertos: true, horario_aviso: "21:00", aviso_para: ["ana", "Beto", "ana souza"] });
     assert.equal(t, "Opções mudadas: controlar prazos desligado; serviços externos desligado; notas desligado; concluídos abertos ligado; aviso às 21:00; o aviso vai para Ana Souza, Beto.");
     assert.deepEqual(vistos[0], { due_off: true, ext_off: true, notes_off: true, show_done: true, due_alert_time: "21:00", due_alert_people: ["person.ana", "person.beto"] });
@@ -1091,9 +1091,12 @@ describe("2.119.0: a repetição fixa pelas ferramentas", () => {
     assert.match(await s.run("mudar_opcoes", { avisar_vencimentos: true, aviso_dias_antes: 1, backup_sozinho: true }), /aviso também na véspera/);
     const o = JSON.parse(await s.run("opcoes", {}));
     assert.deepEqual([o.aviso_do_que_vence_hoje.dias_antes, o.backup_sozinho], [1, true]);
-    assert.match(await s.run("mudar_opcoes", { aviso_dias_antes: 10, backup_sozinho: false }), /10 dias antes/);
+    assert.match(await s.run("mudar_opcoes", { aviso_dias_antes: 10, backup_sozinho: false }), /10 dias antes; |backup sozinho desligado/);
     assert.match(await s.run("mudar_opcoes", { aviso_dias_antes: 0 }), /aviso só no dia/);
-    assert.deepEqual([s.store.prefs.app.due_alert_days, s.store.prefs.app.backup_auto], [undefined, undefined]);
+    // 2.185.0: ligado de início, só o desligado fica guardado
+    assert.deepEqual([s.store.prefs.app.due_alert_days, s.store.prefs.app.backup_auto, JSON.parse(await s.run("opcoes", {})).backup_sozinho], [undefined, false, false]);
+    assert.match(await s.run("mudar_opcoes", { backup_sozinho: true }), /backup sozinho ligado/);
+    assert.deepEqual(["backup_auto" in s.store.prefs.app, JSON.parse(await s.run("opcoes", {})).backup_sozinho], [false, true]);
     for (const aviso_dias_antes of [31, -1, "1"]) await s.fails("mudar_opcoes", { aviso_dias_antes }, /aviso_dias_antes: de 0 a 30/);
   });
 

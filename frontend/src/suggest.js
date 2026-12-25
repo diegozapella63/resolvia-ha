@@ -17,6 +17,9 @@ import { intervalo } from "../../resolvia/rootfs/app/lib/repete.js";
 const icon = (name, cls = "") =>
   html`<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${unsafeSVG(ICONS[name] || ICONS["list-checks"])}</svg>`;
 
+/** 2.185.0: com todos os cartões escondidos na Ordem dos cartões, a frase dos outros apps (no Relatório, a do lib/report.js). */
+export const semCartoes = () => html`<div class="panel"><div class="empty"><p>Todos os cartões estão escondidos. Mostre algum em Ordem dos cartões.</p></div></div>`;
+
 const DAY = 86400000;
 const FALTAM_2 = "Faltam 2 para zerar a lista";
 const TOP = 5;
@@ -333,7 +336,9 @@ export const SuggestMixin = (Base) =>
       this._saveNowOrder(ids);
     }
     /** 2.117.0 (o dono: "essa opção de subir e descer é muito ruim, nossos apps tem o padrão de arrastar e soltar para que eu
-     *  possa rapidamente trocar as ordens"): Ordem dos cartões pela alça, como os itens de uma lista (o _dragStart). */
+     *  possa rapidamente trocar as ordens"): Ordem dos cartões pela alça, como os itens de uma lista (o _dragStart). 2.185.0:
+     *  também como nos itens, perto da borda (aqui, o título e o pé, que ficam presos) a janela rola sozinha: com as listas do
+     *  Relatório na ordem, a última linha não chegava ao alto. */
     _cardDragStart(ev, drop = (id, to) => this._dropNowCard(id, to)) {
       if (ev.button > 0) return;
       ev.preventDefault();
@@ -342,9 +347,13 @@ export const SuggestMixin = (Base) =>
       const rows = [...row.parentElement.querySelectorAll(":scope > .nc-row")];
       const index = rows.indexOf(row);
       if (index < 0 || rows.length < 2) return;
+      const sheet = row.closest(".sheet");
+      const [head, foot] = [".sheet-head", ".sheet-actions"].map((q) => sheet.querySelector(`:scope > ${q}`));
+      const from = sheet.scrollTop;
+      const max = sheet.scrollHeight - sheet.clientHeight; // medido antes: a linha que passa do pé faria a janela crescer
       const rects = rows.map((r) => r.getBoundingClientRect());
       const mids = rects.map((r) => r.top + r.height / 2);
-      const st = { y: ev.clientY, target: index };
+      const st = { y: ev.clientY, lastY: ev.clientY, target: index, raf: 0 };
       try {
         handle.setPointerCapture(ev.pointerId);
       } catch (e) {
@@ -352,8 +361,8 @@ export const SuggestMixin = (Base) =>
       }
       row.classList.add("dragging");
       rows.forEach((r, i) => i !== index && r.classList.add("shifting"));
-      const move = (e) => {
-        const d = e.clientY - st.y;
+      const layout = () => {
+        const d = st.lastY - st.y + (sheet.scrollTop - from);
         row.style.transform = `translateY(${d}px)`;
         let t = 0;
         for (let i = 0; i < rows.length; i++) if (i !== index && mids[i] < mids[index] + d) t++;
@@ -361,10 +370,31 @@ export const SuggestMixin = (Base) =>
         rows.forEach((r, i) => {
           if (i === index) return;
           const vai = index < t && i > index && i <= t ? -1 : t < index && i >= t && i < index ? 1 : 0;
-          r.style.transform = vai ? `translateY(${rects[i + vai].top - rects[i].top}px)` : "";
+          // 2.185.0: pela altura da linha levada (era a do vizinho: um nome de duas linhas encostava no de baixo)
+          r.style.transform = vai ? `translateY(${vai * rects[index].height}px)` : "";
         });
       };
+      const autoScroll = () => {
+        const box = sheet.getBoundingClientRect();
+        const edge = 48; // meia linha das mais altas: rola quando ela encosta no título ou no pé
+        const top = Math.max(box.top, head.getBoundingClientRect().bottom) + edge;
+        const bottom = Math.min(box.bottom, foot.getBoundingClientRect().top) - edge;
+        // só para o lado em que a linha foi: pegar a que já está na borda não rola nada
+        const over = st.lastY < Math.min(st.y, top) ? st.lastY - top : st.lastY > Math.max(st.y, bottom) ? st.lastY - bottom : 0;
+        const to = Math.max(0, Math.min(max, sheet.scrollTop + Math.sign(over) * Math.min(10, Math.ceil(Math.abs(over) / 6))));
+        if (over && to !== sheet.scrollTop) {
+          sheet.scrollTop = to;
+          layout();
+        }
+        st.raf = requestAnimationFrame(autoScroll);
+      };
+      st.raf = requestAnimationFrame(autoScroll);
+      const move = (e) => {
+        st.lastY = e.clientY;
+        layout();
+      };
       const end = () => {
+        cancelAnimationFrame(st.raf);
         handle.removeEventListener("pointermove", move);
         handle.removeEventListener("pointerup", end);
         handle.removeEventListener("pointercancel", end);
@@ -379,10 +409,10 @@ export const SuggestMixin = (Base) =>
       handle.addEventListener("pointercancel", end);
     }
     /**
-     * A janela da Ordem dos cartões, a mesma no Agora (2.60.0) e nos Gráficos (2.165.2; o dono: «Tem que ficar na aba no
-     * botão lá debaixo»; «Igual o que falei do resolvia»): o título, a frase, uma linha por cartão com o ícone, o nome e a
-     * alça (o _cardDragStart) e a chave Mostrar (nos Gráficos; no Agora desde a 2.165.3); embaixo, o Voltar à ordem de sempre
-     * (2.165.3: sempre; desativado na ordem de sempre).
+     * A janela da Ordem dos cartões, a mesma no Agora (2.60.0), nos Gráficos (2.165.2; o dono: «Tem que ficar na aba no
+     * botão lá debaixo»; «Igual o que falei do resolvia») e no Relatório (2.185.0): o título, a frase, uma linha por cartão
+     * com o ícone, o nome e a alça (o _cardDragStart) e a chave Mostrar (nos Gráficos; no Agora desde a 2.165.3); no pé da
+     * janela, preso como o Salvar (2.185.0; rolava com a lista), o Voltar à ordem de sempre, desativado na ordem de sempre.
      * rows: [{ id, ic, name, sub, late, off }]; drop(id, to); reset: a função ou null (desativado); show(id, on): só com a chave.
      */
     _renderOrderSheet({ note, rows, drop, reset = null, show = null }) {
@@ -402,8 +432,8 @@ export const SuggestMixin = (Base) =>
                 : nothing}
             </li>`)}
         </ol>
-        ${/* 2.165.3 (o dono: «também deve ter o botão voltar ao original»): sempre no fim; na ordem de sempre, desativado */ ""}
-        <button class="now-reset" ?disabled=${!reset} @click=${() => reset && reset()}>${icon("rotate-ccw")}Voltar à ordem de sempre</button>
+        ${/* 2.165.3 (o dono: «também deve ter o botão voltar ao original»); 2.185.0: no pé, sempre à vista */ ""}
+        <div class="sheet-actions"><button class="btn outline now-reset" ?disabled=${!reset} @click=${() => reset && reset()}>${icon("rotate-ccw")}Voltar à ordem de sempre</button></div>
       `;
     }
     _renderCardsSheet() {
@@ -529,6 +559,8 @@ export const SuggestMixin = (Base) =>
       // for Ordem dos cartões: which have something now
       this._nowShown = Object.fromEntries(NOW_CARDS.map((id) => [id, !!parts[id] && parts[id] !== nothing]));
       const hidden = this._nowHidden(); // 2.165.3: os que a pessoa escondeu na Ordem dos cartões
+      const vistos = this._nowOrder().filter((id) => !hidden.has(id)).map((id) => parts[id] || nothing);
+      const escondidos = vistos.every((c) => c === nothing) && [...hidden].some((id) => this._nowShown[id]); // 2.185.0
       const fila = this._renderFila(); // 2.184.0: o que espera a conexão, também sem mais nada na tela
       return html`
         <section class="page">
@@ -542,9 +574,7 @@ export const SuggestMixin = (Base) =>
           ${fila}
           ${any
             ? html`${/* 2.120.0 (o dono, com o print do Agora com o Comece por aqui: "opção de abrir e fechar tudo aqui também"):
-                 já com um cartão */ ""}<div class="now-cards">${this._nowOrder()
-                  .filter((id) => !hidden.has(id))
-                  .map((id) => parts[id] || nothing)}</div>
+                 já com um cartão */ ""}${escondidos ? semCartoes() : html`<div class="now-cards">${vistos}</div>`}
                 <button class="add-line now-order" @click=${() => this._openSheet("cards")}>${icon("sliders-horizontal")}Ordem dos cartões</button>`
             : nothing}
         </section>

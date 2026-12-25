@@ -42,7 +42,7 @@ describe("o Mostrar itens do Relatório", () => {
     assert.match(app, /const REP_FILTROS_KEY = "resolvia-relatorio-filtros-fechado";/);
     assert.match(r, /const shut = altoFechado\(store\.get\(REP_FILTROS_KEY\)\);/);
     assert.match(r, /<div class="rep-tools"> <div class="panel alto-lista"> <button type="button" class="filters-label" id="rep-filtros" tabindex="-1" aria-expanded=\$\{shut \? "false" : "true"\}/);
-    const cartao = r.slice(r.indexOf('<div class="panel alto-lista">'), r.indexOf("${naoAbriu"));
+    const cartao = r.slice(r.indexOf('<div class="panel alto-lista">'), r.indexOf("${nada"));
     assert.ok(cartao.includes('aria-labelledby="rep-lista"') && !cartao.includes("<select") && cartao.includes("Mostrar itens") && !cartao.includes("Baixar PDF"), "a lista e o Mostrar itens dentro; o Baixar PDF fora");
     assert.doesNotMatch(css, /\.rep-tools \{[^}]*max-width/, "sem o limite da largura");
   });

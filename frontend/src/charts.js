@@ -11,6 +11,7 @@ import { html, svg, nothing, unsafeSVG } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
 import { plural, colorVars, colorById, dueInfo, fold } from "./util.js";
 import { deNovo, naoVeio } from "./busca.js";
+import { semCartoes } from "./suggest.js";
 import { porcentos, subLugar, somaD7, sinalLugares, sinalPrazo, sinalQuemFaz } from "../../resolvia/rootfs/app/lib/sinal-graficos.js";
 
 const icon = (name, cls = "") =>
@@ -241,16 +242,49 @@ export const ChartsMixin = (Base) =>
     _renderChartsSheet() {
       const hidden = this._chartsHidden();
       const order = chartOrder(this._chartsPref("charts_order"));
-      const info = (id) => {
-        const c = CHART_CARDS.find((x) => x.id === id);
-        return id === "equips" && this._soBens && this._soBens() ? { ...c, ic: "car", name: "Por bens" } : c;
-      };
       return this._renderOrderSheet({
         note: "A ordem dos Gráficos e quais cartões aparecem, para todos da casa.",
-        rows: order.filter((id) => this._chartsAvail(id)).map((id) => ({ ...info(id), off: hidden.has(id) })),
+        rows: order.filter((id) => this._chartsAvail(id)).map((id) => ({ ...this._chartInfo(id), off: hidden.has(id) })),
         drop: (id, to) => this._dropChartCard(id, to),
         reset: order.join() !== CHART_CARDS.map((c) => c.id).join() ? () => this._saveAppPrefs({ charts_order: null }) : null,
         show: (id, on) => this._showChartCard(id, on),
+      });
+    }
+    /** O ícone e o nome de um cartão na Ordem dos cartões (só com o Usar bens, os equipamentos são bens). */
+    _chartInfo(id) {
+      const c = CHART_CARDS.find((x) => x.id === id);
+      return id === "equips" && this._soBens && this._soBens() ? { ...c, ic: "car", name: "Por bens" } : c;
+    }
+
+    /**
+     * 2.185.0 (o dono: «RELATORIOS DEIXAR TER ORDEM DOS CARTÕES EM TODOS OS APPS»): os cartões do Relatório, na ordem da casa
+     * (relatorio_ordem e relatorio_ocultos, à parte dos Gráficos): o Resumo e os gráficos, com os ids daqui, e cada lista, com o
+     * id dela, por nome (as marcadas, com o Mostrar itens ligado; as outras guardam o lugar). Quem põe na ordem é o servidor (o
+     * cartoes() do lib/report.js), na tela e no PDF.
+     */
+    _repCards() {
+      const listas = new Map([...this._L].sort((a, b) => a.name.localeCompare(b.name, "pt-BR")).map((l) => [l.id, l]));
+      const sempre = [...CHART_CARDS.map((c) => c.id), ...listas.keys()];
+      const ordem = chartOrder(this._chartsPref("relatorio_ordem"), sempre);
+      const ocultos = this._chartsPref("relatorio_ocultos") || [];
+      const itens = this._repItens();
+      const vai = (id) => (listas.has(id) ? itens && !listas.get(id).hidden : this._chartsAvail(id));
+      const linha = (id) => (listas.has(id) ? { id, ic: "list-todo", name: listas.get(id).name } : this._chartInfo(id));
+      return { sempre, ordem, ocultos, rows: ordem.filter(vai).map((id) => ({ ...linha(id), off: ocultos.includes(id) })) };
+    }
+    /** Relatório › Ordem dos cartões: a janela dos Gráficos, com os cartões do Relatório. */
+    _renderRepSheet() {
+      const { sempre, ordem, ocultos, rows } = this._repCards();
+      return this._renderOrderSheet({
+        note: "A ordem do Relatório e do PDF e quais cartões aparecem, para todos da casa.",
+        rows,
+        drop: (id, to) => this._saveRep({ relatorio_ordem: chartMove(ordem, id, to) }),
+        reset: ordem.join() !== sempre.join() ? () => this._saveRep({ relatorio_ordem: null }) : null,
+        show: (id, on) => {
+          const h = ocultos.filter((x) => x !== id);
+          if (!on) h.push(id);
+          this._saveRep({ relatorio_ocultos: h.length ? h : null });
+        },
       });
     }
 
@@ -590,13 +624,17 @@ export const ChartsMixin = (Base) =>
       };
       const hidden = this._chartsHidden();
       const cards = chartOrder(this._chartsPref("charts_order")).filter((id) => !hidden.has(id)).map((id) => draw[id]());
+      const esperando = !h && DO_SERVIDOR.some((id) => !hidden.has(id) && this._chartsAvail(id));
       // 2.174.0: os que vêm do servidor não vieram (sem conexão): a frase e o Tentar de novo, no alto dos outros
-      const falta = !h && this._histErro && DO_SERVIDOR.some((id) => !hidden.has(id));
+      const falta = esperando && this._histErro;
+      const escondidos = hidden.size > 0 && !esperando && cards.every((c) => c === nothing); // 2.185.0
       return html`<section class="page">
         ${this._renderPageHead("Gráficos", status, "lateral")}
         ${falta ? deNovo(`Alguns gráficos não abriram. ${this._histErro}`, () => this._histDeNovo()) : nothing}
         ${s.pending
-          ? html`${this._dobrarTudo(".g-grid > .panel > .mais-head")}<div class="g-grid">${cards}</div>`
+          ? escondidos
+            ? semCartoes()
+            : html`${this._dobrarTudo(".g-grid > .panel > .mais-head")}<div class="g-grid">${cards}</div>`
           : html`<div class="panel">
                 <div class="empty">
                   <div class="em-icon">${icon("chart-column")}</div>

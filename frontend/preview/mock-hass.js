@@ -348,6 +348,7 @@ export function createMockHass(onChange) {
         const t = (n) => ({ chamadas: n, erros: 0, cota: 0, tokens: n * 300, imagens: Math.floor(n / 2), segundos: n * 5, tipos: { mensagem: Math.ceil(n / 2), fotos: Math.floor(n / 2) }, ias: { "ai_task.google_ai_task": n } });
         return { hoje: t(2), semana: t(9), mes: t(24), dias: per.map((n, k) => ({ dia: day(6 - k), chamadas: n, erros: 0, cota: 0 })), ultimas: [{ quando: new Date(Date.now() - 1800000).toISOString(), tipo: "mensagem", ia: "ai_task.google_ai_task", resultado: "ok", segundos: 2.6, tokens: 290, imagens: 0 }], desde: day(20), sensor: "sensor.resolvia_ia_hoje" };
       }
+      if (msg.type === "resolvia/novidades") return { versoes: typeof __NOVIDADES__ === "undefined" ? [] : __NOVIDADES__ };
       if (msg.type === "resolvia/points/get") return ptsState();
       if (msg.type === "resolvia/points/set") {
         const map = { ...(points[msg.entity_id] || {}) };

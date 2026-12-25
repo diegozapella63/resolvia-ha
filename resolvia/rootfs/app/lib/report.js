@@ -6,6 +6,7 @@
 // the PDF, and at the end the mark of CorrerIA Code as in Mais › Sobre; the header without the name of the house.
 // 2.159.0: the charts of the history too (lib/tendencias.js, rep.tend): the late ones over time (a line), created × done
 // per week (columns), the age of the pending ones, who did them and the repeated ones on time × late.
+// 2.185.0: the cards in the order of the house and without the hidden ones (Ordem dos cartões), on the page and in the PDF.
 import { Pdf, wrap, textWidth } from "./pdf.js";
 import { curto } from "./tendencias.js";
 import { porcentos, subLugar, somaD7, sinalLugares, sinalPrazo, sinalQuemFaz } from "./sinal-graficos.js";
@@ -307,8 +308,39 @@ const CHART_IC = {
   "Repetidos: em dia × atrasados": "repeat",
   "Por lista": "list-todo", "Por prazo": "calendar-clock", "Por cômodo": "door-open", "Por equipamento": "package", "Por bens": "car", "Quem faz": "hard-hat" };
 
-/** The charts in order (2.159.0: the ones of the history first, as in Mais › Gráficos). */
-const chartList = (g) => [g.atrasadas, g.semanas, g.idades, g.lists, g.rooms, g.equips, g.due, g.pessoas, g.repetidas, g.who].filter(Boolean);
+/**
+ * The charts in the order of always (2.159.0: the ones of the history first), each with the id it has in Mais › Gráficos (the
+ * CHART_CARDS of charts.js) and its name in graficos().
+ */
+const GRAFICOS = [["atrasadas-tempo", "atrasadas"], ["semanas", "semanas"], ["idades", "idades"], ["listas", "lists"], ["rooms", "rooms"], ["equips", "equips"], ["prazos", "due"], ["pessoas", "pessoas"], ["repetidas", "repetidas"], ["quem", "who"]];
+/** What the page and the PDF say with every card hidden (the same as Mais › Gráficos). */
+export const SEM_CARTOES = "Todos os cartões estão escondidos. Mostre algum em Ordem dos cartões.";
+
+/**
+ * 2.185.0 (o dono: «RELATORIOS DEIXAR TER ORDEM DOS CARTÕES EM TODOS OS APPS»): what goes below the header, in the order of the
+ * house (ordem: ids, relatorio_ordem; one it does not have goes after them, in the order of always) and without the hidden ones
+ * (ocultos, relatorio_ocultos): the counts ("resumo"), each chart and, with itens, each list (its entity_id). The charts that
+ * come one after another make a single block, side by side. Returns {blocos: [{resumo: true} | {graficos: [chart]} | {lista:
+ * section}], escondidos: true when there was something and all of it is hidden}.
+ */
+export function cartoes(rep, { itens = true, ordem = null, ocultos = null } = {}) {
+  const g = graficos(rep);
+  const todos = [
+    ...(rep.total ? [{ id: "resumo", resumo: true }] : []),
+    ...GRAFICOS.filter(([, k]) => g[k]).map(([id, k]) => ({ id, grafico: g[k] })),
+    ...(itens ? rep.sections.map((s) => ({ id: s.id, lista: s })) : []),
+  ];
+  const salva = ordem || [];
+  const lugar = (x) => (salva.includes(x.id) ? salva.indexOf(x.id) : salva.length);
+  const vistos = todos.filter((x) => !(ocultos || []).includes(x.id)).sort((a, b) => lugar(a) - lugar(b));
+  const blocos = [];
+  for (const x of vistos) {
+    if (!x.grafico) blocos.push(x);
+    else if (blocos.length && blocos.at(-1).graficos) blocos.at(-1).graficos.push(x.grafico);
+    else blocos.push({ graficos: [x.grafico] });
+  }
+  return { blocos, escondidos: todos.length > 0 && !vistos.length };
+}
 /** "2026-12-13" -> the number of the day (the x of the line). */
 const diaNum = (dia) => Math.round(Date.UTC(+dia.slice(0, 4), +dia.slice(5, 7) - 1, +dia.slice(8, 10)) / DAY);
 /** The points of the line of the late ones in a box w × h (the most on top, a bit inside). */
@@ -409,7 +441,7 @@ const CSS = `.cab{display:flex;gap:14px;align-items:center;background:var(--card
 .cab .app .wm b{color:var(--at)}
 .cab h1{font:700 34px/1.05 "Barlow Condensed",Barlow,sans-serif;margin:4px 0 4px;letter-spacing:-.01em}
 .cab p{margin:0;color:var(--mut);font-size:13.5px}
-.resumo{display:grid;grid-template-columns:repeat(auto-fit,minmax(clamp(150px,(654px - 100%)*999,50% - 9px),1fr));gap:18px;margin-bottom:0}
+.resumo{display:grid;grid-template-columns:repeat(auto-fit,minmax(clamp(150px,(654px - 100%)*999,50% - 9px),1fr));gap:18px;margin-top:18px}
 .resumo div{display:grid;grid-template-columns:30px minmax(0,1fr);gap:6px 10px;align-items:center;background:var(--card);border:1px solid var(--linha);border-radius:12px;padding:10px 12px}
 .resumo b{grid-column:1/-1;display:block;font:700 26px/1.1 "Barlow Condensed",Barlow,sans-serif;font-variant-numeric:tabular-nums}
 .resumo .late b{color:var(--late)}
@@ -491,9 +523,10 @@ h2 > span:first-child{display:inline-flex;align-items:center;gap:10px}
  * and Baixar PDF (not on paper); the counts, the charts and a section per list; at the end, the mark of CorrerIA
  * Code. tema: "claro" | "escuro" (the one of the app; none: the one of the device); cor: the color of the app
  * (#rrggbb). On paper it is always light. itens: false leaves out the part of each list (2.149.0: the Mostrar itens of the
- * screen, off by default there): the header, the counts and the charts stay.
+ * screen, off by default there): the header, the counts and the charts stay. ordem, ocultos: the Ordem dos cartões of the
+ * house (2.185.0, cartoes()).
  */
-export function reportHtml(rep, { tema = null, cor = "#ff8a65", parte = false, itens = true } = {}) {
+export function reportHtml(rep, { tema = null, cor = "#ff8a65", parte = false, itens = true, ordem = null, ocultos = null } = {}) {
   // the PDF of what is on screen (the same list, with or without the items), in the color of the app
   const pdfHref = `relatorio.pdf?${new URLSearchParams({ ...(rep.pick ? { lista: rep.pick } : {}), cor: /^#[0-9a-f]{6}$/i.test(cor || "") ? cor : "#ff8a65", ...(itens ? {} : { itens: "0" }) })}`;
   const attr = tema === "claro" ? ' data-theme="light"' : tema === "escuro" ? ' data-theme="dark"' : "";
@@ -525,11 +558,11 @@ export function reportHtml(rep, { tema = null, cor = "#ff8a65", parte = false, i
   };
   const claro = "--bg:var(--ha-bg-light,#fafafa);--card:var(--ha-card-light,#fff);--fg:#141a22;--mut:#5b6573;--linha:#e3e7ec;--linha2:#eef1f4;--borda:#d6dbe2;--late:#d92d20;--late-t:#b42318;--pts:#7d5600;--today:#f59e0b;--ext:#4f46e5;--g1:#7b8590;--g2:#aab3bd;--g3:#d5dbe2;--ok:#1a7f37;--ok-t:#166c2f;--at:" + tintaDe(accent);
   const escuro = "--bg:var(--ha-bg-dark,#111111);--card:var(--ha-card-dark,#1c1c1c);--fg:#e8edf3;--mut:#9aa6b4;--linha:#2a3340;--linha2:#1f2732;--borda:#334051;--late:#ff6b5e;--late-t:#ff6b5e;--pts:#f5c451;--today:#ffb547;--ext:#a5b4fc;--g1:#9aa6b4;--g2:#66727f;--g3:#3a4552;--ok:#4ac26b;--ok-t:#4ac26b;--at:var(--a)";
-  const charts = chartList(graficos(rep));
+  const { blocos, escondidos } = cartoes(rep, { itens, ordem, ocultos });
+  const bloco = (b) => (b.resumo ? `<div class="resumo">${tiles}</div>` : b.graficos ? `<div class="graficos">${b.graficos.map(chartHtml).join("")}</div>` : section(b.lista));
   const conteudo = `<header class="cab">${ICON(accent)}<div><div class="app"><span class="wm">Resolv<b>IA</b></span> · listas de tarefas</div><h1>Relatório</h1><p>O que falta fazer ${esc(which)} · ${when}</p></div></header>
-${rep.total ? `<div class="resumo">${tiles}</div>` : ""}
-${charts.length ? `<div class="graficos">${charts.map(chartHtml).join("")}</div>` : ""}
-${!rep.sections.length ? `<p class="vazio">Nenhuma lista marcada.</p>` : itens ? rep.sections.map(section).join("") : ""}
+${blocos.map(bloco).join("\n")}
+${!rep.sections.length ? `<p class="vazio">Nenhuma lista marcada.</p>` : escondidos ? `<section><p class="vazio">${SEM_CARTOES}</p></section>` : ""}
 ${MARCA}`;
   // 2.124.0 (o dono: "pq o relatório do inventaria trás e deixa o menu lateral…"; "Igual ao InventarIA"): the part that goes
   // inside the screen of the app (in a shadow root: its look stays its own), in the theme of the app; the app draws the
@@ -599,9 +632,10 @@ function tiltedSquare(cx, cy, s, r, deg) {
 /**
  * The report as a PDF (A4, always light): the same header (the icon and the name of the app, what it is, when and
  * which lists), the counts, the charts two by two and a part per list, a page after another; at the foot of each
- * page, the mark of CorrerIA Code and the page. itens: false, without the part of each list (2.149.0, as the page).
+ * page, the mark of CorrerIA Code and the page. itens: false, without the part of each list (2.149.0, as the page). ordem,
+ * ocultos: the Ordem dos cartões of the house, the same as on the page (2.185.0).
  */
-export function reportPdf(rep, { cor = "#ff8a65", itens = true } = {}) {
+export function reportPdf(rep, { cor = "#ff8a65", itens = true, ordem = null, ocultos = null } = {}) {
   const A = /^#[0-9a-f]{6}$/i.test(cor || "") ? cor : "#ff8a65";
   const C = { fg: "#141a22", mut: "#5b6573", line: "#e3e7ec", line2: "#eef1f4", box: "#d6dbe2", late: "#d92d20", pts: "#7d5600", card: "#f6f7f9" };
   const AT = tintaDe(A);
@@ -648,12 +682,13 @@ export function reportPdf(rep, { cor = "#ff8a65", itens = true } = {}) {
   head();
 
   // the counts
-  if (rep.total) {
+  const drawResumo = () => {
     // the owner: "nos relatórios pdf não tem os icones, igual da tela mesmo": each count with the icon in a square (the late
     // one in red) and the name above, as on the screen
     const tiles = [["Pendentes", rep.total, C.fg, "list-todo"], ...(rep.dueOn ? [["Atrasados", rep.late, rep.late ? C.late : C.fg, "triangle-alert"], ["Para hoje", rep.today, C.fg, "calendar-clock"]] : []), ["Sem prazo", rep.undated, C.fg, "calendar-off"]];
     const gap = 10;
     const tw = (W - gap * (tiles.length - 1)) / tiles.length;
+    if (y + 60 > BOTTOM) newPage();
     tiles.forEach(([label, num, color, ic], i) => {
       const x = M + i * (tw + gap);
       const late = color === C.late;
@@ -663,7 +698,7 @@ export function reportPdf(rep, { cor = "#ff8a65", itens = true } = {}) {
       pdf.text(x + 12, y + 48, String(num), { size: 18, bold: true, color });
     });
     y += 74;
-  }
+  };
 
   const newPage = () => {
     pdf.addPage();
@@ -808,16 +843,17 @@ export function reportPdf(rep, { cor = "#ff8a65", itens = true } = {}) {
     }
     return cy;
   };
-  const charts = chartList(graficos(rep));
-  for (let k = 0; k < charts.length; k += 2) {
-    const pair = charts.slice(k, k + 2);
-    const cw = (W - 12) / 2;
-    const h = Math.max(...pair.map((c) => chartH(c, cw)));
-    if (y + h > BOTTOM) newPage();
-    pair.forEach((c, i) => drawChart(c, M + i * (cw + 12), y, cw, h));
-    y += h + 12;
-  }
-  if (charts.length) y += 6;
+  const drawGraficos = (charts) => {
+    const cw = charts.length > 1 ? (W - 12) / 2 : W; // one alone takes the whole line, as on the page
+    for (let k = 0; k < charts.length; k += 2) {
+      const pair = charts.slice(k, k + 2);
+      const h = Math.max(...pair.map((c) => chartH(c, cw)));
+      if (y + h > BOTTOM) newPage();
+      pair.forEach((c, i) => drawChart(c, M + i * (cw + 12), y, cw, h));
+      y += h + 12;
+    }
+    y += 6;
+  };
   const metaDe = (s) => [s.owner ? `de ${s.owner}` : "", plural(s.rows.length, "pendente", "pendentes"), s.late ? `${s.late} ${s.late === 1 ? "atrasado" : "atrasados"}` : ""].filter(Boolean).join(" · ");
   const tituloDe = (s, cont) => wrap(`${s.name}${cont ? " (continuação)" : ""}`, W - 26 - 14 - textWidth(metaDe(s), 9), 14, true); // inteiro, também em mais linhas
   const sectionHead = (s, cont = false) => {
@@ -832,13 +868,13 @@ export function reportPdf(rep, { cor = "#ff8a65", itens = true } = {}) {
   };
 
   const DUE_W = 120;
-  for (const s of itens ? rep.sections : []) {
+  const drawLista = (s) => {
     if (y + 60 + (tituloDe(s).length - 1) * 17 > BOTTOM) newPage();
     sectionHead(s);
     if (!s.rows.length) {
       pdf.text(M, y + 10, "Nada pendente nesta lista.", { size: 10, color: C.mut });
       y += 26;
-      continue;
+      return;
     }
     s.rows.forEach((r, i) => {
       const lines = wrap(r.title, W - 22 - DUE_W, 11);
@@ -858,8 +894,11 @@ export function reportPdf(rep, { cor = "#ff8a65", itens = true } = {}) {
       if (i < s.rows.length - 1) pdf.line(M + 20, y, M + W, y, { color: C.line2 });
     });
     y += 16;
-  }
+  };
+  const { blocos, escondidos } = cartoes(rep, { itens, ordem, ocultos });
+  for (const b of blocos) b.resumo ? drawResumo() : b.graficos ? drawGraficos(b.graficos) : drawLista(b.lista);
   if (!rep.sections.length) pdf.text(M, y + 10, "Nenhuma lista marcada.", { size: 11, color: C.mut });
+  else if (escondidos) pdf.text(M, y + 10, SEM_CARTOES, { size: 11, color: C.mut });
 
   // the foot of each page: the mark of CorrerIA Code (as in Mais › Sobre) and, with more than one, the page
   const total = pdf.pages.length;

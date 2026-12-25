@@ -49,10 +49,11 @@ describe("Conversa: onde a pessoa está, dito para a IA", () => {
     assert.equal(tela({ name: "search" }), "Tarefas");
     assert.equal(tela({ name: "search" }, { _query: "lâmpada" }), 'Tarefas, procurando "lâmpada"');
     assert.match(tela({ name: "lists" }), /^Listas \(todas as listas/);
-    assert.match(tela({ name: "more" }), /^Mais \(o menu: Listas, Gráficos, Configurações e Sobre\)/);
+    assert.match(tela({ name: "more" }), /^Mais \(o menu: Listas, Gráficos, Relatório, Configurações e Sobre\)/);
     assert.match(tela({ name: "sobre" }), /^Mais › Sobre \(CorrerIA Code/);
     assert.match(tela({ name: "listas" }), /^Mais › Listas \(nome, cor, ícone/);
     assert.equal(tela({ name: "graficos" }, { _chartsLine: () => "Itens pendentes por lista." }), "Mais › Gráficos (gráficos dos itens pendentes por lista)");
+    assert.match(tela({ name: "relatorio" }), /^Mais › Relatório \(o que falta fazer nas listas/, "2.185.0: não é mais o Agora");
     assert.match(tela({ name: "config" }), /^Mais › Configurações \(integrações, dados, aparência/);
     assert.match(tela({ name: "home" }), /o que está atrasado, o que vence hoje/);
     const semPrazos = panel();

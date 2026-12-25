@@ -129,7 +129,7 @@ describe("Restore.run: the app data", () => {
   it("moves everything to the lists found by name (another Home Assistant)", async (t) => {
     const { r, store } = setup(t);
     const raw = {
-      prefs: { lists: { "todo.casa_velha": { color: "rosa" }, "todo.sumiu": { color: "azul" } }, app: { list_order: ["todo.casa_velha", "todo.mercado_velho", "todo.casa_velha", "todo.sumiu"] } },
+      prefs: { lists: { "todo.casa_velha": { color: "rosa" }, "todo.sumiu": { color: "azul" } }, app: { list_order: ["todo.casa_velha", "todo.mercado_velho", "todo.casa_velha", "todo.sumiu"], relatorio_ordem: ["resumo", "todo.casa_velha", "listas"], relatorio_ocultos: ["todo.mercado_velho"] } },
       rules: [{ id: "r1", entity_id: "todo.casa_velha", uid: "old-uid", summary: "Regar", days: 3 }],
       points: { "todo.casa_velha": { regar: 10 } },
       rooms: { "todo.casa_velha": { regar: "varanda" }, "todo.sumiu": { x: "sala" } },
@@ -143,6 +143,7 @@ describe("Restore.run: the app data", () => {
     const out = await r.run(raw, "antes-de-importar");
     assert.deepEqual(store.prefs.lists, { "todo.casa": { color: "rosa" }, "todo.sumiu": { color: "azul" } });
     assert.deepEqual(store.prefs.app.list_order, ["todo.casa", "todo.mercado", "todo.sumiu"]);
+    assert.deepEqual([store.prefs.app.relatorio_ordem, store.prefs.app.relatorio_ocultos], [["resumo", "todo.casa", "listas"], ["todo.mercado"]], "2.185.0: the Ordem dos cartões of the Relatório too");
     assert.deepEqual(store.points, { "todo.casa": { regar: 10 } });
     assert.deepEqual(store.rooms, { "todo.casa": { regar: "varanda" }, "todo.sumiu": { x: "sala" } });
     assert.deepEqual(store.equips, { "todo.mercado": { leite: "geladeira" } });

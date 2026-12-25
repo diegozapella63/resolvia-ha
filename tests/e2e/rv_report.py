@@ -10,6 +10,8 @@
 # The page of the server stays (the frame check below).
 # 2.159.0: the charts of the history first, the same as in Mais › Gráficos (an invented history, historico_lib.py): the
 # line of the late ones, created × done per week, the age, who did them and the repeated ones; in the PDF too.
+# 2.185.0 (o dono: «RELATORIOS DEIXAR TER ORDEM DOS CARTÕES EM TODOS OS APPS»): Ordem dos cartões at the end of the report, the
+# sheet of Agora and of the Gráficos: dragging and Mostrar change the screen and the PDF, for everyone at home.
 import os as _os
 RESOLVIA = _os.environ.get("E2E_RESOLVIA", "")
 import asyncio, os, subprocess, time, shutil, re
@@ -181,6 +183,100 @@ async def main():
         await pg.go_back(); await pg.wait_for_timeout(700)
         check(await pg.evaluate(VIEW) == "home", f"computer: Voltar goes back to Agora ({await pg.evaluate(VIEW)})")
         check(not errs, f"computer: no page errors {errs}")
+        await ctx.close()
+
+        # 2.185.0: Ordem dos cartões
+        ctx = await b.new_context(viewport={"width": 390, "height": 844}, locale="pt-BR", timezone_id="America/Sao_Paulo", device_scale_factor=2, accept_downloads=True)
+        ctx.set_default_timeout(8000)
+        pg = await ctx.new_page(); errs = []
+        pg.on("pageerror", lambda e: errs.append(str(e)))
+        await pg.goto(URL); await pg.wait_for_timeout(1500)
+        a = pg.locator("resolvia-panel")
+        # what the report shows, in order: the counts, the charts, the lists
+        ORDEM = """(el) => { const so = (e) => [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim();
+          return [...el.renderRoot.querySelector('rel-corpo').shadowRoot.querySelectorAll('.resumo, .graficos .g h3, main > section h2, .vazio')]
+            .map((x) => (x.matches('.resumo') ? 'Resumo' : so(x.matches('h2') ? x.firstElementChild : x))); }"""
+        async def abre():
+            await a.evaluate("(el) => el._go('/relatorio')"); await pg.wait_for_selector("rel-corpo header.cab", timeout=8000); await pg.wait_for_timeout(500)
+        ver = lambda: a.evaluate(ORDEM)
+        await a.evaluate("(el) => el._setRepItens(false)"); await abre()
+        sempre = await ver()
+        check(sempre[0] == "Resumo" and sempre.index("Por lista") > 1, f"the order of always ({sempre})")
+        fim = await a.evaluate("(el) => { const p = el.renderRoot.querySelector('.page'), l = p.lastElementChild, c = p.querySelector('rel-corpo').getBoundingClientRect(), r = l.getBoundingClientRect(); return [l.className, Math.round(r.top - c.bottom), Math.round(r.height)]; }")
+        check("now-order" in fim[0] and fim[1] == 18 and fim[2] >= 50, f"Ordem dos cartões, the last thing of the screen, 18 px below the mark ({fim})")
+        await a.locator(".page .now-order").click(); await pg.wait_for_timeout(700)
+        box = a.locator(".sheet")
+        nomes = lambda: box.locator(".nc-row .label").evaluate_all("(xs) => xs.map((x) => x.textContent.trim())")
+        check("A ordem do Relatório e do PDF e quais cartões aparecem, para todos da casa." in await box.inner_text() and (await nomes())[0] == "Resumo" and "Shopping list" not in await nomes()
+              and await box.locator(".now-reset:disabled").count() == 1, f"the sheet: the line, the cards of the report, no list with Mostrar itens off ({await nomes()})")
+        async def pega(de):
+            await box.locator(f".nc-row[data-card='{de}']").evaluate("(r) => r.scrollIntoView({ block: 'center' })"); await pg.wait_for_timeout(250)
+            g = await box.locator(f".nc-row[data-card='{de}'] .grip").bounding_box()
+            await pg.mouse.move(g["x"] + g["width"] / 2, g["y"] + g["height"] / 2); await pg.mouse.down()
+            return g["x"] + g["width"] / 2
+        async def arrasta(de, para):  # in one go: held under the title, the window scrolls by itself until the place shows up
+            x, cab, y = await pega(de), await box.locator(".sheet-head").bounding_box(), 0
+            topo = cab["y"] + cab["height"] + 6
+            for _ in range(100):
+                alvo = 4 + await box.locator(f".nc-row[data-card='{para}']").evaluate("(r) => { const s = r.closest('.sheet'); return s.getBoundingClientRect().top + r.offsetTop - s.scrollTop; }")
+                if alvo >= topo and abs(alvo - y) < 1: break
+                y = max(alvo, topo); await pg.mouse.move(x, y, steps=4); await pg.wait_for_timeout(60)
+            await pg.mouse.up(); await pg.wait_for_timeout(900)
+        await arrasta("listas", "resumo")
+        await box.locator("input[aria-label='Mostrar Idade dos itens pendentes']").uncheck(); await pg.wait_for_timeout(900)
+        check((await nomes())[:2] == ["Por lista", "Resumo"] and await box.locator(".nc-row.off[data-card=idades]").count() == 1 and await box.locator(".now-reset:enabled").count() == 1, f"dragged to the top, and one hidden ({(await nomes())[:3]})")
+        await pg.screenshot(path=f"{SP}/shots/rvrp-ordem-390.png")
+        agora = await ver()
+        check(agora[:2] == ["Por lista", "Resumo"] and "Idade dos itens pendentes" not in agora and len(agora) == len(sempre) - 1, f"the report behind already follows ({agora})")
+        await box.locator(".icon-btn[aria-label='Fechar']").click(); await pg.wait_for_timeout(500)
+        # with the items: one row per marked list; Shopping list above everything
+        await a.evaluate("(el) => el._setRepItens(true)"); await pg.wait_for_timeout(1200)
+        await a.locator(".page .now-order").click(); await pg.wait_for_timeout(700)
+        ns = await nomes(); lista = await a.evaluate("(el) => el._L.find((l) => l.name === 'Shopping list').id")
+        check("Shopping list" in ns and "Casa" in ns and min(ns.index("Shopping list"), ns.index("Casa")) > ns.index("Quem faz"), f"with Mostrar itens, a row per marked list, after the charts ({ns})")
+        await arrasta(lista, "listas")
+        await box.locator(".icon-btn[aria-label='Fechar']").click(); await pg.wait_for_timeout(500)
+        com = await ver()
+        check(com[:3] == ["Shopping list", "Por lista", "Resumo"] and "Casa" in com[3:], f"the list on top of the report ({com[:4]})")
+        await pg.screenshot(path=f"{SP}/shots/rvrp-ordem-tela-390.png", full_page=True)
+        async with pg.expect_download(timeout=30000) as dl:
+            await a.locator(".rep-tools a.btn").click()
+        pdf = open(await (await dl.value).path(), "rb").read()
+        onde = [pdf.find(b"(%s) Tj" % x) for x in (b"Shopping list", b"Por lista", b"Pendentes", b"Por prazo")]
+        check(all(i > 0 for i in onde) and onde == sorted(onde) and b"(Idade dos itens pendentes) Tj" not in pdf, f"the PDF in the same order, without the hidden one ({onde})")
+        # another device, opened before: the change of this one gets there by itself
+        pg2 = await ctx.new_page(); await pg2.goto(URL); await pg2.wait_for_timeout(1500)
+        b2 = pg2.locator("resolvia-panel")
+        await b2.evaluate("(el) => el._go('/relatorio')"); await pg2.wait_for_selector("rel-corpo header.cab", timeout=8000); await pg2.wait_for_timeout(500)
+        check((await b2.evaluate(ORDEM))[:3] == com[:3], "another device: the same order, kept in the server")
+        await pg2.close()
+        # everything hidden: the phrase in their place, Baixar PDF off, and the button stays
+        await a.evaluate("(el) => el._saveRep({ relatorio_ocultos: el._repCards().ordem })"); await pg.wait_for_timeout(1200)
+        check(await ver() == ["Todos os cartões estão escondidos. Mostre algum em Ordem dos cartões."] and await a.locator(".rep-tools button.btn[disabled]", has_text="Baixar PDF").count() == 1
+              and await a.locator(".page .now-order").is_visible(), f"everything hidden ({await ver()})")
+        await pg.screenshot(path=f"{SP}/shots/rvrp-ordem-nada-390.png")
+        await a.evaluate("(el) => el._saveRep({ relatorio_ocultos: null })"); await pg.wait_for_timeout(600)
+        await a.locator(".page .now-order").click(); await pg.wait_for_timeout(700)
+        # held over the button of the foot: the window goes to its end, and dropping there is the last place, not a touch on the button
+        await pega("resumo"); pe, antes = await box.locator(".now-reset").bounding_box(), -1
+        await pg.mouse.move(pe["x"] + pe["width"] / 2, pe["y"] + pe["height"] / 2, steps=10)
+        while (rolou := await box.evaluate("(s) => s.scrollTop")) != antes:
+            antes = rolou; await pg.wait_for_timeout(200)
+        await pg.mouse.up(); await pg.wait_for_timeout(900)
+        ns = await nomes()
+        check(rolou > 100 and ns[:2] == ["Shopping list", "Por lista"] and ns[-1] == "Resumo" and await box.locator(".now-reset:enabled").count() == 1, f"dropped over the foot: the last one ({rolou}, {ns})")
+        check(await box.evaluate("(s) => s.scrollTop <= s.scrollHeight - s.clientHeight + 1") and await box.evaluate("(s) => { const u = [...s.querySelectorAll('.nc-row')].at(-1).getBoundingClientRect(), p = s.querySelector('.sheet-actions').getBoundingClientRect(); return u.bottom <= p.top; }"), "and in sight, above the button")
+        await box.locator(".now-reset").click(); await pg.wait_for_timeout(1000)
+        await box.locator(".icon-btn[aria-label='Fechar']").click(); await pg.wait_for_timeout(500)
+        await a.evaluate("(el) => el._setRepItens(false)"); await pg.wait_for_timeout(1000)
+        check(await ver() == sempre and await a.evaluate("(el) => !('relatorio_ordem' in el._prefs.app) && !('relatorio_ocultos' in el._prefs.app)"), f"Voltar à ordem de sempre: as it was, nothing kept ({await ver()})")
+        for w in (320, 1280):
+            await pg.set_viewport_size({"width": w, "height": 568 if w < 1000 else 800}); await a.locator(".page .now-order").click(); await pg.wait_for_timeout(700)
+            over = await a.evaluate("(el) => { const s = el.renderRoot.querySelector('.sheet'); return [document.documentElement.scrollWidth <= innerWidth, s.scrollWidth <= s.clientWidth + 1, [...s.querySelectorAll('.nc-row .label')].every((x) => x.scrollWidth <= x.clientWidth + 1)]; }")
+            check(all(over), f"{w} px: the sheet fits, the names whole ({over})")
+            await pg.screenshot(path=f"{SP}/shots/rvrp-ordem-{w}.png")
+            await box.locator(".icon-btn[aria-label='Fechar']").click(); await pg.wait_for_timeout(500)
+        check(not errs, f"Ordem dos cartões: no page errors {errs}")
         await ctx.close()
         ctx = await b.new_context(viewport={"width": 390, "height": 844}, locale="pt-BR", timezone_id="America/Sao_Paulo", accept_downloads=True)
         ctx.set_default_timeout(8000)

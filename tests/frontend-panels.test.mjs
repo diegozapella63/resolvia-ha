@@ -4,7 +4,7 @@ import "./_lit.mjs";
 import { describe, it, beforeEach, afterEach, mock } from "node:test";
 import assert from "node:assert/strict";
 import { html } from "../frontend/vendor/lit-all.min.js";
-import { text, click, labels, controls, render, fakeHass, hostOf } from "./_lit.mjs";
+import { text, click, fire, labels, controls, render, fakeHass, hostOf } from "./_lit.mjs";
 import { usagePanel, kTokens, usageStyles } from "../frontend/src/usage-panel.js";
 import { USO_NOMES } from "../frontend/src/uso-nomes.js";
 import { themePicker, colorPicker, lookStyles, colorOfDay } from "../frontend/src/look.js";
@@ -423,6 +423,25 @@ describe("data panel: Mais › Configurações › Dados", () => {
     const q = P(api({ createBackup: async () => Promise.reject(new Error("disco cheio")) }));
     await q._createBackup();
     assert.deepEqual(q.toasts, ["Não consegui criar o backup. disco cheio"]);
+  });
+  it("2.185.0: Criar backup sozinho, on from the start: only off is kept", () => {
+    const p = P();
+    assert.match(render(p._renderDataPanel()).html, /checked="true"[^>]*aria-label="Criar backup sozinho"/);
+    fire(p._renderDataPanel(), "Criar backup sozinho", "change", { target: { checked: false } });
+    assert.deepEqual(p.prefs.at(-1), { backup_auto: false });
+    assert.match(render(p._renderDataPanel()).html, /checked="false"[^>]*aria-label="Criar backup sozinho"/);
+    fire(p._renderDataPanel(), "Criar backup sozinho", "change", { target: { checked: true } });
+    assert.deepEqual(p.prefs.at(-1), { backup_auto: null });
+  });
+  it("2.185.0: less than 2 GB free: the card says that Criar backup sozinho stopped, while it is on; the button still works", async () => {
+    const p = P(api({ backups: async () => ({ available: true, sem_espaco: true, backups: [] }) }));
+    const frase = /Ver backups O backup sozinho está parado: há menos de 2 GB livres no Home Assistant\. Libere espaço\. Criar backup sozinho/;
+    assert.doesNotMatch(text(p._renderDataPanel()), frase, "before the answer, nothing");
+    await p._loadBackups();
+    assert.match(text(p._renderDataPanel()), frase);
+    assert.doesNotMatch(controls(p._renderDataPanel()).find((c) => c.text === "Criar backup").attrs, /disabled/);
+    fire(p._renderDataPanel(), "Criar backup sozinho", "change", { target: { checked: false } });
+    assert.doesNotMatch(text(p._renderDataPanel()), /está parado/);
   });
   it("Escolher arquivo opens the picker (cleared, so the same file can be chosen again)", () => {
     const p = P();

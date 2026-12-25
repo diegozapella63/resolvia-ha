@@ -40,6 +40,7 @@ import { DueAlert, ingressUrl } from "./lib/duealert.js";
 import { Correria, ROTA as ROTA_CORRERIA, lembrarTela, telaGuardada } from "./lib/correria.js";
 import { Ferramentas, INSTRUCOES } from "./lib/ferramentas.js";
 import { VERSION } from "./lib/version.js"; // from resolvia/config.yaml, by the build
+import { ler as lerNovidades } from "./lib/novidades.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const WWW = path.join(HERE, "www");
@@ -56,6 +57,9 @@ const MAX_UPLOAD = 30 * 1024 * 1024; // what goes to the AI (extract, chat)
 // 2.175.0: Importar: a .zip with the attachments of a house (it was 30 MB: three manuals in PDF went out and did not come in)
 const MAX_IMPORT = (DEV && Number(process.env.RESOLVIA_MAX_IMPORT)) || 500 * 1024 * 1024;
 const SERVICES = new Set(["add_item", "update_item", "remove_item", "remove_completed_items"]);
+
+// 2.185.0: Mais › Sobre › Novidades da versão (o CHANGELOG.md não muda com o app aberto)
+const NOVIDADES = lerNovidades();
 
 const stamp = () => new Date().toISOString().replace("T", " ").slice(0, 19);
 const log = {
@@ -410,7 +414,8 @@ const recurring = new Recurring({ ha: haApp, store, log, states: todoStates, day
 // conclusão (quando, quem, no prazo), em historico_dias.json e historico_itens.json, para os gráficos de tendência
 const historico = new Historico({ dir: DATA_DIR, log });
 const restore = new Restore({ ha: haApp, store, recurring, states: todoStates, log, historico });
-const backups = new Backups({ dir: path.join(SHARE_DIR, "resolvia") });
+const LIVRE = DEV && process.env.RESOLVIA_LIVRE; // nos testes: os bytes livres na pasta share
+const backups = new Backups({ dir: path.join(SHARE_DIR, "resolvia"), ...(LIVRE ? { livre: () => Number(LIVRE) } : {}) });
 backups.limpar();
 const placar = new Placar({ shareDir: SHARE_DIR });
 // Cômodos do InventarIA (Mais › Configurações › Integrações; off by default): a room for each task
@@ -662,7 +667,7 @@ function applyApp(raw) {
   if ("points_on" in p || "due_off" in p) publishPresence();
   if ("rooms_on" in p || "equips_on" in p || "bens_on" in p) inventario.refresh().then(() => publishPresence()).catch(() => {});
   if ("owners_on" in p) publishPresence();
-  if (p.backup_auto === true) backupSozinho();
+  if ("backup_auto" in p && p.backup_auto !== false) backupSozinho(); // ligou: já olha se falta um
   // Sensores no Home Assistant: on creates the sensor now, off removes it
   // 2.102.0 (o dono: "se o usar IA tá desativado não faz sentido esse sensor de IA"): o sensor de IA só com o Usar IA ligado
   if ("sensors_on" in p || "ai_off" in p) (usage.enabled() ? usage.publish() : usage.remove()).catch(() => {});
@@ -715,26 +720,35 @@ async function eraseItems(lists) {
   return n;
 }
 
-async function makeBackup() {
+async function makeBackup(lists = null) {
   store.arquivo.conferir(); // never an empty house in the place of the one that did not open
   await ha.whenReady();
-  const snap = retratoDaCasa(await restore.lists());
+  const snap = retratoDaCasa(lists || (await restore.lists()));
   const out = await backups.save(zipDoBackup(snap));
   log.info(`Backup criado em ${out.folder}/${out.name} (${snap.lists.length} listas)`);
   return out;
 }
 
-/** 2.183.0, Dados › Criar backup sozinho: the same ZIP, when there is none of the last 7 days. */
+/**
+ * 2.183.0, Dados › Criar backup sozinho: the same ZIP, when there is none of the last 7 days. 2.185.0: on unless turned off;
+ * a house without any item (a new one) has nothing to keep, and a copy of it would take the place of a good one.
+ */
 let fazendoBackup = false;
 async function backupSozinho() {
-  if (fazendoBackup || store.prefs.app.backup_auto !== true || store.arquivo.naoAbriu || !ha.ready || !todoStates.size) return;
+  if (fazendoBackup || store.prefs.app.backup_auto === false || store.arquivo.naoAbriu || !ha.ready || !todoStates.size) return;
   fazendoBackup = true;
   try {
-    if (backups.falta()) await makeBackup();
+    if (backups.falta()) {
+      // ele nunca enche o disco: espera, e Dados diz que está parado (o sem_espaco da lista); o Criar backup do botão vale
+      if (backups.semEspaco()) return log.warn("Backup sozinho: há menos de 2 GB livres na pasta share");
+      const lists = await restore.lists();
+      if (lists.some((l) => l.items.length)) await makeBackup(lists);
+    }
   } catch (err) {
     log.warn(`Backup sozinho: ${err.message}`);
+  } finally {
+    fazendoBackup = false;
   }
-  fazendoBackup = false;
 }
 
 /** Comece por aqui: the AI picks where to start (the screen and, 2.101.0, the CorrerIA); one at a time. */
@@ -1335,6 +1349,10 @@ class Session {
       // Mais › Configurações › Integrações › Uso da IA
       case "resolvia/ai/usage":
         return this.result(id, usage.summary());
+
+      // 2.185.0: Mais › Sobre › Novidades da versão
+      case "resolvia/novidades":
+        return this.result(id, { versoes: NOVIDADES });
 
       // 2.159.0: Mais › Gráficos, os de tendência (do histórico): {ids?: as listas da tela} -> tendencias()
       case "resolvia/historico/get": {
@@ -2046,14 +2064,16 @@ async function handleReport(url, res, pdf = false) {
   // 2.149.0 (o dono: "no relatório do resolvia criar opção para mostrar itens, desmarcado por padrão"): itens=0 deixa de
   // fora a parte de cada lista; a tela manda sempre (o Mostrar itens começa desligado nela), e um link sem ele mostra tudo
   const itens = url.searchParams.get("itens") !== "0";
+  // 2.185.0: a Ordem dos cartões do Relatório, da casa, na página e no PDF
+  const { relatorio_ordem: ordem, relatorio_ocultos: ocultos } = store.prefs.app;
   if (pdf) {
     // Baixar PDF: the app Home Assistant on the phone downloads it and opens it (to print or share)
-    const file = reportPdf(rep, { cor: url.searchParams.get("cor"), itens });
+    const file = reportPdf(rep, { cor: url.searchParams.get("cor"), itens, ordem, ocultos });
     res.writeHead(200, { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="${pdfName(rep)}"`, "Cache-Control": "no-store", "Content-Length": file.length, "X-Content-Type-Options": "nosniff" });
     return res.end(file);
   }
   const tema = url.searchParams.get("tema");
-  const body = Buffer.from(reportHtml(rep, { tema: tema === "claro" || tema === "escuro" ? tema : null, cor: url.searchParams.get("cor"), parte: url.searchParams.get("parte") === "1", itens }), "utf8");
+  const body = Buffer.from(reportHtml(rep, { tema: tema === "claro" || tema === "escuro" ? tema : null, cor: url.searchParams.get("cor"), parte: url.searchParams.get("parte") === "1", itens, ordem, ocultos }), "utf8");
   res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Content-Length": body.length, ...SEC_HEADERS, "Content-Security-Policy": csp(body) });
   res.end(body);
 }
@@ -2299,8 +2319,9 @@ const deHoraEmHora = () => {
   backupSozinho();
   guardados.limpa();
 };
-setTimeout(deHoraEmHora, (DEV && Number(process.env.RESOLVIA_BACKUP_MS)) || 60 * 1000).unref();
-setInterval(deHoraEmHora, 60 * 60 * 1000).unref();
+const BACKUP_MS = DEV ? Number(process.env.RESOLVIA_BACKUP_MS || 0) : 0; // nos testes: a primeira vez e cada uma das outras
+setTimeout(deHoraEmHora, BACKUP_MS || 60 * 1000).unref();
+setInterval(deHoraEmHora, BACKUP_MS || 60 * 60 * 1000).unref();
 
 // 2.175.0: a .zip of hundreds of MB over a slow connection takes more than the 5 minutes of Node
 server.requestTimeout = 60 * 60 * 1000;

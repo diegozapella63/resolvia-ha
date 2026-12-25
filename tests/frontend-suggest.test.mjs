@@ -30,6 +30,51 @@ const list = (id, items, over = {}) => {
 // 2.125.0: the summary beside the notebook page with no deadline anywhere
 const SEM_PRAZOS = "Atrasados Nada atrasado Para hoje Nada para hoje Próximo prazo Sem prazos marcados";
 
+/** The window of Ordem dos cartões, for the drag: the rows (40 px each, or altos), one under the other, seen from top (the title, that stays) to bottom (the foot). */
+const janelaDe = (ids, { altos = ids.map(() => 40), top = 0, bottom = altos.reduce((n, a) => n + a, 0) } = {}) => {
+  const alto = bottom - top;
+  const sheet = {
+    scrollTop: 0,
+    clientHeight: alto,
+    scrollHeight: Math.max(alto, altos.reduce((n, a) => n + a, 0)),
+    getBoundingClientRect: () => ({ top: top - 60, bottom: bottom + 80 }),
+    querySelector: (q) => ({ getBoundingClientRect: () => (/sheet-head/.test(q) ? { bottom: top } : { top: bottom }) }),
+  };
+  const parent = {};
+  const rows = ids.map((id, k) => ({
+    dataset: { card: id },
+    style: {},
+    parentElement: parent,
+    closest: () => sheet,
+    classList: { s: new Set(), add(...c) { c.forEach((x) => this.s.add(x)); }, remove(...c) { c.forEach((x) => this.s.delete(x)); } },
+    getBoundingClientRect: () => ({ top: top + altos.slice(0, k).reduce((n, a) => n + a, 0) - sheet.scrollTop, height: altos[k] }),
+  }));
+  parent.querySelectorAll = () => rows;
+  return { rows, sheet };
+};
+const alca = (row) => {
+  const on = {};
+  return { on, closest: () => row, setPointerCapture() { throw new Error("sem captura"); }, addEventListener: (n, f) => (on[n] = f), removeEventListener: (n) => delete on[n] };
+};
+/** The frames of the screen, by hand (node has none): roda(n) runs n of them; espera() says whether one is waiting. */
+const quadros = (t) => {
+  const antes = [globalThis.requestAnimationFrame, globalThis.cancelAnimationFrame];
+  let prox = null;
+  globalThis.requestAnimationFrame = (f) => ((prox = f), 1);
+  globalThis.cancelAnimationFrame = () => (prox = null);
+  t.after(() => ([globalThis.requestAnimationFrame, globalThis.cancelAnimationFrame] = antes));
+  return {
+    espera: () => !!prox,
+    roda(n) {
+      for (let i = 0; i < n && prox; i++) {
+        const f = prox;
+        prox = null;
+        f();
+      }
+    },
+  };
+};
+
 class Base extends hostOf(PointsMixin, RoomsMixin, ExternalMixin) {
   constructor(lists, answers = {}) {
     super(fakeHass(answers));
@@ -405,7 +450,7 @@ describe("suggest: the page", () => {
     let t = text(sheet);
     assert.match(t, /^Ordem dos cartões A ordem do Agora e quais cartões aparecem, só para você\. Atrasados Hoje Sem nada agora Comece por aqui Amanhã Sem nada agora Próximos 7 dias Mais adiante Sem nada agora Voltam sozinhas Voltar à ordem de sempre$/);
     // 2.165.3 (o dono: «também deve ter o botão voltar ao original, o mesmo do resolvia»): sempre; na ordem de sempre, desativado
-    assert.match(render(sheet).html, /<button class="now-reset" disabled/);
+    assert.match(render(sheet).html, /<div class="sheet-actions"><button class="btn outline now-reset" disabled/);
     // 2.117.0 (o dono: "essa opção de subir e descer é muito ruim… arrastar e soltar"): a alça em cada card, sem Subir e Descer
     assert.ok(controls(sheet).some((c) => c.aria === "Arrastar Atrasados"));
     assert.ok(!controls(sheet).some((c) => /^(Subir|Descer) /.test(c.aria || "")));
@@ -421,7 +466,7 @@ describe("suggest: the page", () => {
     sheet = p._renderCardsSheet();
     click(sheet, /Voltar à ordem de sempre/);
     assert.deepEqual(p.prefs.at(-1), { now_order: null });
-    assert.match(render(p._renderCardsSheet()).html, /<button class="now-reset" disabled/);
+    assert.match(render(p._renderCardsSheet()).html, /<div class="sheet-actions"><button class="btn outline now-reset" disabled/);
   });
   it("2.165.3 (o dono: «No resolvia também opção de inativar um card»): the switch Mostrar; a card off leaves Agora, for that person only", () => {
     const p = dated();
@@ -464,6 +509,11 @@ describe("suggest: the page", () => {
     fire(p._renderCardsSheet(), "Mostrar Hoje", "change", { target: { checked: true } });
     assert.deepEqual(p.prefs.at(-1), { now_hidden: null });
     assert.match(text(p._renderSuggest()), /Mais cheia casa 4 pendentes Atrasados 1 Comece por aqui/);
+    // 2.185.0: every card with something hidden: the phrase of the Gráficos in their place, and the button stays
+    p._app_.now_hidden = { "u-ana": [...NOW_CARDS] };
+    assert.match(text(p._renderSuggest()), /Todos os cartões estão escondidos\. Mostre algum em Ordem dos cartões\. Ordem dos cartões$/);
+    p._app_.now_hidden = { "u-ana": NOW_CARDS.filter((id) => id !== "start") };
+    assert.doesNotMatch(text(p._renderSuggest()), /estão escondidos/);
     p._app_.now_hidden = { "u-ana": ["shopping", "week"], "u-beto": ["late"] };
     assert.deepEqual([...p._nowHidden()], ["week"]);
     fire(p._renderCardsSheet(), "Mostrar Próximos 7 dias", "change", { target: { checked: true } });
@@ -472,26 +522,56 @@ describe("suggest: the page", () => {
     p._app_.due_off = true;
     assert.deepEqual(labels(p._renderCardsSheet(), "change"), ["Mostrar Comece por aqui"]);
   });
-  it("2.117.0: the handle drags a card by the pointer: the others make room, and the drop saves the new place", () => {
+  it("2.185.0: near the title or the foot, that stay, the window scrolls by itself: the last row gets to the top in one go", (t) => {
+    const p = dated();
+    const q = quadros(t);
+    const soltos = [];
+    const pega = (row, clientY) => {
+      const h = alca(row);
+      p._cardDragStart({ button: 0, preventDefault() {}, currentTarget: h, clientY, pointerId: 1 }, (id, to) => soltos.push([id, to]));
+      return h;
+    };
+    // 12 rows of 40 px in a window that shows 260 px of them, from the title (at 160) to the foot (at 420)
+    const ids = [...Array(12).keys()].map((k) => `c${k}`);
+    const { rows, sheet } = janelaDe(ids, { top: 160, bottom: 420 });
+    sheet.scrollTop = 220; // at the end
+    let h = pega(rows[11], 400); // the last one is against the foot: taking it there scrolls nothing
+    q.roda(3);
+    assert.deepEqual([sheet.scrollTop, rows[11].style.transform], [220, undefined]);
+    h.on.pointermove({ clientY: 300 });
+    q.roda(3);
+    assert.equal(sheet.scrollTop, 220, "in the middle, nothing scrolls");
+    h.on.pointermove({ clientY: 190 }); // 18 px into the edge: 3 px at a time; the row stays under the finger
+    q.roda(1);
+    assert.deepEqual([sheet.scrollTop, rows[11].style.transform], [217, "translateY(-213px)"]);
+    h.on.pointermove({ clientY: 100 }); // over the title: faster, up to 10 px at a time
+    q.roda(1);
+    assert.equal(sheet.scrollTop, 207);
+    q.roda(40);
+    assert.equal(sheet.scrollTop, 0, "up to the beginning");
+    h.on.pointerup();
+    assert.deepEqual([soltos, q.espera()], [[["c11", "c0"]], false], "dropped at the top, and the window stops");
+    // down, held over the foot: to the end and no further (the row past the foot would make the window grow)
+    h = pega(rows[0], 180);
+    h.on.pointermove({ clientY: 460 });
+    sheet.scrollHeight += 60;
+    q.roda(60);
+    assert.equal(sheet.scrollTop, 220);
+    h.on.pointercancel();
+    assert.deepEqual([soltos.at(-1), q.espera()], [["c0", "c11"], false]);
+    // rows of different heights (a name in two lines): the others make room for the one that is taken, by its height
+    const mistas = janelaDe(["a", "b", "c", "d"], { altos: [40, 64, 40, 64] }).rows;
+    h = pega(mistas[3], 176);
+    h.on.pointermove({ clientY: 10 });
+    assert.deepEqual(mistas.slice(0, 3).map((r) => r.style.transform), ["translateY(64px)", "translateY(64px)", "translateY(64px)"]);
+    h.on.pointerup();
+    assert.deepEqual(soltos.at(-1), ["d", "a"]);
+  });
+  it("2.117.0: the handle drags a card by the pointer: the others make room, and the drop saves the new place", (t) => {
     const p = dated();
     p.hass.user = { id: "u-ana", name: "Ana" };
-    // the rows of Ordem dos cartões, 40 px each, one under the other
-    const fila = (ids) => {
-      const parent = {};
-      const rows = ids.map((id, k) => ({
-        dataset: { card: id },
-        style: {},
-        parentElement: parent,
-        classList: { s: new Set(), add(...c) { c.forEach((x) => this.s.add(x)); }, remove(...c) { c.forEach((x) => this.s.delete(x)); } },
-        getBoundingClientRect: () => ({ top: k * 40, height: 40 }),
-      }));
-      parent.querySelectorAll = () => rows;
-      return rows;
-    };
-    const alca = (row) => {
-      const on = {};
-      return { on, closest: () => row, setPointerCapture() { throw new Error("sem captura"); }, addEventListener: (n, f) => (on[n] = f), removeEventListener: (n) => delete on[n] };
-    };
+    quadros(t);
+    const fila = (ids) => janelaDe(ids).rows;
     let rows = fila(["late", "today", "start"]);
     let h = alca(rows[0]);
     let parou = 0;

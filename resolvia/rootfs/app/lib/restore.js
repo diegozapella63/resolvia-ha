@@ -4,7 +4,7 @@
 // Home Assistant finds its lists by name when the entity ids differ. 2.176.0: the
 // history of the charts comes back too (lib/historico.js), and an item that goes
 // back to its list counts from the day it was first there, not as a new one.
-import { taskKey } from "./store.js";
+import { taskKey, LIST_IDS } from "./store.js";
 
 const VOLTA_MS = 30 * 60000; // how long an item put back has to show up in its list
 const F = { CREATE: 1, DUE_DATE: 16, DUE_DATETIME: 32, DESCRIPTION: 64 };
@@ -157,7 +157,7 @@ export class Restore {
       if (!lists[t] || id === t) lists[t] = p;
     }
     const app = isObj(prefs.app) ? { ...prefs.app } : {};
-    if (Array.isArray(app.list_order)) app.list_order = [...new Set(app.list_order.map((id) => (typeof id === "string" ? to(id) : id)))];
+    for (const k of LIST_IDS) if (Array.isArray(app[k])) app[k] = [...new Set(app[k].map((id) => (typeof id === "string" ? to(id) : id)))];
     const rulesIn = Array.isArray(raw.rules) ? raw.rules : isObj(raw.rules) ? Object.values(raw.rules) : [];
     const rules = rulesIn.filter(isObj).map((r) => ({ ...r, entity_id: to(r.entity_id) }));
     const points = {};
