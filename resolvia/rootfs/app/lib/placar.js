@@ -9,6 +9,7 @@ import path from "node:path";
 import { pessoasDaCronologia } from "./cor-pessoas.js";
 
 const HORA = 3600 * 1000;
+export const SAIU_MS = 30 * 60 * 1000; // por quanto tempo a que saiu da lista continua sendo do CronologIA (o mesmo de lá: mirror.js)
 const fold = (s) =>
   String(s || "")
     .normalize("NFD")
@@ -20,6 +21,8 @@ export class Placar {
   constructor({ shareDir }) {
     this.file = path.join(shareDir, "cronologia", "integracao.json");
     this.cache = null;
+    this.espelho = {}; // o último lido
+    this.sairam = new Map(); // "lista|uid" -> {e, em}: as que saíram dele
   }
 
   /**
@@ -62,14 +65,33 @@ export class Placar {
     } catch (e) {
       /* no CronologIA here */
     }
+    this.lembrarSaidas(value, now);
     this.cache = { at: now, value };
     return value;
+  }
+
+  /**
+   * 2.185.5: a rotina de só uma vez, concluída, sai da lista e do espelho em segundos, e o «Quem fez?» pode ser respondido depois: sem
+   * isto, ela já não era do CronologIA, e a resposta não dava os pontos.
+   */
+  lembrarSaidas(value, now) {
+    for (const [k, x] of this.sairam) if (now - x.em >= SAIU_MS) this.sairam.delete(k);
+    if (!value) return; // o arquivo não abriu: o que se sabia fica
+    if (value.desligado) this.sairam.clear();
+    else for (const [list, map] of Object.entries(this.espelho)) for (const [uid, e] of Object.entries(map)) if (!(value.espelho[list] || {})[uid]) this.sairam.set(`${list}|${uid}`, { e, em: now });
+    this.espelho = value.espelho;
   }
 
   /** A task the CronologIA keeps here (a maintenance or a routine), or null. */
   mirrored(list, uid) {
     const p = this.read();
     return (p && p.espelho[list] && p.espelho[list][uid]) || null;
+  }
+
+  /** O mesmo, para os pontos: também a que saiu da lista há pouco. */
+  doCronologia(list, uid) {
+    const saiu = !this.mirrored(list, uid) && this.sairam.get(`${list}|${uid}`);
+    return saiu && Date.now() - saiu.em < SAIU_MS ? saiu.e : this.mirrored(list, uid);
   }
 
   /** What the screen needs: the scoreboard and who this user is in it. */

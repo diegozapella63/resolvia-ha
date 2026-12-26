@@ -481,7 +481,7 @@ function pointsPlan(msg) {
   const uid = String(msg.uid).slice(0, 300).replace(/\|/g, "");
   const wrong = () => Object.assign(new Error("Essa pessoa não está no placar."), { code: "invalid_format" });
   // a maintenance or routine of the CronologIA: it marks it done itself; we only say who (or undo)
-  const esp = placar.mirrored(msg.entity_id, msg.uid);
+  const esp = placar.doCronologia(msg.entity_id, msg.uid);
   if (esp) {
     const key = `espelho|${msg.entity_id}|${uid}`;
     if (!msg.done) return { undo: key };

@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { Placar, ChavesDadas, DESFAZER_MS } from "../resolvia/rootfs/app/lib/placar.js";
+import { Placar, ChavesDadas, DESFAZER_MS, SAIU_MS } from "../resolvia/rootfs/app/lib/placar.js";
 import { tmpDir } from "./_helpers.mjs";
 
 const NOW = Date.UTC(2026, 10, 2, 15, 0, 0);
@@ -169,6 +169,31 @@ describe("Placar helpers (use the current time)", () => {
     assert.equal(p.mirrored("todo.casa", "nada"), null);
     assert.equal(p.mirrored("todo.outra", "uid-1"), null);
     assert.equal(placar(null).p.mirrored("todo.casa", "uid-1"), null);
+  });
+
+  it("2.185.5: doCronologia: a de só uma vez que saiu da lista ao ser feita vale por meia hora, para o «Quem fez?» respondido depois", (t) => {
+    t.mock.timers.enable({ apis: ["Date"], now: NOW });
+    const { p, write } = placar(file());
+    const daUm = () => p.doCronologia("todo.casa", "uid-1");
+    const passa = (ms) => t.mock.timers.setTime(Date.now() + ms);
+    assert.deepEqual(daUm(), { pontos: 10, tipo: "rotina" });
+    passa(16000);
+    write(file({ espelho: {} }));
+    assert.deepEqual([daUm(), p.mirrored("todo.casa", "uid-1"), p.doCronologia("todo.casa", "nada")], [{ pontos: 10, tipo: "rotina" }, null, null]);
+    passa(16000);
+    write("{"); // o arquivo pela metade: o que se sabia fica
+    assert.deepEqual(daUm(), { pontos: 10, tipo: "rotina" });
+    passa(SAIU_MS);
+    write(file({ espelho: {}, gravado_em: new Date(Date.now()).toISOString() }));
+    assert.equal(daUm(), null);
+    // de volta à lista, vale a de agora; com a integração desligada lá, nenhuma
+    const agora = (over) => (passa(16000), write(file({ gravado_em: new Date(Date.now()).toISOString(), ...over })));
+    agora({ espelho: { "todo.casa": { "uid-1": { pontos: 5, tipo: "rotina" } } } });
+    assert.deepEqual(daUm(), { pontos: 5, tipo: "rotina" });
+    agora({ espelho: {} });
+    assert.deepEqual(daUm(), { pontos: 5, tipo: "rotina" });
+    agora({ resolvia: false });
+    assert.equal(daUm(), null);
   });
 });
 

@@ -93,6 +93,17 @@ describe("points on", () => {
     assert.deepEqual(await stranger.call("resolvia/points/done", { entity_id: CASA, uid: MIRRORED, summary: "Rotina", done: true }), { ask: true, points: 7, participantes: ["Ana", "José"] });
   });
 
+  it("2.185.5: «Quem fez?» respondido depois que ela saiu da lista do CronologIA ainda dá os pontos", async () => {
+    const espelho = async () => (await ana.call("resolvia/points/get")).espelho;
+    const placar = { ativo: true, periodo: "semana", participantes: ["Ana", "José"], usuarios: { "user-ana": "Ana" } };
+    stack.writeShare("cronologia/integracao.json", { app: "CronologIA", versao: "1.40.0", gravado_em: new Date().toISOString(), placar, espelho: {} });
+    await waitFor(async () => !(await espelho())[CASA], { timeout: 20000, every: 500, what: "o arquivo lido de novo (de 15 em 15 s)" });
+    const n = (await events()).length;
+    const out = await stranger.call("resolvia/points/done", { entity_id: CASA, uid: MIRRORED, summary: "Rotina da manhã", done: true, quem: "Ana" });
+    assert.deepEqual([out.key, out.who, out.points], [`espelho|${CASA}|${MIRRORED}`, "Ana", 7]);
+    assert.equal((await lastEvent(n + 1)).quem, "Ana");
+  });
+
   it("revisão: undoing takes back the key the completion gave (concluída 23h50, desfeita 00h10: ChavesDadas)", async () => {
     const dada = await ana.call("resolvia/points/done", { entity_id: CASA, uid: "u77", summary: "Pagar conta de luz", done: true });
     const n = (await events()).length;
