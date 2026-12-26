@@ -1,5 +1,14 @@
 # Mudanças
 
+## 2.185.6
+
+- **Item cadastrado agora no InventarIA**: a tarefa nova dele já vem com o item escolhido, na janela e na Conversa do CorrerIA.
+  Antes, vinha sem o item, ou a IA dizia que ele não existia.
+- **InventarIA aberto depois do ResolvIA**: os cômodos e os equipamentos aparecem em até 1 minuto. Antes, podiam demorar mais.
+- **Ficha do item no InventarIA**: ela não pede mais para ligar Usar equipamentos quando ele já está ligado aqui.
+- **Trazer, no CronologIA**: as observações que só o ResolvIA guarda vão junto, e o CronologIA avisa que os anexos não vão. Com o
+  CronologIA 1.232.5 ou mais novo.
+
 ## 2.185.5
 
 - **CronologIA fechado**: os pontos das tarefas ficam guardados e chegam quando o CronologIA abre. Vale para o que você conclui nos

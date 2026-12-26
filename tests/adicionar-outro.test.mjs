@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
-import { painel } from "./_painel.mjs"; // 2.175.0: as funções de verdade (salvar.js), e não o código tirado do painel
+import { painel, doPainel } from "./_painel.mjs"; // 2.175.0: as funções de verdade (salvar.js), e não o código tirado do painel
 
 const src = readFileSync(new URL("../frontend/src/resolvia-panel.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
@@ -132,5 +132,25 @@ describe("2.157.3: Adicionar e abrir outro também no que a IA leu", () => {
 
   it("o botão com contorno, antes do Adicionar, fora da janela aberta de dentro de outra", () => {
     assert.match(src, /\$\{this\._parentSheet \? nothing : html`<button class="btn outline outro" \?disabled=\$\{!chosen \|\| !!f\.busy\} @click=\$\{\(\) => this\._importAdd\(true\)\}>\$\{this\._icSalva\(f, "outro", "plus"\)\}Adicionar e abrir outro<\/button>`\}\n\s+<button class="btn primary" \?disabled=\$\{!chosen \|\| !!f\.busy\} @click=\$\{\(\) => this\._importAdd\(\)\}>/);
+  });
+});
+
+describe("2.185.6: a janela aberta na ficha de um item do InventarIA", () => {
+  const pronta = async (equip, { rooms, le = {} } = {}) => {
+    const t = tela();
+    const pronto = new Function(`return { ${doPainel("_novoPronto")} }`)()._novoPronto;
+    Object.assign(t, { _janela: { equip }, lidas: [], _loadRooms: async (tipo) => (t.lidas.push(tipo), Object.assign(t._rooms, le)) });
+    if (rooms !== undefined) t._rooms = rooms;
+    await pronto.call(t);
+    return t;
+  };
+  it("um item que ela não conhece: lê o InventarIA de novo antes de abrir, e ele vem escolhido", async () => {
+    const t = await pronta("e2", { le: { itens: [{ id: "e2", nome: "Cafeteira", comodo: "sala" }] } });
+    assert.deepEqual([t.lidas, t._equipOf("e2").nome], [["resolvia/rooms/refresh"], "Cafeteira"]);
+  });
+  it("também sem item nenhum na última leitura; com o que ela conhece, ou com a opção desligada, não lê", async () => {
+    assert.equal((await pronta("e2", { rooms: { on: true, equips_on: true, comodos: [], itens: [] } })).lidas.length, 1);
+    assert.equal((await pronta("e1")).lidas.length, 0);
+    assert.equal((await pronta("e1", { rooms: { on: true, equips_on: false, comodos: [], itens: [] } })).lidas.length, 0);
   });
 });

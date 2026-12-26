@@ -877,6 +877,9 @@ class ResolviaPanel extends FilaMixin(SalvarMixin(CronoMixin(JanelaMixin(DadosAv
     await this._prefsPronto;
     // 2.139.0: com o item do InventarIA no endereço, espera os itens chegarem (até 4 s), para ele já vir escolhido
     for (let i = 0; i < 40 && this._janela && this._janela.equip && this._rooms === undefined && this.hass && this.hass.resolvia; i++) await new Promise((r) => setTimeout(r, 100));
+    // 2.185.6: um item cadastrado agora lá não está na última leitura: lê de novo, para ele vir escolhido
+    const inv = this._rooms;
+    if (this._janela && this._janela.equip && inv && (inv.equips_on || inv.bens_on) && !this._equipOf(this._janela.equip)) await Promise.race([this._loadRooms("resolvia/rooms/refresh"), new Promise((r) => setTimeout(r, 4000))]);
     // 2.140.0: a tarefa a editar, com os itens da lista dela já lidos (até 4 s)
     for (let i = 0; i < 40 && this._janela && this._janela.editar && this.hass && !(this._list(this._janela.lista) || {}).items; i++) await new Promise((r) => setTimeout(r, 100));
     await this.updateComplete;

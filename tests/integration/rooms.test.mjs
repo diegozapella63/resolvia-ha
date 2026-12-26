@@ -395,6 +395,19 @@ describe("2.172.1: an edit never loses the room of a task", () => {
     assert.equal((await rooms()).map[SHOP]["trocar o filtro"], "cozinha", "the same name in capitals: it stays");
   });
 
+  it("2.185.6: ligado com o InventarIA fechado, as ligações das tarefas vão no arquivo, sem os nomes", async () => {
+    mode = "down";
+    await c.call("resolvia/prefs/set_app", { prefs: { equips_on: false, rooms_on: false } });
+    await waitFor(() => !stack.presence().equipamentos, { what: "desligado: nada no arquivo" });
+    await c.call("resolvia/prefs/set_app", { prefs: { equips_on: true, rooms_on: true } });
+    const e = await waitFor(() => stack.presence().equipamentos, { what: "as ligações no arquivo" });
+    assert.deepEqual(e.lista, []);
+    assert.ok(Object.keys(e.tarefas).length, "as tarefas de cada item");
+    mode = "ok";
+    await c.call("resolvia/rooms/refresh");
+    await waitFor(() => stack.presence().equipamentos.lista.length === ITENS.length, { what: "com os nomes" });
+  });
+
   it("the last reading failed: opening a screen asks the InventarIA again, and the open screens hear of it", async () => {
     mode = "down";
     let r = await c.call("resolvia/rooms/refresh");

@@ -53,6 +53,7 @@ describe("Anexos: mandar, baixar, apagar", () => {
     // of a task: the info of each one comes with the map
     const r = await c.call("resolvia/photos/set", { entity_id: CASA, summary: "Pagar a luz", photos: [a.file, b.file] });
     assert.deepEqual(r.photos, { [CASA]: { "pagar a luz": [a.file, b.file] } });
+    assert.deepEqual(stack.presence().anexos, { [CASA]: { "pagar a luz": 2 } }, "2.185.6: quantos, para o Trazer do CronologIA");
     assert.deepEqual(Object.keys(r.info).sort(), [a.file, b.file].sort());
     assert.deepEqual([r.info[a.file].nome, r.info[b.file].nome, r.info[b.file].tipo], ["Conta de luz — dezembro.pdf", "", "PNG"]);
     assert.deepEqual(r.notebook, { conectado: false, anexos: {} });

@@ -11,6 +11,7 @@ import { dueText, pendencias, graficos } from "./report.js";
 import { rotulo, fixa, primeira, seguinte, intervalo, mesDaPrimeira } from "./repete.js";
 import { feriado } from "./feriados.js";
 import { argumentoDesconhecido } from "./correria.js";
+import { leAgora } from "./de-novo.js";
 
 const F = { CREATE: 1, DELETE: 2, UPDATE: 4, DUE_DATE: 16, DUE_DATETIME: 32, DESCRIPTION: 64 };
 const has = (features, flag) => ((features || 0) & flag) === flag;
@@ -500,7 +501,19 @@ export class Ferramentas {
     const campos = (ligado) => Object.keys((toolList(ligado).find((f) => f.nome === String(nome)) || { entrada: obj({}) }).entrada.properties);
     const sobra = argumentoDesconhecido(a, campos(TUDO_LIGADO), campos(on));
     if (sobra) throw err(sobra);
+    await this.conhecer(a, on);
     return run();
+  }
+
+  /** 2.185.6: o cômodo ou o item cadastrado agora no InventarIA não está na última leitura: lê de novo, antes de dizer que não existe. */
+  async conhecer(a, on) {
+    try {
+      if (on.rooms && a.comodo) this.roomIds(a.comodo);
+      if (on.rooms && a.comodos) this.roomIds(a.comodos);
+      if (on.equips && a.equipamentos) this.equipIds(a.equipamentos);
+    } catch {
+      await leAgora(this.c.inventario);
+    }
   }
 
   /** 2.98.0: o Alterar do Selecionar: a mesma mudança em várias tarefas, uma por uma, pelo editar (as mesmas regras). */

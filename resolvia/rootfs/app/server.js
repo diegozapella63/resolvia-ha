@@ -805,7 +805,10 @@ const ferramentas = new Ferramentas({
   setApp: (p) => applyApp(p),
   prefs: () => store.prefs.app,
   recipients: () => dueAlert.recipients(),
-  setPhotos: (listId, summary, files) => sweepPhotos(store.setPhotos(listId, summary, files, null)),
+  setPhotos: (listId, summary, files) => {
+    sweepPhotos(store.setPhotos(listId, summary, files, null));
+    publishPresence();
+  },
   clearRules: () => {
     const n = recurring.clearAll();
     log.info(`Repetições apagadas: ${n}`);
@@ -1608,6 +1611,7 @@ class Session {
           files = photoList([...files, ...tem.filter((f) => !viu.has(f))]);
         }
         sweepPhotos(store.setPhotos(msg.entity_id, summary, files, previous));
+        publishPresence(); // 2.185.6: quantos anexos a tarefa tem, para o CronologIA
         return this.result(id, { photos: store.photos, info: anexosInfo(), notebook: notebookTela() });
       }
 
@@ -2315,7 +2319,8 @@ function publishPresence() {
     // 2.169.0: with the color of each room (the one of the InventarIA), so the CronologIA paints its buttons with it too
     const comodos = roomsOn() && inventario.state.comodos.length ? { lista: inventario.state.comodos.map((c) => ({ id: c.id, nome: c.nome, ...(c.tipo ? { tipo: c.tipo } : {}), ...(c.cor ? { cor: c.cor } : {}) })), tarefas: store.rooms } : null;
     // equipamentos: the items of the InventarIA (with their room) and the item of each task
-    const equipamentos = itemsOn() && inventario.state.itens.length ? { lista: inventario.state.itens.map((i) => ({ id: i.id, nome: i.nome, comodo: inventario.nameOf(i.comodo) || "" })), tarefas: store.equips } : null;
+    // 2.185.6: sem a resposta do InventarIA, as ligações vão mesmo sem os nomes: sem elas, ele achava Usar equipamentos desligado
+    const equipamentos = itemsOn() && (inventario.state.itens.length || inventario.state.erro) ? { lista: inventario.state.itens.map((i) => ({ id: i.id, nome: i.nome, comodo: inventario.nameOf(i.comodo) || "" })), tarefas: store.equips } : null;
     // donos: whose each list is (De quem é, 2.42.0+): the CronologIA shows it only to that person
     const donos = ownersOn() ? store.owners : {};
     // listas: the lists that take a new task, as Nova tarefa here shows them (the name and the color of the app, in its
@@ -2328,6 +2333,10 @@ function publishPresence() {
     // prazos_app: the deadlines the app keeps for the lists without dates ({todo.x: {task key: deadline}}), so the
     // CronologIA shows those tasks in the calendar too (only with Controlar prazos on)
     const prazosApp = prazos ? Object.fromEntries(Object.entries(store.dues).filter(([id]) => appDueIds.has(id) && !(store.prefs.lists[id] || {}).dates_info)) : {};
+    // notas_app e anexos (2.185.6): as observações que o app guarda das listas que não as aceitam, e quantos anexos cada tarefa
+    // tem ({lista: {taskKey: texto ou quantos}}): o Trazer do CronologIA leva as observações e avisa dos anexos
+    const notasApp = Object.fromEntries(Object.entries(store.notas).filter(([id]) => appDescIds.has(id)));
+    const anexos = Object.fromEntries(Object.entries(store.photos).map(([id, map]) => [id, Object.fromEntries(Object.entries(map).map(([k, v]) => [k, v.length]))]));
     // com_prazo_app (2.59.0): the lists whose deadline the app keeps, so the CronologIA offers one in Adicionar › Tarefa
     // (and sends it in resolvia_comodo)
     const comPrazoApp = prazos ? [...appDueIds].filter((id) => !(store.prefs.lists[id] || {}).dates_info) : [];
@@ -2336,7 +2345,7 @@ function publishPresence() {
     // tela (2.139.0): o endereço desta tela no navegador (o X-Ingress-Path, o mesmo do correria.json), para o InventarIA
     // abrir a janela Novo item daqui (?novo=item&janela=1&equipamento=<id>) na ficha de um item de lá
     const tela = telaGuardada(TELA_ARQ);
-    fs.writeFileSync(tmp, JSON.stringify({ app: "ResolvIA", nome: "ResolvIA", versao: VERSION, gravado_em: new Date().toISOString(), ...(tela ? { tela } : {}), prazos, sem_prazo: semPrazo, prazos_app: prazosApp, com_prazo_app: comPrazoApp, pontos, repete, volta, donos, listas, inativas, ...(comodos ? { comodos } : {}), ...(equipamentos ? { equipamentos } : {}) }, null, 1));
+    fs.writeFileSync(tmp, JSON.stringify({ app: "ResolvIA", nome: "ResolvIA", versao: VERSION, gravado_em: new Date().toISOString(), ...(tela ? { tela } : {}), prazos, sem_prazo: semPrazo, prazos_app: prazosApp, com_prazo_app: comPrazoApp, notas_app: notasApp, anexos, pontos, repete, volta, donos, listas, inativas, ...(comodos ? { comodos } : {}), ...(equipamentos ? { equipamentos } : {}) }, null, 1));
     fs.renameSync(tmp, path.join(dir, "integracao.json"));
     publishWarned = false;
   } catch (err) {

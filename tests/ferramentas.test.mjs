@@ -76,6 +76,7 @@ function setup({ on = ON, lists = baseLists(), placar = null, mangle = false, br
     ],
   };
   if (comodos) inv.state.comodos = comodos;
+  inv.refresh = async () => inv.state; // sem InventarIA de verdade, a leitura não muda nada
   const calls = [];
   const done = [];
   let seq = 100;
@@ -163,10 +164,40 @@ function setup({ on = ON, lists = baseLists(), placar = null, mangle = false, br
     });
   };
   const item = (listId, summary) => byId.get(listId).items.find((i) => i.summary === summary);
-  return { tools, run, read, fails, calls, done, store, recurring, lists, byId, item, fotos, criadas, changed: () => changed, volta: () => (broken = null) };
+  return { tools, inv, run, read, fails, calls, done, store, recurring, lists, byId, item, fotos, criadas, changed: () => changed, volta: () => (broken = null) };
 }
 
 const PLACAR = { placar: { ativo: true, periodo: "quinzena", participantes: ["Ana", "Beto"], usuarios: { "u-ana": "Ana" } }, espelho: { "todo.casa": { cr1: { pontos: 7, tipo: "rotina" } } } };
+
+describe("2.185.6: o cômodo e o item cadastrados agora no InventarIA", () => {
+  const novo = () => {
+    const s = setup({});
+    const st = { encontrado: true, comodos: [{ id: "cozinha", nome: "Cozinha" }], itens: [{ id: "geladeira_1", nome: "Geladeira", comodo: "cozinha" }] };
+    s.inv.state = st;
+    s.inv.lidas = 0;
+    s.inv.refresh = async () => {
+      s.inv.lidas++;
+      s.inv.state = { ...st, comodos: [...st.comodos, { id: "varanda", nome: "Varanda" }], itens: [...st.itens, { id: "rede_1", nome: "Rede", comodo: "varanda" }] };
+    };
+    return s;
+  };
+  it("a ferramenta lê o InventarIA de novo antes de dizer que não existe", async () => {
+    for (const [args, guarda] of [[{ comodos: ["Varanda"] }, (s) => s.store.rooms], [{ equipamentos: ["Rede"] }, (s) => s.store.equips]]) {
+      const s = novo();
+      await s.run("criar_tarefa", { lista: "Casa", texto: "Lavar a rede", ...args });
+      assert.equal(s.inv.lidas, 1);
+      assert.match(JSON.stringify(guarda(s)["todo.casa"]["lavar a rede"]), /varanda|rede_1/);
+    }
+  });
+  it("com o que ele já conhece não pergunta nada; o que não existe mesmo é recusado", async () => {
+    const s = novo();
+    await s.run("criar_tarefa", { lista: "Casa", texto: "Limpar por trás", comodos: ["Cozinha"], equipamentos: ["Geladeira"] });
+    assert.equal(s.inv.lidas, 0);
+    await s.fails("criar_tarefa", { lista: "Casa", texto: "Varrer", comodos: ["Garagem"] }, /Cômodo não encontrado: Garagem/);
+    await s.run("tarefas", { comodo: "Varanda" });
+    assert.equal(s.inv.lidas, 1, "a segunda já conhece a Varanda");
+  });
+});
 
 describe("ferramentas: the list", () => {
   it("everything on: 8 tools, the reads first, apagar marked", () => {

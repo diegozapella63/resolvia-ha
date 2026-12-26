@@ -60,6 +60,8 @@ describe("Notas no ResolvIA: the lists that take no notes", () => {
     const it = await waitFor(() => byName("Pilhas AA"), { what: "the new item" });
     assert.equal(it.description, "As de sempre\nDuas cartelas", "the item comes with the notes of the app");
     await savedIs({ "pilhas aa": "As de sempre\nDuas cartelas" }, "saved by the app");
+    await waitFor(() => (stack.presence().notas_app[SHOP] || {})["pilhas aa"] === "As de sempre\nDuas cartelas", { what: "2.185.6: no arquivo, para o Trazer do CronologIA" });
+    assert.equal(stack.presence().notas_app[CASA], undefined);
     await waitFor(() => sub.events.some((e) => (e.items || []).some((i) => i.summary === "Pilhas AA" && i.description === "As de sempre\nDuas cartelas")), { what: "the screen sees them" });
   });
 
