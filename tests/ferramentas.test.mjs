@@ -437,6 +437,12 @@ describe("ferramentas: criar_tarefa", () => {
     await s.fails("criar_tarefa", { lista: "Casa", texto: "x", comodos: ["a"] }, /Cômodo não encontrado: a/);
     await s.fails("criar_tarefa", { lista: "Casa", texto: "x", equipamentos: ["Ar-condicionado"] }, /Mais de um equipamento com esse nome: Ar-condicionado \(Sala de estar\); Ar-condicionado \(Quarto\)/);
     await s.fails("criar_tarefa", { lista: "Casa", texto: "x", equipamentos: ["Fogão"] }, /Equipamento não encontrado: Fogão/);
+    // 2.185.5: com o InventarIA fechado, a IA ouve que ele não respondeu, e não que o cômodo ou o item não existe
+    s.tools.c.inventario.state.erro = "O InventarIA não respondeu. Espere um pouco e tente de novo.";
+    await s.fails("criar_tarefa", { lista: "Casa", texto: "x", equipamentos: ["Fogão"] }, /^O InventarIA não respondeu\. Espere um pouco e tente de novo\.$/);
+    await s.fails("criar_tarefa", { lista: "Casa", texto: "x", comodos: ["Garagem"] }, /^O InventarIA não respondeu\. Espere um pouco e tente de novo\.$/);
+    await s.fails("criar_tarefa", { lista: "Casa", texto: "x", equipamentos: ["Ar-condicionado"] }, /Mais de um equipamento com esse nome/);
+    s.tools.c.inventario.state.erro = null;
     assert.equal(s.calls.length, 0);
     const off = setup({ on: OFF });
     await off.fails("criar_tarefa", { lista: "Casa", texto: "x", prazo: "hoje" }, /Controlar prazos está desligado no ResolvIA/);
@@ -498,6 +504,23 @@ describe("ferramentas: editar_tarefa", () => {
     assert.match(await s.run("editar_tarefa", { id: "Pagar conta de luz", prazo: "sem prazo" }), /^Alterada em Casa: Pagar conta de luz\. Antes: Pagar conta de luz · prazo 2026-11-07\./);
     assert.equal(s.item("todo.casa", "Pagar conta de luz").due, undefined);
     assert.deepEqual(s.calls.at(-1).data, { item: "u1", due_date: null });
+  });
+  it("2.185.5: the room of a task with an item is the one of the item, as on the screen (another one went back by itself)", async () => {
+    const s = setup();
+    s.store.setEquip("todo.casa", "Passar pano", ["geladeira_1", "tv_1"]);
+    s.store.setRoom("todo.casa", "Passar pano", ["cozinha"]);
+    const diz = /O cômodo desta tarefa é o do item dela: Geladeira \(Cozinha\)\. Para mudar, mande também equipamentos/;
+    await s.fails("editar_tarefa", { id: "Passar pano", comodos: ["Quarto"], pontos: 5 }, diz);
+    await s.fails("editar_tarefa", { id: "Passar pano", comodos: [] }, diz);
+    assert.deepEqual([s.store.roomsFor("todo.casa", "Passar pano"), s.store.pointsFor("todo.casa", "Passar pano")], [["cozinha"], 0], "nothing half done");
+    assert.match(await s.run("alterar_tarefas", { ids: ["todo.casa:u1", "Passar pano"], comodos: ["Quarto"] }), /^1 tarefa alterada\. Não deu em 1: Passar pano: O cômodo desta tarefa/);
+    // o cômodo do item, dito de novo, e o item trocado ou tirado junto, valem
+    assert.match(await s.run("editar_tarefa", { id: "Passar pano", comodos: ["Cozinha"], pontos: 5 }), /5 pontos · Cozinha/);
+    assert.match(await s.run("editar_tarefa", { id: "Passar pano", comodos: ["Quarto"], equipamentos: [] }), /5 pontos · Quarto\./);
+    assert.deepEqual([s.store.roomsFor("todo.casa", "Passar pano"), s.store.equipsFor("todo.casa", "Passar pano")], [["quarto"], []]);
+    // um item sem cômodo não manda no da tarefa; com os equipamentos desligados, também não
+    s.store.setEquip("todo.casa", "Passar pano", ["tv_1"]);
+    assert.match(await s.run("editar_tarefa", { id: "Passar pano", comodos: ["Sala"] }), /Sala de estar/);
   });
   it("repetition, points, rooms and who does it on their own (no change in Home Assistant)", async () => {
     const s = setup();

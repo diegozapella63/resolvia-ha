@@ -453,7 +453,7 @@ function roomsFromEquips(entityId, summary) {
   if (!roomsOn() || !itemsOn()) return;
   const ids = store.equipsFor(entityId, summary);
   if (!ids.length) return;
-  const rooms = [...new Set(ids.map((id) => (inventario.state.itens.find((i) => i.id === id) || {}).comodo).filter(Boolean))];
+  const rooms = [...new Set(ids.map((id) => (inventario.state.itens.find((i) => i.id === id) || {}).comodo).filter((c) => inventario.nameOf(c)))]; // só um cômodo de lá: outro não se grava
   if (rooms.length && String(rooms) !== String(store.roomsFor(entityId, summary))) store.setRoom(entityId, summary, rooms);
 }
 
@@ -513,6 +513,7 @@ async function pointsDone(msg) {
     // a chave que a conclusão deu (concluída às 23h50, desfeita às 00h10: a de hoje é outra)
     const chave = chavesDadas.desfazer(tarefa, plan.undo);
     await sendPoints({ acao: "desfazer", chave });
+    historico.desfez(msg.entity_id, String(msg.uid));
     return { points: 0, key: chave };
   }
   if (!plan.who) return plan;
@@ -862,6 +863,12 @@ const prazoNa = (id) => {
 };
 /** A repetição de um item ({id, summary}) ou null. */
 const regraDe = (id, i) => Object.values(store.rules || {}).find((r) => r.entity_id === id && (r.uid ? r.uid === i.uid : r.match === i.summary)) || null;
+/** 2.185.5: quem reabre esta tarefa agora é o app: a repetição na hora dela, ou o CronologIA com a vez seguinte da rotina que ele leva. */
+function voltaSozinha(id, i) {
+  const r = regraDe(id, i);
+  if (r) return !r.completed_at || (r.reopen_at || 0) <= Date.now();
+  return /\[cr:[0-9a-f]{8}\]/.test(i.description || "") || !!placar.mirrored(id, i.uid);
+}
 // as pessoas do Home Assistant pelo usuário delas (person.* com user_id), para quem concluiu pela tela do Home Assistant
 const pessoasPorUsuario = new Map();
 function lembrarPessoa(st) {
@@ -1036,7 +1043,7 @@ function syncItemSubs() {
         const items = itemsWithDue(id, raw);
         const voltaram = restore.chegaram(id, antes, raw);
         if (up) ages.track(id, items, Date.now(), voltaram);
-        if (up) historico.observar(id, items, { prazos: prazoNa(id), regra: (i) => regraDe(id, i), voltaram });
+        if (up) historico.observar(id, items, { prazos: prazoNa(id), regra: (i) => regraDe(id, i), voltaram, sozinha: (i) => voltaSozinha(id, i) });
         retratoDepois();
         recurring.process(id, items, prazos);
         if (dues.voltaram) pushDues(id); // a screen may have had the list before the deadline came back

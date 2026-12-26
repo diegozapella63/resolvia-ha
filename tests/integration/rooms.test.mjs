@@ -340,9 +340,13 @@ describe("InventarIA problems", () => {
       const mapa = (await c.call("resolvia/rooms/refresh")).map[CASA];
       assert.deepEqual([mapa.descongelar, mapa["limpar os dois"], mapa.varrer], ["quarto", ["quarto", "banheiro"], "cozinha"]);
       await waitFor(() => stack.presence().comodos.tarefas[CASA].descongelar === "quarto", { what: "the new room in the file of the other apps" });
-      // out of the rooms the InventarIA lists: the room of before stays
-      geladeira.comodo = "";
-      assert.equal((await c.call("resolvia/rooms/refresh")).map[CASA].descongelar, "quarto");
+      // out of the rooms the InventarIA lists: the room of before stays (one with a strange id stopped the file of the other apps)
+      for (const comodo of ["", "Sala 2", "sumiu"]) {
+        geladeira.comodo = comodo;
+        const antes = stack.presence().gravado_em;
+        assert.equal((await c.call("resolvia/rooms/refresh")).map[CASA].descongelar, "quarto", comodo);
+        await waitFor(() => stack.presence().gravado_em !== antes, { what: "the file of the other apps written again" });
+      }
     } finally {
       geladeira.comodo = "cozinha";
       for (const summary of ["Descongelar", "Limpar os dois"]) await c.call("resolvia/equips/set", { entity_id: CASA, summary, equips: [] });

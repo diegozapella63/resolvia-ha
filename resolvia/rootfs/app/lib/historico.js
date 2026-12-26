@@ -70,6 +70,8 @@ export function atrasou(due, emMs) {
   const dia = /^\d{4}-\d{2}-\d{2}/.exec(String(due || ""));
   return dia ? ymd(emMs) > dia[0] : null;
 }
+/** O prazo a vem depois do b? Pelo dia, quando só um dos dois tem a hora. */
+const depois = (a, b) => (a.length === b.length ? a > b : a.slice(0, 10) > b.slice(0, 10));
 
 export class Historico {
   constructor({ dir, log, now = () => Date.now() }) {
@@ -83,6 +85,7 @@ export class Historico {
     this.feitas = [];
     this.dicas = new Map(); // "todo.x|uid" -> {q, at}: quem fez, dito antes da conclusão
     this.mexeu = new Map(); // todo.x -> {q, at}: quem mexeu na lista agora
+    this.recentes = new Map(); // "todo.x|uid" -> {em, due, voltou?}: a concluída há menos de meia hora, o prazo dela e quando voltou para a vez seguinte
     this.sujo = { dias: false, itens: false };
     this.timer = null;
     const d = this._ler(this.fDias, (raw) => obj(raw) && obj(raw.dias));
@@ -150,9 +153,10 @@ export class Historico {
    * Os itens de agora de uma lista (o todo/item/subscribe, já com os prazos do app). prazos: as datas dela são prazo;
    * regra(item): a repetição dele ({id, summary}) ou null. A primeira vez que o app vê uma lista, o que está nela já
    * existia: nada conta. Uma lista que volta vazia é um soluço (como o seguirDues): nada muda. voltaram (2.176.0): os uids
-   * dos itens de uma cópia que o Restaurar pôs de volta: não são itens criados agora.
+   * dos itens de uma cópia que o Restaurar pôs de volta: não são itens criados agora. sozinha(item) (2.185.5): sem os prazos
+   * para comparar, quem o reabriu foi a repetição ou o CronologIA (a vez seguinte), e não uma pessoa (o Desfazer).
    */
-  observar(lista, items, { prazos = true, regra = () => null, voltaram = null } = {}) {
+  observar(lista, items, { prazos = true, regra = () => null, voltaram = null, sozinha = () => false } = {}) {
     const now = this.now();
     const antes = this.vistos[lista];
     const agora = {};
@@ -171,11 +175,17 @@ export class Historico {
       if (era === e) continue;
       mudou = true;
       if (e === 1) {
-        if (era !== undefined) this._feita(lista, i, now, prazos ? i.due || (typeof era === "string" ? era : null) : null, regra(i));
+        if (era === undefined) continue;
+        const due = i.due || (typeof era === "string" ? era : null);
+        this._feita(lista, i, now, prazos ? due : null, regra(i));
+        this._recente(lista, i.uid, now, due);
       } else if (era === undefined || era === 1) {
-        if (era === 1 && this._desfeita(lista, i.uid, now)) continue;
+        if (era === 1 && !this._voltou(lista, i, now, sozinha) && this._desfeita(lista, i.uid, now)) continue;
         if (voltaram && voltaram.has(i.uid)) continue;
         this._conta(now, lista, "c", 1);
+      } else {
+        const r = this.recentes.get(`${lista}|${i.uid}`);
+        if (r && r.voltou && r.due && i.due && !depois(String(i.due), r.due)) this.desfez(lista, i.uid);
       }
     }
     if (!mudou) return;
@@ -201,6 +211,33 @@ export class Historico {
     this._conta(now, lista, "f", 1, ev.q || "");
   }
 
+  _recente(lista, uid, now, due) {
+    for (const [k, r] of this.recentes) if (now - r.em >= DESFEITA_MS) this.recentes.delete(k);
+    this.recentes.set(`${lista}|${uid}`, { em: now, due: String(due || "") });
+  }
+
+  /**
+   * 2.185.5: a concluída que reabriu foi para a vez seguinte? O CronologIA reabre em segundos a rotina que ele leva, e a
+   * repetição feita às 23h50 volta à meia-noite: nenhuma das duas foi desfeita, e a conclusão saía dos gráficos.
+   */
+  _voltou(lista, i, now, sozinha) {
+    const r = this.recentes.get(`${lista}|${i.uid}`);
+    const sim = r && r.due && i.due ? depois(String(i.due), r.due) : !!sozinha(i);
+    if (sim && r) r.voltou = now;
+    return sim;
+  }
+
+  /** 2.185.5: desfeita depois de já ter ido para a vez seguinte (o Desfazer daqui ou o do CronologIA): a conclusão e a volta saem. */
+  desfez(lista, uid) {
+    const k = `${lista}|${uid}`;
+    const r = this.recentes.get(k);
+    if (!r || !r.voltou) return;
+    this.recentes.delete(k);
+    if (!this._desfeita(lista, String(uid), this.now())) return;
+    this._conta(r.voltou, lista, "c", -1);
+    this._gravar();
+  }
+
   /** Reaberta logo depois de concluída: a conclusão sai (com o que ela somou no dia). */
   _desfeita(lista, uid, now) {
     for (let k = this.feitas.length - 1; k >= 0; k--) {
@@ -220,11 +257,13 @@ export class Historico {
     const q = corta(nome, 40);
     if (!q || !uid) return;
     const now = this.now();
-    // só troca uma conclusão se o item ainda está concluído; pendente (a repetição voltou), vale para a próxima
-    const feito = (this.vistos[lista] || {})[String(uid)] === 1;
-    for (let k = feito ? this.feitas.length - 1 : -1; k >= 0; k--) {
+    // só troca uma conclusão se o item ainda está concluído, ou se acabou de voltar para a vez seguinte (2.185.5); pendente há
+    // mais tempo (a repetição voltou), vale para a próxima
+    const r = this.recentes.get(`${lista}|${uid}`);
+    const ate = (this.vistos[lista] || {})[String(uid)] === 1 ? TROCA_MS : r && r.voltou ? DESFEITA_MS : -1;
+    for (let k = this.feitas.length - 1; k >= 0; k--) {
       const e = this.feitas[k];
-      if (now - e.em > TROCA_MS) break;
+      if (now - e.em > ate) break;
       if (e.l !== lista || e.u !== String(uid)) continue;
       if (e.q === q) return;
       if (e.q) this._pessoa(e.em, e.q, -1);
@@ -325,6 +364,7 @@ export class Historico {
     this.inicio = ymd(this.now());
     this.dicas.clear();
     this.mexeu.clear();
+    this.recentes.clear();
     this.sujo = { dias: true, itens: true };
     this.flush();
   }

@@ -95,6 +95,61 @@ describe("historico: what happens in the lists", () => {
     assert.equal(h.feitas.length, 1, "two days later: it came back, the completion stays");
     assert.deepEqual(h.dias["2026-12-12"].l["todo.casa"], { c: 1 });
   });
+
+  it("2.185.5: back in seconds for its next time (the CronologIA, the repetition at midnight): the completion stays, and who did it", (t) => {
+    const { h, clock } = hist(t);
+    const casa = (i) => h.observar("todo.casa", [i, p("x")]);
+    const hoje = () => h.dias["2026-12-10"].l["todo.casa"];
+    casa(p("r", { due: "2026-12-10" }));
+    casa(f("r", { due: "2026-12-10" }));
+    casa(p("r", { due: "2026-12-11" }));
+    assert.deepEqual([h.feitas.length, h.feitas[0].ok, hoje()], [1, true, { f: 1, c: 1 }]);
+    clock.now += MIN;
+    h.quem("todo.casa", "r", "Ana"); // said after it came back
+    assert.equal(h.feitas[0].q, "Ana");
+    assert.deepEqual(h.dias["2026-12-10"].q, { Ana: { f: 1 } });
+    // undone in the CronologIA: the task goes back to the day it had
+    casa(p("r", { due: "2026-12-10" }));
+    assert.deepEqual([h.feitas, hoje(), h.dias["2026-12-10"].q], [[], { f: 0, c: 0 }, { Ana: { f: 0 } }]);
+    // done again, and then its date is only changed: nothing is undone
+    casa(f("r", { due: "2026-12-10" }));
+    casa(p("r", { due: "2026-12-10T18:00:00-03:00" }));
+    assert.deepEqual(h.feitas, [], "the same day, now with a time: it is the Desfazer");
+    casa(f("r", { due: "2026-12-10T18:00:00-03:00" }));
+    casa(p("r", { due: "2026-12-11T18:00:00-03:00" }));
+    casa(p("r", { due: "2026-12-15" }));
+    assert.equal(h.feitas.length, 1);
+    clock.now += 31 * MIN;
+    casa(p("r", { due: "2026-12-09" }));
+    assert.equal(h.feitas.length, 1, "half an hour later, a date of before is just a date");
+  });
+
+  it("2.185.5: without dates to compare, it asks who reopened it; the Desfazer of the ResolvIA takes the completion out", (t) => {
+    const { h, clock } = hist(t);
+    const casa = (i, sozinha) => h.observar("todo.casa", [i, p("x")], { sozinha: () => sozinha });
+    casa(p("r"), true);
+    casa(f("r"), true);
+    casa(p("r"), false);
+    assert.deepEqual(h.feitas, [], "a person");
+    casa(f("r"), true);
+    h.desfez("todo.casa", "r");
+    assert.equal(h.feitas.length, 1, "still done in the list: reopening it is what undoes it");
+    casa(p("r"), true);
+    assert.deepEqual([h.feitas.length, h.dias["2026-12-10"].l["todo.casa"]], [1, { f: 1, c: 1 }]);
+    h.desfez("todo.casa", "r");
+    h.desfez("todo.casa", "r");
+    assert.deepEqual([h.feitas, h.dias["2026-12-10"].l["todo.casa"]], [[], { f: 0, c: 0 }]);
+    casa(f("r"), true);
+    casa(p("r"), true);
+    clock.now += 31 * MIN;
+    h.desfez("todo.casa", "r");
+    assert.equal(h.feitas.length, 1, "too late to be the Desfazer of that one");
+    casa(f("r"), true);
+    casa(p("r"), true);
+    h.zerar();
+    h.desfez("todo.casa", "r");
+    assert.deepEqual([h.feitas, h.dias], [[], {}]);
+  });
 });
 
 describe("historico: who did it", () => {

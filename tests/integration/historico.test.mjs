@@ -23,6 +23,11 @@ before(async () => {
 after(() => stack && stack.stop());
 
 const hist = (ids) => c.call("resolvia/historico/get", ids ? { ids } : {});
+const dia = (n) => {
+  const d = new Date();
+  const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+  return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
+};
 
 describe("the history (2.159.0)", () => {
   it("the trend of the lists on screen: today's snapshot, nothing made up before it", async () => {
@@ -101,4 +106,27 @@ describe("the history (2.159.0)", () => {
     assert.ok(g.graficos.some((x) => x.id === "por_lista"));
     assert.ok(JSON.stringify(g).length < 6000, "small");
   });
+
+  // 2.185.5 (com os 8 servidores ligados entre si): o CronologIA reabre a rotina levada em segundos, com a data seguinte, e a conclusão
+  // saía dos gráficos, como se alguém tivesse desfeito
+  for (const [onde, lista, comPrazo] of [["a list with dates", CASA, true], ["a list without dates (the app keeps them)", "todo.notas_e_rotinas_do_alexa_shopping_list", false]])
+    it(`a routine the CronologIA keeps here, in ${onde}: done counts, though it comes back at once; undone there, it does not`, async () => {
+      const acha = async () => (await items(c, lista)).find((i) => i.summary === "Lavar a caixa");
+      const servico = (service, data, quem = c) => quem.call("call_service", { domain: "todo", service, service_data: data, target: { entity_id: lista } });
+      const agenda = async (quando, data) => {
+        if (!comPrazo) await stack.fire("resolvia_comodo", { entity_id: lista, tarefa: "Lavar a caixa", prazo: quando, origem: "CronologIA" });
+        await servico(data.item === "Lavar a caixa" ? "add_item" : "update_item", { ...data, ...(comPrazo ? { due_date: quando } : {}), description: "Rotina da casa do CronologIA [cr:0a1b2c3d]" });
+        await waitFor(async () => ((await acha()) || {}).due === quando && (await acha()).status === "needs_action", { what: `a tarefa para ${quando}` });
+      };
+      const doBeto = async () => ((await hist()).pessoas.linhas.find((p) => p.nome === "Beto") || {}).n;
+      const antes = await doBeto();
+      await agenda(dia(0), { item: "Lavar a caixa" });
+      const { uid } = await acha();
+      await servico("update_item", { item: uid, status: "completed" }, beto);
+      await waitFor(async () => (await doBeto()) === antes + 1, { what: "a conclusão do Beto" });
+      await agenda(dia(1), { item: uid, status: "needs_action" });
+      assert.equal(await doBeto(), antes + 1, "the next time is not the Desfazer");
+      await agenda(dia(0), { item: uid, status: "needs_action" });
+      await waitFor(async () => (await doBeto()) === antes, { what: "a conclusão desfeita" });
+    });
 });

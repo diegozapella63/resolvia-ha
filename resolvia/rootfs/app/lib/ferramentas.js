@@ -930,6 +930,7 @@ export class Ferramentas {
       const c = all.find((x) => x.id === s) || all.find((x) => fold(x.nome) === n) || all.filter((x) => fold(x.nome).includes(n));
       if (c && !Array.isArray(c)) return c.id;
       if (n && c.length === 1) return c[0].id;
+      if (!c.length && this.c.inventario.state.erro) throw err(this.c.inventario.state.erro); // 2.185.5: fechado, o que falta aqui pode existir lá
       throw err(`Cômodo não encontrado: ${line(s, 60)}. Os cômodos: ${all.map((x) => x.nome).join(", ") || "nenhum (veja o InventarIA)"}.`);
     });
   }
@@ -945,8 +946,18 @@ export class Ferramentas {
       const hit = same.length ? same : all.filter((x) => n && fold(inv.itemLabel(x)).includes(n));
       if (hit.length === 1) return hit[0].id;
       if (hit.length > 1) throw err(`Mais de um equipamento com esse nome: ${hit.slice(0, 15).map((x) => inv.itemLabel(x)).join("; ")}. Diga qual, com o cômodo entre parênteses.`);
+      if (inv.state.erro) throw err(inv.state.erro);
       throw err(`Equipamento não encontrado: ${line(s, 60)}. Use o nome como está no InventarIA (ex.: Geladeira (Cozinha)).`);
     });
+  }
+
+  /** 2.185.5: com um item, o cômodo da tarefa é o dele, como na tela: outro, dito aqui, voltava sozinho na leitura seguinte do InventarIA. */
+  comodoDoItem(rooms, equips) {
+    const inv = this.c.inventario;
+    const itens = equips.map((id) => inv.state.itens.find((i) => i.id === id)).filter((i) => i && inv.nameOf(i.comodo));
+    const deles = new Set(itens.map((i) => i.comodo));
+    if (!rooms || !itens.length || (rooms.length === deles.size && rooms.every((r) => deles.has(r)))) return;
+    throw err(`O cômodo desta tarefa é o do item dela: ${itens.map((i) => inv.itemLabel(i)).join("; ")}. Para mudar, mande também equipamentos: o item certo, ou [] para tirar.`);
   }
 
   /** A list of names from an array or a text with commas. */
@@ -1390,6 +1401,7 @@ export class Ferramentas {
     }
     const target = a.mover_para ? this.findList(lists, a.mover_para, "Lista de destino") : list;
     const f = this.fields(a, on, target, { edit: true, item });
+    if (on.equips && f.equips === undefined) this.comodoDoItem(f.rooms, this.c.store.equipsFor(list.id, item.summary));
     const summary = line(a.texto) || item.summary;
     const due = dueParts(item.due) || {};
     const date = "date" in f ? f.date : due.date;
