@@ -1,5 +1,10 @@
 # Mudanças
 
+## 2.185.3
+
+- **Falta de luz**: o que você salva vai para o disco na hora. Antes, uma queda de energia logo depois podia levar a última
+  mudança.
+
 ## 2.185.2
 
 - **Gráficos** e **Relatório**: o gráfico que não tem histórico bastante diz só quando aparece.
