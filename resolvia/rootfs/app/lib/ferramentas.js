@@ -28,7 +28,7 @@ const fold = (s) =>
     .trim();
 const line = (v, max = 255) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 const json = (v) => JSON.stringify(v);
-const AGORA_MAX = 8; // 2.105.0: the lines of the tool agora
+const AGORA_MAX = 40; // 2.105.0: the lines of the tool agora. 2.185.5: com 8, as de hoje e o resto das atrasadas ficavam de fora
 // the CronologIA marks the tasks it keeps here with "[cr:<tag>]" in the notes (points.js on the screen)
 const MARK = /\s*\[cr:[0-9a-f]{8}\]/g;
 const stripMark = (s) => String(s || "").replace(MARK, "").trim();
@@ -759,7 +759,7 @@ export class Ferramentas {
     if (a.cor !== undefined && !CORES.includes(a.cor)) throw err(`cor: ${CORES.join(", ")}.`);
     const lists = await this.lists();
     const igual = lists.find((l) => fold(l.name) === fold(nome));
-    if (igual) throw err(`Já existe a lista ${igual.name} (${igual.id}).`);
+    if (igual) throw err(`Já existe a lista ${igual.name}.`);
     if (!this.c.createList) throw err("Não dá para criar a lista daqui: crie no Home Assistant, em Configurações › Dispositivos e serviços › Adicionar integração › Lista de tarefas local.");
     let id;
     try {
@@ -769,7 +769,7 @@ export class Ferramentas {
     }
     if (id && a.cor) this.c.store.setListPrefs(id, { color: a.cor });
     if (this.c.changed) this.c.changed();
-    return `Lista criada: ${nome}${id ? ` (${id})` : ""}${a.cor ? `, ${a.cor}` : ""}.`;
+    return `Lista criada: ${nome}${a.cor ? `, ${a.cor}` : ""}.${id ? ` id: ${id}` : ""}`;
   }
 
   async editarLista(a, on) {
@@ -1456,9 +1456,15 @@ export class Ferramentas {
     const done = a.concluida !== false && fold(a.concluida) !== "false";
     this.writable(list, F.UPDATE, "concluir tarefas");
     const isDone = item.status === "completed";
-    if (done === isDone) return `${done ? "Já estava concluída" : "Já estava pendente"}: ${item.summary} (${list.name}).`;
     const msg = { entity_id: list.id, uid: String(keyOf(item)), summary: item.summary };
     const mirrored = this.c.placar.mirrored(list.id, item.uid);
+    if (done === isDone) {
+      const ja = `${done ? "Já estava concluída" : "Já estava pendente"}: ${item.summary} (${list.name}).`;
+      if (done || !mirrored) return ja;
+      // 2.185.5: segundos depois de concluída, a do CronologIA já está de volta na lista, com a data nova: é ele que desfaz, como no Desfazer da tela
+      await this.c.pointsDone({ ...msg, done: false });
+      return `${ja} Vem do CronologIA: se foi concluída há menos de 30 minutos, foi desfeita${on.points ? ", com os pontos" : ""}.`;
+    }
     let plan = { points: 0 };
     if (done && on.points) {
       const quem = line(a.quem, 40);

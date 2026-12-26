@@ -28,7 +28,12 @@ before(async () => {
 after(() => stack && stack.stop());
 
 const events = () => stack.firedEvents("cronologia_pontos");
-const lastEvent = async (n) => (await waitFor(async () => ((await events()).length >= n ? events() : null), { what: `${n} events` })).at(-1).data;
+// 2.185.5: each one takes the id of its recado (recados.test.mjs)
+const lastEvent = async (n) => {
+  const { recado, ...data } = (await waitFor(async () => ((await events()).length >= n ? events() : null), { what: `${n} events` })).at(-1).data;
+  assert.match(recado, /^[a-z0-9]{8}-[a-f0-9]{8}$/);
+  return data;
+};
 
 describe("points off (the default)", () => {
   it("shows the scoreboard and who I am, but gives no points", async () => {

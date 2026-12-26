@@ -35,7 +35,8 @@ const ok = async (nome, args, opts) => {
   assert.equal(r.status, 200, JSON.stringify(r.body));
   return r.body.texto;
 };
-const events = () => stack.firedEvents("cronologia_pontos");
+// 2.185.5: each one takes the id of its recado (recados.test.mjs)
+const events = async () => (await stack.firedEvents("cronologia_pontos")).map(({ data: { recado, ...data } }) => ({ data }));
 
 before(async () => {
   stack = new Stack({ appEnv: { RESOLVIA_URL_INTERNA: "http://resolvia.local:8099/" } });
@@ -321,12 +322,12 @@ describe("2.128.0: Nova lista (resolvia/lists/create)", () => {
 
   it("cria a lista no Home Assistant (o config flow do local_todo), com a cor", async () => {
     const r = await c.call("resolvia/lists/create", { name: "Viagem de Exemplo", color: "turquesa" });
-    assert.deepEqual(r, { texto: "Lista criada: Viagem de Exemplo (todo.viagem_de_exemplo), turquesa." });
+    assert.deepEqual(r, { texto: "Lista criada: Viagem de Exemplo, turquesa. id: todo.viagem_de_exemplo" });
     assert.equal((await prefsDe("todo.viagem_de_exemplo")).color, "turquesa");
   });
 
   it("sem cor, a lista fica com a cor de sempre; o nome repetido (sem o id da lista), vazio ou a cor fora da paleta dizem o que fazer", async () => {
-    assert.deepEqual(await c.call("resolvia/lists/create", { name: "Jardim de Exemplo" }), { texto: "Lista criada: Jardim de Exemplo (todo.jardim_de_exemplo)." });
+    assert.deepEqual(await c.call("resolvia/lists/create", { name: "Jardim de Exemplo" }), { texto: "Lista criada: Jardim de Exemplo. id: todo.jardim_de_exemplo" });
     assert.equal((await prefsDe("todo.jardim_de_exemplo")).color, undefined);
     await assert.rejects(c.call("resolvia/lists/create", { name: "viagem de exemplo" }), { message: "Já existe a lista Viagem de Exemplo." });
     await assert.rejects(c.call("resolvia/lists/create", { name: "   " }), { message: "Falta o nome da lista." });
@@ -339,7 +340,7 @@ describe("2.128.0: Nova lista (resolvia/lists/create)", () => {
     const quem = await stack.client({ "x-remote-user-id": "u-quem" });
     await assert.rejects(quem.call("resolvia/lists/create", { name: "De ninguém" }), { code: "unauthorized" });
     const ana = await stack.client({ "x-remote-user-id": "u-ana" });
-    assert.deepEqual(await ana.call("resolvia/lists/create", { name: "Da Ana" }), { texto: "Lista criada: Da Ana (todo.da_ana)." });
+    assert.deepEqual(await ana.call("resolvia/lists/create", { name: "Da Ana" }), { texto: "Lista criada: Da Ana. id: todo.da_ana" });
   });
 });
 

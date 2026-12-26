@@ -24,12 +24,13 @@ import * as memoriaIa from "./lib/memoria-ia.js";
 import { csp } from "./lib/seguranca.js";
 import { AiUsage } from "./lib/usage.js";
 import { Ages } from "./lib/ages.js";
-import { Historico } from "./lib/historico.js";
+import { Historico, ymd } from "./lib/historico.js";
 import { tendencias, mensal, sinais, indicadores, paradasDe } from "./lib/tendencias.js";
 import { Guardados } from "./lib/guardados.js";
 import { UmaVez } from "./lib/uma-vez.js";
 import { Restore } from "./lib/restore.js";
 import { Placar, ChavesDadas } from "./lib/placar.js";
+import { Recados } from "./lib/recados.js";
 import { Inventario } from "./lib/inventario.js";
 import { Voice, readRaw, MAX_VOICE_BYTES } from "./lib/voice.js";
 import { snapshot, toCSV, backupFiles, parseImport, receberArquivo, erroDoDisco, Backups, listVersions, readVersion, fileStamp, tipoDoArquivo, MAX_ANEXO } from "./lib/data.js";
@@ -465,9 +466,9 @@ const today = () => {
 // the keys the completions gave, for an hour: undoing after midnight takes back the points of yesterday's key
 const chavesDadas = new ChavesDadas();
 
-/** Points to the CronologIA scoreboard (it listens to this event). */
+/** Points to the CronologIA scoreboard (it listens to this event; 2.185.5: closed, it takes them when it opens: lib/recados.js). */
 async function sendPoints(data) {
-  await ha.send({ type: "fire_event", event_type: "cronologia_pontos", event_data: { ...data, origem: "ResolvIA" } });
+  await ha.send({ type: "fire_event", event_type: "cronologia_pontos", event_data: recados.guardar("cronologia_pontos", { ...data, origem: "ResolvIA" }) });
 }
 
 /**
@@ -1012,6 +1013,8 @@ function syncItemSubs() {
         }
         const st = todoStates.get(id);
         const up = st && st.state !== "unavailable" && st.state !== "unknown";
+        if (up) lidas.add(id);
+        recados.conferir(); // 2.185.5: antes de olhar os prazos e as repetições, o que o CronologIA mandou com este app fechado
         // 2.175.0: the deadlines until now: the task just done loses its own here, and its fixed repetition counts from it
         const prazos = (appDueIds.has(id) && store.dues[id]) || null;
         // the deadlines of the app whose task is done or deleted go, and the one of a task opened again (the Desfazer) comes
@@ -1127,10 +1130,33 @@ ha.subscribe({ type: "subscribe_events", event_type: "state_changed" }, (ev) => 
   if (quem) historico.mexeuNa(id, quem);
 });
 
+// 2.185.5: o que este app e o CronologIA mandam um ao outro espera o que estava fechado (lib/recados.js). O que chega é feito com a
+// lista já lida nesta conexão (lidas); o cômodo e o prazo, com algum item nela (vazia, pode ser um soluço)
+const lidas = new Set();
+const recados = new Recados({
+  app: "resolvia",
+  outro: "cronologia",
+  shareDir: SHARE_DIR,
+  dataDir: DATA_DIR,
+  log,
+  eventos: ["resolvia_comodo", "resolvia_esquecer"],
+  pode: (evento, d) => !isTodo(d.entity_id) || (lidas.has(d.entity_id) && (evento === "resolvia_esquecer" || (rawItems.get(d.entity_id) || []).length > 0)),
+  fazer: (evento, d, em) => {
+    if (evento === "resolvia_esquecer") esquecerLevadas(d || {});
+    else comodoDeFora(d || {}, em);
+    store.flush(); // o recado já está anotado como feito: o que ele trouxe não espera a próxima gravação (a luz pode cair)
+  },
+});
+setInterval(() => recados.conferir(), 60 * 1000);
+for (const evento of ["resolvia_comodo", "resolvia_esquecer"]) ha.subscribe({ type: "subscribe_events", event_type: evento }, (ev) => recados.chegou(evento, ev && ev.data));
+
 // The CronologIA created a task with a room and/or an equipment (Novo › Tarefa): {entity_id, tarefa, comodo?, equipamento?}
-ha.subscribe({ type: "subscribe_events", event_type: "resolvia_comodo" }, (ev) => {
-  const d = (ev && ev.data) || {};
+// em: when it was sent
+function comodoDeFora(d, em) {
   if (!isTodo(d.entity_id) || !d.tarefa) return;
+  // 2.185.5: o que esperou vale para a tarefa que está na lista (a que saiu deixaria o cômodo para outra com o nome dela), e o prazo, para a pendente
+  const tarefas = Date.now() - em < 60000 ? null : (rawItems.get(d.entity_id) || []).filter((i) => taskKey(i.summary) === taskKey(String(d.tarefa)));
+  if (tarefas && !tarefas.length) return;
   try {
     // comodo: an id or, with several rooms, a list (CronologIA 1.49)
     if (roomsOn() && "comodo" in d) store.setRoom(d.entity_id, String(d.tarefa), Array.isArray(d.comodo) ? d.comodo.map(String) : d.comodo ? String(d.comodo) : null);
@@ -1140,7 +1166,7 @@ ha.subscribe({ type: "subscribe_events", event_type: "resolvia_comodo" }, (ev) =
       roomsFromEquips(d.entity_id, String(d.tarefa));
     }
     // prazo (2.59.0): the deadline of a new task in a list without dates (the CronologIA, the InventarIA), kept here
-    if ("prazo" in d && appDueIds.has(d.entity_id) && store.prefs.app.due_off !== true) {
+    if ("prazo" in d && appDueIds.has(d.entity_id) && store.prefs.app.due_off !== true && (!tarefas || tarefas.some((i) => i.status === "needs_action"))) {
       store.setDue(d.entity_id, String(d.tarefa), d.prazo || null);
       pushDues(d.entity_id);
     }
@@ -1148,15 +1174,11 @@ ha.subscribe({ type: "subscribe_events", event_type: "resolvia_comodo" }, (ev) =
   } catch (err) {
     log.warn(`Cômodo vindo do ${d.origem || "CronologIA"}: ${err.message}`);
   }
-});
+}
 
-// The CronologIA brought these tasks over as routines (Trazer do ResolvIA) and deleted them from
-// the list: forget their repetition (or a done one would be created again) and their points.
-ha.subscribe({ type: "subscribe_events", event_type: "resolvia_esquecer" }, (ev) => {
-  const d = (ev && ev.data) || {};
-  if (!isTodo(d.entity_id)) return;
+/** The repetitions of the tasks the CronologIA brought over: by the uid and, before the item has one, by the name. How many went. */
+function tirarRepeticoes(d, names = []) {
   const uids = new Set((Array.isArray(d.uids) ? d.uids : []).map(String));
-  const names = (Array.isArray(d.tarefas) ? d.tarefas : []).map((x) => String(x || "")).filter(Boolean).slice(0, 500);
   let rules = 0;
   for (const r of Object.values(store.rules || {})) {
     if (r.entity_id !== d.entity_id) continue;
@@ -1168,17 +1190,32 @@ ha.subscribe({ type: "subscribe_events", event_type: "resolvia_esquecer" }, (ev)
       log.warn(`Não consegui tirar a repetição de "${r.summary}": ${err.message}`);
     }
   }
+  return rules;
+}
+
+// The CronologIA brought these tasks over as routines (Trazer do ResolvIA) and deleted them from
+// the list: forget their repetition (or a done one would be created again) and their points.
+function esquecerLevadas(d) {
+  if (!isTodo(d.entity_id)) return;
+  // 2.185.5: outra tarefa com o nome de uma delas na lista (as duas de antes, ou uma criada depois) fica com o que o app guarda do nome
+  const uids = new Set((Array.isArray(d.uids) ? d.uids : []).map(String));
+  const outras = new Set((rawItems.get(d.entity_id) || []).filter((i) => uids.size && i.uid && !uids.has(i.uid)).map((i) => taskKey(i.summary)));
+  const names = (Array.isArray(d.tarefas) ? d.tarefas : []).map((x) => String(x || "")).filter((x) => x && !outras.has(taskKey(x))).slice(0, 500);
+  const rules = tirarRepeticoes(d, names);
   // what this app kept about them goes too: points, room, equipment, who does it and (2.175.0) photos
   let n = 0;
   for (const name of names) n += esquecerTarefa(d.entity_id, taskKey(name));
   if (n) avisarDados({ apagadas: true });
   publishPresence();
   log.info(`Levadas para o ${d.origem || "CronologIA"}: ${names.length} tarefas de ${d.entity_id}${rules ? ` (${rules} repetições tiradas)` : ""}`);
-});
+}
 
 let sensorsCleaned = false;
 ha.on("ready", async () => {
   registryCache = null;
+  lidas.clear();
+  // 2.185.5: a repetição de uma tarefa que o CronologIA levou com este app fechado sai já: a lista chega sem a tarefa, e ela era criada de novo
+  for (const { evento, dados } of recados.esperando()) if (evento === "resolvia_esquecer") tirarRepeticoes(dados);
   // Sensores no Home Assistant off (the default): the one left by an older version goes away, once
   if (!sensorsCleaned && !usage.enabled()) {
     sensorsCleaned = true;
@@ -1232,7 +1269,7 @@ recurring.on("change", () => {
   const rules = recurring.publicRules();
   for (const w of ruleWatchers) w.session.event(w.id, { rules });
   for (const id of [...apagadas.keys()]) limparApagadas(id); // the repetition of a deleted one went: nothing brings it back
-  if (JSON.stringify(repeatMap()) !== lastRepeat) publishPresence();
+  if (JSON.stringify([repeatMap(), voltaMap()]) !== lastRepeat) publishPresence();
 });
 
 /** repete: how often each task comes back ({list: {uid: days}}), so the CronologIA can put the daily ones first. */
@@ -1245,6 +1282,12 @@ function repeatMap() {
     if (!r || !r.uid || !(n > 0) || !isTodo(r.entity_id)) continue;
     (out[r.entity_id] ||= {})[r.uid] = n;
   }
+  return out;
+}
+/** volta (2.185.5): the day each done one comes back ({list: {uid: "AAAA-MM-DD"}}), where the CronologIA starts the routine that takes its place. */
+function voltaMap() {
+  const out = {};
+  if (repeatOn()) for (const r of Object.values(store.rules || {})) if (r.uid && r.reopen_at) (out[r.entity_id] ||= {})[r.uid] = r.next_due || ymd(r.reopen_at);
   return out;
 }
 let lastRepeat = "";
@@ -1417,11 +1460,7 @@ class Session {
       // administra o Home Assistant
       case "resolvia/lists/create": {
         const cor = typeof msg.color === "string" && msg.color ? { cor: msg.color } : {};
-        // a tela diz o nome, sem o id da lista no Home Assistant
-        const texto = await ferramentas.novaLista({ nome: msg.name, ...cor }).catch((e) => {
-          throw Object.assign(e, { message: String(e.message).replace(/ \(todo\.[^)]*\)/g, "") });
-        });
-        return this.result(id, { texto });
+        return this.result(id, { texto: await ferramentas.novaLista({ nome: msg.name, ...cor }) });
       }
       // Avisar o que vence hoje: who gets it (each person; phone: has one tied in Home Assistant; me: the one using the app), and Testar on mine
       case "resolvia/due_alert/people":
@@ -1608,6 +1647,7 @@ class Session {
         for (const f of store.photosInUse()) segurarFoto(f);
         const copia = retratoDaCasa(lists);
         const out = store.erase({ lists: copia.lists, historico: copia.historico });
+        recados.zerar(); // 2.185.5
         out.items = await eraseItems(lists);
         historico.zerar();
         guardados.zerar();
@@ -2251,7 +2291,8 @@ function publishPresence() {
     // pontos: what each task is worth, so the CronologIA gives the same points when a task is concluded there
     const pontos = store.prefs.app.points_on ? store.points : {};
     const repete = repeatMap();
-    lastRepeat = JSON.stringify(repete);
+    const volta = voltaMap();
+    lastRepeat = JSON.stringify([repete, volta]);
     // prazos: Mais › Configurações › Opções › Controlar prazos (false: the CronologIA doesn't offer a deadline for new tasks either)
     const prazos = !store.prefs.app.due_off;
     // comodos: the rooms of the InventarIA and the room of each task, so the CronologIA shows and asks for them too
@@ -2279,7 +2320,7 @@ function publishPresence() {
     // tela (2.139.0): o endereço desta tela no navegador (o X-Ingress-Path, o mesmo do correria.json), para o InventarIA
     // abrir a janela Novo item daqui (?novo=item&janela=1&equipamento=<id>) na ficha de um item de lá
     const tela = telaGuardada(TELA_ARQ);
-    fs.writeFileSync(tmp, JSON.stringify({ app: "ResolvIA", nome: "ResolvIA", versao: VERSION, gravado_em: new Date().toISOString(), ...(tela ? { tela } : {}), prazos, sem_prazo: semPrazo, prazos_app: prazosApp, com_prazo_app: comPrazoApp, pontos, repete, donos, listas, inativas, ...(comodos ? { comodos } : {}), ...(equipamentos ? { equipamentos } : {}) }, null, 1));
+    fs.writeFileSync(tmp, JSON.stringify({ app: "ResolvIA", nome: "ResolvIA", versao: VERSION, gravado_em: new Date().toISOString(), ...(tela ? { tela } : {}), prazos, sem_prazo: semPrazo, prazos_app: prazosApp, com_prazo_app: comPrazoApp, pontos, repete, volta, donos, listas, inativas, ...(comodos ? { comodos } : {}), ...(equipamentos ? { equipamentos } : {}) }, null, 1));
     fs.renameSync(tmp, path.join(dir, "integracao.json"));
     publishWarned = false;
   } catch (err) {

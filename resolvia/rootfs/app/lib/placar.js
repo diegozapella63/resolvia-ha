@@ -2,11 +2,13 @@
 // The CronologIA rewrites that file when the scoreboard or the people change and
 // every 15 minutes; an old file means it was stopped or removed. Points go back
 // to it as the cronologia_pontos event.
+// 2.185.5: a CronologIA that takes, when it opens, what was sent to it closed (recados: true; lib/recados.js) is still there for 2
+// days: the tasks it keeps here stay its own, and the points wait for it. After 2 hours, both were lost.
 import fs from "node:fs";
 import path from "node:path";
 import { pessoasDaCronologia } from "./cor-pessoas.js";
 
-const FRESH_MS = 2 * 3600 * 1000;
+const HORA = 3600 * 1000;
 const fold = (s) =>
   String(s || "")
     .normalize("NFD")
@@ -31,7 +33,7 @@ export class Placar {
     try {
       const j = JSON.parse(fs.readFileSync(this.file, "utf8"));
       const t = Date.parse(j && j.gravado_em);
-      if (j && (j.app === "cronologia" || j.app === "CronologIA") && Number.isFinite(t) && now - t < FRESH_MS) { // the id, or the name of before
+      if (j && (j.app === "cronologia" || j.app === "CronologIA") && Number.isFinite(t) && now - t < (j.recados === true ? 48 : 2) * HORA) { // the id, or the name of before
         const p = (j.placar && typeof j.placar === "object") ? j.placar : {};
         const participantes = Array.isArray(p.participantes) ? p.participantes.filter((x) => typeof x === "string" && x.trim()).map((x) => x.slice(0, 40)) : [];
         const usuarios = {};

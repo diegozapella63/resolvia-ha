@@ -1,5 +1,15 @@
 # Mudanças
 
+## 2.185.5
+
+- **CronologIA fechado**: os pontos das tarefas esperam ele abrir, se faz menos de 2 dias que ele fechou. Antes, se perdiam, e a tela
+  dizia que tinham ido. Com o CronologIA 1.232.4 ou mais novo.
+- **ResolvIA fechado**: o prazo e o cômodo da tarefa criada no CronologIA chegam quando o ResolvIA abre, e a tarefa que foi para lá
+  não volta mais para a lista.
+- **Cômodo**: quando um item muda de cômodo no InventarIA, as tarefas dele mudam junto.
+- **Quadros do CorrerIA**: eles recebem até 40 tarefas atrasadas e de hoje. Antes, eram 8. Com o CorrerIA 1.170.1 ou mais novo.
+- **Conversa do CorrerIA**: dá para pedir para desfazer a rotina do CronologIA que você acabou de concluir.
+
 ## 2.185.4
 
 - **Lista sem resposta**: quando uma lista não responde, a IA e as planilhas do CorrerIA ficam sabendo qual é. Antes, as

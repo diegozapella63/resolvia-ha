@@ -616,6 +616,16 @@ describe("ferramentas: concluir_tarefa", () => {
     assert.equal(await off.run("concluir_tarefa", { id: "todo.casa:cr1", concluida: false }), "Voltou para pendente: Rotina da manhã (Casa).");
     assert.equal(off.done.length, 1);
   });
+  it("2.185.5: a task of the CronologIA just done is back in the list already, with the next date: undoing it is told there, as the Desfazer of the screen", async () => {
+    const s = setup({ placar: PLACAR });
+    assert.equal(await s.run("concluir_tarefa", { id: "todo.casa:cr1", concluida: false }), "Já estava pendente: Rotina da manhã (Casa). Vem do CronologIA: se foi concluída há menos de 30 minutos, foi desfeita, com os pontos.");
+    assert.deepEqual([s.done, s.calls], [[{ entity_id: "todo.casa", uid: "cr1", summary: "Rotina da manhã", done: false }], []], "nothing is written in the list");
+    s.byId.get("todo.casa").items[7].status = "completed";
+    assert.equal(await s.run("concluir_tarefa", { id: "todo.casa:cr1" }, { pessoa: { id: "person.ana" } }), "Já estava concluída: Rotina da manhã (Casa).");
+    assert.equal(s.done.length, 1);
+    const off = setup({ placar: PLACAR, on: { ...ON, points: false } });
+    assert.match(await off.run("concluir_tarefa", { id: "todo.casa:cr1", concluida: false }), /há menos de 30 minutos, foi desfeita\.$/);
+  });
   it("a list that does not let complete is said", async () => {
     await setup().fails("concluir_tarefa", { id: "Assembleia" }, /A lista Avisos do condomínio não deixa concluir tarefas/);
   });
@@ -815,11 +825,11 @@ describe("ferramentas: 2.91.0, Comece por aqui and the lists", () => {
   });
   it("nova_lista: by Home Assistant, with the color; a name already used or a failure says what to do", async () => {
     const s = setup();
-    assert.equal(await s.run("nova_lista", { nome: "Viagem", cor: "turquesa" }), "Lista criada: Viagem (todo.viagem), turquesa.");
+    assert.equal(await s.run("nova_lista", { nome: "Viagem", cor: "turquesa" }), "Lista criada: Viagem, turquesa. id: todo.viagem", "2.185.5: the id apart, not in the sentence");
     assert.deepEqual(s.criadas, ["Viagem"]);
     assert.equal(s.store.prefs.lists["todo.viagem"].color, "turquesa");
     assert.equal(s.changed(), 1);
-    await s.fails("nova_lista", { nome: "lista de compras" }, /Já existe a lista Lista de compras/);
+    await s.fails("nova_lista", { nome: "lista de compras" }, /^Já existe a lista Lista de compras\.$/);
     await s.fails("nova_lista", { nome: "Falha" }, /não criou a lista\. Crie em Configurações .*Lista de tarefas local/);
     await s.fails("nova_lista", { nome: "X", cor: "roxo" }, /^cor: /);
     await s.fails("nova_lista", { nome: " " }, /Falta o nome/);
@@ -1013,6 +1023,10 @@ describe("2.105.0: agora, for the Agora of the CorrerIA", () => {
     assert.equal(r.linhas[0].detalhe, "atrasada desde ontem · Casa");
     assert.match(r.linhas[2].detalhe, /^hoje às \d\d:\d\d · Casa$/);
     assert.equal(r.total, 3);
+    // 2.185.5: a fila inteira, até 40 linhas (com 8, o Agora e o número vermelho do CorrerIA perdiam as de hoje)
+    const cheia = setup({ lists: [{ id: "todo.a", name: "A", features: 127, items: Array.from({ length: 45 }, (_, i) => it_(`Tarefa ${i}`, { uid: `t${i}`, due: "2026-11-01" })) }] });
+    const f = await cheia.read("agora");
+    assert.deepEqual([f.linhas.length, f.total], [40, 45]);
   });
   it("without the deadlines: how many each list has pending", async () => {
     const { read, tools } = setup({ on: OFF });

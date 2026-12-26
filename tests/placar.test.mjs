@@ -81,6 +81,15 @@ describe("Placar.read: the CronologIA scoreboard", () => {
     assert.equal(placar(file({ gravado_em: new Date(NOW - 2 * HOUR).toISOString() })).p.read(NOW), null);
     assert.ok(placar(file({ gravado_em: new Date(NOW - 2 * HOUR + 1000).toISOString() })).p.read(NOW));
   });
+  it("2.185.5: a CronologIA that takes what waited for it (recados) is still there for 2 days: its tasks stay its own", () => {
+    const fechada = (horas, recados) => {
+      const { p } = placar(file({ gravado_em: new Date(NOW - horas * HOUR).toISOString(), recados }));
+      const v = p.read(NOW);
+      return v && [v.ativo, Object.keys(v.espelho).length > 0];
+    };
+    assert.deepEqual([fechada(5, true), fechada(47.9, true), fechada(48, true)], [[true, true], [true, true], null]);
+    assert.deepEqual([fechada(5), fechada(5, "sim"), fechada(5, false)], [null, null, null], "one of before: 2 hours, as always");
+  });
 
   it("active only with participants and the scoreboard on", () => {
     assert.equal(placar(file({ placar: { ativo: true, participantes: [] } })).p.read(NOW).ativo, false);

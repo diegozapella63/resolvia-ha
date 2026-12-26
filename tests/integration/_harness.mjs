@@ -219,12 +219,16 @@ export class Stack {
     if (this.waitLists) await this.app.waitLine(/listas de tarefas encontradas/);
   }
 
-  /** Stops the app (SIGTERM: it saves what it has) and starts it again on the same folders and port. */
-  async restartApp() {
+  /**
+   * Stops the app (SIGTERM: it saves what it has) and starts it again on the same folders and port. fechado (2.185.5): what
+   * happens while it is closed.
+   */
+  async restartApp(fechado = null) {
     for (const c of this.clients.splice(0)) c.close();
     // no Windows, o kill encerra o app na hora, sem o SIGTERM: antes, espera as gravações adiadas (400 ms; as idades, 2 s)
     if (process.platform === "win32") await new Promise((r) => setTimeout(r, 2500));
     await this.app.stop();
+    if (fechado) await fechado();
     await this.startApp();
   }
 
@@ -238,6 +242,25 @@ export class Stack {
   async fire(event_type, data) {
     const res = await fetch(`${this.haUrl}/dev/fire`, { method: "POST", body: JSON.stringify({ event_type, data }) });
     assert200(res);
+  }
+
+  /** 2.185.5: a todo service of Home Assistant called by another app (the CronologIA), also with this one closed. */
+  async servico(service, service_data, entity_id) {
+    const ws = new WebSocket(`${this.haUrl.replace("http", "ws")}/api/websocket`);
+    const send = (m) => ws.send(JSON.stringify(m));
+    try {
+      return await new Promise((ok, no) => {
+        ws.onerror = () => no(new Error("no Home Assistant"));
+        ws.onmessage = ({ data }) => {
+          const m = JSON.parse(data);
+          if (m.type === "auth_required") send({ type: "auth", access_token: TOKEN });
+          else if (m.type === "auth_ok") send({ id: 1, type: "call_service", domain: "todo", service, service_data, target: { entity_id } });
+          else if (m.type === "result") m.success ? ok(m.result) : no(new Error(m.error.message));
+        };
+      });
+    } finally {
+      ws.close();
+    }
   }
 
   /** A list created in Home Assistant ({entity_id, name, features, items: [summary], no_subscribe}). */
