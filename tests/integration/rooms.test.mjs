@@ -330,6 +330,27 @@ describe("InventarIA problems", () => {
     }
   });
 
+  it("2.185.5: an item that changes rooms in the InventarIA takes its tasks along; a task without items stays", async () => {
+    await c.call("resolvia/equips/set", { entity_id: CASA, summary: "Descongelar", equips: ["geladeira_1"] });
+    await c.call("resolvia/equips/set", { entity_id: CASA, summary: "Limpar os dois", equips: ["geladeira_1", "chuveiro_1"] });
+    await c.call("resolvia/rooms/set", { entity_id: CASA, summary: "Varrer", room: "cozinha" });
+    const geladeira = ITENS.find((i) => i.id === "geladeira_1");
+    geladeira.comodo = "quarto";
+    try {
+      const mapa = (await c.call("resolvia/rooms/refresh")).map[CASA];
+      assert.deepEqual([mapa.descongelar, mapa["limpar os dois"], mapa.varrer], ["quarto", ["quarto", "banheiro"], "cozinha"]);
+      await waitFor(() => stack.presence().comodos.tarefas[CASA].descongelar === "quarto", { what: "the new room in the file of the other apps" });
+      // out of the rooms the InventarIA lists: the room of before stays
+      geladeira.comodo = "";
+      assert.equal((await c.call("resolvia/rooms/refresh")).map[CASA].descongelar, "quarto");
+    } finally {
+      geladeira.comodo = "cozinha";
+      for (const summary of ["Descongelar", "Limpar os dois"]) await c.call("resolvia/equips/set", { entity_id: CASA, summary, equips: [] });
+      for (const summary of ["Descongelar", "Limpar os dois", "Varrer"]) await c.call("resolvia/rooms/set", { entity_id: CASA, summary, room: null });
+      await c.call("resolvia/rooms/refresh");
+    }
+  });
+
   it("the links survive a restart", async () => {
     await stack.restartApp();
     c = await stack.client();

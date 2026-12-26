@@ -429,6 +429,8 @@ const bensOn = () => store.prefs.app.bens_on === true;
 // (itemsOn: os itens de uma tarefa valem; só com o Usar bens, os itens são só os bens)
 const itemsOn = () => equipsOn() || bensOn();
 const inventario = new Inventario({ shareDir: SHARE_DIR, log, enabled: roomsOn, items: itemsOn, bens: bensOn, soBens: () => bensOn() && !equipsOn(), onChange: () => {
+    // 2.185.5: an item that changed rooms there takes its tasks along: they stayed in the room of before
+    for (const [lista, tarefas] of Object.entries(itemsOn() ? store.equips : {})) for (const chave of Object.keys(tarefas)) roomsFromEquips(lista, chave);
     publishPresence();
     // 2.172.1: the open screens read the rooms again (the InventarIA answered after them)
     avisarDados({ comodos: true });
@@ -451,7 +453,7 @@ function roomsFromEquips(entityId, summary) {
   const ids = store.equipsFor(entityId, summary);
   if (!ids.length) return;
   const rooms = [...new Set(ids.map((id) => (inventario.state.itens.find((i) => i.id === id) || {}).comodo).filter(Boolean))];
-  if (rooms.length) store.setRoom(entityId, summary, rooms);
+  if (rooms.length && String(rooms) !== String(store.roomsFor(entityId, summary))) store.setRoom(entityId, summary, rooms);
 }
 
 const pad2 = (n) => String(n).padStart(2, "0");
