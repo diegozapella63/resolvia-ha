@@ -48,6 +48,7 @@ import { ChartsMixin, chartStyles } from "./charts.js";
 import { CorreriaMixin } from "./correria.js";
 import { chatStyles, chatFiles, chatAberto, chatFresh } from "./chat.js";
 import { renderCalendar, calendarStyles, monthOf } from "./calendar.js";
+import { achaData, fundoMarcado, rolaFundo, estilosMarca } from "./data-no-nome.js";
 import { Recorder, micError, VOICE_RATE, VOICE_MAX_S } from "./voice.js";
 import {
   F,
@@ -246,7 +247,7 @@ class ResolviaPanel extends FilaMixin(SalvarMixin(CronoMixin(JanelaMixin(DadosAv
     env: { attribute: false },
   };
 
-  static styles = [styles, aboutStyles, unsafeCSS(usageStyles), unsafeCSS(lookStyles), unsafeCSS(equipPickerStyles), unsafeCSS(chatStyles), unsafeCSS(chartStyles), unsafeCSS(calendarStyles), unsafeCSS(memoriaIaStyles), unsafeCSS(buscaStyles), unsafeCSS(guardaStyles), unsafeCSS(dadosAvisoStyles), unsafeCSS(comecoStyles), unsafeCSS(cronoStyles)];
+  static styles = [styles, aboutStyles, unsafeCSS(usageStyles), unsafeCSS(lookStyles), unsafeCSS(equipPickerStyles), unsafeCSS(chatStyles), unsafeCSS(chartStyles), unsafeCSS(calendarStyles), unsafeCSS(estilosMarca({ cor: "var(--rv-accent-soft)", fundo: "var(--rv-bg)", canto: "var(--rv-r-ctl)" })), unsafeCSS(memoriaIaStyles), unsafeCSS(buscaStyles), unsafeCSS(guardaStyles), unsafeCSS(dadosAvisoStyles), unsafeCSS(comecoStyles), unsafeCSS(cronoStyles)];
 
   constructor() {
     super();
@@ -2459,6 +2460,35 @@ class ResolviaPanel extends FilaMixin(SalvarMixin(CronoMixin(JanelaMixin(DadosAv
     if (f && (f.erro || f.aviso) && !["busy", "erro", "aviso"].some((k) => k in changes) && Object.keys(changes).some((k) => !this._guarda || this._guarda.chaves.includes(k)))
       changes = { ...changes, erro: "", aviso: "" };
     this._form = { ...f, ...changes };
+  }
+
+  /** O que a lista do formulário guarda de um prazo: o dia e a hora. */
+  _guardaPrazo(f) {
+    const feat = (this._list(f.target) || {}).features;
+    return { dia: this._dueOn() && (has(feat, F.DUE_DATE) || has(feat, F.DUE_DATETIME)), hora: has(feat, F.DUE_DATETIME) };
+  }
+
+  /**
+   * 2.186.0 (a ideia RE-N03, data-no-nome.js): o que muda no Novo item com o nome que a pessoa escreve. A data escrita no
+   * nome vira o prazo; o prazo que ela já tinha escolhido fica como está, e apagada a data do nome, o prazo sai junto.
+   */
+  _dataDoNome(summary) {
+    const f = this._form;
+    const { dia, hora } = this._guardaPrazo(f);
+    if (f.mode !== "add" || !dia || (f.date && !f.frase)) return { summary };
+    const a = achaData(summary, { hora, nao: f.fraseNao || "" });
+    if (!a) return f.frase ? { summary, frase: null, date: null, time: null, cal: null } : { summary };
+    // o mesmo trecho: fica o dia ou a hora que a pessoa trocou nos botões
+    if (f.frase === a.trecho) return { summary };
+    return { summary, frase: a.trecho, date: a.date, time: a.time, cal: null };
+  }
+
+  /** O trecho do nome que é o prazo ({ini, fim, trecho, nome, diz}), ou null: sem o prazo, o nome fica como foi escrito. */
+  _fraseDe(f) {
+    const { dia, hora } = f.frase && f.date ? this._guardaPrazo(f) : {};
+    const a = dia ? achaData(f.summary, { hora }) : null;
+    const diz = a && dueInfo(f.time && hora ? `${f.date}T${f.time}:00` : f.date).text;
+    return a && { ...a, diz: diz.charAt(0).toLowerCase() + diz.slice(1) };
   }
 
   /** 2.119.0: the repetition of a rule as the item form keeps it (rmodo: nao, depois, semana, mes, ano or meses). */
@@ -4911,6 +4941,7 @@ class ResolviaPanel extends FilaMixin(SalvarMixin(CronoMixin(JanelaMixin(DadosAv
     const canDelete = !novo && has(src.features, F.DELETE);
     const quick = quickDates();
     const isQuick = quick.some((q) => q.date === f.date);
+    const frase = this._fraseDe(f);
     const targets =
       novo
         ? this._L.filter((l) => has(l.features, F.CREATE) && !l.unavailable && (!l.hidden || l.id === f.target))
@@ -5052,7 +5083,10 @@ class ResolviaPanel extends FilaMixin(SalvarMixin(CronoMixin(JanelaMixin(DadosAv
       </div>
       <label class="field">
         <span class="flabel">${icon("pencil", "lbl-ic")}Item</span>
-        <textarea rows="2" data-obrigatorio="summary" aria-required="true" aria-invalid=${this._falta === "summary" ? "true" : "false"} aria-describedby="falta-summary" .value=${f.summary} @input=${(e) => ((this._falta = ""), this._setForm({ summary: e.target.value }))} @keydown=${(e) => e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && (e.preventDefault(), this._saveItem())} placeholder="O que precisa ser resolvido?"></textarea>
+        <span class="com-marca">${fundoMarcado(html, f.summary, frase)}<textarea rows="2" data-obrigatorio="summary" aria-required="true" aria-invalid=${this._falta === "summary" ? "true" : "false"} aria-describedby="falta-summary" .value=${f.summary} @scroll=${rolaFundo} @input=${(e) => ((this._falta = ""), this._setForm(this._dataDoNome(e.target.value)))} @keydown=${(e) => e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && (e.preventDefault(), this._saveItem())} placeholder="O que precisa ser resolvido?"></textarea></span>
+        ${frase
+          ? html`<button type="button" class="pick marca-acao" aria-label="Prazo: ${frase.diz}. Tirar o prazo e deixar “${frase.trecho}” no nome" @click=${(e) => (e.preventDefault(), this._setForm({ frase: null, fraseNao: frase.trecho, date: null, time: null, cal: null }))}>${icon("calendar")}<span>Prazo: ${frase.diz}</span>${icon("x")}</button>`
+          : nothing}
         ${this._oQueFalta("summary", "Escreva o nome do item.")}
       </label>
       ${f.mode === "add"

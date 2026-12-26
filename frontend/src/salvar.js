@@ -239,7 +239,9 @@ export const SalvarMixin = (Base) =>
     async _saveItem(outro = false) {
       const f = this._form;
       if (!f || f.busy) return; // o segundo toque não manda de novo
-      const summary = (f.summary || "").trim();
+      // 2.186.0: a data escrita no nome já é o prazo, e sai do nome (data-no-nome.js)
+      const frase = this._fraseDe(f);
+      const summary = (frase ? frase.nome : f.summary || "").trim();
       if (!summary) return this._recusar("summary");
       return this._salvaCerto(() => (f.mode === "add" || f.sumiu ? this._adicionaItem(f, summary, outro) : this._salvaItem(f, summary)));
     }

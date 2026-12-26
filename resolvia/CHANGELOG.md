@@ -1,5 +1,12 @@
 # Mudanças
 
+## 2.186.0
+
+- **A data escrita no nome**: no Novo item, escreva «ligar para o dentista sexta às 10h», e o prazo entra sozinho. O app pinta esse
+  trecho no campo e mostra embaixo o prazo que entendeu. Ao adicionar, o trecho sai do nome.
+- **Um toque desfaz**: toque no prazo embaixo do nome, e a data volta a ser só parte do nome.
+- Funciona sem IA e sem internet, com hoje, amanhã, os dias da semana, «dia 15», «15/01», «daqui a 3 dias», «fim do mês» e a hora.
+
 ## 2.185.6
 
 - **Item cadastrado agora no InventarIA**: a tarefa nova dele já vem com o item escolhido, na janela e na Conversa do CorrerIA.

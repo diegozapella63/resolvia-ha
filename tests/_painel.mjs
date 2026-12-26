@@ -14,6 +14,7 @@ import { SalvarMixin } from "../frontend/src/salvar.js";
 import { FilaMixin } from "../frontend/src/fila.js";
 import { SuggestMixin, DUE_GROUPS } from "../frontend/src/suggest.js";
 import { BuscaMixin, altoFechado, temTudo } from "../frontend/src/busca.js";
+import { achaData, fundoMarcado, rolaFundo } from "../frontend/src/data-no-nome.js";
 
 const src = readFileSync(new URL("../frontend/src/resolvia-panel.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
@@ -26,7 +27,7 @@ export function doPainel(nome) {
 
 const METODOS = `_list _setForm _openAdd _openEdit _listaPraNovo _ultimaLista _setRule _ruleFor _ruleSpec _repForm _repKey _repSpec _setItems _patchItem
   _corMenosUsada _computeLists _loadPrefs _saveListPrefs _saveAppPrefs _bulkRows _bulkLocked _bkey _endBulk _endSelect _toggle _voltaTexto _todoIds _visible
-  _repeatOn _dueOn _ownersOn _app _importListOf _importTargets _apagaveis _fetchItems`.split(/\s+/);
+  _repeatOn _dueOn _ownersOn _app _importListOf _importTargets _apagaveis _fetchItems _guardaPrazo _dataDoNome _fraseDe`.split(/\s+/);
 /** O que o painel guarda fora dos métodos e eles usam, tirado do código como eles. */
 const SOLTAS = "REPEAT_PICKS REPEAT_MODOS SEMANA_LETRA CAMPO_ERA DEFAULT_TIME quickIc"
   .split(" ")
@@ -118,6 +119,9 @@ export function painel(store = new Map(), { telas = [] } = {}) {
     DUE_GROUPS,
     altoFechado,
     temTudo,
+    achaData,
+    fundoMarcado,
+    rolaFundo,
     icon: (nome) => html`<svg data-i=${nome}></svg>`,
     ...util,
     ...repete,

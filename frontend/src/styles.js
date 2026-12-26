@@ -2553,7 +2553,8 @@ export const styles = css`
     border-color: var(--rv-late);
   }
   /* 2.176.0 (RE-T24): o que falta escrever, embaixo do campo recusado */
-  .field [aria-invalid="true"] ~ .field-hint {
+  .field [aria-invalid="true"] ~ .field-hint,
+  .field .com-marca:has([aria-invalid="true"]) ~ .field-hint {
     color: var(--rv-late);
   }
   .field .time-row {
