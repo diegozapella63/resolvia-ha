@@ -108,7 +108,7 @@ describe("o que o CronologIA mandou com o ResolvIA fechado", () => {
       agendaGuarda("resolvia_comodo", { entity_id: SHOP, tarefa: "Comprar ração", comodo: "sala", prazo: "2027-01-08", origem: "CronologIA" }, 6);
       agendaGuarda("resolvia_comodo", { entity_id: SHOP, tarefa: "Comprar ração", prazo: "2027-01-09", origem: "CronologIA" }, 5);
       // a que já saiu da lista: nada; a já feita: só o cômodo
-      agendaGuarda("resolvia_comodo", { entity_id: SHOP, tarefa: "Buscar a encomenda", comodo: "sala", prazo: "2027-01-10", origem: "CronologIA" }, 5);
+      agendaGuarda("resolvia_comodo", { entity_id: SHOP, tarefa: "Buscar a encomenda", comodo: "sala", prazo: "2027-01-10", origem: "CronologIA" }, 12);
       agendaGuarda("resolvia_comodo", { entity_id: SHOP, tarefa: "Arroz", comodo: "cozinha", prazo: "2027-01-11", origem: "CronologIA" }, 5);
       // Trazer do ResolvIA: a já feita que se repete e uma com o nome de outra, criada depois
       await stack.servico("remove_item", { item: [pano.uid, filtro.uid] }, CASA);
@@ -151,6 +151,19 @@ describe("o que o CronologIA mandou com o ResolvIA fechado", () => {
       // (o recado já conta como feito: se a luz cair agora, o prazo dele está gravado)
       assert.equal(ler(dado("resolvia.json")).dues[SHOP].leite, prazo);
     }
+  });
+
+  it("várias criadas em seguida: o recado da próxima, já no arquivo, espera a tarefa aparecer na lista, e nenhum prazo se perde", async () => {
+    // (a lista avisa da primeira com os três recados já escritos; o segundo Arroz tem o nome de um já feito)
+    const novas = [["Fubá", "2027-06-01"], ["Aveia", "2027-06-02"], ["Arroz", "2027-06-03"]];
+    const eventos = novas.map(([tarefa, prazo]) => agendaGuarda("resolvia_comodo", { entity_id: SHOP, tarefa, comodo: "cozinha", prazo, origem: "CronologIA" }));
+    for (const [i, [item, prazo]] of novas.entries()) {
+      await stack.servico("add_item", { item }, SHOP);
+      await stack.fire("resolvia_comodo", eventos[i]);
+      const dela = async () => (await items(c, SHOP)).find((x) => x.summary === item && x.status === "needs_action") || {};
+      await waitFor(async () => (await dela()).due === prazo, { what: `o prazo de ${item}` });
+    }
+    assert.equal((await c.call("resolvia/rooms/get")).map[SHOP].aveia, "cozinha");
   });
 
   it("espera a lista chegar: a que está vazia pode ser um soluço do Home Assistant", async () => {

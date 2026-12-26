@@ -1138,7 +1138,9 @@ ha.subscribe({ type: "subscribe_events", event_type: "state_changed" }, (ev) => 
 });
 
 // 2.185.5: o que este app e o CronologIA mandam um ao outro espera o que estava fechado (lib/recados.js). O que chega é feito com a
-// lista já lida nesta conexão (lidas); o cômodo e o prazo, com algum item nela (vazia, pode ser um soluço)
+// lista já lida nesta conexão (lidas). O cômodo e o prazo esperam a tarefa aparecer nela, por 10 minutos: com várias criadas em
+// seguida, o recado da próxima está no arquivo antes de ela chegar aqui, e o prazo de quem não está na lista sai (o seguirDues). No
+// primeiro minuto, a pendente: a já feita com o mesmo nome é outra. Depois dos 10, basta algum item (vazia, pode ser um soluço)
 const lidas = new Set();
 const recados = new Recados({
   app: "resolvia",
@@ -1147,7 +1149,14 @@ const recados = new Recados({
   dataDir: DATA_DIR,
   log,
   eventos: ["resolvia_comodo", "resolvia_esquecer"],
-  pode: (evento, d) => !isTodo(d.entity_id) || (lidas.has(d.entity_id) && (evento === "resolvia_esquecer" || (rawItems.get(d.entity_id) || []).length > 0)),
+  pode: (evento, d, em) => {
+    if (!isTodo(d.entity_id)) return true;
+    if (!lidas.has(d.entity_id) || evento === "resolvia_esquecer") return lidas.has(d.entity_id);
+    const itens = rawItems.get(d.entity_id) || [];
+    const idade = Date.now() - em;
+    if (idade > 10 * 60000) return itens.length > 0;
+    return itens.some((i) => taskKey(i.summary) === taskKey(String(d.tarefa)) && (idade > 60000 || i.status === "needs_action"));
+  },
   fazer: (evento, d, em) => {
     if (evento === "resolvia_esquecer") esquecerLevadas(d || {});
     else comodoDeFora(d || {}, em);
