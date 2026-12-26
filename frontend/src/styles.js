@@ -687,6 +687,54 @@ export const styles = css`
     color: var(--rv-muted);
     font-weight: 500;
   }
+  /* 2.188.0: o campo que diz o próprio resumo (os Passos: «3 de 7»), só fechado */
+  .fl-val {
+    display: none;
+    order: 1;
+    color: var(--rv-muted);
+  }
+  .sheet .field.dobravel.shut > .flabel > .fl-val {
+    display: inline;
+  }
+  .passos-linhas.imp-list {
+    margin-bottom: 0;
+  }
+  .passos-linhas > .add-row {
+    width: 100%;
+    justify-content: center;
+  }
+  /* 2.188.0: a janela Passos: uma linha para cada um, o círculo do Selecionar à esquerda, com 44 px de toque ou mais */
+  .passos-n {
+    margin: 0 0 8px;
+    color: var(--rv-muted);
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+  }
+  .passos-lista {
+    margin-bottom: 18px;
+  }
+  .passo-l {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 50px;
+    padding: 10px 0;
+    border: 0;
+    border-bottom: 1px solid var(--rv-line);
+    background: none;
+    color: var(--rv-text);
+    font: inherit;
+    font-size: 16px;
+    line-height: 1.35;
+    text-align: left;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+  }
+  .passo-l.feito > span:last-child {
+    color: var(--rv-muted);
+    text-decoration: line-through;
+  }
   .sheet .field.dobravel > .flabel:focus-visible {
     outline: 2px solid var(--rv-accent);
     outline-offset: 2px;
@@ -3027,6 +3075,7 @@ export const styles = css`
     font-size: 16px;
     line-height: 1.35;
     color: var(--rv-text);
+    min-height: 0; /* 2.188.0: a altura do texto, no meio da linha com o círculo e o X */
     padding: 10px 0;
     resize: none;
     field-sizing: content;
@@ -3155,6 +3204,8 @@ export const styles = css`
     height: 18px;
   }
   .imp-list .add-row {
+    width: 100%;
+    justify-content: center;
     margin-top: 10px;
   }
   .sheet-note {

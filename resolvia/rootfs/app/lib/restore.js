@@ -190,6 +190,11 @@ export class Restore {
       const t = to(id);
       if (!notas[t] || id === t) notas[t] = m;
     }
+    const passos = {}; // 2.188.0
+    for (const [id, m] of Object.entries(isObj(raw.passos) ? raw.passos : {})) {
+      const t = to(id);
+      if (!passos[t] || id === t) passos[t] = m;
+    }
     const photos = {}; // 2.81.0: which photos are of which task (the files are not in the backup: they stay in /data/fotos)
     for (const [id, m] of Object.entries(isObj(raw.photos) ? raw.photos : {})) {
       const t = to(id);
@@ -198,7 +203,7 @@ export class Restore {
     // 2.161.0: the name of each attachment (by file, the same in any house)
     // 2.176.0: a file with the history of the charts changes the one here, so the copy of before has it too
     const comHistorico = !!this.historico && isObj(raw.historico);
-    this.store.replaceAll({ prefs: { lists, app }, rules, points, rooms, equips, ext, dues, notas, photos, anexos: isObj(raw.anexos) ? raw.anexos : {} }, reason, comHistorico ? { historico: this.historico.copia() } : null);
+    this.store.replaceAll({ prefs: { lists, app }, rules, points, rooms, equips, ext, dues, notas, passos, photos, anexos: isObj(raw.anexos) ? raw.anexos : {} }, reason, comHistorico ? { historico: this.historico.copia() } : null);
     if (comHistorico) this.historico.restaurar(raw.historico, to);
 
     // Repeating tasks whose item isn't here (yet) bind again by name.

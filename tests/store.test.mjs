@@ -5,7 +5,7 @@ import path from "node:path";
 import { Store, normalize, taskKey, datesInfo, photoList, anexoNome } from "../resolvia/rootfs/app/lib/store.js";
 import { tmpDir, fakeLog, local } from "./_helpers.mjs";
 
-const EMPTY = { version: 1, prefs: { lists: {}, app: {} }, rules: {}, points: {}, rooms: {}, equips: {}, ext: {}, photos: {}, anexos: {}, dues: {}, notas: {} };
+const EMPTY = { version: 1, prefs: { lists: {}, app: {} }, rules: {}, points: {}, rooms: {}, equips: {}, ext: {}, photos: {}, anexos: {}, dues: {}, notas: {}, passos: {} };
 
 /** A store in a fresh temp dir, with its timers and clock under the test's control. */
 function newStore(t, { now = local(2026, 11, 2, 9, 0, 0), file, versoes } = {}) {
@@ -743,7 +743,7 @@ describe("Store: Começar do zero (2.53.0)", () => {
     store.data.rules.r1 = { id: "r1", entity_id: "todo.casa", summary: "Varrer", days: 7 };
     store.flush();
     const out = store.erase();
-    assert.deepEqual(out, { rules: 1, points: 2, rooms: 1, equips: 1, ext: 1, dues: 0, notas: 0 });
+    assert.deepEqual(out, { rules: 1, points: 2, rooms: 1, equips: 1, ext: 1, dues: 0, notas: 0, passos: 0 });
     const d = onDisk();
     assert.deepEqual([d.rules, d.points, d.rooms, d.equips, d.ext], [{}, {}, {}, {}, {}]);
     assert.equal(d.prefs.lists["todo.casa"].name, "Casa da Ana");
@@ -753,7 +753,7 @@ describe("Store: Começar do zero (2.53.0)", () => {
     assert.deepEqual(v, ["resolvia-20261109-100000000-antes-de-apagar.json"]);
     const copy = JSON.parse(fs.readFileSync(path.join(dir, "versoes", v[0]), "utf8"));
     assert.equal(copy.points["todo.casa"]["lavar a louca"], 10, "the copy has what was erased");
-    assert.deepEqual(store.erase(), { rules: 0, points: 0, rooms: 0, equips: 0, ext: 0, dues: 0, notas: 0 }, "nothing more to erase");
+    assert.deepEqual(store.erase(), { rules: 0, points: 0, rooms: 0, equips: 0, ext: 0, dues: 0, notas: 0, passos: 0 }, "nothing more to erase");
   });
 
   it("revisão: without the copy (versoes/ not writable), nothing goes and it says why (no_copy)", (t) => {
@@ -778,7 +778,7 @@ describe("Store: Começar do zero (2.53.0)", () => {
     const { store, versions, dir } = newStore(t, { now: local(2026, 11, 9, 10, 0, 0) });
     store.data.points = { "todo.casa": { varrer: 5 } }; // nothing on disk yet
     assert.equal(fs.existsSync(path.join(dir, "resolvia.json")), false);
-    assert.deepEqual(store.erase(), { rules: 0, points: 1, rooms: 0, equips: 0, ext: 0, dues: 0, notas: 0 });
+    assert.deepEqual(store.erase(), { rules: 0, points: 1, rooms: 0, equips: 0, ext: 0, dues: 0, notas: 0, passos: 0 });
     const v = versions();
     assert.deepEqual(v, ["resolvia-20261109-100000000-antes-de-apagar.json"]);
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, "versoes", v[0]), "utf8")).points, { "todo.casa": { varrer: 5 } });
@@ -841,7 +841,7 @@ describe("Store: revisão, o arquivo que não abre", () => {
 
   it("Começar do zero on it: the app starts over and saves again, with the bad file kept beside", (t) => {
     const { store, dir, versions, onDisk } = newStore(t, { file: "{ estragado" });
-    assert.deepEqual(store.erase(), { rules: 0, points: 0, rooms: 0, equips: 0, ext: 0, dues: 0, notas: 0 });
+    assert.deepEqual(store.erase(), { rules: 0, points: 0, rooms: 0, equips: 0, ext: 0, dues: 0, notas: 0, passos: 0 });
     assert.deepEqual(versions(), ["resolvia-20261102-090000000-antes-de-apagar.json"]);
     assert.deepEqual(arquivos(dir), ["ilegivel", "resolvia.json", "versoes"]);
     store.setPoints("todo.casa", "Varrer", 9);

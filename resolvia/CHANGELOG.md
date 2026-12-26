@@ -1,5 +1,15 @@
 # Mudanças
 
+## 2.188.0
+
+- **Passos dentro da tarefa**: no Novo item (em Mais detalhes) e no Editar item, o campo **Passos** divide a tarefa em partes. Escreva
+  um por linha ou cole a lista inteira.
+- **Na lista**, a tarefa mostra «3 de 7». Um toque nela abre os passos, e cada um se risca ali mesmo.
+- **Tarefa que se repete**: quando ela volta, os passos voltam sem riscos.
+- A Alexa e a lista do Home Assistant continuam só com o nome da tarefa.
+- **Na Conversa do CorrerIA**: peça «cria a tarefa Pintar o quarto com os passos comprar a tinta, lixar e pintar».
+- **No celular**, ao apertar Enter numa lista de linhas, o cursor passa para a linha nova. Antes ficava na de cima.
+
 ## 2.187.0
 
 - **Lembrar alguém**: em Editar item, escolha uma pessoa da casa. No celular dela aparece «Ana lembrou» com o nome da tarefa e os

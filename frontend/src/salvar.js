@@ -14,6 +14,7 @@ import { ICONS } from "./icons.js";
 import { F, has, clip, plural, parseDue, dueInfo, porque, naoSalvou, taskKey, keyOf, isDone, numero, NAO_DEU, SEM_CONEXAO } from "./util.js";
 import { stripMark, markOf } from "./points.js";
 import { rotulo } from "../../resolvia/rootfs/app/lib/repete.js";
+import { juntaPassos, passosOk } from "./passos.js";
 
 const icon = (name, cls = "") =>
   html`<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${unsafeSVG(ICONS[name] || ICONS["list-checks"])}</svg>`;
@@ -25,7 +26,7 @@ const dia = (date, time) => (date ? `${date}${time ? ` ${time}` : ""}` : "");
 /** Um item que acabou de entrar não tem nada guardado: tudo o que o formulário diz é novo. */
 /** O prazo como o Home Assistant o guarda: o dia, ou o dia e a hora. */
 const dueDe = ({ date, time }) => (time ? `${date}T${time}:00` : date);
-const NOVO = { pointsOrig: 0, roomsOrig: [], equipsOrig: [], extOrig: null, photosOrig: [] };
+const NOVO = { pointsOrig: 0, roomsOrig: [], equipsOrig: [], extOrig: null, photosOrig: [], passosOrig: [] };
 const OUTRA_LISTA = "Escolha uma lista que aceite itens novos.";
 
 export const SalvarMixin = (Base) =>
@@ -195,11 +196,11 @@ export const SalvarMixin = (Base) =>
 
     // ------------------------------------------------------------ o que o app guarda pelo nome do item
 
-    /** Lê de novo os pontos, os cômodos, quem faz e os anexos: outro aparelho pode ter mudado. */
+    /** Lê de novo os pontos, os cômodos, quem faz, os passos e os anexos: outro aparelho pode ter mudado. */
     async _relerDados() {
       if (this.hass && this.hass.connected === false) return;
       const pts = this._pts;
-      await Promise.all([this._loadPoints(), this._loadRooms(), this._loadExternal(), this._loadPhotos()]);
+      await Promise.all([this._loadPoints(), this._loadRooms(), this._loadExternal(), this._loadPassos(), this._loadPhotos()]);
       if (!this._pts) this._pts = pts; // sem resposta: os de antes
     }
 
@@ -210,7 +211,8 @@ export const SalvarMixin = (Base) =>
       const equips = this._equipIdsOf(listId, summary);
       const ext = this._externalRaw(listId, summary);
       const photos = this._photosOf(listId, summary);
-      return { points, pointsOrig: points, room: rooms[0] || null, rooms, roomsOrig: rooms, equips, equipsOrig: equips, ext, extOrig: ext, photos, photosOrig: photos };
+      const passos = this._passosOf(listId, summary);
+      return { points, pointsOrig: points, room: rooms[0] || null, rooms, roomsOrig: rooms, equips, equipsOrig: equips, ext, extOrig: ext, photos, photosOrig: photos, passos, passosOrig: passos };
     }
 
     /** Tudo o que se perde com o item apagado: a repetição e o que o app guarda dele. */
@@ -223,10 +225,11 @@ export const SalvarMixin = (Base) =>
     async _gravaDados(listId, summary, g, de = null) {
       const antes = de && de.list === listId ? de.summary : null; // só o nome mudou: o servidor leva
       const outra = !!de && antes == null;
-      const era = outra ? { ...g, extOrig: null, photosOrig: [], pointsOrig: 0 } : g;
+      const era = outra ? { ...g, extOrig: null, photosOrig: [], passosOrig: [], pointsOrig: 0 } : g;
       if ((era.points || 0) !== (era.pointsOrig || 0) || (antes != null && era.points)) await this._setTaskPoints(listId, summary, era.points || 0, antes);
       await this._saveTaskPlace(listId, summary, g, de);
       await this._saveTaskExternal(listId, summary, era, antes);
+      await this._saveTaskPassos(listId, summary, era, antes);
       await this._saveTaskPhotos(listId, summary, era, antes);
     }
 
@@ -346,6 +349,8 @@ export const SalvarMixin = (Base) =>
         lugar: campo(porEquip ? "Equipamento" : "Cômodo", { rooms: f.roomsOrig || [], equips: f.equipsOrig || [] }, meuLugar, lugar, (porEquip ? nomes(lugar.equips, (id) => (this._equipOf(id) || {}).nome) : nomes(lugar.rooms, (id) => this._roomName(id))) || "nenhum"),
         quem: campo("Quem faz", f.extOrig, f.ext, agora.ext, agora.ext ? (agora.ext === true ? "Serviço externo" : agora.ext) : "Nós mesmos"),
         anexos: { mudei: !igual(meus, eram), outro: false, fica: photos, agora: agora.photos },
+        // 2.188.0: passo por passo, com o que outro aparelho riscou, pôs ou tirou enquanto a janela estava aberta
+        passos: { mudei: !igual(passosOk(f.passos), passosOk(f.passosOrig)), outro: false, fica: juntaPassos(passosOk(f.passosOrig), passosOk(f.passos), agora.passos), agora: agora.passos },
       };
     }
 
@@ -362,7 +367,7 @@ export const SalvarMixin = (Base) =>
       const sai = target.id !== list.id;
       const divide = sai || m.nome.mudei || m.prazo.mudei || m.notas.mudei;
       if (divide && this._nomeRepetido(target, m.nome.fica, f, sai ? "Mover" : "Salvar", sai ? "" : keyOf(item))) return this._salvaVolta(s, {});
-      if (sai || m.nome.mudei || m.pontos.mudei || m.lugar.mudei || m.quem.mudei || m.anexos.mudei) {
+      if (sai || m.nome.mudei || m.pontos.mudei || m.lugar.mudei || m.quem.mudei || m.anexos.mudei || m.passos.mudei) {
         await this._relerDados();
         list = this._list(f.listId) || list;
         item = this._oItem(f, list);
@@ -383,6 +388,7 @@ export const SalvarMixin = (Base) =>
         room: m.lugar.fica.rooms[0] || null, rooms: m.lugar.fica.rooms, roomsOrig: m.lugar.agora.rooms,
         equips: m.lugar.fica.equips, equipsOrig: m.lugar.agora.equips,
         ext: m.quem.fica, extOrig: m.quem.agora, photos: m.anexos.fica, photosOrig: m.anexos.agora,
+        passos: m.passos.fica, passosOrig: m.passos.agora,
       };
       const rule = this._ruleFor(list.id, item);
       const regra = m.repetir.mudei ? this._repSpec(f) : rule ? this._ruleSpec(rule) : null;

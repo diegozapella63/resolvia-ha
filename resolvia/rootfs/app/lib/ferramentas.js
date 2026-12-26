@@ -6,7 +6,7 @@
 // the name of the task (points, rooms, equipment, Serviço externo). The tools follow what is on in the app: without
 // points, no points; without rooms, no rooms (the same as the screens).
 import { MIMES, correriaFiles, noArquivo } from "./anexos.js";
-import { taskKey, externalValue, MAX_PHOTOS } from "./store.js";
+import { taskKey, externalValue, passosList, MAX_PHOTOS } from "./store.js";
 import { dueText, pendencias, graficos } from "./report.js";
 import { rotulo, fixa, primeira, seguinte, intervalo, mesDaPrimeira } from "./repete.js";
 import { feriado } from "./feriados.js";
@@ -47,7 +47,7 @@ const SEMANA = ["domingo", "segunda", "terca", "quarta", "quinta", "sexta", "sab
 const NOBODY = new Set(["ninguem", "ninguem do placar", "nenhum", "sem pontos"]);
 const empty = (v) => v === undefined || v === null || v === "" || v === 0 || v === false || (Array.isArray(v) && !v.length);
 // what editar_tarefa can change
-const EDITS = ["texto", "prazo", "horario", "notas", "repetir_dias", "repetir_semana", "repetir_dia_mes", "repetir_ano", "repetir_meses", "repetir_dias_uteis", "pontos", "comodos", "equipamentos", "externo", "mover_para"];
+const EDITS = ["texto", "prazo", "horario", "notas", "passos", "repetir_dias", "repetir_semana", "repetir_dia_mes", "repetir_ano", "repetir_meses", "repetir_dias_uteis", "pontos", "comodos", "equipamentos", "externo", "mover_para"];
 
 export const INSTRUCOES =
   "ResolvIA: as listas de tarefas da casa no Home Assistant (afazeres, compras, manutenção), com prazos, repetição e pontos. " +
@@ -103,6 +103,8 @@ function taskProps(on, edit) {
     p.horario = { type: "string", description: edit ? "HH:MM; vazio deixa o dia todo." : "HH:MM (sem horário: o dia todo)." };
   }
   p.notas = { type: "string", description: edit ? "Detalhes; vazio apaga." : "Detalhes, links." };
+  // 2.188.0: os passos de uma tarefa (ficam no ResolvIA; o Home Assistant e a Alexa mostram só a tarefa)
+  p.passos = { type: "array", items: { type: "string" }, description: edit ? "Os passos da tarefa, na ordem, no lugar dos de antes (o que continua igual fica como estava, feito ou por fazer); [] tira todos." : "Os passos da tarefa, na ordem, para riscar um por um." };
   if (on.repeat) {
     p.repetir_dias = { type: "integer", minimum: edit ? 0 : 1, maximum: 365, description: `Volta sozinha N dias depois de concluída (1 todo dia, 7 toda semana, 30 todo mês)${edit ? "; 0 para de repetir" : ""}.` };
     // 2.119.0: the fixed ones, on the calendar
@@ -194,6 +196,7 @@ export function toolList(on) {
           id: ID,
           lista: { ...LISTA, description: "A lista da tarefa, se o id for o nome." },
           ...(on.points ? { quem: { type: "string", description: "Quem fez, se não foi quem está falando (um nome do placar; ninguém: sem pontos)." } } : {}),
+          passo: { type: "string", description: "Só este passo da tarefa (o texto dele): a tarefa continua pendente. Com concluida false, o passo volta a ficar por fazer." },
           concluida: { type: "boolean", description: "Padrão: true." },
         },
         ["id"],
@@ -939,6 +942,8 @@ export class Ferramentas {
     // 2.81.0: the photos of the task (taken or chosen on the screen): how many
     const fotos = st.photosFor ? st.photosFor(list.id, item.summary).length : 0;
     if (fotos) out.fotos = fotos;
+    const passos = st.passosFor(list.id, item.summary); // 2.188.0
+    if (passos.length) out.passos = passos.map((p) => ({ passo: p.t, feito: p.f }));
     return out;
   }
 
@@ -1012,6 +1017,7 @@ export class Ferramentas {
       if (!has(list.features, F.DESCRIPTION)) throw err(`A lista ${list.name} não aceita notas.`);
       f.notes = String(a.notas).replace(/\r/g, "").trim().slice(0, 4000);
     }
+    if (a.passos !== undefined && a.passos !== null) f.passos = passosList(Array.isArray(a.passos) ? a.passos : String(a.passos).split(/\r?\n/));
     if (on.repeat) {
       const given = ["repetir_dias", "repetir_semana", "repetir_dia_mes", "repetir_ano", "repetir_meses"].filter((k) => a[k] !== undefined && a[k] !== null);
       if (given.length > 1) throw err("Use um só: repetir_dias, repetir_semana, repetir_dia_mes, repetir_ano ou repetir_meses.");
@@ -1098,6 +1104,7 @@ export class Ferramentas {
       this.c.roomsFromEquips(list.id, summary);
     }
     if (f.ext !== undefined) st.setExternal(list.id, summary, f.ext, previous);
+    if (f.passos !== undefined) st.setPassos(list.id, summary, f.passos, previous); // 2.188.0
     // 2.81.0: the photos go along with a rename or a move (the tools don't add or take photos: that is on the screen)
     if (f.photos !== undefined && st.setPhotos) st.setPhotos(list.id, summary, f.photos, previous);
   }
@@ -1112,6 +1119,7 @@ export class Ferramentas {
       ...(v.comodos || []),
       ...(v.equipamentos || []),
       v.externo ? (v.externo === "sim" ? "serviço externo" : `serviço externo: ${v.externo}`) : "",
+      v.passos ? `passos: ${v.passos.filter((p) => p.feito).length} de ${v.passos.length} feitos` : "",
     ].filter(Boolean);
   }
 
@@ -1439,7 +1447,9 @@ export class Ferramentas {
       equips: st.equipsFor(list.id, item.summary),
       ext: st.externalFor(list.id, item.summary),
       photos: st.photosFor ? st.photosFor(list.id, item.summary) : undefined,
+      passos: st.passosFor(list.id, item.summary),
     };
+    if (f.passos) f.passos = f.passos.map((p) => had.passos.find((x) => taskKey(x.t) === taskKey(p.t)) || p); // o que já estava feito continua feito
     const was = this.extrasText(list, item, on);
     if (target.id !== list.id) {
       this.writable(list, F.DELETE, "tirar tarefas (para mover)");
@@ -1459,10 +1469,11 @@ export class Ferramentas {
         equips: f.equips ?? had.equips,
         ext: f.ext !== undefined ? f.ext : had.ext,
         photos: had.photos && had.photos.length ? had.photos : undefined,
+        passos: f.passos ?? had.passos,
       });
       // what the task had here goes away with it
       if (rule) this.c.recurring.setRule({ entity_id: list.id, uid: rule.uid, summary: rule.match || rule.summary, days: 0 });
-      this.saveExtras(list, item.summary, null, { points: 0, rooms: [], equips: [], ext: null, photos: had.photos && had.photos.length ? [] : undefined });
+      this.saveExtras(list, item.summary, null, { points: 0, rooms: [], equips: [], ext: null, photos: had.photos && had.photos.length ? [] : undefined, passos: [] });
       await this.c.call("remove_item", { item: [keyOf(item)] }, list.id, { fica: true });
       this.c.changed();
       const now = this.extrasText(target, made || { summary, status: "needs_action" }, on);
@@ -1510,10 +1521,24 @@ export class Ferramentas {
     }
   }
 
+  /** 2.188.0: um passo da tarefa, pelo texto dele (inteiro, ou um trecho que só um deles tem). */
+  marcarPasso(list, item, texto, feito) {
+    const passos = this.c.store.passosFor(list.id, item.summary);
+    if (!passos.length) throw err(`${item.summary} não tem passos.`);
+    const n = fold(texto);
+    const parecidos = passos.filter((x) => fold(x.t).includes(n));
+    const p = passos.find((x) => fold(x.t) === n) || (parecidos.length === 1 ? parecidos[0] : null);
+    if (!p) throw err(`Não achei esse passo em ${item.summary}: ${texto}. Os passos: ${passos.map((x) => x.t).join("; ")}.`);
+    const agora = this.c.store.marcaPasso(list.id, item.summary, p.t, feito);
+    this.c.changed();
+    return `${feito ? "Passo feito" : "Passo por fazer"} em ${item.summary}: ${p.t}. ${agora.filter((x) => x.f).length} de ${agora.length} feitos.`;
+  }
+
   async concluir(a, on, pessoa) {
     const lists = await this.lists();
     const { list, item } = await this.findTask(lists, a);
     const done = a.concluida !== false && fold(a.concluida) !== "false";
+    if (line(a.passo, 200)) return this.marcarPasso(list, item, line(a.passo, 200), done);
     this.writable(list, F.UPDATE, "concluir tarefas");
     const isDone = item.status === "completed";
     const msg = { entity_id: list.id, uid: String(keyOf(item)), summary: item.summary };

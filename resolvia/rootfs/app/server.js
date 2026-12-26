@@ -243,7 +243,7 @@ function oQueTinham(id, itens) {
     const regra = r && Object.fromEntries(["days", "tipo", "dias", "dia", "mes", "cada", "desde", "uteis"].filter((k) => r[k] != null).map((k) => [k, r[k]]));
     return {
       item: { summary: i.summary, description: i.description || "", due: i.due || null, status: i.status },
-      tinha: { points: store.pointsFor(id, i.summary) || 0, rooms: store.roomsFor(id, i.summary), equips: store.equipsFor(id, i.summary), ext: store.externalFor(id, i.summary) || null, photos: store.photosFor(id, i.summary), regra: regra || null },
+      tinha: { points: store.pointsFor(id, i.summary) || 0, rooms: store.roomsFor(id, i.summary), equips: store.equipsFor(id, i.summary), ext: store.externalFor(id, i.summary) || null, passos: store.passosFor(id, i.summary), photos: store.photosFor(id, i.summary), regra: regra || null },
     };
   });
 }
@@ -412,6 +412,10 @@ feriadosApi.carregar();
 const precisaFeriados = () => store.prefs.app.due_off !== true && repeatOn() && Object.values(store.rules || {}).some((r) => r && r.uteis === true);
 const buscarFeriados = () => (precisaFeriados() ? feriadosApi.atualizar().catch((err) => log.warn(`Feriados: ${err.message}`)) : Promise.resolve());
 const recurring = new Recurring({ ha: haApp, store, log, states: todoStates, dayMs: DAY_MS, enabled: repeatOn, prazos: prazosDe });
+// 2.188.0 (os passos): a tarefa que se repete volta com eles por fazer
+recurring.on("voltou", (id, summary) => {
+  if (store.limpaPassos(id, summary)) avisarDados({ passos: true });
+});
 // 2.159.0 (o dono: «gráficos que realmente importam, que tragam coisas boas ou ruins»): o retrato de cada dia e cada
 // conclusão (quando, quem, no prazo), em historico_dias.json e historico_itens.json, para os gráficos de tendência
 const historico = new Historico({ dir: DATA_DIR, log });
@@ -1600,6 +1604,21 @@ class Session {
         return this.result(id, { ext: store.external });
       }
 
+      // ---- 2.188.0: os passos de uma tarefa ({passos: {todo.x: {task key: [{t, f}]}}})
+      case "resolvia/passos/get":
+        return this.result(id, { passos: store.passos });
+
+      case "resolvia/passos/set":
+        store.setPassos(msg.entity_id, String(msg.summary || ""), msg.passos, msg.previous_summary == null ? null : String(msg.previous_summary));
+        avisarDados({ passos: true });
+        publishPresence();
+        return this.result(id, { passos: store.passos });
+
+      case "resolvia/passos/marcar":
+        if (!store.marcaPasso(msg.entity_id, String(msg.summary || ""), String(msg.passo || ""), msg.feito === true)) return this.error(id, "gone", "Este passo não está mais na tarefa.");
+        avisarDados({ passos: true });
+        return this.result(id, { passos: store.passos });
+
       // ---- 2.81.0: the photos of a task ({photos: {todo.x: {task key: ["file.jpg"]}}})
       // 2.161.0: info, what the screen shows of each attachment; notebook, the Mandar ao Gemini Notebook
       case "resolvia/photos/get":
@@ -2385,6 +2404,8 @@ function publishPresence() {
     // tem ({lista: {taskKey: texto ou quantos}}): o Trazer do CronologIA leva as observações e avisa dos anexos
     const notasApp = Object.fromEntries(Object.entries(store.notas).filter(([id]) => appDescIds.has(id)));
     const anexos = Object.fromEntries(Object.entries(store.photos).map(([id, map]) => [id, Object.fromEntries(Object.entries(map).map(([k, v]) => [k, v.length]))]));
+    // passos (2.188.0): os de cada tarefa, só o texto: o Trazer do CronologIA os leva nas observações
+    const passos = Object.fromEntries(Object.entries(store.passos).map(([id, map]) => [id, Object.fromEntries(Object.entries(map).map(([k, v]) => [k, v.map((p) => p.t)]))]));
     // com_prazo_app (2.59.0): the lists whose deadline the app keeps, so the CronologIA offers one in Adicionar › Tarefa
     // (and sends it in resolvia_comodo)
     const comPrazoApp = prazos ? [...appDueIds].filter((id) => !(store.prefs.lists[id] || {}).dates_info) : [];
@@ -2393,7 +2414,7 @@ function publishPresence() {
     // tela (2.139.0): o endereço desta tela no navegador (o X-Ingress-Path, o mesmo do correria.json), para o InventarIA
     // abrir a janela Novo item daqui (?novo=item&janela=1&equipamento=<id>) na ficha de um item de lá
     const tela = telaGuardada(TELA_ARQ);
-    fs.writeFileSync(tmp, JSON.stringify({ app: "ResolvIA", nome: "ResolvIA", versao: VERSION, gravado_em: new Date().toISOString(), ...(tela ? { tela } : {}), prazos, sem_prazo: semPrazo, prazos_app: prazosApp, com_prazo_app: comPrazoApp, notas_app: notasApp, anexos, pontos, repete, volta, donos, listas, inativas, ...(comodos ? { comodos } : {}), ...(equipamentos ? { equipamentos } : {}) }, null, 1));
+    fs.writeFileSync(tmp, JSON.stringify({ app: "ResolvIA", nome: "ResolvIA", versao: VERSION, gravado_em: new Date().toISOString(), ...(tela ? { tela } : {}), prazos, sem_prazo: semPrazo, prazos_app: prazosApp, com_prazo_app: comPrazoApp, notas_app: notasApp, anexos, passos, pontos, repete, volta, donos, listas, inativas, ...(comodos ? { comodos } : {}), ...(equipamentos ? { equipamentos } : {}) }, null, 1));
     fs.renameSync(tmp, path.join(dir, "integracao.json"));
     publishWarned = false;
   } catch (err) {

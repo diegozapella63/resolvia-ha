@@ -44,6 +44,7 @@ import { RoomsMixin } from "./rooms.js";
 import { ChatMixin } from "./chat-panel.js";
 import { ExternalMixin } from "./external.js";
 import { LembrarMixin } from "./lembrar.js";
+import { PassosMixin, passosOk } from "./passos.js";
 import { PhotosMixin } from "./photos.js";
 import { ChartsMixin, chartStyles } from "./charts.js";
 import { CorreriaMixin } from "./correria.js";
@@ -206,7 +207,7 @@ const DEFAULT_TIME = "08:00";
  * <rel-corpo> tem o Shadow DOM só dele, sem o CSS do app: o estilo vai junto, como no relatório que vem do servidor. */
 const repAviso = (t) => `<style>p{margin:16px 0;color:var(--rv-text-2,#888)}</style><p>${t}</p>`;
 
-class ResolviaPanel extends FilaMixin(SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(LembrarMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin(ExternalMixin(ChatMixin(RoomsMixin(SuggestMixin(PointsMixin(DataMixin(LitElement)))))))))))))))))) {
+class ResolviaPanel extends FilaMixin(SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(LembrarMixin(PassosMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin(ExternalMixin(ChatMixin(RoomsMixin(SuggestMixin(PointsMixin(DataMixin(LitElement))))))))))))))))))) {
   static properties = {
     _ladoCurto: { state: true }, // 2.178.0: a barra lateral recolhida
     _photoView: { state: true }, // 2.81.0: a photo of a task opened big
@@ -410,6 +411,7 @@ class ResolviaPanel extends FilaMixin(SalvarMixin(CronoMixin(JanelaMixin(DadosAv
         this._loadPoints();
         this._loadRooms();
         this._loadExternal();
+        this._loadPassos(); // 2.188.0
         this._loadPhotos();
       }
       if (!this._filaAberta) {
@@ -493,6 +495,7 @@ class ResolviaPanel extends FilaMixin(SalvarMixin(CronoMixin(JanelaMixin(DadosAv
         this._loadPoints();
         this._loadRooms();
         this._loadExternal();
+        this._loadPassos(); // 2.188.0
         this._loadPhotos();
         this._loadUsage();
         this._loadCorreria();
@@ -569,7 +572,7 @@ class ResolviaPanel extends FilaMixin(SalvarMixin(CronoMixin(JanelaMixin(DadosAv
       const lab = field.querySelector(":scope > .flabel");
       // 2.76.0: a Cor e o Ícone do Personalizar também
       // 2.78.0: as Observações também (o textarea marcado com data-fold); 2.93.0: e o Onde (Nenhum, Casa ou Bens: o .seg)
-      if (!lab || !field.querySelector(":scope > .chip-row, :scope > .eq-pick, :scope > .tag-swatches, :scope > .icon-grid, :scope > .opt-rows, :scope > .seg, :scope > textarea[data-fold]")) continue;
+      if (!lab || !field.querySelector(":scope > .chip-row, :scope > .eq-pick, :scope > .tag-swatches, :scope > .icon-grid, :scope > .opt-rows, :scope > .seg, :scope > textarea[data-fold], :scope > .passos-linhas")) continue;
       const key = fieldKeyOf(field);
       if (!key) continue;
       const off = shut.has(key);
@@ -1579,6 +1582,7 @@ class ResolviaPanel extends FilaMixin(SalvarMixin(CronoMixin(JanelaMixin(DadosAv
       this._loadPoints();
       this._loadRooms();
       this._loadExternal();
+      this._loadPassos(); // 2.188.0
       this._loadPhotos();
     }, 300);
   }
@@ -1727,6 +1731,7 @@ class ResolviaPanel extends FilaMixin(SalvarMixin(CronoMixin(JanelaMixin(DadosAv
       ext: null,
       points: 0,
       photos: [],
+      passos: [],
       ...extra,
     });
     this.updateComplete.then(() => {
@@ -2430,6 +2435,8 @@ class ResolviaPanel extends FilaMixin(SalvarMixin(CronoMixin(JanelaMixin(DadosAv
       // what is kept, even with Serviços externos off (no field then): a rename or a move takes it along
       ext: this._externalRaw(list.id, item.summary),
       extOrig: this._externalRaw(list.id, item.summary),
+      passos: this._passosOf(list.id, item.summary),
+      passosOrig: this._passosOf(list.id, item.summary),
       photos: this._photosOf(list.id, item.summary),
       photosOrig: this._photosOf(list.id, item.summary),
       // 2.161.0: where the saved attachments are (Apagar takes one out of the task right away)
@@ -3555,10 +3562,10 @@ class ResolviaPanel extends FilaMixin(SalvarMixin(CronoMixin(JanelaMixin(DadosAv
         : html`<span class="tag rep">${icon("repeat")}${rotulo(rule)}</span>`
       : nothing;
     const etiquetas =
-      due || opts.showList || rule || this._roomIdOf(l.id, item.summary) || this._equipIdOf(l.id, item.summary) || this._externalOf(l.id, item.summary) || this._photosOf(l.id, item.summary).length
+      due || opts.showList || rule || this._roomIdOf(l.id, item.summary) || this._equipIdOf(l.id, item.summary) || this._externalOf(l.id, item.summary) || this._photosOf(l.id, item.summary).length || this._passosOf(l.id, item.summary).length
         ? html`<div class="chips">
             ${opts.showList ? html`<span class="tag list">${l.icon ? icon(l.icon) : nothing}${l.name}</span>` : nothing}
-            ${this._renderExternalTag(l.id, item)} ${this._renderRoomTag(l.id, item)} ${this._renderEquipTag(l.id, item)} ${this._renderPhotoTag(l.id, item)}
+            ${this._renderExternalTag(l.id, item)} ${this._renderRoomTag(l.id, item)} ${this._renderEquipTag(l.id, item)} ${this._renderPhotoTag(l.id, item)} ${this._renderPassosTag(l.id, item)}
             ${due
               ? l.noDue
                 ? html`<span class="tag info" title=${l.canDue ? "Prazos desligados: a data é só informação" : "Data da integração, não é prazo"}>${icon("clock-fading")}${due.text}</span>`
@@ -3587,7 +3594,7 @@ class ResolviaPanel extends FilaMixin(SalvarMixin(CronoMixin(JanelaMixin(DadosAv
     }
     // 2.174.0: o nome é o botão que abre a tarefa (antes, pelo teclado só se chegava ao círculo de resolver); com um link no
     // nome, que é clicável, ele é um grupo com o mesmo Enter. O toque no resto da linha continua igual
-    const abre = canUpdate ? () => this._openEdit(l, item) : null;
+    const abre = canUpdate ? () => this._abreTarefa(l, item) : null; // 2.188.0: com passos, a janela deles
     const link = !!abre && splitLinks(item.summary || "").some((s) => s.url);
     return html`
       <div class="item ${done ? "done" : ""}" data-resultado data-key=${keyOf(item)} ?data-drag=${opts.draggable} style=${opts.showList ? colorVars(l.color, this._dark) : ""} @contextmenu=${opts.onHold ? (e) => (e.preventDefault(), opts.onHold()) : opts.selectable ? (e) => (e.preventDefault(), this._startSelect(l, item)) : null}>
@@ -4790,6 +4797,7 @@ class ResolviaPanel extends FilaMixin(SalvarMixin(CronoMixin(JanelaMixin(DadosAv
     else if (this._sheet === "move") body = this._renderMoveSheet();
     else if (this._sheet === "adiar") body = this._renderAdiarSheet(); // 2.183.0
     else if (this._sheet === "lembrar") body = this._renderLembrar(); // 2.187.0
+    else if (this._sheet === "passos") body = this._renderPassos(); // 2.188.0
     else if (this._sheet === "apagados") body = this._renderApagados(); // 2.183.0
     else if (this._sheet === "bulk") body = this._renderBulkSheet();
     else if (this._sheet === "chat") body = this._renderChatSheet();
@@ -5071,6 +5079,7 @@ class ResolviaPanel extends FilaMixin(SalvarMixin(CronoMixin(JanelaMixin(DadosAv
           <textarea rows="3" data-fold aria-label="Observações" .value=${f.description} @input=${(e) => this._setForm({ description: e.target.value })} placeholder="Detalhes, links…"></textarea>
         </div>`
       : nothing;
+    const passos = this._renderPassosField(f); // 2.188.0
     const lista = targets.length > 1
       ? html`<div class="field">
           <span class="flabel">${icon("list-todo", "lbl-ic")}Lista</span>
@@ -5093,8 +5102,8 @@ class ResolviaPanel extends FilaMixin(SalvarMixin(CronoMixin(JanelaMixin(DadosAv
         ${this._oQueFalta("summary", "Escreva o nome do item.")}
       </label>
       ${f.mode === "add"
-        ? html`${lista}${prazo}${horario}${this._renderDetalhes(f, [tiles, anexos, onde, repete, ...lugar, notas])}`
-        : html`${anexos}${onde}${repete}${prazo}${horario}${lugar}${notas}${lista}${this._botaoLembrar(f)}`}
+        ? html`${lista}${prazo}${horario}${this._renderDetalhes(f, [tiles, anexos, passos, onde, repete, ...lugar, notas])}`
+        : html`${anexos}${passos}${onde}${repete}${prazo}${horario}${lugar}${notas}${lista}${this._botaoLembrar(f)}`}
       ${this._avisoSalvar(f)}
       <div class="sheet-actions">
         ${canDelete ? html`<button class="btn danger" ?disabled=${!!f.busy} @click=${() => this._deleteItem()} aria-label="Apagar">${icon("trash")}</button>` : nothing}
@@ -5132,6 +5141,7 @@ class ResolviaPanel extends FilaMixin(SalvarMixin(CronoMixin(JanelaMixin(DadosAv
     const repete = this._rulesOk && this._repeatOn() && this._repSpec(f);
     const t = [
       (f.photos || []).length && plural(f.photos.length, "anexo", "anexos"),
+      passosOk(f.passos).length && plural(passosOk(f.passos).length, "passo", "passos"),
       repete && `repete ${rotulo(repete)}`,
       ...(this._roomsOn() ? this._formRooms(f).map((id) => this._roomName(id)) : []),
       ...(this._equipsOn() ? (f.equips || []).map((id) => (this._equipOf(id) || {}).nome) : []),

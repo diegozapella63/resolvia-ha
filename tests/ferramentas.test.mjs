@@ -212,7 +212,7 @@ describe("ferramentas: the list", () => {
       assert.equal(x.apaga, ["apagar_tarefa", "apagar_tarefas", "tirar_fotos", "apagar_repeticoes"].includes(x.nome));
       assert.equal(x.grava, !["resumo", "tarefas", "repeticoes", "pontos", "ler_arquivo", "comece_por_aqui", "relatorio", "opcoes", "agora", "indicadores", "por_pessoa", "anexos"].includes(x.nome));
     }
-    assert.deepEqual(Object.keys(t[4].entrada.properties), ["lista", "texto", "prazo", "horario", "notas", "repetir_dias", "repetir_semana", "repetir_dia_mes", "repetir_ano", "repetir_meses", "repetir_dias_uteis", "pontos", "comodos", "equipamentos", "externo"]);
+    assert.deepEqual(Object.keys(t[4].entrada.properties), ["lista", "texto", "prazo", "horario", "notas", "passos", "repetir_dias", "repetir_semana", "repetir_dia_mes", "repetir_ano", "repetir_meses", "repetir_dias_uteis", "pontos", "comodos", "equipamentos", "externo"]);
     assert.deepEqual(t[4].entrada.required, ["lista", "texto"]);
     assert.ok("quem" in t[6].entrada.properties);
     assert.ok("quando" in t[1].entrada.properties && "comodo" in t[1].entrada.properties);
@@ -221,9 +221,9 @@ describe("ferramentas: the list", () => {
   it("only what is on: no points, no repetition, no rooms", () => {
     const t = toolList(OFF);
     assert.deepEqual(t.map((x) => x.nome), ["resumo", "tarefas", "criar_tarefa", "editar_tarefa", "concluir_tarefa", "lembrar_alguem", "apagar_tarefa", "anexar_foto", "ler_arquivo", "comece_por_aqui", "nova_lista", "editar_lista", "alterar_tarefas", "apagar_tarefas", "relatorio", "opcoes", "mudar_opcoes", "tirar_fotos", "anexos", "fazer_backup", "agora", "indicadores", "por_pessoa"]);
-    assert.deepEqual(Object.keys(t[2].entrada.properties), ["lista", "texto", "notas"]);
-    assert.deepEqual(Object.keys(t[3].entrada.properties), ["id", "lista", "texto", "notas", "mover_para"]);
-    assert.deepEqual(Object.keys(t[4].entrada.properties), ["id", "lista", "concluida"]);
+    assert.deepEqual(Object.keys(t[2].entrada.properties), ["lista", "texto", "notas", "passos"]);
+    assert.deepEqual(Object.keys(t[3].entrada.properties), ["id", "lista", "texto", "notas", "passos", "mover_para"]);
+    assert.deepEqual(Object.keys(t[4].entrada.properties), ["id", "lista", "passo", "concluida"]);
     assert.deepEqual(Object.keys(t[1].entrada.properties), ["lista", "busca", "situacao", "na_lista_ha_dias", "limite"]);
     assert.equal(setup({ on: OFF }).tools.lista().length, 23);
     assert.deepEqual(Object.keys(t[11].entrada.properties), ["lista", "nome", "cor", "ativa"], "sem De quem é: sem de_quem");
@@ -595,8 +595,8 @@ describe("ferramentas: editar_tarefa", () => {
   it("a task of the CronologIA is edited there; nothing to change is refused, saying what can", async () => {
     const s = setup({ placar: PLACAR });
     await s.fails("editar_tarefa", { id: "todo.casa:cr1", texto: "x" }, /Rotina da manhã vem do CronologIA: para editar, use o CronologIA/);
-    await s.fails("editar_tarefa", { id: "Passar pano" }, /Diga o que muda: texto, prazo, horario, notas, repetir_dias, repetir_semana, repetir_dia_mes, repetir_ano, repetir_meses, repetir_dias_uteis, pontos, comodos, equipamentos, externo, mover_para\./);
-    await setup({ on: OFF }).fails("editar_tarefa", { id: "Passar pano", lista: "Casa" }, /Diga o que muda: texto, notas, mover_para\./);
+    await s.fails("editar_tarefa", { id: "Passar pano" }, /Diga o que muda: texto, prazo, horario, notas, passos, repetir_dias, repetir_semana, repetir_dia_mes, repetir_ano, repetir_meses, repetir_dias_uteis, pontos, comodos, equipamentos, externo, mover_para\./);
+    await setup({ on: OFF }).fails("editar_tarefa", { id: "Passar pano", lista: "Casa" }, /Diga o que muda: texto, notas, passos, mover_para\./);
   });
 });
 
@@ -989,6 +989,27 @@ describe("2.101.0: what only the screen did", () => {
     assert.deepEqual(foi[0].slice(0, 2), [id, "person.beto"]);
     await s.fails("lembrar_alguem", { id, pessoa: "ana" }, /recebeu este lembrete/);
     await s.fails("lembrar_alguem", { id, pessoa: "Caio" }, /Não achei essa pessoa no Home Assistant: Caio\. Há: Ana Souza, Beto\./);
+  });
+  it("2.188.0: os passos: criar com eles, ler, trocar sem perder o que está feito, marcar um e levar para outra lista", async () => {
+    const s = setup();
+    const criada = await s.run("criar_tarefa", { lista: "Casa", texto: "Pintar o quarto", passos: ["Comprar a tinta", "Lixar a parede", "comprar a  TINTA", ""] });
+    assert.match(criada, /passos: 0 de 2 feitos/);
+    const id = / id: (\S+)/.exec(criada)[1];
+    const ler = async () => (await s.read("tarefas", { busca: "Pintar o quarto" })).tarefas[0];
+    assert.deepEqual((await ler()).passos, [{ passo: "Comprar a tinta", feito: false }, { passo: "Lixar a parede", feito: false }]);
+    assert.equal(await s.run("concluir_tarefa", { id, passo: "tinta" }), "Passo feito em Pintar o quarto: Comprar a tinta. 1 de 2 feitos.");
+    assert.equal((await ler()).situacao, "pendente", "a tarefa continua pendente");
+    await s.fails("concluir_tarefa", { id, passo: "a" }, /Não achei esse passo em Pintar o quarto: a\. Os passos: Comprar a tinta; Lixar a parede\./);
+    await s.run("editar_tarefa", { id, texto: "Pintar o quarto todo", passos: ["Lixar a parede", "Comprar a tinta", "Pintar"] });
+    assert.deepEqual((await ler()).passos, [{ passo: "Lixar a parede", feito: false }, { passo: "Comprar a tinta", feito: true }, { passo: "Pintar", feito: false }]);
+    assert.deepEqual(s.store.passosFor("todo.casa", "Pintar o quarto"), [], "o nome de antes não fica com nada");
+    await s.run("editar_tarefa", { id, mover_para: "Lista de compras" });
+    const la = await ler();
+    assert.deepEqual([la.lista, la.passos.length], ["Lista de compras", 3]);
+    assert.equal(await s.run("concluir_tarefa", { id: la.id, passo: "Comprar a tinta", concluida: false }), "Passo por fazer em Pintar o quarto todo: Comprar a tinta. 0 de 3 feitos.");
+    await s.run("editar_tarefa", { id: la.id, passos: [] });
+    assert.equal((await ler()).passos, undefined);
+    await s.fails("concluir_tarefa", { id: la.id, passo: "Pintar" }, /não tem passos/);
   });
   it("opcoes e mudar_opcoes, pelo caminho da tela", async () => {
     const app = { points_on: true, rooms_on: true, due_alert: true, due_alert_time: "07:30", due_alert_people: ["person.beto"] };

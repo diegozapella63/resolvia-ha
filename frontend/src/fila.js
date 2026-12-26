@@ -12,6 +12,7 @@
 import { html, nothing, repeat, unsafeSVG } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
 import { F, has, clip, plural, dueInfo, colorVars, keyOf, isDone, porque, comPorque, deRede, numero, NAO_DEU } from "./util.js";
+import { passosOk } from "./passos.js";
 
 const icon = (name, cls = "") =>
   html`<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${unsafeSVG(ICONS[name] || ICONS["list-checks"])}</svg>`;
@@ -132,7 +133,7 @@ export const FilaMixin = (Base) =>
     _guardaNovo(s, f, list, novo, t, outro) {
       if (!this._usaFila() || f.photosBusy > 0 || s.faltou.some((x) => !x.rede)) return false;
       const rooms = this._formRooms(f);
-      const dados = { points: f.points || 0, room: rooms[0] || null, rooms, equips: this._equipsOn() ? f.equips || [] : [], ext: f.ext || null, photos: f.photos || [] };
+      const dados = { points: f.points || 0, room: rooms[0] || null, rooms, equips: this._equipsOn() ? f.equips || [] : [], ext: f.ext || null, photos: f.photos || [], passos: passosOk(f.passos) };
       const e = this._poeNaFila({ tipo: "novo", lista: list.id, nomeLista: list.name, nome: novo.summary, novo, tentou: t.tentou, pedido: t.pedido, regra: this._repSpec(f), dados });
       if (!e) return false;
       if (f.daFila) this._saiDaFila(f.daFila);
@@ -315,6 +316,7 @@ export const FilaMixin = (Base) =>
       if (d.rooms.length) await eu._setTaskRoom(l.id, e.nome, d.rooms);
       if (d.equips.length) await eu._setTaskEquip(l.id, e.nome, d.equips);
       if (d.ext) await eu._setTaskExternal(l.id, e.nome, d.ext);
+      if ((d.passos || []).length) await eu._setTaskPassos(l.id, e.nome, d.passos);
       if (d.photos.length) await eu._setTaskPhotos(l.id, e.nome, d.photos);
       if (s.faltou.some((x) => x.rede)) return { rede: true };
       this._saiDaFila(e.id);

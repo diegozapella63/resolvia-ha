@@ -151,7 +151,7 @@ export const DataMixin = (Base) =>
       const fica = ficam.length ? ` Os itens de ${juntas(ficam)} ficam: ${ficam.length > 1 ? "essas listas não deixam" : "essa lista não deixa"} o app apagar e devolver.` : "";
       this._openSheet("confirm", {
         title: "Começar do zero?",
-        text: `Apaga os itens das listas ligadas aqui e o que o app guarda deles: repetições, pontos, cômodos, equipamentos, quem faz e o histórico dos Gráficos.${fica} As configurações continuam. Antes, o app guarda uma cópia em Versões anteriores, e restaurar traz de volta os itens pendentes.`,
+        text: `Apaga os itens das listas ligadas aqui e o que o app guarda deles: repetições, pontos, cômodos, equipamentos, quem faz, passos e o histórico dos Gráficos.${fica} As configurações continuam. Antes, o app guarda uma cópia em Versões anteriores, e restaurar traz de volta os itens pendentes.`,
         label: "Apagar tudo",
         run: async () => {
           this._closeSheet();
@@ -376,7 +376,7 @@ export const DataMixin = (Base) =>
         </div>
         ${pode
           ? html`<div class="panel" id="zerar">
-                ${this._secHead("trash", "Começar do zero", "Apaga os itens das listas ligadas aqui, as repetições, os pontos, os cômodos, os equipamentos, quem faz e o histórico dos Gráficos. As configurações ficam. Antes, o app guarda uma cópia em Versões anteriores.")}
+                ${this._secHead("trash", "Começar do zero", "Apaga os itens das listas ligadas aqui, as repetições, os pontos, os cômodos, os equipamentos, quem faz, os passos e o histórico dos Gráficos. As configurações ficam. Antes, o app guarda uma cópia em Versões anteriores.")}
                 <div class="btn-row sec-actions"><button class="btn danger sm" @click=${() => this._confirmErase()}>${icon("trash")}Apagar tudo</button></div>
               </div>
               <input id="rv-data-import" class="sr" type="file" accept=".zip,.json,application/zip,application/json" tabindex="-1" aria-hidden="true" @change=${(e) => this._onDataImport(e)} />`

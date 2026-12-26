@@ -288,6 +288,18 @@ describe("tick: bringing tasks back", () => {
     assert.equal(calls.length, 0);
   });
 
+  it("2.188.0: avisa que a tarefa voltou (os passos dela, por fazer); a que alguém já tinha desmarcado, não", async () => {
+    for (const [status, vezes] of [["completed", 1], ["needs_action", 0]]) {
+      const { rec } = setup({ rules: { r1: completed() }, now: new Date(due + MIN), features: F.UPDATE });
+      const voltou = [];
+      rec.on("voltou", (...x) => voltou.push(x));
+      rec.items.set("todo.casa", [item({ status, summary: "Regar as plantas todas" })]);
+      rec.tick();
+      await flushPromises();
+      assert.deepEqual(voltou, Array(vezes).fill(["todo.casa", "Regar as plantas todas"]), status);
+    }
+  });
+
   it("unchecks the item with today's date when the list has dates", async () => {
     const r = completed();
     const { rec, calls, changes } = setup({ rules: { r1: r }, now: new Date(due + 5 * MIN), features: F.UPDATE | F.DUE_DATE });

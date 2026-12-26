@@ -150,11 +150,11 @@ describe("o item novo, sem conexão", () => {
     Object.assign(p, { _rooms: { on: true, encontrado: true, comodos: [{ id: "sala", nome: "Sala" }], itens: [{ id: "tv", nome: "TV", comodo: "sala" }], map: {}, equips: {} } });
     Object.assign(p, { _roomsOn: () => true, _equipsOn: () => true, _formRooms: () => ["sala"] });
     p.rede = false;
-    await p.anota("Limpar a tela", { equips: ["tv"], photos: ["a".repeat(32) + ".jpg"] });
-    assert.deepEqual(naFila()[0].dados, { points: 0, room: "sala", rooms: ["sala"], equips: ["tv"], ext: null, photos: ["a".repeat(32) + ".jpg"] });
+    await p.anota("Limpar a tela", { equips: ["tv"], photos: ["a".repeat(32) + ".jpg"], passos: [{ t: " Tirar  o pó " }, { t: "" }] });
+    assert.deepEqual(naFila()[0].dados, { points: 0, room: "sala", rooms: ["sala"], equips: ["tv"], ext: null, photos: ["a".repeat(32) + ".jpg"], passos: [{ t: "Tirar o pó", f: false }] });
     p.rede = true;
     await p.manda();
-    for (const t of ["resolvia/rooms/set", "resolvia/equips/set", "resolvia/photos/set"]) assert.equal(mandou(p, t), 1, t);
+    for (const t of ["resolvia/rooms/set", "resolvia/equips/set", "resolvia/photos/set", "resolvia/passos/set"]) assert.equal(mandou(p, t), 1, t);
   });
 
   it("Adicionar e abrir outro: a janela limpa, na mesma lista", async () => {

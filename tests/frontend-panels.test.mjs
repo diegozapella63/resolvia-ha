@@ -516,7 +516,7 @@ describe("data panel: Mais › Configurações › Dados", () => {
     const t = text(P()._renderDataPanel());
     const at = ["Exportar", "Backup na pasta share", "Importar", "Versões anteriores", "Onde ficam os dados", "Começar do zero"].map((h) => t.indexOf(h));
     assert.ok(at.every((x, i) => x >= 0 && (i === 0 || x > at[i - 1])), `in order (${at})`);
-    assert.match(t, /Começar do zero Apaga os itens das listas ligadas aqui, as repetições, os pontos, os cômodos, os equipamentos, quem faz e o histórico dos Gráficos\. As configurações ficam\. Antes, o app guarda uma cópia em Versões anteriores\. Apagar tudo$/);
+    assert.match(t, /Começar do zero Apaga os itens das listas ligadas aqui, as repetições, os pontos, os cômodos, os equipamentos, quem faz, os passos e o histórico dos Gráficos\. As configurações ficam\. Antes, o app guarda uma cópia em Versões anteriores\. Apagar tudo$/);
     // 2.79.0: the common sentences like the other apps
     assert.match(t, /Backup na pasta share Uma cópia completa do app, para restaurar quando precisar\./);
     assert.match(t, /Versões anteriores O app guarda uma cópia sozinho enquanto você usa e antes de importar, restaurar ou começar do zero\. Ver versões/);
@@ -528,7 +528,7 @@ describe("data panel: Mais › Configurações › Dados", () => {
     click(p._renderDataPanel(), /Apagar tudo/);
     assert.equal(p._sheet, "confirm");
     assert.equal(p._form.title, "Começar do zero?");
-    assert.equal(p._form.text, "Apaga os itens das listas ligadas aqui e o que o app guarda deles: repetições, pontos, cômodos, equipamentos, quem faz e o histórico dos Gráficos. As configurações continuam. Antes, o app guarda uma cópia em Versões anteriores, e restaurar traz de volta os itens pendentes.");
+    assert.equal(p._form.text, "Apaga os itens das listas ligadas aqui e o que o app guarda deles: repetições, pontos, cômodos, equipamentos, quem faz, passos e o histórico dos Gráficos. As configurações continuam. Antes, o app guarda uma cópia em Versões anteriores, e restaurar traz de volta os itens pendentes.");
     Object.assign(p, { _hist: { p: 1 }, _histAt: NOW });
     assert.equal(p._form.label, "Apagar tudo");
     assert.equal(erased, 0, "nothing before confirming");

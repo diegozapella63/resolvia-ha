@@ -262,9 +262,11 @@ export class Recurring extends EventEmitter {
     const call = (service, data, mais = {}) =>
       this.ha.send({ type: "call_service", domain: "todo", service, service_data: data, target: { entity_id: rule.entity_id }, ...mais });
     let created = false;
+    let voltou = true;
     try {
       if (item && item.status === "needs_action") {
         // Already back (someone unchecked it).
+        voltou = false;
       } else if (item && has(features, F.UPDATE)) {
         await call("update_item", { item: rule.uid, status: "needs_action", ...this._dueFields(features, item, rule) });
       } else if (has(features, F.CREATE)) {
@@ -279,7 +281,9 @@ export class Recurring extends EventEmitter {
         created = true;
       } else {
         this.log.warn(`A lista ${rule.entity_id} não permite reabrir "${rule.summary}"`);
+        voltou = false;
       }
+      if (voltou) this.emit("voltou", rule.entity_id, item ? item.summary : rule.summary); // 2.188.0: os passos dela, por fazer
       rule.completed_at = null;
       rule.reopen_at = null;
       delete rule.next_due;

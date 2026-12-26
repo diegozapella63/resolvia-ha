@@ -265,6 +265,40 @@ function cleanNotas(raw) {
   return out;
 }
 
+/**
+ * 2.188.0 (a ideia RE-N02): os passos de uma tarefa, na ordem: [{t: o texto, f: feito}], até MAX_PASSOS. Aceita só o texto de
+ * cada um; os vazios e os repetidos saem. Ficam no app, pelo nome da tarefa: o Home Assistant e a Alexa mostram só a tarefa.
+ */
+export const MAX_PASSOS = 60;
+export const MAX_PASSO = 200;
+export function passosList(v) {
+  const out = [];
+  const vistos = new Set();
+  for (const x of Array.isArray(v) ? v : []) {
+    const t = String((isObj(x) ? x.t : x) ?? "").replace(/\s+/g, " ").trim().slice(0, MAX_PASSO);
+    const k = taskKey(t);
+    if (!k || vistos.has(k)) continue;
+    vistos.add(k);
+    out.push({ t, f: isObj(x) && x.f === true });
+    if (out.length >= MAX_PASSOS) break;
+  }
+  return out;
+}
+/** {todo.x: {task key: [{t, f}]}}: os passos de cada tarefa. */
+function cleanPassos(raw) {
+  const out = {};
+  if (!isObj(raw)) return out;
+  for (const [id, map] of Object.entries(raw)) {
+    if (!/^todo\.[a-z0-9_]+$/.test(id) || !isObj(map)) continue;
+    for (const [k, v] of Object.entries(map)) {
+      const key = taskKey(k);
+      const val = passosList(v);
+      if (key && val.length) (out[id] || (out[id] = {}))[key] = val;
+    }
+  }
+  return out;
+}
+
 // 2.81.0: the photos of a task: the files kept in /data/fotos ("3f9c…a1.jpg"), up to MAX_PHOTOS for each task
 // 2.161.0 (Anexos): also a PNG or a PDF, on the same map ("3f9c…a1.pdf")
 export const PHOTO_RE = /^[a-f0-9]{16}\.(?:jpg|png|pdf)$/;
@@ -335,7 +369,7 @@ function cleanExternal(raw) {
 
 /** The file contents, checked. Strict (imports) also validates every preference. */
 export function normalize(raw, strict = false) {
-  const data = { version: 1, prefs: { lists: {}, app: {} }, rules: {}, points: {}, rooms: {}, equips: {}, ext: {}, photos: {}, anexos: {}, dues: {}, notas: {} };
+  const data = { version: 1, prefs: { lists: {}, app: {} }, rules: {}, points: {}, rooms: {}, equips: {}, ext: {}, photos: {}, anexos: {}, dues: {}, notas: {}, passos: {} };
   if (!isObj(raw)) return data;
   if (isObj(raw.prefs)) {
     if (isObj(raw.prefs.lists)) {
@@ -388,6 +422,7 @@ export function normalize(raw, strict = false) {
   data.equips = cleanLinks(raw.equips); // {todo.x: {task key: item id | [item ids] of the InventarIA}}
   data.dues = cleanDues(raw.dues); // {todo.x: {task key: deadline}}: the lists without dates (2.58.0)
   data.notas = cleanNotas(raw.notas); // {todo.x: {task key: text}}: the lists without notes (2.166.0)
+  data.passos = cleanPassos(raw.passos); // {todo.x: {task key: [{t, f}]}}: os passos (2.188.0)
   const feitas = cleanDues(raw.dues_feitas, String); // 2.176.0: {todo.x: {uid: deadline}}: the ones of the done tasks
   if (Object.keys(feitas).length) data.dues_feitas = feitas;
   // the day each daily alert went out ({prazos: "YYYY-MM-DD"}), so it goes once a day even after a restart
@@ -474,7 +509,7 @@ export class Store {
    */
   erase(extra = null) {
     const count = (o) => Object.values(o || {}).reduce((n, m) => n + (m && typeof m === "object" ? Object.keys(m).length : 0), 0);
-    const out = { rules: Object.keys(this.data.rules).length, points: count(this.data.points), rooms: count(this.data.rooms), equips: count(this.data.equips), ext: count(this.data.ext), dues: count(this.data.dues), notas: count(this.data.notas) };
+    const out = { rules: Object.keys(this.data.rules).length, points: count(this.data.points), rooms: count(this.data.rooms), equips: count(this.data.equips), ext: count(this.data.ext), dues: count(this.data.dues), notas: count(this.data.notas), passos: count(this.data.passos) };
     // a casa que nunca gravou (ou que não abriu, e agora recomeça) grava agora: a cópia sai do arquivo
     if (this.arquivo.naoAbriu) this.arquivo.trocados();
     if (this.timer || this.arquivo.ruim || !fs.existsSync(this.file)) this.flush({ version: false });
@@ -483,7 +518,7 @@ export class Store {
       err.code = "no_copy";
       throw err;
     }
-    this.data = { ...this.data, rules: {}, points: {}, rooms: {}, equips: {}, ext: {}, dues: {}, dues_feitas: {}, notas: {}, photos: {}, anexos: {} };
+    this.data = { ...this.data, rules: {}, points: {}, rooms: {}, equips: {}, ext: {}, dues: {}, dues_feitas: {}, notas: {}, passos: {}, photos: {}, anexos: {} };
     this.arquivo.trocados();
     this.flush({ version: false });
     return out;
@@ -572,6 +607,52 @@ export class Store {
     return all;
   }
 
+  // ---- 2.188.0: os passos de uma tarefa
+  get passos() {
+    return this.data.passos || {};
+  }
+
+  passosFor(entityId, summary) {
+    const map = this.passos[entityId];
+    return passosList(map && map[taskKey(summary)]);
+  }
+
+  /** Põe os passos de uma tarefa ([] tira); `previous`: o nome de antes. */
+  setPassos(entityId, summary, lista, previous = null) {
+    if (typeof entityId !== "string" || !/^todo\.[a-z0-9_]+$/.test(entityId)) throw new Error("Not a to-do entity");
+    const key = taskKey(summary);
+    if (!key) throw new Error("Task name required");
+    const val = passosList(lista);
+    const all = { ...this.passos };
+    const map = { ...(all[entityId] || {}) };
+    if (previous != null && taskKey(previous) !== key) delete map[taskKey(previous)];
+    if (val.length) map[key] = val;
+    else delete map[key];
+    if (Object.keys(map).length) all[entityId] = map;
+    else delete all[entityId];
+    this.data.passos = all;
+    this.save();
+    return val;
+  }
+
+  /** Um passo feito ou por fazer, pelo texto dele. Devolve os passos da tarefa, ou null: ele não está mais lá. */
+  marcaPasso(entityId, summary, texto, feito) {
+    const lista = this.passosFor(entityId, summary);
+    const p = lista.find((x) => taskKey(x.t) === taskKey(texto));
+    if (!p) return null;
+    if (p.f === !!feito) return lista;
+    p.f = !!feito;
+    return this.setPassos(entityId, summary, lista);
+  }
+
+  /** A tarefa que se repete voltou: os passos dela, por fazer. True quando algum estava feito. */
+  limpaPassos(entityId, summary) {
+    const lista = this.passosFor(entityId, summary);
+    if (!lista.some((x) => x.f)) return false;
+    this.setPassos(entityId, summary, lista.map((x) => x.t));
+    return true;
+  }
+
   // ---- 2.81.0: the photos of a task (the files are in /data/fotos; here, which ones are of which task)
   get photos() {
     return this.data.photos || {};
@@ -619,7 +700,7 @@ export class Store {
    */
   forgetTask(entityId, key) {
     let n = 0;
-    for (const field of ["points", "rooms", "equips", "ext", "photos"]) {
+    for (const field of ["points", "rooms", "equips", "ext", "photos", "passos"]) {
       const cur = this.data[field] || {};
       if (!cur[entityId] || !Object.hasOwn(cur[entityId], key)) continue;
       const { [key]: era, ...map } = cur[entityId];
@@ -648,7 +729,7 @@ export class Store {
     };
     const d = this.data;
     d.prefs.lists = mapa(d.prefs.lists);
-    for (const field of ["points", "rooms", "equips", "ext", "photos", "dues", "dues_feitas", "notas"]) if (d[field]) d[field] = mapa(d[field]);
+    for (const field of ["points", "rooms", "equips", "ext", "photos", "dues", "dues_feitas", "notas", "passos"]) if (d[field]) d[field] = mapa(d[field]);
     for (const k of LIST_IDS) {
       const ids = d.prefs.app[k];
       if (!Array.isArray(ids) || !ids.some((id) => novo(id) !== id)) continue;

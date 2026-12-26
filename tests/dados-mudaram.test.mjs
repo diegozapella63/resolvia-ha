@@ -37,6 +37,7 @@ describe("2.148.14: a tela aberta lê de novo quando o CorrerIA grava", () => {
       _loadPoints: () => lidos.push("pontos"),
       _loadRooms: () => lidos.push("cômodos"),
       _loadExternal: () => lidos.push("quem faz"),
+      _loadPassos: () => lidos.push("passos"),
       _loadPhotos: () => lidos.push("fotos"),
     };
     assinar.call(app);
@@ -48,7 +49,7 @@ describe("2.148.14: a tela aberta lê de novo quando o CorrerIA grava", () => {
     t.mock.timers.tick(299);
     assert.deepEqual(lidos, [], "ainda chegando avisos: espera");
     t.mock.timers.tick(1);
-    assert.deepEqual(lidos, ["prefs", "pontos", "cômodos", "quem faz", "fotos"], "uma vez só");
+    assert.deepEqual(lidos, ["prefs", "pontos", "cômodos", "quem faz", "passos", "fotos"], "uma vez só");
   });
 
   it("sem a conexão, nada; o servidor que não conhece o pedido dá null", async () => {
