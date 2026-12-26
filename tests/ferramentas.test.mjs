@@ -163,7 +163,7 @@ function setup({ on = ON, lists = baseLists(), placar = null, mangle = false, br
     });
   };
   const item = (listId, summary) => byId.get(listId).items.find((i) => i.summary === summary);
-  return { tools, run, read, fails, calls, done, store, recurring, lists, byId, item, fotos, criadas, changed: () => changed };
+  return { tools, run, read, fails, calls, done, store, recurring, lists, byId, item, fotos, criadas, changed: () => changed, volta: () => (broken = null) };
 }
 
 const PLACAR = { placar: { ativo: true, periodo: "quinzena", participantes: ["Ana", "Beto"], usuarios: { "u-ana": "Ana" } }, espelho: { "todo.casa": { cr1: { pontos: 7, tipo: "rotina" } } } };
@@ -249,6 +249,25 @@ describe("ferramentas: resumo", () => {
     assert.equal(r.ligado, "prazos, repetição, pontos, cômodos, equipamentos, serviços externos");
     assert.deepEqual(r.placar, { participantes: ["Ana", "Beto"], voce: "Ana" });
     assert.deepEqual(r.comodos, ["Cozinha", "Sala de estar", "Quarto"]);
+  });
+  it("2.185.4: a list that does not answer is named (in the resumo and in the tasks), and only until it answers again", async () => {
+    const s = setup({ broken: "todo.google" });
+    let r = await s.read("resumo", {});
+    assert.deepEqual(r.listas.filter((l) => l.indisponivel).map((l) => l.nome), ["Google Tasks", "CalDAV"]);
+    r = await s.read("tarefas", {});
+    assert.deepEqual(r.listas_sem_resposta, ["Google Tasks", "CalDAV"]);
+    assert.ok(!r.tarefas.some((x) => x.lista === "Google Tasks"));
+    assert.deepEqual((await s.read("tarefas", { lista: "Google Tasks" })).listas_sem_resposta, ["Google Tasks"]);
+    assert.equal((await s.read("tarefas", { lista: "Casa" })).listas_sem_resposta, undefined, "the others are not of this answer");
+    s.volta();
+    r = await s.read("tarefas", { lista: "Google Tasks" });
+    assert.deepEqual([r.encontradas, r.listas_sem_resposta], [1, undefined]);
+    assert.deepEqual((await s.read("tarefas", {})).listas_sem_resposta, ["CalDAV"]);
+  });
+  it("a hidden list out of reach is only named when asked for", async () => {
+    const s = setup({ broken: "todo.velha" });
+    assert.deepEqual((await s.read("tarefas", {})).listas_sem_resposta, ["CalDAV"]);
+    assert.deepEqual((await s.read("tarefas", { lista: "Lista velha" })).listas_sem_resposta, ["Lista velha"]);
   });
   it("more than 50 late: the first 50 and the total; without the CronologIA, no scoreboard", async () => {
     const lists = baseLists();

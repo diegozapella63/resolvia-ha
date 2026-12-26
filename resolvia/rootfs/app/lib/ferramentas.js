@@ -138,7 +138,7 @@ export function toolList(on) {
       titulo: "Buscar tarefas",
       descricao:
         "As tarefas de uma lista ou de todas (as listas ocultas só pelo nome ou id), com prazo, notas" +
-        `${on.repeat ? ", repetição" : ""}${on.points ? ", pontos" : ""}${on.rooms ? ", cômodos" : ""}${on.equips ? ", equipamentos" : ""} e o id. Sem nada, as pendentes de todas as listas.`,
+        `${on.repeat ? ", repetição" : ""}${on.points ? ", pontos" : ""}${on.rooms ? ", cômodos" : ""}${on.equips ? ", equipamentos" : ""} e o id. Sem nada, as pendentes de todas as listas. Diga as que vierem em listas_sem_resposta.`,
       entrada: obj({
         lista: LISTA,
         busca: { type: "string", description: "Parte do nome ou das notas." },
@@ -458,6 +458,7 @@ export class Ferramentas {
    */
   constructor(ctx) {
     this.c = ctx;
+    this.mudas = new Set(); // the lists whose last reading failed
   }
 
   lista() {
@@ -825,14 +826,23 @@ export class Ferramentas {
     throw err(`${what} não encontrada: ${s || "(vazio)"}. As listas: ${lists.map((l) => `${l.name} (${l.id})`).join(", ") || "nenhuma"}.`);
   }
 
-  /** The items of a list ([] when it does not answer). */
+  /** The items of a list ([] when it does not answer: semResposta says which ones). */
   async items(list) {
     if (list.unavailable) return [];
     try {
-      return await this.c.items(list.id);
+      const items = await this.c.items(list.id);
+      this.mudas.delete(list.id);
+      return items;
     } catch {
+      this.mudas.add(list.id);
       return [];
     }
+  }
+
+  /** 2.185.4: the names of the lists that did not answer (out in Home Assistant, or the reading failed): without them, an
+   * answer with tasks missing looked complete. The hidden ones only when asked by name. */
+  semResposta(lists, pedida = false) {
+    return lists.filter((l) => (pedida || !l.hidden) && (l.unavailable || this.mudas.has(l.id))).map((l) => l.name);
   }
 
   /** The repeat rule of an item (by its uid, or by the name of a pending one not yet bound), or null. */
@@ -1143,7 +1153,7 @@ export class Ferramentas {
       const pending = items.filter((i) => i.status !== "completed" && String(i.summary).trim());
       const accepts = [has(l.features, F.CREATE) && "adicionar", has(l.features, F.UPDATE) && "concluir e editar", has(l.features, F.DELETE) && "apagar", on.due && (has(l.features, F.DUE_DATE) || has(l.features, F.DUE_DATETIME)) && "prazo", on.due && has(l.features, F.DUE_DATETIME) && "horário", has(l.features, F.DESCRIPTION) && "notas"].filter(Boolean);
       const row = { id: l.id, nome: l.name, pendentes: pending.length };
-      if (l.unavailable) row.indisponivel = true;
+      if (l.unavailable || this.mudas.has(l.id)) row.indisponivel = true;
       if (l.hidden) row.oculta = true;
       if (l.owner) row.de = l.owner;
       if (on.due && !l.due && l.features & (F.DUE_DATE | F.DUE_DATETIME)) row.datas = "informação, não prazo";
@@ -1273,7 +1283,8 @@ export class Ferramentas {
     found.sort((x, y) => Number(x.done) - Number(y.done) || x.at - y.at);
     // 2.159.0: os sinais ruins da casa (as rondas do CorrerIA leem as tarefas), sem lista escolhida
     const s = a.lista ? [] : this.sinaisTexto();
-    return json({ encontradas: found.length, mostrando: Math.min(limite, found.length), ...(s.length ? { sinais: s } : {}), tarefas: found.slice(0, limite).map((x) => x.v) });
+    const mudas = this.semResposta(a.lista ? pick : lists, !!a.lista);
+    return json({ encontradas: found.length, mostrando: Math.min(limite, found.length), ...(mudas.length ? { listas_sem_resposta: mudas } : {}), ...(s.length ? { sinais: s } : {}), tarefas: found.slice(0, limite).map((x) => x.v) });
   }
 
   async repeticoes(on, a = {}) {

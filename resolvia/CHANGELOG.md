@@ -1,5 +1,10 @@
 # Mudanças
 
+## 2.185.4
+
+- **Lista sem resposta**: quando uma lista não responde, a IA e as planilhas do CorrerIA ficam sabendo qual é. Antes, as
+  tarefas dela sumiam da resposta sem aviso.
+
 ## 2.185.3
 
 - **Falta de luz**: o que você salva vai para o disco na hora. Antes, uma queda de energia logo depois podia levar a última
