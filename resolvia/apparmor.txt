@@ -62,6 +62,7 @@ profile resolvia flags=(attach_disconnected,mediate_deleted) {
     /share/resolvia/{,**} rwkl,
     /share/familia/{,**} rwk,
     /share/*/integracao.json r,
+    /share/cronologia/recados.json r,
     /share/correria/{central,chrome}.json r,
     /share/correria/notebook/estado.json r,
     /media/ r,
