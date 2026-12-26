@@ -2,8 +2,8 @@
 
 ## 2.185.5
 
-- **CronologIA fechado**: os pontos das tarefas esperam ele abrir, se faz menos de 2 dias que ele fechou. Antes, se perdiam, e a tela
-  dizia que tinham ido. Com o CronologIA 1.232.4 ou mais novo.
+- **CronologIA fechado**: os pontos das tarefas ficam guardados e chegam quando o CronologIA abre. Vale para o que você conclui nos
+  2 primeiros dias. Antes, os pontos se perdiam, e a tela dizia que tinham ido. Com o CronologIA 1.232.4 ou mais novo.
 - **ResolvIA fechado**: o prazo e o cômodo da tarefa criada no CronologIA chegam quando o ResolvIA abre, e a tarefa que foi para lá
   não volta mais para a lista.
 - **Cômodo**: quando um item muda de cômodo no InventarIA, as tarefas dele mudam junto.
