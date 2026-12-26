@@ -201,6 +201,14 @@ export function toolList(on) {
       grava: true,
     },
     {
+      // 2.187.0: Lembrar alguém: o aviso no celular, com Concluir e Mais tarde
+      nome: "lembrar_alguem",
+      titulo: "Lembrar alguém",
+      descricao: "Manda uma tarefa pendente ao celular de uma pessoa da casa, com um botão para concluir. No máximo um lembrete por tarefa a cada hora.",
+      entrada: obj({ id: ID, lista: { ...LISTA, description: "A lista da tarefa, se o id for o nome." }, pessoa: { type: "string", description: "O nome de quem recebe, como no Home Assistant." } }, ["id", "pessoa"]),
+      grava: true,
+    },
+    {
       nome: "apagar_tarefa",
       titulo: "Apagar tarefa",
       descricao: "Apaga uma tarefa da lista (e a repetição dela, se tiver). Para marcar como feita, use resolvia_concluir_tarefa.",
@@ -479,6 +487,7 @@ export class Ferramentas {
       criar_tarefa: () => this.criar(a, on, fotosDe(anexo, anexos)),
       editar_tarefa: () => this.editar(a, on, fotosDe(anexo, anexos)),
       concluir_tarefa: () => this.concluir(a, on, pessoa),
+      lembrar_alguem: () => this.lembrarAlguem(a, pessoa),
       apagar_tarefa: () => this.apagar(a),
       anexar_foto: () => this.anexarFoto(a, anexo, anexos),
       comece_por_aqui: () => this.comece(a, on),
@@ -1473,6 +1482,32 @@ export class Ferramentas {
     this.c.changed();
     const now = this.extrasText(list, { ...item, summary, due: date ? (time ? `${date}T${time}:00` : date) : undefined }, on);
     return `Alterada em ${list.name}: ${summary}${now.length ? ` · ${now.join(" · ")}` : ""}. Antes: ${[item.summary, ...was].join(" · ")}. id: ${list.id}:${keyOf(item)}${fotos.length ? `\n${this.guardarFotos(list, summary, fotos)}` : ""}`;
+  }
+
+  /** 2.187.0: Lembrar alguém: quem recebe, pelo nome; quem pediu vai no aviso. */
+  async lembrarAlguem(a, pessoa) {
+    const { list, item } = await this.findTask(await this.lists(), a);
+    const nome = fold(line(a.pessoa, 40));
+    const todos = await this.c.recipients();
+    const para = todos.find((r) => fold(r.name) === nome) || todos.find((r) => nome && fold(r.name).split(/\s+/)[0] === nome);
+    if (!para) throw err(`Não achei essa pessoa no Home Assistant: ${line(a.pessoa, 40) || "(sem nome)"}. Há: ${todos.map((r) => r.name).join(", ")}.`);
+    try {
+      const r = await this.c.lembrar(`${list.id}:${keyOf(item)}`, para.id, line(pessoa && pessoa.nome, 40));
+      return `Lembrete enviado para o celular de ${r.para}: ${r.nome}.`;
+    } catch (e) {
+      throw e.code ? err(e.message) : e;
+    }
+  }
+
+  /** 2.187.0: o Concluir do lembrete no celular: por quem recebeu; fora do placar, conclui sem os pontos. */
+  async concluirPeloCelular(id, pessoa) {
+    const on = this.c.on();
+    try {
+      return await this.concluir({ id }, on, pessoa);
+    } catch (e) {
+      if (!on.points || !(e instanceof ErroFerramenta)) throw e;
+      return this.concluir({ id, quem: "ninguém" }, on, pessoa);
+    }
   }
 
   async concluir(a, on, pessoa) {

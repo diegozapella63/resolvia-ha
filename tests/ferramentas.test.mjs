@@ -202,7 +202,7 @@ describe("2.185.6: o cômodo e o item cadastrados agora no InventarIA", () => {
 describe("ferramentas: the list", () => {
   it("everything on: 8 tools, the reads first, apagar marked", () => {
     const t = toolList(ON);
-    assert.deepEqual(t.map((x) => x.nome), ["resumo", "tarefas", "repeticoes", "pontos", "criar_tarefa", "editar_tarefa", "concluir_tarefa", "apagar_tarefa", "anexar_foto", "ler_arquivo", "comece_por_aqui", "nova_lista", "editar_lista", "alterar_tarefas", "apagar_tarefas", "relatorio", "opcoes", "mudar_opcoes", "tirar_fotos", "anexos", "apagar_repeticoes", "fazer_backup", "agora", "indicadores", "por_pessoa"]);
+    assert.deepEqual(t.map((x) => x.nome), ["resumo", "tarefas", "repeticoes", "pontos", "criar_tarefa", "editar_tarefa", "concluir_tarefa", "lembrar_alguem", "apagar_tarefa", "anexar_foto", "ler_arquivo", "comece_por_aqui", "nova_lista", "editar_lista", "alterar_tarefas", "apagar_tarefas", "relatorio", "opcoes", "mudar_opcoes", "tirar_fotos", "anexos", "apagar_repeticoes", "fazer_backup", "agora", "indicadores", "por_pessoa"]);
     for (const x of t) {
       assert.match(x.nome, /^[a-z0-9_]{1,40}$/);
       assert.ok(x.titulo && x.descricao);
@@ -220,14 +220,14 @@ describe("ferramentas: the list", () => {
   });
   it("only what is on: no points, no repetition, no rooms", () => {
     const t = toolList(OFF);
-    assert.deepEqual(t.map((x) => x.nome), ["resumo", "tarefas", "criar_tarefa", "editar_tarefa", "concluir_tarefa", "apagar_tarefa", "anexar_foto", "ler_arquivo", "comece_por_aqui", "nova_lista", "editar_lista", "alterar_tarefas", "apagar_tarefas", "relatorio", "opcoes", "mudar_opcoes", "tirar_fotos", "anexos", "fazer_backup", "agora", "indicadores", "por_pessoa"]);
+    assert.deepEqual(t.map((x) => x.nome), ["resumo", "tarefas", "criar_tarefa", "editar_tarefa", "concluir_tarefa", "lembrar_alguem", "apagar_tarefa", "anexar_foto", "ler_arquivo", "comece_por_aqui", "nova_lista", "editar_lista", "alterar_tarefas", "apagar_tarefas", "relatorio", "opcoes", "mudar_opcoes", "tirar_fotos", "anexos", "fazer_backup", "agora", "indicadores", "por_pessoa"]);
     assert.deepEqual(Object.keys(t[2].entrada.properties), ["lista", "texto", "notas"]);
     assert.deepEqual(Object.keys(t[3].entrada.properties), ["id", "lista", "texto", "notas", "mover_para"]);
     assert.deepEqual(Object.keys(t[4].entrada.properties), ["id", "lista", "concluida"]);
     assert.deepEqual(Object.keys(t[1].entrada.properties), ["lista", "busca", "situacao", "na_lista_ha_dias", "limite"]);
-    assert.equal(setup({ on: OFF }).tools.lista().length, 22);
-    assert.deepEqual(Object.keys(t[10].entrada.properties), ["lista", "nome", "cor", "ativa"], "sem De quem é: sem de_quem");
-    assert.ok("de_quem" in toolList({ ...OFF, owners: true })[10].entrada.properties);
+    assert.equal(setup({ on: OFF }).tools.lista().length, 23);
+    assert.deepEqual(Object.keys(t[11].entrada.properties), ["lista", "nome", "cor", "ativa"], "sem De quem é: sem de_quem");
+    assert.ok("de_quem" in toolList({ ...OFF, owners: true })[11].entrada.properties);
   });
   it("an unknown tool is a 404; arguments that are not an object count as none", async () => {
     const s = setup();
@@ -976,6 +976,20 @@ describe("2.101.0: what only the screen did", () => {
     { id: "person.ana", name: "Ana Souza" },
     { id: "person.beto", name: "Beto" },
   ];
+  it("2.187.0: lembrar_alguem, pelo nome; o que o celular recusou volta como está", async () => {
+    const foi = [];
+    const lembrar = async (chave, person, de) => {
+      if (foi.length) throw Object.assign(new Error("Beto recebeu este lembrete às 10:05."), { code: "wait" });
+      foi.push([chave, person, de]);
+      return { nome: "Trocar lâmpada", para: "Beto" };
+    };
+    const s = setup({ extras: { recipients: async () => PESSOAS, lembrar } });
+    const id = (await s.read("tarefas", {})).tarefas[0].id;
+    assert.equal(await s.run("lembrar_alguem", { id, pessoa: "beto" }), "Lembrete enviado para o celular de Beto: Trocar lâmpada.");
+    assert.deepEqual(foi[0].slice(0, 2), [id, "person.beto"]);
+    await s.fails("lembrar_alguem", { id, pessoa: "ana" }, /recebeu este lembrete/);
+    await s.fails("lembrar_alguem", { id, pessoa: "Caio" }, /Não achei essa pessoa no Home Assistant: Caio\. Há: Ana Souza, Beto\./);
+  });
   it("opcoes e mudar_opcoes, pelo caminho da tela", async () => {
     const app = { points_on: true, rooms_on: true, due_alert: true, due_alert_time: "07:30", due_alert_people: ["person.beto"] };
     const vistos = [];

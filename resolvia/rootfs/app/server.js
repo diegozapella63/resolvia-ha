@@ -37,7 +37,8 @@ import { snapshot, toCSV, backupFiles, parseImport, receberArquivo, erroDoDisco,
 import { zipStream } from "./lib/zip.js";
 import { recusa } from "./lib/administra.js";
 import { Notebook } from "./lib/notebook.js";
-import { DueAlert, ingressUrl } from "./lib/duealert.js";
+import { DueAlert, dueParts, ingressUrl, ymd as diaDe } from "./lib/duealert.js";
+import { Lembrar } from "./lib/lembrar.js";
 import { Correria, ROTA as ROTA_CORRERIA, lembrarTela, telaGuardada } from "./lib/correria.js";
 import { Ferramentas, INSTRUCOES } from "./lib/ferramentas.js";
 import { VERSION } from "./lib/version.js"; // from resolvia/config.yaml, by the build
@@ -805,6 +806,7 @@ const ferramentas = new Ferramentas({
   setApp: (p) => applyApp(p),
   prefs: () => store.prefs.app,
   recipients: () => dueAlert.recipients(),
+  lembrar: (chave, person, de) => lembrarDe(chave, person, de),
   setPhotos: (listId, summary, files) => {
     sweepPhotos(store.setPhotos(listId, summary, files, null));
     publishPresence();
@@ -833,6 +835,47 @@ const ferramentas = new Ferramentas({
   changed: () => publishPresence(),
   now: () => Date.now(),
 });
+
+// 2.187.0 (a ideia RE-N04): Lembrar alguém: o aviso no celular da pessoa, com Concluir e Mais tarde (lib/lembrar.js). A chave de um
+// item é a das ferramentas, <lista>:<uid>
+const itemDaChave = (chave) => {
+  const lista = chave.slice(0, chave.indexOf(":"));
+  const itens = recurring.items.get(lista);
+  if (!itens || !itens.length) return undefined; // a lista não chegou (ou um soluço do Home Assistant)
+  return itens.find((i) => i && String(i.uid || i.summary) === chave.slice(lista.length + 1) && i.status !== "completed") || null;
+};
+/** «Vence hoje às 10:00», «Venceu ontem», «Vence 02/01»: a linha de baixo do aviso. */
+const venceEm = (due) => {
+  const p = store.prefs.app.due_off === true ? null : dueParts(due);
+  if (!p) return "";
+  const dia = (n) => ((d) => (d.setDate(d.getDate() + n), diaDe(d)))(new Date());
+  const quando = { [dia(-1)]: "ontem", [dia(0)]: "hoje", [dia(1)]: "amanhã" }[p.day] || `${p.day.slice(8)}/${p.day.slice(5, 7)}`;
+  return `${p.day < dia(0) ? "Venceu" : "Vence"} ${quando}${p.time ? ` às ${p.time}` : ""}`;
+};
+const lembrar = new Lembrar({
+  app: "ResolvIA",
+  ha,
+  dir: DATA_DIR,
+  icone: "mdi:checkbox-marked-circle-outline",
+  log,
+  acabou: "Esse item já foi concluído ou saiu da lista.",
+  acha: (chave) => {
+    const i = itemDaChave(chave);
+    return i && { nome: String(i.summary).trim(), mais: venceEm(i.due) };
+  },
+  conclui: async (chave, pessoa) => {
+    await ferramentas.concluirPeloCelular(chave, { id: pessoa.id, nome: pessoa.name });
+    avisarDados({ ferramenta: "concluir_tarefa" });
+  },
+  url: (chave) => ((base) => (base ? `${base}/lista/${chave.slice(0, chave.indexOf(":"))}` : null))(ingressUrl()),
+});
+ha.subscribe({ type: "subscribe_events", event_type: "mobile_app_notification_action" }, (ev) => lembrar.chegou(ev && ev.data).catch((err) => log.warn(`Lembrete: ${err.message}`)));
+/** Lembra a pessoa (o person.* dela) de um item; de: o nome de quem pediu. */
+async function lembrarDe(chave, person, de) {
+  const pessoa = (await dueAlert.recipients()).find((r) => r.id === person);
+  if (!pessoa) throw Object.assign(new Error("Essa pessoa não está no Home Assistant."), { code: "not_a_person" });
+  return lembrar.manda(chave, pessoa, { de });
+}
 
 /** The people who can own a list: the persons of Home Assistant and the participants of the scoreboard. */
 async function peopleNames() {
@@ -1487,6 +1530,10 @@ class Session {
       // De quem é (Personalizar): the people of the house and those of the scoreboard of the CronologIA
       case "resolvia/people":
         return this.result(id, await peopleNames());
+      // 2.187.0: Lembrar alguém, no Editar item: {entity_id, uid, para: "person.x"}
+      case "resolvia/lembrar":
+        await ha.whenReady();
+        return this.result(id, await lembrarDe(`${msg.entity_id}:${msg.uid}`, String(msg.para || ""), pessoaDoUsuario(this.user.id) || String(this.user.name || "").slice(0, 40)));
       case "resolvia/due_alert/test":
         return this.result(id, await dueAlert.test(this.user.id));
       case "resolvia/prefs/set_list": {
@@ -1671,6 +1718,7 @@ class Session {
         out.items = await eraseItems(lists);
         historico.zerar();
         guardados.zerar();
+        lembrar.zerar();
         lastSuggest = null;
         saveSuggest();
         log.info(`Começar do zero: ${out.items} itens, ${out.rules} repetições, ${out.points} pontos, ${out.rooms} cômodos, ${out.equips} equipamentos e ${out.ext} serviços externos apagados`);
@@ -2373,6 +2421,7 @@ setInterval(adoptOwners, 60 * 1000);
 // (RESOLVIA_ALERT_MS, in development only: the tests check sooner)
 const ALERT_EVERY = (DEV && Number(process.env.RESOLVIA_ALERT_MS)) || 60 * 1000;
 setInterval(() => dueAlert.tick().catch((err) => log.warn(`Aviso de prazos: ${err.message}`)), ALERT_EVERY);
+setInterval(() => lembrar.tick().catch((err) => log.warn(`Lembretes: ${err.message}`)), ALERT_EVERY);
 // 2.159.0: o retrato do dia também sem mudança nas listas (à meia-noite as de ontem passam a atrasadas), de 15 em 15 min
 setInterval(() => {
   try {

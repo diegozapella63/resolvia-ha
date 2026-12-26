@@ -12,6 +12,7 @@ import { ExternalMixin } from "../frontend/src/external.js";
 import { PhotosMixin } from "../frontend/src/photos.js";
 import { SalvarMixin } from "../frontend/src/salvar.js";
 import { FilaMixin } from "../frontend/src/fila.js";
+import { LembrarMixin } from "../frontend/src/lembrar.js";
 import { SuggestMixin, DUE_GROUPS } from "../frontend/src/suggest.js";
 import { BuscaMixin, altoFechado, temTudo } from "../frontend/src/busca.js";
 import { achaData, fundoMarcado, rolaFundo } from "../frontend/src/data-no-nome.js";
@@ -131,7 +132,7 @@ export function painel(store = new Map(), { telas = [] } = {}) {
     LOCAL_PREFS_KEY: "prefs",
     store: { get: (k, d) => (store.has(k) ? store.get(k) : d), set: (k, v) => store.set(k, v) },
   };
-  const Mixins = FilaMixin(SalvarMixin(PhotosMixin(ExternalMixin(RoomsMixin(PointsMixin(SuggestMixin(BuscaMixin(Base))))))));
+  const Mixins = FilaMixin(SalvarMixin(LembrarMixin(PhotosMixin(ExternalMixin(RoomsMixin(PointsMixin(SuggestMixin(BuscaMixin(Base)))))))));
   const Classe = new Function("Mixins", ...Object.keys(fora), `${SOLTAS}\nreturn class extends Mixins {\n${[...METODOS, ...telas].map(doPainel).join("\n\n")}\n};`)(Mixins, ...Object.values(fora));
   return new Classe();
 }

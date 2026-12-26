@@ -1,5 +1,12 @@
 # Mudanças
 
+## 2.187.0
+
+- **Lembrar alguém**: em Editar item, escolha uma pessoa da casa. No celular dela aparece «Ana lembrou» com o nome da tarefa e os
+  botões **Concluir** e **Mais tarde (1 h)**. Concluir vale ali mesmo, sem abrir o app.
+- É um lembrete por tarefa a cada hora. Feita a tarefa em qualquer lugar, o aviso sai do celular.
+- **Na Conversa do CorrerIA**: peça «lembra o Beto de tirar o lixo».
+
 ## 2.186.0
 
 - **A data escrita no nome**: no Novo item, escreva «ligar para o dentista sexta às 10h», e o prazo entra sozinho. O app pinta esse

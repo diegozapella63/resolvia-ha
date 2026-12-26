@@ -43,6 +43,7 @@ import { SuggestMixin, DUE_GROUPS } from "./suggest.js";
 import { RoomsMixin } from "./rooms.js";
 import { ChatMixin } from "./chat-panel.js";
 import { ExternalMixin } from "./external.js";
+import { LembrarMixin } from "./lembrar.js";
 import { PhotosMixin } from "./photos.js";
 import { ChartsMixin, chartStyles } from "./charts.js";
 import { CorreriaMixin } from "./correria.js";
@@ -205,7 +206,7 @@ const DEFAULT_TIME = "08:00";
  * <rel-corpo> tem o Shadow DOM só dele, sem o CSS do app: o estilo vai junto, como no relatório que vem do servidor. */
 const repAviso = (t) => `<style>p{margin:16px 0;color:var(--rv-text-2,#888)}</style><p>${t}</p>`;
 
-class ResolviaPanel extends FilaMixin(SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin(ExternalMixin(ChatMixin(RoomsMixin(SuggestMixin(PointsMixin(DataMixin(LitElement))))))))))))))))) {
+class ResolviaPanel extends FilaMixin(SalvarMixin(CronoMixin(JanelaMixin(DadosAvisoMixin(LembrarMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(CorreriaMixin(ChartsMixin(PhotosMixin(ExternalMixin(ChatMixin(RoomsMixin(SuggestMixin(PointsMixin(DataMixin(LitElement)))))))))))))))))) {
   static properties = {
     _ladoCurto: { state: true }, // 2.178.0: a barra lateral recolhida
     _photoView: { state: true }, // 2.81.0: a photo of a task opened big
@@ -4788,6 +4789,7 @@ class ResolviaPanel extends FilaMixin(SalvarMixin(CronoMixin(JanelaMixin(DadosAv
     else if (this._sheet === "who") body = this._renderWhoSheet();
     else if (this._sheet === "move") body = this._renderMoveSheet();
     else if (this._sheet === "adiar") body = this._renderAdiarSheet(); // 2.183.0
+    else if (this._sheet === "lembrar") body = this._renderLembrar(); // 2.187.0
     else if (this._sheet === "apagados") body = this._renderApagados(); // 2.183.0
     else if (this._sheet === "bulk") body = this._renderBulkSheet();
     else if (this._sheet === "chat") body = this._renderChatSheet();
@@ -4867,6 +4869,7 @@ class ResolviaPanel extends FilaMixin(SalvarMixin(CronoMixin(JanelaMixin(DadosAv
         </div>
         ${f.description ? html`<p>${f.description}</p>` : nothing}
       </div>
+      ${this._botaoLembrar(f)}
       <p class="sheet-note with-icon">${icon("calendar-clock")}<span>Vem do CronologIA: concluir aqui marca como feito lá${pts ? ` (${pts} pontos)` : ""}. Para editar, use o CronologIA.</span></p>
       <div class="sheet-actions">
         ${canDelete ? html`<button class="btn danger" @click=${() => this._deleteItem()} aria-label="Apagar">${icon("trash")}</button>` : nothing}
@@ -5091,7 +5094,7 @@ class ResolviaPanel extends FilaMixin(SalvarMixin(CronoMixin(JanelaMixin(DadosAv
       </label>
       ${f.mode === "add"
         ? html`${lista}${prazo}${horario}${this._renderDetalhes(f, [tiles, anexos, onde, repete, ...lugar, notas])}`
-        : html`${anexos}${onde}${repete}${prazo}${horario}${lugar}${notas}${lista}`}
+        : html`${anexos}${onde}${repete}${prazo}${horario}${lugar}${notas}${lista}${this._botaoLembrar(f)}`}
       ${this._avisoSalvar(f)}
       <div class="sheet-actions">
         ${canDelete ? html`<button class="btn danger" ?disabled=${!!f.busy} @click=${() => this._deleteItem()} aria-label="Apagar">${icon("trash")}</button>` : nothing}

@@ -1,6 +1,6 @@
 # As ideias novas de 26/12/2026 no ResolvIA (o dono: "começa por todas do resolvia"), com o navegador, no celular (390 e 320 px)
-# e no computador: a data escrita no nome (2.186.0).
-import os, shutil, subprocess, time
+# e no computador: a data escrita no nome (2.186.0) e Lembrar alguém (2.187.0).
+import json, os, shutil, subprocess, time, urllib.request
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 from playwright.sync_api import sync_playwright
@@ -12,12 +12,16 @@ TZ = "America/Sao_Paulo"
 DATA, SHARE = f"{SP}/rvid86-data", f"{SP}/rvid86-share"
 for d in (DATA, SHARE): shutil.rmtree(d, ignore_errors=True)
 os.makedirs(SHARE); os.makedirs(f"{SP}/shots", exist_ok=True)
-fake = subprocess.Popen(["node", f"{REPO}/dev/fake-ha.mjs"], env=dict(os.environ, FAKE_HA_TOKEN="test", FAKE_HA_PORT=HA_PORT, TZ=TZ), stdout=open(f"{SP}/rvid86_fake.log", "w"), stderr=subprocess.STDOUT)
+fake = subprocess.Popen(["node", f"{REPO}/dev/fake-ha.mjs"], env=dict(os.environ, FAKE_HA_TOKEN="test", FAKE_HA_PORT=HA_PORT, FAKE_PERSON_NO_PHONE="1", TZ=TZ), stdout=open(f"{SP}/rvid86_fake.log", "w"), stderr=subprocess.STDOUT)
 time.sleep(0.6)
-app = subprocess.Popen(["node", f"{REPO}/resolvia/rootfs/app/server.js"], env=dict(os.environ, TZ=TZ, RESOLVIA_DEV="1", HA_WS_URL=f"ws://127.0.0.1:{HA_PORT}/api/websocket", HA_TOKEN="test", DATA_DIR=DATA, SHARE_DIR=SHARE, PORT=APP_PORT, RESOLVIA_BACKUP_MS="3600000", RESOLVIA_LIVRE="1e12"), stdout=open(f"{SP}/rvid86_app.log", "w"), stderr=subprocess.STDOUT)
+app = subprocess.Popen(["node", f"{REPO}/resolvia/rootfs/app/server.js"], env=dict(os.environ, TZ=TZ, RESOLVIA_DEV="1", RESOLVIA_DEV_USER_ID="u-ana", RESOLVIA_DEV_USER_NAME="Ana", HA_WS_URL=f"ws://127.0.0.1:{HA_PORT}/api/websocket", HA_TOKEN="test", DATA_DIR=DATA, SHARE_DIR=SHARE, PORT=APP_PORT, RESOLVIA_BACKUP_MS="3600000", RESOLVIA_LIVRE="1e12"), stdout=open(f"{SP}/rvid86_app.log", "w"), stderr=subprocess.STDOUT)
 time.sleep(1.0)
 URL = f"http://127.0.0.1:{APP_PORT}/"
 CASA = "todo.casa"
+FAKE = f"http://127.0.0.1:{HA_PORT}"
+avisos = lambda: json.loads(urllib.request.urlopen(f"{FAKE}/dev/notifications").read())
+def toca(acao):
+    urllib.request.urlopen(urllib.request.Request(f"{FAKE}/dev/fire", data=json.dumps({"event_type": "mobile_app_notification_action", "data": {"action": acao}}).encode(), method="POST"))
 passed, failed = 0, []
 def check(c, label):
     global passed
@@ -95,6 +99,39 @@ def tela(b, w, h, tema):
     sheet.locator(".sheet-actions .btn.primary").click(); pg.wait_for_timeout(700)
     i = acha(f"Ligar {w} para o dentista")
     check(sheet.count() == 0 and i and datetime.fromisoformat(str(i.get("due")).replace("Z", "+00:00")).astimezone(ZoneInfo(TZ)).strftime("%Y-%m-%d %H:%M") == f"{day(1)} 10:00", f"{tag}: salvo sem a data no nome, com o prazo ({i})")
+
+    # ---- Lembrar alguém
+    nome = f"Tirar o lixo {w}"
+    ws({"type": "call_service", "domain": "todo", "service": "add_item", "target": {"entity_id": CASA}, "service_data": {"item": nome, "due_date": day(0)}})
+    pg.wait_for_timeout(500)
+    edita = lambda: (a.evaluate("(el, n) => { const l = el._list('todo.casa'); el._openEdit(l, l.items.find((i) => i.summary === n && i.status !== 'completed')); }", nome), pg.wait_for_timeout(450))
+    edita()
+    bt = sheet.locator(".btn.lembrar")
+    bt.scroll_into_view_if_needed()
+    r = bt.evaluate("(b) => { const r = b.getBoundingClientRect(), s = b.closest('.sheet'), c = getComputedStyle(s), q = s.getBoundingClientRect(), a = s.querySelector('.sheet-actions').getBoundingClientRect(), p = b.previousElementSibling.getBoundingClientRect(); return {alt: Math.round(r.height), esq: Math.round(r.left - q.left), dir: Math.round(q.right - r.right), cima: Math.round(r.top - p.bottom), baixo: Math.round(a.top - r.bottom)}; }")
+    check(r["alt"] == 50 and r["esq"] == r["dir"] and r["esq"] <= 28 and r["cima"] >= 14 and r["baixo"] >= 14, f"{tag}: Lembrar alguém na largura toda, com respiro ({r})")
+    foto("editar")
+    bt.click(); pg.wait_for_timeout(500)
+    check(sheet.locator("h3").inner_text() == "Lembrar alguém" and sheet.locator(".confirm-text").inner_text() == nome, f"{tag}: a janela diz qual item")
+    check([x.strip() for x in sheet.locator(".who-btn b").all_inner_texts()] == ["Ana", "Beto"], f"{tag}: quem tem celular, à vista ({sheet.locator('.who-btn').all_inner_texts()})")
+    check("Sem celular para Carla" in sheet.inner_text(), f"{tag}: e quem não tem, com o que fazer")
+    foto("lembrar")
+    antes = len(avisos())
+    sheet.locator(".who-btn", has_text="Beto").click(); pg.wait_for_timeout(700)
+    novos = avisos()[antes:]
+    sd = novos[0] if novos else {}
+    check(len(novos) == 1 and "galaxy_s23" in json.dumps(novos[0]) and sd.get("title") == "ResolvIA · 🔔 Ana lembrou" and sd.get("message") == f"{nome}\nVence hoje", f"{tag}: só o celular do Beto recebe ({json.dumps(novos, ensure_ascii=False)[:400]})")
+    check(sheet.locator("h3").inner_text() == "Editar item", f"{tag}: depois, volta para o item")
+    check("celular de Beto" in a.locator(".toast").inner_text(), f"{tag}: e o app confirma")
+    bt.click(); pg.wait_for_timeout(500)
+    sheet.locator(".who-btn", has_text="Ana").click(); pg.wait_for_timeout(500)
+    check("Beto recebeu este lembrete às" in sheet.locator("[role=alert]").inner_text() and len(avisos()) == antes + 1, f"{tag}: outro na mesma hora não vai, e a janela diz quando ({sheet.locator('[role=alert]').inner_text()})")
+    foto("lembrar-espera")
+    pg.go_back(); pg.wait_for_timeout(400)
+    check(sheet.locator("h3").inner_text() == "Editar item", f"{tag}: o Voltar do celular volta para o item")
+    fecha()
+    toca(sd["data"]["actions"][0]["action"]); pg.wait_for_timeout(900)
+    check(not acha(nome) and avisos()[-1].get("message") == "clear_notification", f"{tag}: o Concluir do celular conclui e tira o aviso")
     check(not errs, f"{tag}: nenhum erro na página ({errs})")
     ctx.close()
 

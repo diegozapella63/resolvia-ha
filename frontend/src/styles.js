@@ -2018,6 +2018,10 @@ export const styles = css`
     width: 100%;
     margin-top: 14px;
   }
+  .sheet .btn.lembrar {
+    width: 100%;
+    margin-bottom: 10px;
+  }
   .due-who {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));

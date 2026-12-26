@@ -334,6 +334,8 @@ class Conn {
             ...Object.keys(lists).map(stateOf),
             { entity_id: "person.ana", state: "home", attributes: { friendly_name: "Ana", user_id: "u-ana", device_trackers: ["device_tracker.celular_ana"] } },
             { entity_id: "person.beto", state: "home", attributes: { friendly_name: "Beto", user_id: "u-beto", device_trackers: ["device_tracker.galaxy_s23"] } },
+            // FAKE_PERSON_NO_PHONE: someone of the house without the app of Home Assistant on a phone
+            ...(process.env.FAKE_PERSON_NO_PHONE ? [{ entity_id: "person.carla", state: "home", attributes: { friendly_name: "Carla", user_id: "u-carla", device_trackers: [] } }] : []),
             { entity_id: "light.sala", state: "on", attributes: {} },
             // Falar: the speech-to-text engines (Home Assistant Cloud, and a local Whisper that names Portuguese "pt")
             ...(process.env.FAKE_NO_STT

@@ -78,7 +78,7 @@ describe("2.163.4 (o dono: \"repetir coloca acima do prazo\"): a ordem na janela
   it("Repete, depois Prazo, depois Horário, no Editar item", () => {
     const m = /\n  _renderItemSheet\(\) \{([\s\S]*?)\n  \}\n/.exec(src);
     assert.ok(m, "_renderItemSheet");
-    assert.match(m[1], /\n {8}: html`\$\{anexos\}\$\{onde\}\$\{repete\}\$\{prazo\}\$\{horario\}\$\{lugar\}\$\{notas\}\$\{lista\}`\}/);
+    assert.match(m[1], /\n {8}: html`\$\{anexos\}\$\{onde\}\$\{repete\}\$\{prazo\}\$\{horario\}\$\{lugar\}\$\{notas\}\$\{lista\}\$\{this\._botaoLembrar\(f\)\}`\}/);
     assert.match(m[1], /f\.mode === "add"\n {8}\? html`\$\{lista\}\$\{prazo\}\$\{horario\}\$\{this\._renderDetalhes\(f, \[tiles, anexos, onde, repete, \.\.\.lugar, notas\]\)\}`/);
   });
   it("2.173.0 (o dono: \"deixar o nome por primeiro ,fazer isso no resolvia também\"): o Item antes das fotos, no Novo item e no Editar item", () => {
